@@ -10,7 +10,7 @@ import { CardService } from './cardService.js';
 import { NotFoundError, ConflictError, ValidationError } from '../utils/errors.js';
 import { serialize } from '../utils/serializer.js';
 import { loadAccountTypeMap, attachAccountTypes } from '../utils/accountTypes.js';
-import { pad, getTodayIso, isHistoricalPastMonth, attachAccountOpeningsToMonth, salaryTxCondition } from './monthHelpers.js';
+import { pad, getTodayIso, isHistoricalPastMonth, attachAccountOpeningsToMonth, salaryTxCondition, isNextCycleCredit } from './monthHelpers.js';
 import { MonthTransitions } from './monthTransitions.js';
 import { localNow } from '../utils/clock.js';
 
@@ -513,6 +513,21 @@ export const MonthLifecycle = {
       }
     }
 
+    // A salary that lands in next month's window (from 5 days before its 1st, e.g. Nov 30)
+    // pays next month, the way Oct 30 funds November. Book it there; this month keeps its own.
+    let nextCycleCredit = null;
+    if (update.isSalaryCredited && await isNextCycleCredit(userId, existingMonth, update.salaryCreditedDate)) {
+      nextCycleCredit = {
+        date: update.salaryCreditedDate,
+        amount: update.incomeAmount ?? existingMonth.incomeAmount,
+        accountId: update.salaryAccountId ?? existingMonth.salaryAccountId
+      };
+      delete update.isSalaryCredited;
+      delete update.salaryCreditedDate;
+      delete update.incomeCreditDate;
+      delete update.incomeAmount;
+    }
+
     if (Array.isArray(accountOpeningBalances)) {
       if (accountOpeningBalances.length > 10) {
         throw new ValidationError('accountOpeningBalances cannot exceed 10 accounts per month');
@@ -588,6 +603,9 @@ export const MonthLifecycle = {
     );
 
     let advancedMonth = null;
+    if (nextCycleCredit) {
+      advancedMonth = await this.bookNextCycleSalary(userId, existingMonth, nextCycleCredit);
+    }
     if (update.isSalaryCredited) {
       const creditDate = update.salaryCreditedDate || `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
       let salaryTx = await db.query.transactions.findFirst({

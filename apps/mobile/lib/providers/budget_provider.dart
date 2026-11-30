@@ -640,7 +640,7 @@ class BudgetProvider with ChangeNotifier {
       }
       if (isSalaryCredited != null) updates['isSalaryCredited'] = isSalaryCredited;
 
-      await _api.updateMonth(_currentYear, _currentMonth, updates);
+      await _followAdvancedMonth(await _api.updateMonth(_currentYear, _currentMonth, updates));
   });
 
   /// Logs the salary as paid. In a cycle whose salary is already in, the
@@ -672,6 +672,16 @@ class BudgetProvider with ChangeNotifier {
       }
       await loadInitialData();
     });
+  }
+
+  /// A salary credited in next month's window is booked there: show that month.
+  Future<void> _followAdvancedMonth(Map<String, dynamic> res) async {
+    final next = res['advancedMonth'];
+    if (next is Map && next['year'] is num && next['month'] is num) {
+      _currentYear = (next['year'] as num).toInt();
+      _currentMonth = (next['month'] as num).toInt();
+      _months = await _api.getMonths();
+    }
   }
 
   // Unified Transactions

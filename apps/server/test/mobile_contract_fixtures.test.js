@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import request from 'supertest';
 import fs from 'fs';
 import path from 'path';
@@ -77,6 +77,11 @@ function missingPaths(expected, actual, at = '$') {
   }
   return problems;
 }
+
+
+// Planned payments can't be dated in the past: pin today so late-month runs keep their dates ahead.
+vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-21T06:00:00Z'), shouldAdvanceTime: true });
+afterAll(() => vi.useRealTimers());
 
 describe('mobile API contract fixtures', () => {
   let app;

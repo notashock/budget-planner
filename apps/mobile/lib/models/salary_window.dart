@@ -53,6 +53,13 @@ class SalaryWindow {
   }
 
   bool get canLog => state != 'before';
+
+  /// The salary just logged stays editable for 5 days after it landed.
+  bool get canEditLast {
+    final last = DateTime.tryParse(lastCreditedDate);
+    final now = DateTime.tryParse(today);
+    return last != null && now != null && !now.isAfter(last.add(const Duration(days: 5)));
+  }
   bool get isLate => state == 'late';
 
   String _d(String iso) => formatDisplayDate(iso, includeWeekday: false);

@@ -164,6 +164,23 @@ export function getSalaryWindowStatus(month, currentDate) {
     };
   }
 
+  // Next month's window (5 days before its 1st) is open here too: that salary is booked into next month.
+  const nextStart = new Date(Date.UTC(year, monthNum, 1 - 5, 0, 0, 0, 0));
+  const nextEnd = new Date(Date.UTC(year, monthNum, 5, 23, 59, 59, 999));
+  if (now.getTime() >= nextStart.getTime() && now.getTime() <= nextEnd.getTime()) {
+    const tooltip = `Next salary logging open until ${formatFriendly(nextEnd)} — it pays ${monthsShort[nextEnd.getUTCMonth()]}`;
+    return {
+      isLocked: false,
+      isUnconfigured: false,
+      isMidMonthSetup: false,
+      status: 'in_window',
+      reason: tooltip,
+      windowStartDate: formatDate(nextStart.getUTCFullYear(), nextStart.getUTCMonth() + 1, nextStart.getUTCDate()),
+      windowEndDate: formatDate(nextEnd.getUTCFullYear(), nextEnd.getUTCMonth() + 1, nextEnd.getUTCDate()),
+      tooltip
+    };
+  }
+
   if (now.getTime() < windowStart.getTime()) {
     const tooltip = `Unlocks on ${friendlyStart} — 5 days before month start`;
     return {

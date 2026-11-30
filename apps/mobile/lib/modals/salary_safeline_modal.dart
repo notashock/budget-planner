@@ -124,7 +124,7 @@ class _SalarySafelineModalState extends State<SalarySafelineModal> {
     if (m == null) return const SizedBox.shrink();
     final status = getSalaryWindowStatus(m.raw, widget.currentDate);
     final window = _window;
-    final locked = window != null ? !window.canLog : status.isLocked;
+    final locked = window != null ? !(window.canLog || (m.isSalaryCredited && window.canEditLast)) : status.isLocked;
     final lockReason = window != null ? '${window.message}.' : status.reason;
     final banks = budget.bankAccountModels;
     final sym = m.currencySymbol;

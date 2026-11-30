@@ -1,9 +1,14 @@
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
 import { db, ensureDatabaseInitialized } from '../src/db/index.js';
 import * as s from '../src/db/schema.js';
 import { eq } from 'drizzle-orm';
+
+
+// Planned payments can't be dated in the past: pin today so late-month runs keep their dates ahead.
+vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-21T06:00:00Z'), shouldAdvanceTime: true });
+afterAll(() => vi.useRealTimers());
 
 describe('Unified Transaction Lifecycle API Suite', () => {
   let app;

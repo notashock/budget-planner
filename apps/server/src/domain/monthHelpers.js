@@ -1,4 +1,4 @@
-import { and, eq, ne, or } from 'drizzle-orm';
+import { and, eq, ne, or, lt } from 'drizzle-orm';
 import { db } from '../db/index.js';
 import * as s from '../db/schema.js';
 import { LedgerService } from './ledgerService.js';
@@ -6,6 +6,29 @@ import { localNow } from '../utils/clock.js';
 
 export function pad(n) {
   return String(n).padStart(2, '0');
+}
+
+/** First day of next month's salary window (5 days before its 1st): a credit from here on pays next month. */
+export function nextSalaryWindowStart(year, monthNum) {
+  const d = new Date(Date.UTC(year, monthNum, 1 - 5));
+  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
+}
+
+/**
+ * A credit dated in next month's window pays next month when this month already
+ * has its own earlier salary (e.g. Oct 30 funds November, so Nov 30 funds December).
+ */
+export async function isNextCycleCredit(userId, month, creditDate) {
+  if (!creditDate || creditDate < nextSalaryWindowStart(month.year, month.month)) return false;
+  const earlier = await db.query.transactions.findFirst({
+    where: and(
+      eq(s.transactions.userId, userId),
+      eq(s.transactions.monthId, month.id),
+      salaryTxCondition(),
+      lt(s.transactions.date, nextSalaryWindowStart(month.year, month.month))
+    )
+  });
+  return Boolean(earlier);
 }
 
 export function getTodayIso() {
