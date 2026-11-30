@@ -110,6 +110,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
   // When the next salary can be logged; null until loaded, or before any salary was credited
   SalaryWindow? _salaryWindow;
   int _goalPriority = 1; // 0 = High, 1 = Med, 2 = Low
+  bool _showSecondary = true;
 
   // Account State (Explicit Bank & Wallet Selection)
   String _accountType = 'bank'; // 'bank' | 'wallet'
@@ -600,19 +601,28 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
       },
       child: Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-      child: Container(
-        padding: AppForm.sheetPadding,
-        decoration: BoxDecoration(
-          color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
-          border: Border.all(color: isDark ? AppColors.darkBorder : AppColors.lightBorder),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * 0.92,
+          maxWidth: 820,
         ),
-        child: SingleChildScrollView(
+        child: Container(
+          padding: EdgeInsets.fromLTRB(
+            AppForm.sheetPadding.left,
+            AppForm.sheetPadding.top,
+            AppForm.sheetPadding.right,
+            12,
+          ),
+          decoration: BoxDecoration(
+            color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+            border: Border.all(color: isDark ? AppColors.darkBorder : AppColors.lightBorder),
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Web's sheet top bar: Cancel | title | primary action
+              // Pinned header: Top bar + mode tabs + move target selector
               _buildTopBar(budget, noAccounts),
               const SizedBox(height: 12),
 
@@ -657,265 +667,412 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
                   }),
                 ),
               ],
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
 
-              if (_isPersonMove)
-                HeldLentForm(
-                  initialAction: _personAction ?? 'lend',
-                  initialFundId: _personFundId,
-                  initialPersonName: _personName,
-                  initialAmount: _amountCtrl.text.trim(),
-                  initialNote: _nameCtrl.text.trim(),
-                  initialDate: _selectedDate,
-                  initialAccountId: _sourceAccountId,
-                  onSaved: () => Navigator.pop(context),
-                ),
-
-              if (!_isPersonMove) ...[
-              // Slot 1: amount label and its modifier (spend / refund, one-time / recurring)
-              _buildAmountLabelRow(),
-              const SizedBox(height: 6),
-              _buildHeroAmount(),
-              if (_activeType != EntryType.goal) ...[
-                const SizedBox(height: 8),
-                _buildQuickRow(),
-              ],
-              if (_activeType == EntryType.goal) ...[
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    for (final (rank, label) in const [(0, 'High'), (1, 'Medium'), (2, 'Low')]) ...[
-                      if (rank > 0) const SizedBox(width: 6),
-                      Expanded(
-                        child: ChoiceChip(
-                          label: Center(child: Text(label)),
-                          selected: _goalPriority == rank,
-                          onSelected: (_) => setState(() => _goalPriority = rank),
+              // Scrollable body
+              Flexible(
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (_isPersonMove)
+                        HeldLentForm(
+                          initialAction: _personAction ?? 'lend',
+                          initialFundId: _personFundId,
+                          initialPersonName: _personName,
+                          initialAmount: _amountCtrl.text.trim(),
+                          initialNote: _nameCtrl.text.trim(),
+                          initialDate: _selectedDate,
+                          initialAccountId: _sourceAccountId,
+                          onSaved: () => Navigator.pop(context),
                         ),
-                      ),
-                    ],
-                  ],
-                ),
-              ],
-              const SizedBox(height: 14),
-
-              if (_activeType == EntryType.transaction && _txType == 'income') ...[
-                _buildRefundLink(budget),
-                const SizedBox(height: 12),
-              ],
-
-              if (noAccounts && _activeType != EntryType.transfer && _activeType != EntryType.goal)
-                _buildNoAccounts()
-              else if (_activeType != EntryType.transfer)
-                _buildRows(budget, isRecurring),
-
-              if (_activeType == EntryType.income)
-                Padding(
-                  padding: const EdgeInsets.only(top: 10),
-                  child: _isSalaryCredit
-                      ? _buildSalaryNote(budget)
-                      : Text(
-                          _salaryWindow == null || _isEditing
-                              ? 'Ad-hoc earnings, bonuses or side income. Your monthly salary is logged with Source: Salary.'
-                              : 'Ad-hoc earnings, bonuses or side income. ${_salaryWindow!.message}.',
-                          key: const ValueKey('entry-income-note'),
-                          style: TextStyle(fontSize: 12, color: context.palette.textMuted),
-                        ),
-                ),
-
-              // Purchase Goal Algorithm Recommendation Badge (Server Authoritative)
-              if (_activeType == EntryType.goal) ...[
-                const SizedBox(height: 12),
-                if (_loadingGoalRec)
-                  Container(
-                    margin: const EdgeInsets.symmetric(vertical: 4),
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                    decoration: BoxDecoration(
-                      color: isDark ? AppColors.darkSurfaceSubtle : AppColors.lightSurfaceSubtle,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: isDark ? AppColors.darkBorder : AppColors.lightBorder),
-                    ),
-                    child: Row(
-                      children: [
-                        const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)),
-                        const SizedBox(width: 10),
-                        // Expanded: the fixed-width text overflowed narrow phones
-                        Expanded(
-                          child: Text(
-                            'Calculating optimal purchase date on server...',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  )
-                else if (_serverGoalRec != null) ...[
-                  Builder(
-                    builder: (context) {
-                      final goalRec = _serverGoalRec!;
-                      return Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                        decoration: BoxDecoration(
-                          color: goalRec.feasible ? context.palette.good.withAlpha(20) : context.palette.bad.withAlpha(20),
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(
-                            color: goalRec.feasible ? context.palette.good.withAlpha(100) : context.palette.bad.withAlpha(100),
-                          ),
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              goalRec.feasible ? Icons.auto_awesome : Icons.warning_amber_rounded,
-                              size: 18,
-                              color: goalRec.feasible ? context.palette.goodInk : context.palette.badInk,
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Column(
+                      if (!_isPersonMove)
+                        LayoutBuilder(
+                          builder: (context, constraints) {
+                            final isWide = constraints.maxWidth >= 700;
+                            final primary = _buildPrimaryColumn(budget, isRecurring, noAccounts, isDark);
+                            final secondary = _buildSecondaryPanel(
+                              budget,
+                              month,
+                              isDark,
+                              twoColumn: isWide,
+                            );
+                            if (isWide) {
+                              return Row(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(
-                                    goalRec.feasible
-                                        ? 'Recommended Date: ${goalRec.recommendedDate} (Day ${goalRec.recommendedDay})'
-                                        : 'Deficit Risk: Floor breach predicted',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.bold,
-                                      color: goalRec.feasible ? context.palette.goodInk : context.palette.badInk,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    goalRec.feasible
-                                        ? 'Leaves buffer of ${formatCurrency(goalRec.savingsBuffer)} above safety floor.'
-                                        : 'Purchasing this cycle breaches your configured safety floor.',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
-                                    ),
-                                  ),
+                                  Expanded(flex: 11, child: primary),
+                                  if (secondary != null) ...[
+                                    const SizedBox(width: 20),
+                                    Expanded(flex: 9, child: secondary),
+                                  ],
                                 ],
-                              ),
-                            ),
-                            if (goalRec.feasible && goalRec.recommendedDate != null)
-                              TextButton(
-                                onPressed: () {
-                                  try {
-                                    final parsed = DateTime.parse(goalRec.recommendedDate!);
-                                    setState(() {
-                                      _selectedDate = parsed;
-                                      _dayCtrl.text = '${parsed.day}';
-                                    });
-                                  } catch (_) {}
-                                },
-                                child: const Text('Apply Date', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
-                              ),
-                          ],
+                              );
+                            }
+                            return Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                primary,
+                                if (secondary != null) ...[
+                                  const SizedBox(height: 12),
+                                  secondary,
+                                ],
+                              ],
+                            );
+                          },
                         ),
-                      );
-                    },
+                    ],
                   ),
-                ],
-              ],
-
-              if (_activeType == EntryType.transfer) ...[
-                _buildMoveRows(budget),
-                const SizedBox(height: 12),
-                if (_moveTarget == 'card') ...[
-                  Text('Card to pay *', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary)),
-                  const SizedBox(height: AppForm.fieldGap),
-                  ...budget.simulatedCards.map((card) {
-                    final id = card.account.id;
-                    final remaining = card.openBill?.remaining ?? 0;
-                    final owed = card.account.owed ?? 0;
-                    final selected = id == _cardId;
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: InkWell(
-                        borderRadius: AppForm.radius,
-                        onTap: () => setState(() => _cardId = id),
-                        child: Container(
-                          width: double.infinity,
-                          constraints: const BoxConstraints(minHeight: AppForm.controlHeight),
-                          padding: AppForm.fieldPadding,
-                          decoration: BoxDecoration(
-                            color: isDark ? AppColors.darkSurfaceSubtle : AppColors.lightSurfaceSubtle,
-                            borderRadius: AppForm.radius,
-                            border: Border.all(
-                              color: selected ? (isDark ? AppColors.darkText : AppColors.lightText) : (isDark ? AppColors.darkBorder : AppColors.lightBorder),
-                              width: selected ? 1.5 : 1,
-                            ),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(card.account.name.isEmpty ? 'Card' : card.account.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-                              Text(
-                                'Owes ${formatCurrency(owed)}${remaining > 0 ? ' · bill ${formatCurrency(remaining)}' : ''}',
-                                style: TextStyle(fontSize: 12, color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    );
-                  }),
-                  Builder(builder: (_) {
-                    final card = _selectedCard(budget);
-                    final remaining = card?.openBill?.remaining ?? 0;
-                    final minimum = card?.openBill?.minimumDue ?? 0;
-                    final owed = card?.account.owed ?? 0;
-                    String major(int minor) => (minor / 100).toStringAsFixed(2);
-                    return Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: [
-                        if (remaining > 0)
-                          ActionChip(label: Text('Bill ${formatCurrency(remaining)}'), onPressed: () => setState(() => _amountCtrl.text = major(remaining))),
-                        if (minimum > 0)
-                          ActionChip(label: Text('Minimum ${formatCurrency(minimum < remaining || remaining == 0 ? minimum : remaining)}'), onPressed: () => setState(() => _amountCtrl.text = major(minimum < remaining || remaining == 0 ? minimum : remaining))),
-                        if (owed > 0)
-                          ActionChip(label: Text('All owed ${formatCurrency(owed)}'), onPressed: () => setState(() => _amountCtrl.text = major(owed))),
-                      ],
-                    );
-                  }),
-                  const SizedBox(height: 6),
-                  Text("Paying a card moves money from your account to the card. It isn't counted as spending again.",
-                      style: TextStyle(fontSize: 11.5, color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary)),
-                ] else
-                  _buildMoveTo(budget),
-                const SizedBox(height: 8),
-                Text("Moving money between your own accounts doesn't change your total cash.",
-                    style: TextStyle(fontSize: 11.5, color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted)),
-              ],
-
-              // Smart assists: rebuilt as the amount or description changes
-              if (!_isEditing && (_activeType == EntryType.transaction || _activeType == EntryType.income))
-                AnimatedBuilder(
-                  animation: Listenable.merge([_amountCtrl, _nameCtrl]),
-                  builder: (context, _) => _buildAssist(budget, month, isDark),
                 ),
-              // Safety floor: spending from, or moving money out of, a bank account or wallet
-              if ((_activeType == EntryType.transaction && _txType == 'expense') || _activeType == EntryType.transfer)
-                FloorBreachNotice(
-                  amountController: _amountCtrl,
-                  accountId: _activeType == EntryType.transfer ? _sourceAccountId : _selectedAccountId,
-                  showWhenSafe: true,
-                  alreadyCounted: _savedSpendIn(_selectedAccountId),
-                ),
+              ),
 
-              if (_isEditing) _buildEditSummary(budget),
-              const SizedBox(height: 12),
-              _buildFooter(noAccounts),
-              ],
+              // Pinned footer with SafeArea
+              if (!_isPersonMove)
+                Container(
+                  margin: const EdgeInsets.only(top: 8),
+                  padding: const EdgeInsets.only(top: 10),
+                  decoration: BoxDecoration(
+                    border: Border(
+                      top: BorderSide(color: isDark ? AppColors.darkBorder : AppColors.lightBorder),
+                    ),
+                  ),
+                  child: SafeArea(
+                    top: false,
+                    child: _buildFooter(noAccounts),
+                  ),
+                ),
             ],
           ),
         ),
       ),
     ),
+    );
+  }
+
+  Widget _buildPrimaryColumn(BudgetProvider budget, bool isRecurring, bool noAccounts, bool isDark) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Slot 1: amount label and its modifier (spend / refund, one-time / recurring)
+        _buildAmountLabelRow(),
+        const SizedBox(height: 6),
+        _buildHeroAmount(),
+        if (_activeType != EntryType.goal) ...[
+          const SizedBox(height: 8),
+          _buildQuickRow(),
+        ],
+        if (_activeType == EntryType.goal) ...[
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              for (final (rank, label) in const [(0, 'High'), (1, 'Medium'), (2, 'Low')]) ...[
+                if (rank > 0) const SizedBox(width: 6),
+                Expanded(
+                  child: ChoiceChip(
+                    label: Center(child: Text(label)),
+                    selected: _goalPriority == rank,
+                    onSelected: (_) => setState(() => _goalPriority = rank),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ],
+        const SizedBox(height: 14),
+
+        if (noAccounts && _activeType != EntryType.transfer && _activeType != EntryType.goal)
+          _buildNoAccounts()
+        else if (_activeType != EntryType.transfer)
+          _buildRows(budget, isRecurring),
+
+        if (_activeType == EntryType.transfer) ...[
+          _buildMoveRows(budget),
+          const SizedBox(height: 12),
+          if (_moveTarget == 'card') ...[
+            Text('Card to pay *', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary)),
+            const SizedBox(height: AppForm.fieldGap),
+            ...budget.simulatedCards.map((card) {
+              final id = card.account.id;
+              final remaining = card.openBill?.remaining ?? 0;
+              final owed = card.account.owed ?? 0;
+              final selected = id == _cardId;
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: InkWell(
+                  borderRadius: AppForm.radius,
+                  onTap: () => setState(() => _cardId = id),
+                  child: Container(
+                    width: double.infinity,
+                    constraints: const BoxConstraints(minHeight: AppForm.controlHeight),
+                    padding: AppForm.fieldPadding,
+                    decoration: BoxDecoration(
+                      color: isDark ? AppColors.darkSurfaceSubtle : AppColors.lightSurfaceSubtle,
+                      borderRadius: AppForm.radius,
+                      border: Border.all(
+                        color: selected ? (isDark ? AppColors.darkText : AppColors.lightText) : (isDark ? AppColors.darkBorder : AppColors.lightBorder),
+                        width: selected ? 1.5 : 1,
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(card.account.name.isEmpty ? 'Card' : card.account.name, style: const TextStyle(fontWeight: FontWeight.w600)),
+                        Text(
+                          'Owes ${formatCurrency(owed)}${remaining > 0 ? ' · bill ${formatCurrency(remaining)}' : ''}',
+                          style: TextStyle(fontSize: 12, color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            }),
+          ] else
+            _buildMoveTo(budget),
+        ],
+      ],
+    );
+  }
+
+  Widget? _buildSecondaryPanel(
+    BudgetProvider budget,
+    MonthInfo? month,
+    bool isDark, {
+    required bool twoColumn,
+  }) {
+    final items = <Widget>[
+      if (_activeType == EntryType.transaction && _txType == 'income')
+        _buildRefundLink(budget),
+
+      if (_activeType == EntryType.income)
+        _isSalaryCredit
+            ? _buildSalaryNote(budget)
+            : Text(
+                _salaryWindow == null || _isEditing
+                    ? 'Ad-hoc earnings, bonuses or side income. Your monthly salary is logged with Source: Salary.'
+                    : 'Ad-hoc earnings, bonuses or side income. ${_salaryWindow!.message}.',
+                key: const ValueKey('entry-income-note'),
+                style: TextStyle(fontSize: 12, color: context.palette.textMuted),
+              ),
+
+      if (_activeType == EntryType.goal) ...[
+        if (_loadingGoalRec)
+          Container(
+            margin: const EdgeInsets.symmetric(vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: isDark ? AppColors.darkSurfaceSubtle : AppColors.lightSurfaceSubtle,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: isDark ? AppColors.darkBorder : AppColors.lightBorder),
+            ),
+            child: Row(
+              children: [
+                const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Calculating optimal purchase date on server...',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          )
+        else if (_serverGoalRec != null)
+          Builder(
+            builder: (context) {
+              final goalRec = _serverGoalRec!;
+              return Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                decoration: BoxDecoration(
+                  color: goalRec.feasible ? context.palette.good.withAlpha(20) : context.palette.bad.withAlpha(20),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: goalRec.feasible ? context.palette.good.withAlpha(100) : context.palette.bad.withAlpha(100),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      goalRec.feasible ? Icons.auto_awesome : Icons.warning_amber_rounded,
+                      size: 18,
+                      color: goalRec.feasible ? context.palette.goodInk : context.palette.badInk,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            goalRec.feasible
+                                ? 'Recommended Date: ${goalRec.recommendedDate} (Day ${goalRec.recommendedDay})'
+                                : 'Deficit Risk: Floor breach predicted',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: goalRec.feasible ? context.palette.goodInk : context.palette.badInk,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            goalRec.feasible
+                                ? 'Leaves buffer of ${formatCurrency(goalRec.savingsBuffer)} above safety floor.'
+                                : 'Purchasing this cycle breaches your configured safety floor.',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (goalRec.feasible && goalRec.recommendedDate != null)
+                      TextButton(
+                        onPressed: () {
+                          try {
+                            final parsed = DateTime.parse(goalRec.recommendedDate!);
+                            setState(() {
+                              _selectedDate = parsed;
+                              _dayCtrl.text = '${parsed.day}';
+                            });
+                          } catch (_) {}
+                        },
+                        child: const Text('Apply Date', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                      ),
+                  ],
+                ),
+              );
+            },
+          ),
+      ],
+
+      if (_activeType == EntryType.transfer) ...[
+        if (_moveTarget == 'card') ...[
+          Builder(builder: (_) {
+            final card = _selectedCard(budget);
+            final remaining = card?.openBill?.remaining ?? 0;
+            final minimum = card?.openBill?.minimumDue ?? 0;
+            final owed = card?.account.owed ?? 0;
+            String major(int minor) => (minor / 100).toStringAsFixed(2);
+            return Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                if (remaining > 0)
+                  ActionChip(label: Text('Bill ${formatCurrency(remaining)}'), onPressed: () => setState(() => _amountCtrl.text = major(remaining))),
+                if (minimum > 0)
+                  ActionChip(label: Text('Minimum ${formatCurrency(minimum < remaining || remaining == 0 ? minimum : remaining)}'), onPressed: () => setState(() => _amountCtrl.text = major(minimum < remaining || remaining == 0 ? minimum : remaining))),
+                if (owed > 0)
+                  ActionChip(label: Text('All owed ${formatCurrency(owed)}'), onPressed: () => setState(() => _amountCtrl.text = major(owed))),
+              ],
+            );
+          }),
+          Text(
+            "Paying a card moves money from your account to the card. It isn't counted as spending again.",
+            style: TextStyle(fontSize: 11.5, color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary),
+          ),
+        ],
+        Text(
+          "Moving money between your own accounts doesn't change your total cash.",
+          style: TextStyle(fontSize: 11.5, color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted),
+        ),
+      ],
+
+      // Smart assists: rebuilt as the amount or description changes
+      if (!_isEditing && (_activeType == EntryType.transaction || _activeType == EntryType.income))
+        AnimatedBuilder(
+          animation: Listenable.merge([_amountCtrl, _nameCtrl]),
+          builder: (context, _) => _buildAssist(budget, month, isDark),
+        ),
+
+      // Safety floor: spending from, or moving money out of, a bank account or wallet
+      if ((_activeType == EntryType.transaction && _txType == 'expense') || _activeType == EntryType.transfer)
+        FloorBreachNotice(
+          amountController: _amountCtrl,
+          accountId: _activeType == EntryType.transfer ? _sourceAccountId : _selectedAccountId,
+          showWhenSafe: true,
+          alreadyCounted: _savedSpendIn(_selectedAccountId),
+        ),
+
+      if (_isEditing) _buildEditSummary(budget),
+    ];
+
+    if (items.isEmpty) return null;
+
+    final p = context.palette;
+    final body = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var i = 0; i < items.length; i++) ...[
+          if (i > 0) const SizedBox(height: 10),
+          items[i],
+        ],
+      ],
+    );
+
+    if (twoColumn) {
+      return Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: (isDark ? AppColors.darkSurfaceSubtle : AppColors.lightSurfaceSubtle).withAlpha(140),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: isDark ? AppColors.darkBorder : AppColors.lightBorder),
+        ),
+        child: body,
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: (isDark ? AppColors.darkSurfaceSubtle : AppColors.lightSurfaceSubtle).withAlpha(110),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: isDark ? AppColors.darkBorder : AppColors.lightBorder),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          InkWell(
+            key: const ValueKey('entry-secondary-toggle'),
+            borderRadius: BorderRadius.circular(8),
+            onTap: () => setState(() => _showSecondary = !_showSecondary),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(
+                children: [
+                  Text(
+                    'OPTIONS & IMPACT',
+                    style: AppTypography.inter(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.4,
+                      color: p.textSecondary,
+                    ),
+                  ),
+                  const Spacer(),
+                  Icon(
+                    _showSecondary ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded,
+                    size: 18,
+                    color: p.textSecondary,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (_showSecondary) ...[
+            const SizedBox(height: 8),
+            body,
+          ],
+        ],
+      ),
     );
   }
 
@@ -1136,18 +1293,22 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         Expanded(
-          child: Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: incs
-                .map((v) => ActionChip(
-                      label: Text(v >= 1000 ? '${v ~/ 1000}k' : '$v'),
-                      onPressed: () {
-                        setState(() => _amountCtrl.text = '$v');
-                        _amountFocus.requestFocus();
-                      },
-                    ))
-                .toList(),
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (var i = 0; i < incs.length; i++) ...[
+                  if (i > 0) const SizedBox(width: 6),
+                  ActionChip(
+                    label: Text(incs[i] >= 1000 ? '${incs[i] ~/ 1000}k' : '${incs[i]}'),
+                    onPressed: () {
+                      setState(() => _amountCtrl.text = '${incs[i]}');
+                      _amountFocus.requestFocus();
+                    },
+                  ),
+                ],
+              ],
+            ),
           ),
         ),
         if (_activeType == EntryType.item)
