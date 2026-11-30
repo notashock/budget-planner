@@ -138,14 +138,6 @@ export const MonthLifecycle = {
     }
 
     const month = await attachAccountOpeningsToMonth(rawMonth);
-    const bankAccounts = allAccounts.filter(a => a.type === 'bank');
-    const wallets = allAccounts.filter(a => a.type === 'wallet');
-
-    // Reads never write: a month without a salary account shows the primary one, without saving it
-    const cashAccounts = allAccounts.filter(a => a.type !== 'credit_card');
-    if (!month.salaryAccountId && cashAccounts.length > 0) {
-      month.salaryAccountId = (cashAccounts.find(b => b.isPrimary) || cashAccounts[0]).id;
-    }
 
     const [rawItems, untypedTransactions, rawTransfers, userSettings, accountTypes] = await Promise.all([
       db.query.items.findMany({
@@ -165,6 +157,32 @@ export const MonthLifecycle = {
       }),
       loadAccountTypeMap(userId)
     ]);
+
+    const lastDayOfMonth = new Date(Date.UTC(Number(year), Number(monthNum), 0)).getUTCDate();
+    const monthEnd = month.endDate || `${year}-${pad(monthNum)}-${pad(lastDayOfMonth)}`;
+    const touchedAccountIds = new Set();
+    for (const r of [...rawItems, ...untypedTransactions, ...rawTransfers]) {
+      if (r.accountId) touchedAccountIds.add(String(r.accountId));
+      if (r.sourceAccountId) touchedAccountIds.add(String(r.sourceAccountId));
+      if (r.destinationAccountId) touchedAccountIds.add(String(r.destinationAccountId));
+    }
+    const accountExistedInCycle = (a) => {
+      if (touchedAccountIds.has(String(a.id))) return true;
+      if (a.openingBalanceDate) return a.openingBalanceDate <= monthEnd;
+      if (!a.createdAt) return true;
+      const d = new Date(a.createdAt);
+      const createdIso = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+      return createdIso <= monthEnd;
+    };
+    const scopedAccounts = allAccounts.filter(accountExistedInCycle);
+    const bankAccounts = scopedAccounts.filter(a => a.type === 'bank');
+    const wallets = scopedAccounts.filter(a => a.type === 'wallet');
+
+    // Reads never write: a month without a salary account shows the primary one, without saving it
+    const cashAccounts = scopedAccounts.filter(a => a.type !== 'credit_card');
+    if (!month.salaryAccountId && cashAccounts.length > 0) {
+      month.salaryAccountId = (cashAccounts.find(b => b.isPrimary) || cashAccounts[0]).id;
+    }
     // Real account types for the accountType / sourceType / destinationType fields
     const items = attachAccountTypes(rawItems, accountTypes);
     const rawTransactions = attachAccountTypes(untypedTransactions, accountTypes);

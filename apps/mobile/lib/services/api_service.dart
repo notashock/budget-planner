@@ -529,8 +529,9 @@ class ApiService {
   }
 
   // Credit cards (ADR 0070): created as accounts with type 'credit_card'
-  Future<List<dynamic>> getCards() async {
-    final data = await _request('GET', '$_v1/cards');
+  Future<List<dynamic>> getCards({int? year, int? month}) async {
+    final qs = (year != null && month != null) ? '?year=$year&month=$month' : '';
+    final data = await _request('GET', '$_v1/cards$qs');
     return data is List ? data : [];
   }
 

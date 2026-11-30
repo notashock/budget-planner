@@ -753,7 +753,7 @@ class BudgetProvider with ChangeNotifier {
   }, reload: loadInitialData);
 
   // Credit cards
-  Future<List<dynamic>> getCards() => _api.getCards();
+  Future<List<dynamic>> getCards() => _api.getCards(year: _currentYear, month: _currentMonth);
 
   /// GET /api/v1/cards, typed: each card with its open bill and statements.
   Future<List<CreditCardSummary>> getCardSummaries() async =>

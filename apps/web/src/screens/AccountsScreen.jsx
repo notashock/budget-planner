@@ -516,6 +516,7 @@ export function AccountsScreen({
         wallets={wallets}
         simulationCards={creditCards}
         simulation={simulation}
+        month={month}
         onPayBill={onOpenUnifiedEntry ? (card) => onOpenUnifiedEntry('transfer', { moveTarget: 'card', cardId: card.id }) : undefined}
         currencySymbol={currencySymbol}
         isReviewMode={isReviewMode}

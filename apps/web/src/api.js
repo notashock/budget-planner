@@ -264,7 +264,10 @@ export const api = {
   reclassifyTransaction: (id, data) => request(`${V1}/transactions/${id}/reclassify`, { method: 'POST', body: JSON.stringify(data) }),
 
   // Credit cards (ADR 0070): created and edited as accounts with type 'credit_card'
-  getCards: () => request(`${V1}/cards`, { bypassCache: true }),
+  getCards: ({ year, month } = {}) => {
+    const qs = year && month ? `?year=${encodeURIComponent(year)}&month=${encodeURIComponent(month)}` : '';
+    return request(`${V1}/cards${qs}`, { bypassCache: true });
+  },
   getCard: (id) => request(`${V1}/cards/${id}`, { bypassCache: true }),
   createCard: (data) => request(`${V1}/accounts`, { method: 'POST', body: JSON.stringify({ ...data, type: 'credit_card' }) }),
   updateCard: (id, data) => request(`${V1}/accounts/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),

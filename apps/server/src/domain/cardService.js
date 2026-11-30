@@ -288,13 +288,31 @@ export const CardService = {
     };
   },
 
-  async listCards(userId, today = todayIso()) {
+  async listCards(userId, today = todayIso(), { year = null, month = null } = {}) {
     const cards = await db.query.accounts.findMany({
       where: and(eq(s.accounts.userId, userId), eq(s.accounts.type, 'credit_card'), eq(s.accounts.isArchived, false)),
       orderBy: [asc(s.accounts.createdAt)]
     });
+    let targetMonth = null;
+    let monthEnd = null;
+    if (year && month) {
+      const y = Number(year);
+      const m = Number(month);
+      targetMonth = await db.query.months.findFirst({
+        where: and(eq(s.months.userId, userId), eq(s.months.year, y), eq(s.months.month, m))
+      });
+      const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
+      monthEnd = targetMonth?.endDate || dateOn(y, m, lastDay);
+    }
     const out = [];
-    for (const card of cards) out.push(await this.describeCard(card, today));
+    for (const card of cards) {
+      if (monthEnd && cardStartDate(card) > monthEnd) {
+        const txs = await loadCardTransactions(card.id);
+        const touched = txs.some((t) => (targetMonth && t.monthId === targetMonth.id) || t.date <= monthEnd);
+        if (!touched) continue;
+      }
+      out.push(await this.describeCard(card, today));
+    }
     return out;
   },
 
@@ -521,6 +539,9 @@ export const CardService = {
       const creditCards = [];
       for (const c of cards) {
         const txs = await loadCardTransactions(c.id);
+        if (cardStartDate(c) > monthEnd && !txs.some((t) => t.monthId === month.id || t.date <= monthEnd)) {
+          continue;
+        }
         // The simulation replays this month's own rows; everything else on the card
         // up to today (earlier months, rows not linked to this month) is the opening.
         const outside = txs.filter((t) => t.monthId !== month.id);
