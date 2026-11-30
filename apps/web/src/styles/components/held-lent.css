@@ -18,38 +18,83 @@
   color: var(--text);
 }
 
+.hl-two-col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--form-gap);
+}
+
+.hl-col-primary,
+.hl-col-secondary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--form-gap);
+  min-width: 0;
+}
+
+@media (min-width: 768px) {
+  .entry-box.is-two-col .hl-two-col {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+    gap: var(--space-4);
+    align-items: start;
+  }
+
+  .entry-box.is-two-col .hl-col-secondary {
+    padding: var(--space-3);
+    border: 1px solid var(--border);
+    border-radius: var(--field-radius, 12px);
+    background: color-mix(in srgb, var(--surface-alt, var(--card-bg, transparent)) 65%, transparent);
+  }
+}
+
 .hl-actions {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-1);
-  padding: var(--space-1);
-  background: var(--surface-subtle);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
 }
 
 .hl-action {
-  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 42px;
   padding: var(--space-1) var(--space-2);
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md, 10px);
+  background: var(--surface-subtle);
   color: var(--text-secondary);
   font: inherit;
   font-size: var(--fs-xs);
-  font-weight: 500;
+  font-weight: 600;
   cursor: pointer;
-  transition: background-color 0.15s ease, color 0.15s ease;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.hl-action-arrow {
+  font-size: 13px;
+  opacity: 0.75;
+}
+
+.hl-action.is-in .hl-action-arrow {
+  color: var(--good-ink, #16a34a);
+}
+
+.hl-action.is-out .hl-action-arrow {
+  color: var(--accent);
 }
 
 .hl-action:hover {
   color: var(--text);
+  border-color: var(--border-strong);
 }
 
 .hl-action.active {
   background: var(--surface);
   color: var(--text);
-  box-shadow: 0 0 0 1px var(--border-strong);
+  border-color: var(--border-strong);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
 }
 
 .hl-action:focus-visible {

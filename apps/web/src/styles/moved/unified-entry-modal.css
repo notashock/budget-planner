@@ -2,7 +2,20 @@
    Unlayered, so they outrank the layered app styles exactly as inline styles did. */
 
 .entry-box {
-  max-width: 520px;
+  max-width: 540px;
+  display: flex;
+  flex-direction: column;
+  max-height: min(92dvh, 780px);
+}
+
+.entry-box.is-two-col:not(.has-picker) {
+  max-width: 540px;
+}
+
+@media (min-width: 768px) {
+  .entry-box.is-two-col:not(.has-picker) {
+    max-width: 780px;
+  }
 }
 
 .entry-row {
@@ -849,4 +862,224 @@
 .sheet-choice.is-selected {
   font-weight: 600;
   color: var(--accent);
+}
+
+/* =========================================================================
+   Phase 1 Responsive Upgrade: Mobile Bottom Sheet & Desktop 2-Column Grid
+   ========================================================================= */
+
+.entry-box .entry-stack {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.entry-box .modal-form-scroll-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: var(--space-3);
+}
+
+.entry-two-col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.entry-col-primary,
+.entry-col-secondary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.entry-col-secondary:empty {
+  display: none;
+}
+
+.entry-secondary-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--field-radius, 12px);
+  background: color-mix(in srgb, var(--surface-alt, var(--card-bg, transparent)) 65%, transparent);
+}
+
+.entry-secondary-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: var(--fs-xs, 12px);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.entry-secondary-toggle-summary {
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--text-muted, var(--text-secondary));
+  margin-left: auto;
+  margin-right: var(--space-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 55%;
+}
+
+.entry-secondary-chevron {
+  transition: transform 0.18s ease;
+  flex-shrink: 0;
+}
+
+.entry-secondary-chevron.is-open {
+  transform: rotate(180deg);
+}
+
+.entry-secondary-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.entry-secondary-body.is-collapsed {
+  display: none;
+}
+
+@media (min-width: 768px) {
+  .entry-two-col {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+    gap: var(--space-4);
+    align-items: start;
+  }
+
+  .entry-two-col:has(> .entry-col-secondary:empty) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .entry-secondary-toggle {
+    display: none;
+  }
+
+  .entry-secondary-body.is-collapsed {
+    display: flex;
+  }
+
+  .entry-col-secondary {
+    position: sticky;
+    top: 0;
+  }
+}
+
+@media (max-width: 639px) {
+  .entry-box {
+    max-height: 100dvh;
+    width: 100%;
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+
+  .entry-box .sheet-topbar {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    background: var(--surface, var(--card-bg, #fff));
+  }
+
+  .entry-box .sheet-topbar-btn {
+    min-height: 44px;
+    padding-inline: var(--space-2);
+  }
+
+  .entry-box .modal-pills-row {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 2px;
+  }
+
+  .entry-box .modal-pills-row::-webkit-scrollbar {
+    display: none;
+  }
+
+  .entry-box .quick-amt-chip {
+    flex-shrink: 0;
+    min-height: 36px;
+  }
+
+  .entry-box .sheet-row {
+    min-height: 48px;
+  }
+
+  .entry-box .modal-footer-row {
+    position: sticky;
+    bottom: 0;
+    z-index: 3;
+    background: var(--surface, var(--card-bg, #fff));
+    border-top: 1px solid var(--border);
+    padding-top: var(--space-2);
+    padding-bottom: calc(var(--space-2) + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* Phase 3: Mode-aware hero amount tone, chip micro-interactions & kbd hint */
+.modal-amount-dock.is-positive .modal-amount-prefix {
+  color: var(--good-ink, #16a34a);
+}
+
+.modal-amount-dock.is-positive:focus-within {
+  border-color: var(--good-ink, #16a34a);
+}
+
+.modal-amount-dock.is-transfer .modal-amount-prefix {
+  color: var(--accent);
+}
+
+.quick-amt-chip {
+  transition: transform 0.12s ease, background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.quick-amt-chip:active {
+  transform: scale(0.96);
+}
+
+.entry-add-another {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.entry-kbd-hint {
+  display: none;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 5px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface-alt, transparent) 80%, transparent);
+  color: var(--text-muted, var(--text-secondary));
+}
+
+@media (min-width: 768px) {
+  .entry-kbd-hint {
+    display: inline-block;
+  }
 }

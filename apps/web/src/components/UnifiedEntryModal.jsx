@@ -159,6 +159,7 @@ export function UnifiedEntryModal({
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   // A picker pushed inside the sheet (plan §5.1): null | 'account' | 'date'
   const [picker, setPicker] = useState(null);
+  const [showSecondary, setShowSecondary] = useState(true);
   // Editing: the values the record opened with, to show what is changing
   const [editSnapshot, setEditSnapshot] = useState(null);
   const [snapshotPending, setSnapshotPending] = useState(false);
@@ -1340,7 +1341,7 @@ export function UnifiedEntryModal({
       >
         <div
           ref={contentRef}
-          className={`modal-content ${isExpanded ? 'is-expanded' : ''} entry-box ${picker ? 'has-picker' : ''}`}
+          className={`modal-content ${isExpanded ? 'is-expanded' : ''} entry-box ${picker ? 'has-picker' : ''} ${!settleItem ? 'is-two-col' : ''}`}
           onClick={(e) => e.stopPropagation()}
           onScroll={handleScroll}
           onTouchStart={handleTouchStart}
@@ -1641,6 +1642,8 @@ export function UnifiedEntryModal({
             }}
           >
             <div className="modal-form-scroll-body">
+              <div className="entry-two-col">
+                <div className="entry-col-primary">
               {/* ---------------------------------------------------------------------
                   SLOT 1: HERO AMOUNT & PRIMARY DIRECTION MODIFIER
                  --------------------------------------------------------------------- */}
@@ -1717,7 +1720,7 @@ export function UnifiedEntryModal({
 
                 {/* Hero Amount & Date Side-by-Side Grid */}
                 <div className="modal-amount-date-grid">
-                  <div className="modal-amount-dock">
+                  <div className={`modal-amount-dock ${mode === 'income' || (mode === 'log' && isRefund) ? 'is-positive' : (mode === 'transfer' ? 'is-transfer' : '')}`}>
                     <span className="modal-amount-prefix">{currencySymbol}</span>
                     <input autoComplete="off"
                       type="number"
@@ -2054,6 +2057,30 @@ export function UnifiedEntryModal({
               )}
             </div>
 
+                </div>
+                <div className="entry-col-secondary">
+                  <div className="entry-secondary-card">
+                    <button
+                      type="button"
+                      className="entry-secondary-toggle"
+                      aria-expanded={showSecondary}
+                      onClick={() => setShowSecondary((v) => !v)}
+                    >
+                      <span>Options &amp; impact</span>
+                      <span className="entry-secondary-toggle-summary">
+                        {mode === 'plan'
+                          ? ['High priority', 'Medium priority', 'Low priority'][Number(priority) || 0]
+                          : (mode === 'log'
+                              ? (isRefund ? (refundTarget?.name || 'Refund link') : (matchedItemId ? 'Linked to bill' : 'Details'))
+                              : (mode === 'transfer' ? 'Zero-sum transfer' : 'Details'))}
+                      </span>
+                      <ChevronRightIcon
+                        size={14}
+                        className={`entry-secondary-chevron ${showSecondary ? 'is-open' : ''}`}
+                        style={{ transform: showSecondary ? 'rotate(90deg)' : 'rotate(0deg)' }}
+                      />
+                    </button>
+                    <div className={`entry-secondary-body ${showSecondary ? '' : 'is-collapsed'}`}>
             {/* ---------------------------------------------------------------------
                 SLOT 4: DESCRIPTION & CONTEXTUAL DETAILS
                --------------------------------------------------------------------- */}
@@ -2245,7 +2272,6 @@ export function UnifiedEntryModal({
                   </label>
                 </div>
               )}
-            </div>
 
             {!initialItem && (() => {
               // One assist at a time: bill > salary > person
@@ -2432,6 +2458,11 @@ export function UnifiedEntryModal({
                 </div>
               </div>
             )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
 
             {(formError || (mode === 'transfer' && transferError)) && (
               <div className="form-error" role="alert">{formError || transferError}</div>
@@ -2480,7 +2511,10 @@ export function UnifiedEntryModal({
                   disabled={hasZeroAccounts || isSubmitting}
                   title="Ctrl + Enter (⌘ + Enter on Mac)"
                 >
-                  Add &amp; log another
+                  <span>Add &amp; log another</span>
+                  <kbd className="entry-kbd-hint" aria-hidden="true">
+                    {typeof navigator !== 'undefined' && /Mac|iPhone|iPad/i.test(navigator.platform || '') ? '⌘↵' : 'Ctrl↵'}
+                  </kbd>
                 </button>
               )}
             </div>

@@ -82,6 +82,7 @@ class _HeldLentFormState extends State<HeldLentForm> {
   String? _error;
   // Lend / hold: when the money should come back or be given back (optional)
   DateTime? _expectedDate;
+  bool _showOptional = true;
 
   HeldLentAction get _current => heldLentActions.firstWhere((a) => a.key == _action, orElse: () => heldLentActions.first);
 
@@ -232,64 +233,89 @@ class _HeldLentFormState extends State<HeldLentForm> {
     final mismatch = heldIn != null && settleId != _accountId;
     final noAccounts = budget.bankAccountModels.isEmpty && budget.walletModels.isEmpty;
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // Web's .hl-actions: four equal segments in one track
-        Semantics(
-          label: 'What happened',
-          child: Container(
-            padding: const EdgeInsets.all(4),
-            decoration: BoxDecoration(
-              color: p.surfaceSubtle,
-              border: Border.all(color: p.border),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            // One height for all four, like web's grid track
-            child: IntrinsicHeight(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              for (final a in heldLentActions)
-                Expanded(
-                  child: Semantics(
-                    button: true,
-                    inMutuallyExclusiveGroup: true,
-                    selected: _action == a.key,
-                    child: GestureDetector(
-                      key: ValueKey('hl-action-${a.key}'),
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () => setState(() {
-                        _action = a.key;
-                        _syncFund();
-                        _applySettleAccount();
-                      }),
-                      child: Container(
-                        constraints: const BoxConstraints(minHeight: 44),
-                        alignment: Alignment.center,
-                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-                        decoration: _action == a.key
-                            ? BoxDecoration(
-                                color: p.surface,
-                                borderRadius: BorderRadius.circular(7),
-                                border: Border.all(color: p.borderStrong),
-                              )
-                            : null,
-                        child: Text(a.label,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: _action == a.key ? p.text : p.textSecondary,
-                            )),
+    Widget buildActionPill(HeldLentAction a) {
+      final isSelected = _action == a.key;
+      final isIn = a.flow == 'in';
+      return Expanded(
+        child: Semantics(
+          button: true,
+          inMutuallyExclusiveGroup: true,
+          selected: isSelected,
+          child: GestureDetector(
+            key: ValueKey('hl-action-${a.key}'),
+            behavior: HitTestBehavior.opaque,
+            onTap: () => setState(() {
+              _action = a.key;
+              _syncFund();
+              _applySettleAccount();
+            }),
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 44),
+              alignment: Alignment.center,
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+              decoration: BoxDecoration(
+                color: isSelected ? p.surface : p.surfaceSubtle,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: isSelected ? p.borderStrong : p.border),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    isIn ? '↙' : '↗',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: isIn ? p.goodInk : p.accent,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      a.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: isSelected ? p.text : p.textSecondary,
                       ),
                     ),
                   ),
-                ),
-            ])),
+                ],
+              ),
+            ),
           ),
         ),
-        const SizedBox(height: 8),
-        Text("${_current.hint} It won't count as income or spending.",
-            style: TextStyle(fontSize: 12, color: p.textMuted, height: 1.45)),
+      );
+    }
+
+    final primaryColumn = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // 2x2 directional pill grid (avoids a cramped 4-tab bar under Move > A person)
+        Semantics(
+          label: 'What happened',
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(children: [
+                buildActionPill(heldLentActions[0]),
+                const SizedBox(width: 8),
+                buildActionPill(heldLentActions[1]),
+              ]),
+              const SizedBox(height: 8),
+              Row(children: [
+                buildActionPill(heldLentActions[2]),
+                const SizedBox(width: 8),
+                buildActionPill(heldLentActions[3]),
+              ]),
+            ],
+          ),
+        ),
         const SizedBox(height: 14),
         DropdownButtonFormField<String>(
           borderRadius: BorderRadius.circular(8), // web .app-dropdown-menu
@@ -379,25 +405,127 @@ class _HeldLentFormState extends State<HeldLentForm> {
               style: TextStyle(fontSize: 12, color: p.warnInk, height: 1.45),
             ),
           ),
-        if (_current.startsNew) ...[
+      ],
+    );
+
+    Widget buildSecondaryPanel({required bool isWide}) {
+      final body = Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text("${_current.hint} It won't count as income or spending.",
+              style: TextStyle(fontSize: 12, color: p.textMuted, height: 1.45)),
+          if (_current.startsNew) ...[
+            const SizedBox(height: 12),
+            _DateBox(
+              key: const ValueKey('expected-date'),
+              label: "${_current.key == 'lend' ? "They'll pay back by" : 'Give back by'} (optional)",
+              value: _expectedDate,
+              empty: 'No date',
+              notBefore: DateTime.now(),
+              onChanged: (d) => setState(() => _expectedDate = d),
+            ),
+          ],
           const SizedBox(height: 12),
-          _DateBox(
-            key: const ValueKey('expected-date'),
-            label: "${_current.key == 'lend' ? "They'll pay back by" : 'Give back by'} (optional)",
-            value: _expectedDate,
-            empty: 'No date',
-            notBefore: DateTime.now(),
-            onChanged: (d) => setState(() => _expectedDate = d),
+          TextField(
+            controller: _noteCtrl,
+            maxLength: 200,
+            decoration: const InputDecoration(labelText: 'Note (optional)', counterText: ''),
           ),
+          // Lending spends your own money; returning held money doesn't (it was never yours)
+          if (_current.key == 'lend') ...[
+            const SizedBox(height: 8),
+            FloorBreachNotice(amountController: _amountCtrl, accountId: _accountId),
+          ],
         ],
-        const SizedBox(height: 12),
-        TextField(
-          controller: _noteCtrl,
-          maxLength: 200,
-          decoration: const InputDecoration(labelText: 'Note (optional)', counterText: ''),
+      );
+
+      if (isWide) {
+        return Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: p.surfaceSubtle.withAlpha(140),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: p.border),
+          ),
+          child: body,
+        );
+      }
+
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: p.surfaceSubtle.withAlpha(110),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: p.border),
         ),
-        // Lending spends your own money; returning held money doesn't (it was never yours)
-        if (_current.key == 'lend') FloorBreachNotice(amountController: _amountCtrl, accountId: _accountId),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            InkWell(
+              borderRadius: BorderRadius.circular(8),
+              onTap: () => setState(() => _showOptional = !_showOptional),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  children: [
+                    Text(
+                      'OPTIONAL DETAILS',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.4,
+                        color: p.textSecondary,
+                      ),
+                    ),
+                    const Spacer(),
+                    Icon(
+                      _showOptional ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded,
+                      size: 18,
+                      color: p.textSecondary,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            if (_showOptional) ...[
+              const SizedBox(height: 8),
+              body,
+            ],
+          ],
+        ),
+      );
+    }
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final isWide = constraints.maxWidth >= 660;
+            if (isWide) {
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(flex: 11, child: primaryColumn),
+                  const SizedBox(width: 20),
+                  Expanded(flex: 9, child: buildSecondaryPanel(isWide: true)),
+                ],
+              );
+            }
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                primaryColumn,
+                const SizedBox(height: 12),
+                buildSecondaryPanel(isWide: false),
+              ],
+            );
+          },
+        ),
         if (_error != null) ...[
           const SizedBox(height: 12),
           Text(_error!, style: TextStyle(color: p.badInk, fontSize: 13)),

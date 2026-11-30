@@ -35,13 +35,15 @@ void main() {
 
   String selectedAccount(WidgetTester tester) => tester.widget<AccountSelector>(find.byType(AccountSelector)).selectedAccountId!;
 
-  testWidgets('four actions in one segmented track; amount and date share a row; pay-back date is optional', (tester) async {
+  testWidgets('four actions in a 2x2 pill grid; amount and date share a row; pay-back date is optional', (tester) async {
     final budget = (await tester.runAsync(FixtureBudget().load))!;
     await pumpForm(tester, budget);
 
     final segments = [for (final k in ['hold', 'return', 'lend', 'repaid']) tester.getRect(find.byKey(ValueKey('hl-action-$k')))];
+    expect((segments[1].top - segments[0].top).abs(), lessThan(1), reason: 'hold & return share top row');
+    expect((segments[3].top - segments[2].top).abs(), lessThan(1), reason: 'lend & repaid share bottom row');
+    expect(segments[2].top, greaterThan(segments[0].bottom), reason: '2x2 grid has two distinct rows');
     for (final r in segments.skip(1)) {
-      expect((r.top - segments.first.top).abs(), lessThan(1), reason: 'one row');
       expect((r.width - segments.first.width).abs(), lessThan(1), reason: 'equal widths');
     }
     expect(tester.getRect(find.byKey(const ValueKey('hl-amount'))).top,

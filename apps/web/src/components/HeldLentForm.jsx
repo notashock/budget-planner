@@ -252,138 +252,146 @@ export function HeldLentForm({
 
   return (
     <form autoComplete="off" className="hl-form" onSubmit={handleSubmit} data-testid="held-lent-form">
-      <div className="hl-actions" role="radiogroup" aria-label="What happened">
-        {HELD_LENT_ACTIONS.map((a) => (
-          <button
-            key={a.key}
-            type="button"
-            role="radio"
-            aria-checked={action === a.key}
-            className={`hl-action ${action === a.key ? 'active' : ''}`}
-            onClick={() => setAction(a.key)}
-          >
-            {a.label}
-          </button>
-        ))}
-      </div>
-      <p className="hl-hint">{current.hint} It won&rsquo;t count as income or spending.</p>
+      <div className="hl-two-col">
+        <div className="hl-col-primary">
+          <div className="hl-actions" role="radiogroup" aria-label="What happened">
+            {HELD_LENT_ACTIONS.map((a) => (
+              <button
+                key={a.key}
+                type="button"
+                role="radio"
+                aria-checked={action === a.key}
+                className={`hl-action ${action === a.key ? 'active' : ''} is-${a.flow}`}
+                onClick={() => setAction(a.key)}
+              >
+                <span className="hl-action-arrow" aria-hidden="true">{a.flow === 'in' ? '↙' : '↗'}</span>
+                <span>{a.label}</span>
+              </button>
+            ))}
+          </div>
 
-      <div className="form-group">
-        <label className="form-label" htmlFor="hl-person">{current.direction === 'held' ? 'Whose money' : 'Who'}</label>
-        <select
-          id="hl-person"
-          className="input-field"
-          value={fundId}
-          onChange={(e) => setFundId(e.target.value)}
-        >
-          {matching.map((f) => (
-            <option key={f.id} value={f.id}>
-              {f.personName}{f.outstanding > 0 ? ` (${formatCurrency(f.outstanding, currencySymbol)} ${f.direction === 'held' ? 'held' : 'owed'})` : ''}
-            </option>
-          ))}
-          {startsNew && <option value={NEW_PERSON}>+ New person</option>}
-          {!startsNew && matching.length === 0 && <option value="">No one yet</option>}
-        </select>
-        {fundId === NEW_PERSON && (
-          <input autoComplete="off"
-            className="input-field hl-new-person"
-            placeholder="Name"
-            value={personName}
-            maxLength={80}
-            onChange={(e) => setPersonName(e.target.value)}
-            aria-label="Person name"
-            autoFocus
-          />
-        )}
-      </div>
+          <div className="form-group">
+            <label className="form-label" htmlFor="hl-person">{current.direction === 'held' ? 'Whose money' : 'Who'}</label>
+            <select
+              id="hl-person"
+              className="input-field"
+              value={fundId}
+              onChange={(e) => setFundId(e.target.value)}
+            >
+              {matching.map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.personName}{f.outstanding > 0 ? ` (${formatCurrency(f.outstanding, currencySymbol)} ${f.direction === 'held' ? 'held' : 'owed'})` : ''}
+                </option>
+              ))}
+              {startsNew && <option value={NEW_PERSON}>+ New person</option>}
+              {!startsNew && matching.length === 0 && <option value="">No one yet</option>}
+            </select>
+            {fundId === NEW_PERSON && (
+              <input autoComplete="off"
+                className="input-field hl-new-person"
+                placeholder="Name"
+                value={personName}
+                maxLength={80}
+                onChange={(e) => setPersonName(e.target.value)}
+                aria-label="Person name"
+                autoFocus
+              />
+            )}
+          </div>
 
-      <div className="hl-row">
-        <div className="form-group">
-          <label className="form-label" htmlFor="hl-amount">Amount ({currencySymbol})</label>
-          <input autoComplete="off"
-            id="hl-amount"
-            className="input-field tabular-nums"
-            type="number"
-            inputMode="decimal"
-            min="0"
-            step="0.01"
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-            placeholder="0"
-            required
-          />
-          {!startsNew && selectedFund && (
-            <button type="button" className="hl-fill" onClick={() => setAmount(String(outstanding / 100))}>
-              All {formatCurrency(outstanding, currencySymbol)}
-            </button>
-          )}
-        </div>
-        <div className="form-group">
-          <label className="form-label">Date</label>
-          <DatePicker compact value={date} onChange={setDate} month={month} required />
-        </div>
-      </div>
+          <div className="hl-row">
+            <div className="form-group">
+              <label className="form-label" htmlFor="hl-amount">Amount ({currencySymbol})</label>
+              <input autoComplete="off"
+                id="hl-amount"
+                className="input-field tabular-nums"
+                type="number"
+                inputMode="decimal"
+                min="0"
+                step="0.01"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                placeholder="0"
+                required
+              />
+              {!startsNew && selectedFund && (
+                <button type="button" className="hl-fill" onClick={() => setAmount(String(outstanding / 100))}>
+                  All {formatCurrency(outstanding, currencySymbol)}
+                </button>
+              )}
+            </div>
+            <div className="form-group">
+              <label className="form-label">Date</label>
+              <DatePicker compact value={date} onChange={setDate} month={month} required />
+            </div>
+          </div>
 
-      <div className="form-group">
-        <label className="form-label">{current.flow === 'in' ? 'Into account' : 'From account'}</label>
-        {noAccounts ? (
-          <p className="hl-hint">Add a bank account or wallet first.</p>
-        ) : (
-          <AccountSelect
-            accountType={accountType}
-            accountId={accountId}
-            onChange={({ accountType: t, accountId: id }) => {
-              setAccountType(t);
-              setAccountId(id);
-            }}
-            bankAccounts={bankAccounts}
-            wallets={wallets}
-            currencySymbol={currencySymbol}
-            simulation={simulation}
-            accountSimulations={accountSimulations}
-          />
-        )}
-        {accountMismatch && (
-          <p className="hl-hint hl-hint-warn" data-testid="hl-account-mismatch">
-            {current.key === 'return'
-              ? `${selectedFund.personName}'s money went into ${accountMismatch.held}. Returning it from ${accountMismatch.picked} lowers ${accountMismatch.picked}.`
-              : `The money lent to ${selectedFund.personName} left ${accountMismatch.held}. This puts it into ${accountMismatch.picked}.`}
-          </p>
-        )}
-      </div>
-
-      {startsNew && (
-        <div className="form-group">
-          <label className="form-label">
-            {current.key === 'lend' ? "They'll pay back by" : 'Give back by'} <span className="field-suggested">(optional)</span>
-          </label>
-          <DatePicker compact value={expectedDate} onChange={setExpectedDate} month={month} minDate={todayIso()} placeholder="No date" />
-        </div>
-      )}
-
-      <div className="form-group">
-        <label className="form-label" htmlFor="hl-note">Note (optional)</label>
-        <input autoComplete="off" id="hl-note" className="input-field" value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} />
-      </div>
-
-      {twin && (
-        <div className="hl-twin" role="status" data-testid="hl-already-logged">
-          <p className="hl-twin-text">
-            <strong>Already logged?</strong>{' '}
-            “{twin.name || twin.title || 'An entry'}” ({formatCurrency(Math.abs(twin.amount), currencySymbol)}
-            {twin.date ? `, ${String(twin.date).slice(0, 10)}` : ''}) already {current.flow === 'in' ? 'added this money' : 'took this money out'}.
-            Logging it here too counts it twice.
-          </p>
-          <div className="hl-twin-actions">
-            <Button variant="primary" size="sm" onClick={useLoggedEntry} disabled={saving}>Use that entry</Button>
-            <Button variant="ghost" size="sm" onClick={() => { setTwinDismissedId(twin.id || twin._id); setError(''); }}>
-              It’s a different payment
-            </Button>
+          <div className="form-group">
+            <label className="form-label">{current.flow === 'in' ? 'Into account' : 'From account'}</label>
+            {noAccounts ? (
+              <p className="hl-hint">Add a bank account or wallet first.</p>
+            ) : (
+              <AccountSelect
+                accountType={accountType}
+                accountId={accountId}
+                onChange={({ accountType: t, accountId: id }) => {
+                  setAccountType(t);
+                  setAccountId(id);
+                }}
+                bankAccounts={bankAccounts}
+                wallets={wallets}
+                currencySymbol={currencySymbol}
+                simulation={simulation}
+                accountSimulations={accountSimulations}
+              />
+            )}
+            {accountMismatch && (
+              <p className="hl-hint hl-hint-warn" data-testid="hl-account-mismatch">
+                {current.key === 'return'
+                  ? `${selectedFund.personName}'s money went into ${accountMismatch.held}. Returning it from ${accountMismatch.picked} lowers ${accountMismatch.picked}.`
+                  : `The money lent to ${selectedFund.personName} left ${accountMismatch.held}. This puts it into ${accountMismatch.picked}.`}
+              </p>
+            )}
           </div>
         </div>
-      )}
 
-      <FloorBreachNotice check={floorCheck} currencySymbol={currencySymbol} />
+        <div className="hl-col-secondary">
+          <p className="hl-hint">{current.hint} It won&rsquo;t count as income or spending.</p>
+
+          {startsNew && (
+            <div className="form-group">
+              <label className="form-label">
+                {current.key === 'lend' ? "They'll pay back by" : 'Give back by'} <span className="field-suggested">(optional)</span>
+              </label>
+              <DatePicker compact value={expectedDate} onChange={setExpectedDate} month={month} minDate={todayIso()} placeholder="No date" />
+            </div>
+          )}
+
+          <div className="form-group">
+            <label className="form-label" htmlFor="hl-note">Note (optional)</label>
+            <input autoComplete="off" id="hl-note" className="input-field" value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} />
+          </div>
+
+          {twin && (
+            <div className="hl-twin" role="status" data-testid="hl-already-logged">
+              <p className="hl-twin-text">
+                <strong>Already logged?</strong>{' '}
+                “{twin.name || twin.title || 'An entry'}” ({formatCurrency(Math.abs(twin.amount), currencySymbol)}
+                {twin.date ? `, ${String(twin.date).slice(0, 10)}` : ''}) already {current.flow === 'in' ? 'added this money' : 'took this money out'}.
+                Logging it here too counts it twice.
+              </p>
+              <div className="hl-twin-actions">
+                <Button variant="primary" size="sm" onClick={useLoggedEntry} disabled={saving}>Use that entry</Button>
+                <Button variant="ghost" size="sm" onClick={() => { setTwinDismissedId(twin.id || twin._id); setError(''); }}>
+                  It’s a different payment
+                </Button>
+              </div>
+            </div>
+          )}
+
+          <FloorBreachNotice check={floorCheck} currencySymbol={currencySymbol} />
+        </div>
+      </div>
 
       {error && <div className="hl-error" role="alert">{error}</div>}
 
