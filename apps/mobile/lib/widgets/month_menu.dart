@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../engine/calendar.dart' show formatPeriodLabel;
 import '../modals/month_modals.dart';
 import '../providers/budget_provider.dart' show isFuturePeriod;
 import '../providers/budget_view.dart';
@@ -62,11 +63,12 @@ class MonthMenu extends StatelessWidget {
       final y = (num.tryParse('${m['year']}') ?? year).toInt();
       final mo = (num.tryParse('${m['month']}') ?? month).toInt();
       final selected = y == year && mo == month;
+      final label = formatPeriodLabel(m);
       return PopupMenuItem<String>(
         key: ValueKey('month-$y-$mo'),
         value: '$y-$mo',
         child: Row(children: [
-          Text(_name(y, mo),
+          Text(label.isNotEmpty ? label : _name(y, mo),
               style: AppTypography.inter(
                   fontSize: 13, fontWeight: selected ? FontWeight.w600 : FontWeight.w400, color: selected ? p.accent : p.text)),
           const SizedBox(width: 6),
@@ -124,7 +126,17 @@ class MonthMenu extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 8),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Text(_name(year, month), style: AppTypography.inter(fontSize: 13, fontWeight: FontWeight.w600, color: p.text)),
+            Text(
+              () {
+                final cur = months.cast<Map?>().firstWhere(
+                      (m) => m != null && '${m['year']}' == '$year' && '${m['month']}' == '$month',
+                      orElse: () => null,
+                    );
+                final label = formatPeriodLabel(cur);
+                return label.isNotEmpty ? label : _name(year, month);
+              }(),
+              style: AppTypography.inter(fontSize: 13, fontWeight: FontWeight.w600, color: p.text),
+            ),
             if (selectedIsPast) ...[const SizedBox(width: 6), const AcctTag('Preview')],
             const SizedBox(width: 6),
             WebIcon(WebIcons.chevronDown, size: 11, color: p.text.withValues(alpha: 0.5)),

@@ -8,7 +8,8 @@ import { NotFoundError, ValidationError } from '../utils/errors.js';
 import { serialize } from '../utils/serializer.js';
 import { pad, attachAccountOpeningsToMonth, salaryTxCondition, isNextCycleCredit } from './monthHelpers.js';
 import { validateUserAccount } from '../services/accountValidation.js';
-import { getSalaryWindow, assertInWindow } from './salaryWindow.js';
+import { getSalaryWindow, assertInWindow, expectedPayday, addDays } from './salaryWindow.js';
+import { carryPlansIntoCycle } from './recurringPlans.js';
 import { localNow } from '../utils/clock.js';
 
 /**
@@ -18,7 +19,8 @@ import { localNow } from '../utils/clock.js';
 export const MonthTransitions = {
   /**
    * Books a salary credited in next month's window (e.g. Nov 30) into next month,
-   * creating that month when it does not exist yet. Returns the next month row.
+   * creating that month when it does not exist yet, closing the previous cycle,
+   * and carrying over balances, recurring plans, and deferred goals.
    */
   async bookNextCycleSalary(userId, month, { date, amount, accountId }) {
     const nextYear = month.month === 12 ? month.year + 1 : month.year;
@@ -27,6 +29,31 @@ export const MonthTransitions = {
       where: and(eq(s.months.userId, userId), eq(s.months.year, nextYear), eq(s.months.month, nextMonthNum))
     });
 
+    const [template, userSettings] = await Promise.all([
+      SalaryTemplateService.getActiveTemplate(userId),
+      db.query.settings.findFirst({ where: eq(s.settings.userId, userId) })
+    ]);
+    const creditDay = template?.expectedCreditDay || userSettings?.defaultIncomeCreditDay || Number(date.split('-')[2]) || 1;
+    const nextEndDate = addDays(expectedPayday(date, creditDay), -1);
+
+    // Snapshot ending balances from the previous cycle for carryover (keep prior month open
+    // if it is still within its calendar period so edits/backdated entries remain allowed).
+    let predSim = null;
+    try {
+      const predDetails = await this.getMonthDetails(userId, month.year, month.month);
+      predSim = predDetails?.simulation || null;
+    } catch {
+      predSim = null;
+    }
+
+    const prevDay = addDays(date, -1);
+    const prevEndDate = (!month.startDate || prevDay >= month.startDate) ? prevDay : (month.endDate || date);
+    if (!month.isClosed && month.endDate !== prevEndDate) {
+      await db.update(s.months)
+        .set({ endDate: prevEndDate, updatedAt: new Date() })
+        .where(eq(s.months.id, month.id));
+    }
+
     let next = await findNext();
     if (!next) {
       await this.createMonth(userId, {
@@ -34,12 +61,29 @@ export const MonthTransitions = {
         month: nextMonthNum,
         incomeAmount: amount,
         incomeCreditDate: date,
-        safetyFloor: month.safetyFloor,
+        safetyFloor: userSettings?.defaultSafetyFloor ?? 0,
         unplannedAllowance: month.unplannedAllowance,
         currencySymbol: month.currencySymbol,
-        salaryAccountId: accountId
+        salaryAccountId: accountId,
+        carryoverBalance: true
       });
       next = await findNext();
+    } else if (predSim) {
+      // Carry over balances into existing unpopulated next month
+      const carriedOpening = Math.round(Number(predSim.endingBalance || 0));
+      await db.update(s.months)
+        .set({ openingBalance: carriedOpening, updatedAt: new Date() })
+        .where(eq(s.months.id, next.id));
+      if (Array.isArray(predSim.accountSummaries)) {
+        await db.delete(s.monthAccountOpenings).where(eq(s.monthAccountOpenings.monthId, next.id));
+        for (const sm of predSim.accountSummaries) {
+          await db.insert(s.monthAccountOpenings).values({
+            monthId: next.id,
+            accountId: sm.id,
+            amount: Math.round(Number(sm.endingBalance || 0))
+          });
+        }
+      }
     }
     if (next.isClosed) {
       throw new ValidationError(`Cannot credit salary into ${nextYear}-${pad(nextMonthNum)}: that period is closed.`);
@@ -71,6 +115,8 @@ export const MonthTransitions = {
 
     const [updatedNext] = await db.update(s.months)
       .set({
+        startDate: (!next.startDate || date < next.startDate) ? date : next.startDate,
+        endDate: next.endDate || nextEndDate,
         incomeAmount: amount,
         incomeCreditDate: date,
         salaryCreditedDate: date,
@@ -80,6 +126,12 @@ export const MonthTransitions = {
       })
       .where(eq(s.months.id, next.id))
       .returning();
+
+    await carryPlansIntoCycle(userId, month, updatedNext);
+    await db.update(s.goals)
+      .set({ monthId: updatedNext.id, updatedAt: new Date() })
+      .where(and(eq(s.goals.monthId, month.id), eq(s.goals.status, 'deferred')));
+
     return updatedNext;
   },
 
@@ -200,8 +252,17 @@ export const MonthTransitions = {
       advanceResult = await SalaryTemplateService.onSalaryCredited(userId, salaryTx, creditDate, { advance: true, ...options });
     }
 
+    const [template, userSettings] = await Promise.all([
+      SalaryTemplateService.getActiveTemplate(userId),
+      db.query.settings.findFirst({ where: eq(s.settings.userId, userId) })
+    ]);
+    const creditDay = template?.expectedCreditDay || userSettings?.defaultIncomeCreditDay || Number(creditDate.split('-')[2]) || 1;
+    const expectedEndDate = addDays(expectedPayday(creditDate, creditDay), -1);
+
     const [updatedMonth] = await db.update(s.months)
       .set({
+        startDate: month.startDate || creditDate,
+        endDate: month.endDate || expectedEndDate,
         isSalaryCredited: true,
         salaryCreditedDate: creditDate,
         salaryAccountId: (targetBank && !month.salaryAccountId) ? targetBank.id : month.salaryAccountId,
@@ -435,6 +496,10 @@ export const MonthTransitions = {
     }
 
     if (!nextMonth) {
+      const userSettings = await db.query.settings.findFirst({ where: eq(s.settings.userId, userId) });
+      const nextFloor = typeof options.safetyFloor === 'number'
+        ? Math.round(options.safetyFloor)
+        : (userSettings?.defaultSafetyFloor ?? 0);
       const [createdMonth] = await db.insert(s.months).values({
         userId,
         year: nextYear,
@@ -443,7 +508,7 @@ export const MonthTransitions = {
         incomeAmount: currentMonth.incomeAmount,
         incomeCreditDate: nextIncomeCreditDate,
         salaryAccountId: currentMonth.salaryAccountId || null,
-        safetyFloor: currentMonth.safetyFloor,
+        safetyFloor: nextFloor,
         unplannedAllowance: currentMonth.unplannedAllowance || 0,
         currencySymbol: currentMonth.currencySymbol
       }).returning();

@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
-import { isFuturePeriod } from '@budget/engine';
+import { isFuturePeriod, formatPeriodLabel } from '@budget/engine';
 import { PlusIcon, ChevronDownIcon } from './Icons.jsx';
 
 const MONTH_NAMES = [
@@ -31,7 +31,7 @@ export function MonthMenu({
   }, [open]);
 
   const monthLabel = currentMonth
-    ? (currentMonth.name || (currentMonth.month ? `${MONTH_NAMES[currentMonth.month - 1]} ${currentMonth.year}` : 'Select month'))
+    ? (formatPeriodLabel(currentMonth) || 'Select month')
     : 'Select month';
 
   const activePlanningMonths = useMemo(() => {
@@ -160,7 +160,7 @@ export function MonthMenu({
                     }}
                   >
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                      <span>{MONTH_NAMES[m.month - 1]} {m.year}</span>
+                      <span>{formatPeriodLabel(m) || `${MONTH_NAMES[m.month - 1]} ${m.year}`}</span>
                       <span className="active-cycle-tag" style={{ fontSize: 'var(--fs-2xs)', padding: '0 4px' }}>
                         Current
                       </span>
@@ -212,7 +212,7 @@ export function MonthMenu({
                       }}
                     >
                       <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                        <span>{MONTH_NAMES[m.month - 1]} {m.year}</span>
+                        <span>{formatPeriodLabel(m) || `${MONTH_NAMES[m.month - 1]} ${m.year}`}</span>
                         <span className="review-badge-tag" style={{ fontSize: 'var(--fs-2xs)', padding: '0 4px' }}>
                           Preview
                         </span>

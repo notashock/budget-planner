@@ -191,7 +191,11 @@ export function simulate(
     (sum, a) => sum + (Math.round(Number(a.minimumBalance)) || 0),
     0
   );
-  const safetyFloor = Math.max(rawSafetyFloor || 0, sumAccountsMinimumBalance || 0);
+  // Keep an explicit cycle safetyFloor scoped to that cycle; only fall back to
+  // account minimums when the cycle has no floor configured (0).
+  const safetyFloor = (rawSafetyFloor || 0) > 0
+    ? rawSafetyFloor
+    : (sumAccountsMinimumBalance || 0);
 
   const primaryBank = normalizedAccounts.find((a) => a.type === 'bank' && a.isPrimary) ||
                       normalizedAccounts.find((a) => a.type === 'bank') ||

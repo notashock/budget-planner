@@ -28,7 +28,7 @@ describe('Salary credited in next month window', () => {
       category: 'Salary', amount: 500000, date: '2030-10-30', isIncome: true, accountId: bankId
     });
     await db.update(s.months).set({ isSalaryCredited: true, salaryCreditedDate: '2030-10-30' }).where(eq(s.months.id, nov.id));
-    return { auth, bankId };
+    return { auth, bankId, userId: reg.body.data.user.id };
   }
 
   const salaryTxsOf = async (monthId) =>
@@ -91,5 +91,66 @@ describe('Salary credited in next month window', () => {
     expect(nov.body.data.month.isClosed).toBe(false);
     expect(nov.body.data.month.incomeCreditDate).toBe('2030-10-30');
     expect((await salaryTxsOf(res.body.data.advancedMonth.id)).map((t) => t.amount)).toEqual([530000]);
+  });
+
+  it('carries over ending balance, per-account openings, cycle bounds, and scheduled plans into December', async () => {
+    const { auth, bankId, userId } = await userWithNovemberSalary();
+
+    // Spend 100000 in November (opening 100000 + salary 500000 - 100000 = 500000 remaining)
+    const spendRes = await request(app).post('/api/months/2030/11/transactions').set('Authorization', auth)
+      .send({ name: 'Rent', amount: 100000, date: '2030-11-10', origin: 'spot', status: 'successful', accountId: bankId, category: 'Bills' });
+    expect(spendRes.status).toBe(201);
+
+    // Insert a scheduled recurring plan for Dec 12 (held until December cycle opens)
+    const [scheduled] = await db.insert(s.transactions).values({
+      userId,
+      monthId: null,
+      name: 'Music Sub',
+      origin: 'planned',
+      status: 'scheduled',
+      category: 'Subscriptions',
+      amount: 6900,
+      date: '2030-12-12',
+      plannedDate: '2030-12-12',
+      plannedAmount: 6900,
+      isIncome: false,
+      recurrence: 'monthly',
+      recurrenceDay: 12,
+      accountId: bankId
+    }).returning();
+
+    const credit = await request(app).post('/api/months/2030/11/credit-salary').set('Authorization', auth)
+      .send({ amount: 520000, date: '2030-11-30' });
+    expect(credit.status).toBe(200);
+
+    const dec = credit.body.data.advancedMonth;
+    expect(dec.startDate).toBe('2030-11-30');
+    expect(dec.endDate).toBeTruthy();
+    expect(dec.endDate > '2030-11-30').toBe(true);
+    expect(dec.openingBalance).toBe(500000);
+
+    const decDetail = await request(app).get('/api/months/2030/12').set('Authorization', auth);
+    expect(decDetail.status).toBe(200);
+    expect(decDetail.body.data.month.openingBalance).toBe(500000);
+    expect(decDetail.body.data.month.accountOpeningBalances.find((a) => a.accountId === bankId)?.amount).toBe(500000);
+
+    const promoted = await db.query.transactions.findFirst({ where: eq(s.transactions.id, scheduled.id) });
+    expect(promoted.monthId).toBe(dec.id);
+    expect(promoted.status).toBe('planned');
+  });
+
+  it('does not copy previous month safetyFloor (500000) into the new cycle when settings defaultSafetyFloor is 200000', async () => {
+    const { auth, userId } = await userWithNovemberSalary();
+    await db.update(s.months)
+      .set({ safetyFloor: 500000 })
+      .where(and(eq(s.months.userId, userId), eq(s.months.year, 2030), eq(s.months.month, 11)));
+    await db.update(s.settings)
+      .set({ defaultSafetyFloor: 200000 })
+      .where(eq(s.settings.userId, userId));
+
+    const credit = await request(app).post('/api/months/2030/11/credit-salary').set('Authorization', auth)
+      .send({ amount: 520000, date: '2030-11-30' });
+    expect(credit.status).toBe(200);
+    expect(credit.body.data.advancedMonth.safetyFloor).toBe(200000);
   });
 });
