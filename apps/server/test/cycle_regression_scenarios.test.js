@@ -219,5 +219,78 @@ describe('Cycle carryover, safetyFloor, held/goals, and cross-year regression sc
       accountId: salaryAcc.id,
       destinationAccountId: card.id
     });
+
+    // Re-confirming with an explicit plannedDate updates the same planned tx without duplicating
+    const reconfirm = await request(app).post(`/api/v1/cards/statements/${stmt.id}/confirm`).set('Authorization', auth)
+      .send({ plannedDate: '2030-11-15' });
+    expect(reconfirm.status).toBe(200);
+    expect(reconfirm.body.data.plannedTransaction.id).toBe(plannedTransaction.id);
+    expect(reconfirm.body.data.plannedTransaction.date).toBe('2030-11-15');
+  });
+
+  it('dynamically reduces cardReserve on partial/full payments and across multiple cards with different cycles', async () => {
+    vi.setSystemTime(new Date('2030-11-30T06:00:00Z'));
+    const { auth, salaryAcc } = await setupUser(100000);
+
+    const cardA = (await request(app).post('/api/v1/accounts').set('Authorization', auth).send({
+      name: 'Card A', type: 'credit_card', creditLimit: 5000000, statementDay: 1, dueDay: 21, payFromAccountId: salaryAcc.id, currentOutstanding: 500000
+    })).body.data;
+    const cardB = (await request(app).post('/api/v1/accounts').set('Authorization', auth).send({
+      name: 'Card B', type: 'credit_card', creditLimit: 5000000, statementDay: 15, dueDay: 5, payFromAccountId: salaryAcc.id, currentOutstanding: 250000
+    })).body.data;
+
+    await request(app).post('/api/months/2030/11/credit-salary').set('Authorization', auth)
+      .send({ amount: 600000, date: '2030-11-30' });
+
+    const beforePay = await request(app).get('/api/months/2030/12').set('Authorization', auth);
+    expect(beforePay.body.data.simulation.safeVelocity.cardReserve).toBe(750000);
+
+    // Partial payment of 200000 on Card A
+    await request(app).post('/api/v1/transfers').set('Authorization', auth).send({
+      sourceAccountId: salaryAcc.id, destinationAccountId: cardA.id, amount: 200000, date: '2030-11-30', note: 'Partial A'
+    });
+    const afterPartial = await request(app).get('/api/months/2030/12').set('Authorization', auth);
+    expect(afterPartial.body.data.simulation.safeVelocity.cardReserve).toBe(550000);
+
+    // Full payoff of both cards
+    await request(app).post('/api/v1/transfers').set('Authorization', auth).send({
+      sourceAccountId: salaryAcc.id, destinationAccountId: cardA.id, amount: 300000, date: '2030-11-30', note: 'Payoff A'
+    });
+    await request(app).post('/api/v1/transfers').set('Authorization', auth).send({
+      sourceAccountId: salaryAcc.id, destinationAccountId: cardB.id, amount: 250000, date: '2030-11-30', note: 'Payoff B'
+    });
+    const afterFull = await request(app).get('/api/months/2030/12').set('Authorization', auth);
+    expect(afterFull.body.data.simulation.safeVelocity.cardReserve).toBe(0);
+  });
+
+  it('recommendBillPayDate picks salary date inside [cycleEnd, dueDate] and falls back to dueDate otherwise', async () => {
+    vi.setSystemTime(new Date('2030-11-30T06:00:00Z'));
+    const { auth, userId, salaryAcc } = await setupUser(100000);
+
+    // Credit Dec salary on Nov 30 so Nov 30 is in [2030-11-25, 2030-12-15]
+    const creditRes = await request(app).post('/api/months/2030/11/credit-salary').set('Authorization', auth)
+      .send({ amount: 600000, date: '2030-11-30' });
+    expect(creditRes.status).toBe(200);
+
+    const card = (await request(app).post('/api/v1/accounts').set('Authorization', auth).send({
+      name: 'Salary Window Card', type: 'credit_card', creditLimit: 5000000, statementDay: 25, dueDay: 15, payFromAccountId: salaryAcc.id, currentOutstanding: 0
+    })).body.data;
+
+    const [stmtWithSalary] = await db.insert(s.cardStatements).values({
+      userId, accountId: card.id, cycleStart: '2030-10-26', cycleEnd: '2030-11-25', dueDate: '2030-12-15',
+      newSpend: 400000, computedAmount: 400000, status: 'draft'
+    }).returning();
+    const res1 = await request(app).post(`/api/v1/cards/statements/${stmtWithSalary.id}/confirm`).set('Authorization', auth).send({});
+    expect(res1.status).toBe(200);
+    expect(res1.body.data.recommendedDate).toBe('2030-11-30');
+
+    // Window with no salary credit falls back to dueDate
+    const [stmtNoSalary] = await db.insert(s.cardStatements).values({
+      userId, accountId: card.id, cycleStart: '2030-12-01', cycleEnd: '2030-12-05', dueDate: '2030-12-20',
+      newSpend: 100000, computedAmount: 100000, status: 'draft'
+    }).returning();
+    const res2 = await request(app).post(`/api/v1/cards/statements/${stmtNoSalary.id}/confirm`).set('Authorization', auth).send({});
+    expect(res2.status).toBe(200);
+    expect(res2.body.data.recommendedDate).toBe('2030-12-20');
   });
 });

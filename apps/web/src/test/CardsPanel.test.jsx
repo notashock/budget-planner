@@ -72,4 +72,26 @@ describe('CardsPanel', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/Bill generation day/);
     expect(api.createCard).not.toHaveBeenCalled();
   });
+
+  it('prompts to generate bill when draft exists and passes recommended plannedDate on confirm', async () => {
+    const withRec = {
+      ...draftCard,
+      openBill: { ...draftCard.openBill, recommendedPayDate: '2026-11-30' }
+    };
+    api.getCards.mockResolvedValue([withRec]);
+    api.confirmCardStatement.mockResolvedValue({});
+    render(<CardsPanel bankAccounts={[bank]} />);
+
+    const prompt = await screen.findByTestId('draft-bill-prompt-c1');
+    expect(prompt).toHaveTextContent(/Visa bill date \(Nov 20\) passed — generate bill/);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Generate bill' }));
+    expect(await screen.findByText(/Recommended: Nov 30/)).toBeInTheDocument();
+
+    fireEvent.submit(screen.getByTestId('confirm-bill-form'));
+    await waitFor(() => expect(api.confirmCardStatement).toHaveBeenCalledWith(
+      's1',
+      expect.objectContaining({ plannedDate: '2026-11-30' })
+    ));
+  });
 });
