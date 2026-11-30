@@ -8,6 +8,24 @@ export function pad(n) {
   return String(n).padStart(2, '0');
 }
 
+/**
+ * Resolves `currentDay` for `simulate()` using explicit cycle bounds (`startDate`/`endDate`)
+ * before falling back to calendar `(year, month)`.
+ * Returns `1..31` for active cycle, `0` for future cycle, `null` for past cycle.
+ */
+export function resolveCurrentDay(month, now = localNow()) {
+  if (!month) return null;
+  const todayStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  if (month.endDate && todayStr > month.endDate) return null;
+  if (month.startDate && todayStr < month.startDate) return 0;
+  if (month.startDate && month.endDate) return now.getDate();
+  const currentYearMonth = now.getFullYear() * 12 + now.getMonth() + 1;
+  const viewingYearMonth = Number(month.year) * 12 + Number(month.month);
+  if (viewingYearMonth === currentYearMonth) return now.getDate();
+  if (viewingYearMonth < currentYearMonth) return null;
+  return 0;
+}
+
 /** First day of next month's salary window (5 days before its 1st): a credit from here on pays next month. */
 export function nextSalaryWindowStart(year, monthNum) {
   const d = new Date(Date.UTC(year, monthNum, 1 - 5));
