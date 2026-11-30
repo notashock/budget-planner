@@ -40,4 +40,26 @@ describe('a salary cycle that crosses into the next month', () => {
     expect(sim.currentDay).toBe(26);
     expect(sim.safeVelocity.daysLeft).toBe(5);
   });
+
+  it('respects cycle-scoped safetyFloor even when lower than account minimums, with no pastBreach carried', () => {
+    const bankA = { id: 'b1', type: 'bank', name: 'Bank A', isPrimary: true, openingBalance: 250000, minimumBalance: 200000 };
+    const bankB = { id: 'b2', type: 'bank', name: 'Bank B', isPrimary: false, openingBalance: 100000, minimumBalance: 100000 };
+    const sim = simulate({
+      openingBalance: 350000,
+      incomeAmount: 0,
+      safetyFloor: 200000, // ₹2,000 cycle floor < ₹3,000 sum of account minimums
+      currentDay: 30,
+      scale: 100,
+      accounts: { bankAccounts: [bankA, bankB], wallets: [] },
+      accountOpeningBalances: [
+        { accountId: 'b1', openingBalance: 250000 },
+        { accountId: 'b2', openingBalance: 100000 }
+      ],
+      transfers: []
+    }, [], { year: 2026, month: 12, startDate: '2026-11-30', endDate: '2026-12-29' }, [], [], [], [bankA, bankB]);
+
+    expect(sim.safetyFloor).toBe(200000);
+    expect(sim.floorBreached).toBe(false);
+    expect(sim.pastBreach).toBeNull();
+  });
 });

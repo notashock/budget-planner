@@ -548,7 +548,11 @@ export const SalaryTemplateService = {
     let carried = null;
     // Propagate closing balances into next month's opening balances automatically
     if (effectiveNextMonth && effectiveNextMonth.id) {
+      let carriedTotal = 0;
       for (const [accId, snap] of Object.entries(closingBalancesSnapshot)) {
+        if (snap.type !== 'credit_card') {
+          carriedTotal += Math.round(Number(snap.closingBalance || 0));
+        }
         const existingOpening = await db.query.monthAccountOpenings.findFirst({
           where: and(
             eq(s.monthAccountOpenings.monthId, effectiveNextMonth.id),
@@ -567,6 +571,10 @@ export const SalaryTemplateService = {
           });
         }
       }
+      await db.update(s.months)
+        .set({ openingBalance: carriedTotal, updatedAt: new Date() })
+        .where(eq(s.months.id, effectiveNextMonth.id));
+      effectiveNextMonth = { ...effectiveNextMonth, openingBalance: carriedTotal };
 
       // Plans: unpaid Fixed ones move in, unpaid Variable ones drop, monthly ones repeat
       carried = await carryPlansIntoCycle(userId, month, effectiveNextMonth);

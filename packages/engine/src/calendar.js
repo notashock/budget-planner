@@ -221,3 +221,53 @@ export function getSalaryWindowStatus(month, currentDate) {
     tooltip
   };
 }
+
+const SHORT_MONTHS = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+];
+
+const LONG_MONTHS = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December'
+];
+
+/**
+ * Formats a budget period's display label.
+ * When `startDate` and `endDate` span two calendar months (salary-to-salary cycle),
+ * formats as "Nov - Dec 2026" (same year) or "Dec 2026 - Jan 2027" (cross-year).
+ * @param {{ year?: number, month?: number, startDate?: string|null, endDate?: string|null, name?: string|null }} period
+ * @param {{ style?: 'short' | 'long' }} [options]
+ * @returns {string}
+ */
+export function formatPeriodLabel(period, options = {}) {
+  if (!period) return '';
+  const { style = 'short' } = options || {};
+  const names = style === 'long' ? LONG_MONTHS : SHORT_MONTHS;
+  const parseYm = (iso) => {
+    if (typeof iso !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(iso.trim())) return null;
+    const [y, m] = iso.trim().split('-').map(Number);
+    if (!y || m < 1 || m > 12) return null;
+    return { y, m };
+  };
+
+  const s = parseYm(period.startDate);
+  const e = parseYm(period.endDate);
+  if (s && e) {
+    if (s.y === e.y && s.m === e.m) {
+      return `${LONG_MONTHS[s.m - 1]} ${s.y}`;
+    }
+    if (s.y === e.y) {
+      return `${names[s.m - 1]} - ${names[e.m - 1]} ${s.y}`;
+    }
+    return `${names[s.m - 1]} ${s.y} - ${names[e.m - 1]} ${e.y}`;
+  }
+
+  if (period.name) return period.name;
+  const m = Number(period.month);
+  const y = Number(period.year);
+  if (m >= 1 && m <= 12 && y) {
+    return `${LONG_MONTHS[m - 1]} ${y}`;
+  }
+  return '';
+}

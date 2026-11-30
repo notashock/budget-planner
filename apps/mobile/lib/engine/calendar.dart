@@ -139,3 +139,42 @@ SalaryWindowStatus getSalaryWindowStatus(Map<String, dynamic>? month, [DateTime?
   }
   return result('in_window', 'Salary logging open until ${friendly(windowEnd)}');
 }
+
+const _shortMonths = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const _longMonths = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+];
+
+/// Formats a budget period's display label: "Nov - Dec 2026" when a cycle spans
+/// two calendar months, "Dec 2026 - Jan 2027" across years, or "December 2026".
+String formatPeriodLabel(Map? period, {bool longNames = false}) {
+  if (period == null) return '';
+  final names = longNames ? _longMonths : _shortMonths;
+  (int, int)? parseYm(dynamic iso) {
+    if (iso is! String) return null;
+    final trimmed = iso.trim();
+    if (!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(trimmed)) return null;
+    final parts = trimmed.split('-');
+    final y = int.tryParse(parts[0]);
+    final m = int.tryParse(parts[1]);
+    if (y == null || m == null || m < 1 || m > 12) return null;
+    return (y, m);
+  }
+
+  final s = parseYm(period['startDate']);
+  final e = parseYm(period['endDate']);
+  if (s != null && e != null) {
+    if (s.$1 == e.$1 && s.$2 == e.$2) return '${_longMonths[s.$2 - 1]} ${s.$1}';
+    if (s.$1 == e.$1) return '${names[s.$2 - 1]} - ${names[e.$2 - 1]} ${s.$1}';
+    return '${names[s.$2 - 1]} ${s.$1} - ${names[e.$2 - 1]} ${e.$1}';
+  }
+
+  final explicitName = period['name']?.toString();
+  if (explicitName != null && explicitName.isNotEmpty) return explicitName;
+  final m = (num.tryParse('${period['month']}') ?? 0).toInt();
+  final y = (num.tryParse('${period['year']}') ?? 0).toInt();
+  if (m >= 1 && m <= 12 && y > 0) return '${_longMonths[m - 1]} $y';
+  return '';
+}
+

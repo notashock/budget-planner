@@ -303,7 +303,7 @@ export const MonthLifecycle = {
     });
 
     let defaultIncome = 0;
-    let defaultFloor = 0;
+    let defaultFloor = userSettings?.defaultSafetyFloor ?? 0;
     let defaultCreditDate = null;
     let defaultSalaryAcc = null;
 
@@ -320,7 +320,6 @@ export const MonthLifecycle = {
 
     if (predecessor) {
       defaultIncome = predecessor.incomeAmount ?? 0;
-      defaultFloor = predecessor.safetyFloor ?? 0;
       defaultCreditDate = predecessor.incomeCreditDate ?? null;
       defaultSalaryAcc = predecessor.salaryAccountId ?? null;
     }

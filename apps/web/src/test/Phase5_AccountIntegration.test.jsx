@@ -157,11 +157,25 @@ describe('Phase 5: Multi-Account Frontend Integration', () => {
       expect(screen.queryByText('Floor: ₹15,000.00')).not.toBeInTheDocument();
     });
 
-    it('falls back to the larger of the month floor and account minimums when the engine gives none', () => {
+    it('uses month.safetyFloor when set (> 0) and falls back to account minimums when 0', () => {
       const { safetyFloor, ...simWithoutFloor } = mockSimulation;
-      render(
+      const { rerender } = render(
         <PlanScreen
           month={mockMonth}
+          items={[]}
+          simulation={simWithoutFloor}
+          bankAccounts={mockBankAccounts}
+          wallets={mockWallets}
+          onOpenUnifiedEntry={vi.fn()}
+          onOpenReview={vi.fn()}
+        />
+      );
+
+      expect(screen.getByText('Floor: ₹10,000.00')).toBeInTheDocument();
+
+      rerender(
+        <PlanScreen
+          month={{ ...mockMonth, safetyFloor: 0 }}
           items={[]}
           simulation={simWithoutFloor}
           bankAccounts={mockBankAccounts}

@@ -116,6 +116,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       mobile: ${{ steps.diff.outputs.mobile }}
+      mobile_native: ${{ steps.diff.outputs.mobile_native }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -129,10 +130,19 @@ jobs:
           # No usable base (first push, force push): build to be safe
           if ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
             echo mobile=true >> "$GITHUB_OUTPUT"
-          elif git diff --name-only "$BASE" HEAD | grep -qE '^(apps/mobile/|\.github/workflows/ci\.yml$)'; then
-            echo mobile=true >> "$GITHUB_OUTPUT"
+            echo mobile_native=true >> "$GITHUB_OUTPUT"
           else
-            echo mobile=false >> "$GITHUB_OUTPUT"
+            CHANGED=$(git diff --name-only "$BASE" HEAD)
+            if echo "$CHANGED" | grep -qE '^(apps/mobile/|\.github/workflows/ci\.yml$)'; then
+              echo mobile=true >> "$GITHUB_OUTPUT"
+            else
+              echo mobile=false >> "$GITHUB_OUTPUT"
+            fi
+            if echo "$CHANGED" | grep -qE '^(apps/mobile/android/|apps/mobile/pubspec\.|\.github/workflows/ci\.yml$)'; then
+              echo mobile_native=true >> "$GITHUB_OUTPUT"
+            else
+              echo mobile_native=false >> "$GITHUB_OUTPUT"
+            fi
           fi
 
       - name: Reject source files that are not UTF-8
@@ -192,8 +202,10 @@ jobs:
         run: flutter test
 
       - name: Release APK build
-        # The PR already proved it builds; the merge push doesn't build it again
-        if: github.event_name == 'pull_request'
+        # Only build the release APK on PRs when Android/Gradle/pubspec config changes;
+        # Dart-only changes are covered by flutter analyze + flutter test, and actual
+        # release APKs are built via workflow_dispatch in release-apk.yml.
+        if: github.event_name == 'pull_request' && needs.changes.outputs.mobile_native == 'true'
         # Signs with the debug key unless ANDROID_KEYSTORE_* secrets are set
         # (see android/app/build.gradle.kts). This step checks that the app
         # compiles; it does not produce a Play upload.

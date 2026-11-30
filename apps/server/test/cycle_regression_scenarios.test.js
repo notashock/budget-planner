@@ -1,0 +1,123 @@
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
+import request from 'supertest';
+import { createApp } from '../src/app.js';
+import { db, ensureDatabaseInitialized } from '../src/db/index.js';
+import * as s from '../src/db/schema.js';
+import { eq, and } from 'drizzle-orm';
+
+describe('Cycle carryover, safetyFloor, held/goals, and cross-year regression scenarios', () => {
+  let app;
+
+  beforeAll(async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2030-11-30T06:00:00Z'), shouldAdvanceTime: true });
+    await ensureDatabaseInitialized();
+    app = createApp();
+  });
+  afterAll(() => vi.useRealTimers());
+
+  async function setupUser(defaultSafetyFloor = 150000) {
+    const email = `reg_scen_${Date.now()}_${Math.random()}@example.com`;
+    const reg = await request(app).post('/api/auth/register')
+      .send({ email, password: 'Password123!' });
+    const auth = `Bearer ${reg.body.data.token}`;
+    const userId = reg.body.data.user.id;
+
+    const salaryAcc = (await request(app).post('/api/bank-accounts').set('Authorization', auth)
+      .send({ name: 'Salary', type: 'bank', accountType: 'salary', openingBalance: 100000, isPrimary: true })).body.data;
+    const personalAcc = (await request(app).post('/api/bank-accounts').set('Authorization', auth)
+      .send({ name: 'Personal', type: 'bank', accountType: 'savings', openingBalance: 250000 })).body.data;
+
+    await db.update(s.settings).set({ defaultSafetyFloor }).where(eq(s.settings.userId, userId));
+
+    await request(app).post('/api/months').set('Authorization', auth).send({
+      year: 2030,
+      month: 11,
+      openingBalance: 350000,
+      incomeAmount: 500000,
+      incomeCreditDate: '2030-10-30',
+      safetyFloor: 500000,
+      salaryAccountId: salaryAcc.id,
+      accountOpeningBalances: [
+        { accountId: salaryAcc.id, amount: 100000 },
+        { accountId: personalAcc.id, amount: 250000 }
+      ]
+    });
+
+    const nov = await db.query.months.findFirst({
+      where: and(eq(s.months.userId, userId), eq(s.months.year, 2030), eq(s.months.month, 11))
+    });
+    await db.insert(s.transactions).values({
+      userId, monthId: nov.id, name: 'Monthly Salary', origin: 'salary', status: 'successful',
+      category: 'Salary', amount: 500000, date: '2030-10-30', isIncome: true, accountId: salaryAcc.id
+    });
+    await db.update(s.months).set({ isSalaryCredited: true, salaryCreditedDate: '2030-10-30' }).where(eq(s.months.id, nov.id));
+
+    return { auth, email, userId, salaryAcc, personalAcc, nov };
+  }
+
+  it('carries multi-account balances, deferred goals, held context, and uses settings defaultSafetyFloor', async () => {
+    const { auth, userId, salaryAcc, personalAcc, nov } = await setupUser(150000);
+
+    // Spend 50000 from Personal, and receive 30000 held_in into Salary
+    await request(app).post('/api/months/2030/11/transactions').set('Authorization', auth)
+      .send({ name: 'Dinner', amount: 50000, date: '2030-11-15', origin: 'spot', status: 'successful', accountId: personalAcc.id, category: 'Food' });
+    await db.insert(s.transactions).values({
+      userId, monthId: nov.id, name: 'Held for friend', origin: 'held_in', status: 'successful',
+      category: 'Held', amount: 30000, date: '2030-11-20', isIncome: false, accountId: salaryAcc.id
+    });
+
+    const [deferredGoal] = await db.insert(s.goals).values({
+      userId, monthId: nov.id, name: 'Charger', targetAmount: 100000, targetDate: '2030-12-20', status: 'deferred'
+    }).returning();
+
+    const credit = await request(app).post('/api/months/2030/11/credit-salary').set('Authorization', auth)
+      .send({ amount: 600000, date: '2030-11-30' });
+    expect(credit.status).toBe(200);
+
+    const dec = credit.body.data.advancedMonth;
+    expect(dec.startDate).toBe('2030-11-30');
+    expect(dec.safetyFloor).toBe(150000);
+    // Salary: 100000 + 500000 + 30000 (held) = 630000; Personal: 250000 - 50000 = 200000; Total = 830000
+    expect(dec.openingBalance).toBe(830000);
+
+    const decDetail = await request(app).get('/api/months/2030/12').set('Authorization', auth);
+    expect(decDetail.status).toBe(200);
+    const openings = decDetail.body.data.month.accountOpeningBalances;
+    expect(openings.find((o) => o.accountId === salaryAcc.id)?.amount).toBe(630000);
+    expect(openings.find((o) => o.accountId === personalAcc.id)?.amount).toBe(200000);
+    expect(decDetail.body.data.simulation.safeVelocity.heldReserve).toBe(30000);
+
+    const movedGoal = await db.query.goals.findFirst({ where: eq(s.goals.id, deferredGoal.id) });
+    expect(movedGoal.monthId).toBe(dec.id);
+  });
+
+  it('rolloverMonth uses settings defaultSafetyFloor unless explicit safetyFloor is passed', async () => {
+    const { auth } = await setupUser(200000);
+    const r1 = await request(app).post('/api/months/2030/11/rollover').set('Authorization', auth)
+      .send({ carryBalance: true });
+    expect(r1.status).toBe(201);
+    expect(r1.body.data.month.safetyFloor).toBe(200000);
+  });
+
+  it('cross-year salary credit on Dec 30 opens Jan of next year with carried balances', async () => {
+    const { auth, email } = await setupUser(100000);
+    const decRes = await request(app).post('/api/months/2030/11/credit-salary').set('Authorization', auth)
+      .send({ amount: 500000, date: '2030-11-30' });
+    expect(decRes.status).toBe(200);
+
+    vi.setSystemTime(new Date('2030-12-30T06:00:00Z'));
+    const relogin = await request(app).post('/api/auth/login').send({ email, password: 'Password123!' });
+    const freshAuth = `Bearer ${relogin.body.data.token}`;
+    const janRes = await request(app).post('/api/months/2030/12/credit-salary').set('Authorization', freshAuth)
+      .send({ amount: 550000, date: '2030-12-30' });
+    expect(janRes.status).toBe(200);
+    expect(janRes.body.data.advancedMonth).toMatchObject({
+      year: 2031,
+      month: 1,
+      startDate: '2030-12-30',
+      incomeAmount: 550000,
+      safetyFloor: 100000
+    });
+    expect(janRes.body.data.advancedMonth.openingBalance).toBeGreaterThan(0);
+  });
+});
