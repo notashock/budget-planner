@@ -48,6 +48,16 @@
   }
 }
 
+.hl-form .sheet-group select.sheet-row-input {
+  text-align-last: right;
+  cursor: pointer;
+}
+
+.hl-form .modal-amount-dock .hl-fill {
+  margin: 0;
+  flex-shrink: 0;
+}
+
 .hl-actions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -368,7 +378,17 @@
 }
 
 @media (max-width: 640px) {
-  .hl-actions {
+  .hl-form .sheet-group select.sheet-row-input {
+  text-align-last: right;
+  cursor: pointer;
+}
+
+.hl-form .modal-amount-dock .hl-fill {
+  margin: 0;
+  flex-shrink: 0;
+}
+
+.hl-actions {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .hl-row,
