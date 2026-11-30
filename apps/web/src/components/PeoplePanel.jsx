@@ -159,13 +159,14 @@ export function PeoplePanel({
 
   const load = useCallback(async () => {
     try {
-      const res = await api.getPersonFunds();
+      const query = month?.year && month?.month ? { year: month.year, month: month.month } : {};
+      const res = await api.getPersonFunds(query);
       setData({ funds: res?.funds || [], totals: res?.totals || { held: 0, lent: 0 } });
       setLoadError('');
     } catch (err) {
       setLoadError(err?.message || 'Could not load people.');
     }
-  }, []);
+  }, [month?.year, month?.month]);
 
   useEffect(() => {
     load();
@@ -205,7 +206,13 @@ export function PeoplePanel({
   const today = new Date().toISOString().slice(0, 10);
   const totals = [
     data.totals.held > 0 && `You hold ${money(data.totals.held)} for others (kept out of Safe-to-Spend)`,
-    data.totals.lent > 0 && `others owe you ${money(data.totals.lent)}`
+    data.totals.lent > 0 && `others owe you ${money(data.totals.lent)}`,
+    (data.totals.lentInCycle || 0) > 0 && `lent this cycle ${money(data.totals.lentInCycle)}`,
+    ((data.totals.carryForwardHeld || 0) > 0 || (data.totals.carryForwardLent || 0) > 0) &&
+      `carry forward: ${[
+        (data.totals.carryForwardHeld || 0) > 0 && `held ${money(data.totals.carryForwardHeld)}`,
+        (data.totals.carryForwardLent || 0) > 0 && `lent ${money(data.totals.carryForwardLent)}`
+      ].filter(Boolean).join(', ')}`
   ].filter(Boolean).join(' · ');
 
   return (
@@ -229,9 +236,15 @@ export function PeoplePanel({
             const isOpen = expanded === f.id;
             const isSettled = f.status === 'settled';
             const late = !isSettled && f.expectedSettleDate && f.expectedSettleDate < today;
-            const caption = isSettled
+            const cycleAmt = f.cycleRemaining !== undefined ? f.cycleRemaining : Math.max(0, f.outstanding);
+            const carryNote = (f.carryForward || 0) > 0 ? `Carry forward ${money(f.carryForward)}` : '';
+            const cycleNote = isHeld
+              ? ((f.inCycleIn || 0) > 0 ? `Held this cycle ${money(f.inCycleIn)}` : '')
+              : ((f.inCycleOut || 0) > 0 ? `Lent this cycle ${money(f.inCycleOut)}` : '');
+            const baseCaption = isSettled
               ? 'Settled'
               : `${isHeld ? 'You hold their money' : 'Owes you'}${f.expectedSettleDate ? ` · ${isHeld ? 'give back by' : 'back by'} ${formatDisplayDate(f.expectedSettleDate, false)}` : ''}`;
+            const caption = [baseCaption, carryNote, cycleNote].filter(Boolean).join(' · ');
             const list = (entries[f.id] || []).filter((t) => t.status !== 'cancelled');
             return (
               <li key={f.id} className={`hl-person ${isSettled ? 'settled' : ''}`}>
@@ -241,7 +254,7 @@ export function PeoplePanel({
                     <span className="acct-row-title">{f.personName}</span>
                     <span className="acct-row-caption"><span className={`acct-row-caption-text${late ? ' tone-bad' : ''}`}>{caption}</span></span>
                   </span>
-                  <span className={`acct-row-balance tabular-nums hl-person-amount ${isHeld ? 'held' : 'lent'}`}>{money(Math.max(0, f.outstanding))}</span>
+                  <span className={`acct-row-balance tabular-nums hl-person-amount ${isHeld ? 'held' : 'lent'}`}>{money(Math.max(0, cycleAmt))}</span>
                   <span className={`acct-row-chev${isOpen ? ' open' : ''}`} aria-hidden="true">›</span>
                 </button>
                 {isOpen && (

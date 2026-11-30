@@ -57,16 +57,16 @@ export function AccountsScreen({
   const [editingWallet, setEditingWallet] = useState(null);
   const [preselectedSource, setPreselectedSource] = useState(null);
 
-  // Net worth is computed by the server (bank + wallets + lent − cards − held)
+  // Net worth is computed by the server per selected cycle (bank + wallets + lent − cards − held)
   const balancesKey = [...bankAccounts, ...wallets].map((a) => a.currentBalance).join(',');
   useEffect(() => {
-    if (!month?.year || !month?.month || isReviewMode) { setNetWorth(null); return undefined; }
+    if (!month?.year || !month?.month) { setNetWorth(null); return undefined; }
     let live = true;
     api.getMonthSummary(month.year, month.month)
       .then((s) => { if (live) setNetWorth(s?.netWorth || null); })
       .catch(() => { if (live) setNetWorth(null); });
     return () => { live = false; };
-  }, [month?.year, month?.month, isReviewMode, balancesKey, netWorthRequest]);
+  }, [month?.year, month?.month, balancesKey, netWorthRequest]);
   const panelChanged = () => { setNetWorthRequest((n) => n + 1); onHeldLentChanged?.(); };
 
   useEffect(() => {
@@ -473,7 +473,7 @@ export function AccountsScreen({
           />
 
           <section className="acct-hero" aria-label="Net worth">
-            <div className="acct-hero-label">{isReviewMode ? 'Total across accounts' : (netWorth ? 'Net worth' : 'Bank & wallets')}</div>
+            <div className="acct-hero-label">{netWorth ? 'Net worth' : (isReviewMode ? 'Total across accounts' : 'Bank & wallets')}</div>
             <div className="acct-hero-value tabular-nums" data-testid="net-worth">
               {formatCurrency(netWorth ? netWorth.total : totalPortfolioBalance, currencySymbol)}
             </div>

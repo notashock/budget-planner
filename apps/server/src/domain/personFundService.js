@@ -165,8 +165,14 @@ export const PersonFundService = {
       where: and(...conditions),
       orderBy: [desc(s.personFunds.updatedAt)]
     });
+    const hasCycle = Boolean(query.year && query.month);
     if (funds.length === 0) {
-      return serialize({ funds: [], totals: { held: 0, lent: 0 } });
+      return serialize({
+        funds: [],
+        totals: hasCycle
+          ? { held: 0, lent: 0, carryForwardHeld: 0, carryForwardLent: 0, heldInCycle: 0, returnedInCycle: 0, lentInCycle: 0, repaidInCycle: 0 }
+          : { held: 0, lent: 0 }
+      });
     }
     const txs = await db.query.transactions.findMany({
       where: inArray(s.transactions.personFundId, funds.map((f) => f.id))
@@ -176,12 +182,81 @@ export const PersonFundService = {
       if (!byFund.has(t.personFundId)) byFund.set(t.personFundId, []);
       byFund.get(t.personFundId).push(t);
     });
-    const summaries = funds.map((f) => summarize(f, byFund.get(f.id) || []));
+
+    let targetMonth = null;
+    let monthStart = null;
+    let monthEnd = null;
+    if (hasCycle) {
+      const y = Number(query.year);
+      const m = Number(query.month);
+      targetMonth = await db.query.months.findFirst({
+        where: and(eq(s.months.userId, userId), eq(s.months.year, y), eq(s.months.month, m))
+      });
+      monthStart = targetMonth?.startDate || `${y}-${pad(m)}-01`;
+      monthEnd = targetMonth?.endDate || `${y}-${pad(m)}-31`;
+    }
+
+    const summaries = funds.map((f) => {
+      const list = byFund.get(f.id) || [];
+      const base = summarize(f, list);
+      if (!hasCycle) return base;
+
+      let carryDelta = 0;
+      let inCycleIn = 0;
+      let inCycleOut = 0;
+      let inCycleDelta = 0;
+      for (const t of list) {
+        if (t.status !== 'successful') continue;
+        const amt = Math.abs(Number(t.amount) || 0);
+        const d = passThroughDeltas(t.origin, amt);
+        const delta = f.direction === 'held' ? d.held : d.lent;
+        const flow = flowOf(t.origin);
+        const isInThisCycle = targetMonth
+          ? (t.monthId === targetMonth.id || (!t.monthId && t.date >= monthStart && t.date <= monthEnd))
+          : (t.date >= monthStart && t.date <= monthEnd);
+        const isPrior = !isInThisCycle && (
+          t.date < monthStart || (t.date <= monthStart && t.monthId && t.monthId !== targetMonth?.id)
+        );
+        if (isPrior) {
+          carryDelta += delta;
+        } else if (isInThisCycle) {
+          if (flow === 'in') inCycleIn += amt; else inCycleOut += amt;
+          inCycleDelta += delta;
+        }
+      }
+      const carryForward = Math.max(0, carryDelta);
+      const cycleRemaining = Math.max(0, carryForward + inCycleDelta);
+      return {
+        ...base,
+        carryForward,
+        inCycleIn,
+        inCycleOut,
+        inCycleNet: inCycleDelta,
+        cycleRemaining
+      };
+    });
+
     const totals = summaries.reduce((acc, f) => {
-      if (f.direction === 'held') acc.held += Math.max(0, f.outstanding);
-      else acc.lent += Math.max(0, f.outstanding);
+      if (hasCycle) {
+        if (f.direction === 'held') {
+          acc.held += f.cycleRemaining;
+          acc.carryForwardHeld += f.carryForward;
+          acc.heldInCycle += f.inCycleIn;
+          acc.returnedInCycle += f.inCycleOut;
+        } else {
+          acc.lent += f.cycleRemaining;
+          acc.carryForwardLent += f.carryForward;
+          acc.lentInCycle += f.inCycleOut;
+          acc.repaidInCycle += f.inCycleIn;
+        }
+      } else {
+        if (f.direction === 'held') acc.held += Math.max(0, f.outstanding);
+        else acc.lent += Math.max(0, f.outstanding);
+      }
       return acc;
-    }, { held: 0, lent: 0 });
+    }, hasCycle
+      ? { held: 0, lent: 0, carryForwardHeld: 0, carryForwardLent: 0, heldInCycle: 0, returnedInCycle: 0, lentInCycle: 0, repaidInCycle: 0 }
+      : { held: 0, lent: 0 });
     return serialize({ funds: summaries, totals });
   },
 

@@ -19,6 +19,10 @@ class PersonFund {
 
   /// How many entries the person has; deleting them deletes those too.
   final int entryCount;
+  final int carryForward;
+  final int inCycleIn;
+  final int inCycleOut;
+  final int? cycleRemaining;
   final Map<String, dynamic> raw;
 
   const PersonFund({
@@ -31,6 +35,10 @@ class PersonFund {
     this.lastActivityDate,
     this.note,
     this.entryCount = 0,
+    this.carryForward = 0,
+    this.inCycleIn = 0,
+    this.inCycleOut = 0,
+    this.cycleRemaining,
     this.raw = const {},
   });
 
@@ -57,6 +65,10 @@ class PersonFund {
       lastActivityDate: r.optDate('lastActivityDate'),
       note: r.optString('note'),
       entryCount: (r.json['entryCount'] as num?)?.toInt() ?? 0,
+      carryForward: r.optMoney('carryForward') ?? 0,
+      inCycleIn: r.optMoney('inCycleIn') ?? 0,
+      inCycleOut: r.optMoney('inCycleOut') ?? 0,
+      cycleRemaining: r.optMoney('cycleRemaining'),
       raw: r.json,
     );
   }

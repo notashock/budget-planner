@@ -251,6 +251,8 @@ export const api = {
     const params = new URLSearchParams();
     if (query.status) params.set('status', query.status);
     if (query.direction) params.set('direction', query.direction);
+    if (query.year) params.set('year', String(query.year));
+    if (query.month) params.set('month', String(query.month));
     const qs = params.toString() ? `?${params.toString()}` : '';
     return request(`${V1}/person-funds${qs}`);
   },

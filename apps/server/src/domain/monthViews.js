@@ -35,6 +35,11 @@ export function toSummary(detail, today, { cards = [], personFunds = {} } = {}) 
     .slice(0, 3)
     .map((t) => ({ id: t.id, name: t.name, amount: t.amount, date: t.date, accountId: t.accountId, isIncome: t.isIncome }));
 
+  const cycleCashAccounts = accounts.map((a) => ({ ...a, currentBalance: a.balance }));
+  const cycleCards = current
+    ? cards
+    : (sim.cards || []).map((c) => ({ ...c, outstanding: c.endingOutstanding ?? 0 }));
+
   return {
     year: month.year,
     month: month.month,
@@ -47,7 +52,7 @@ export function toSummary(detail, today, { cards = [], personFunds = {} } = {}) 
     safetyFloor: sim.safetyFloor ?? 0,
     accounts,
     nextDue,
-    netWorth: getNetWorth({ accounts: [...detail.bankAccounts, ...detail.wallets], cards, personFunds })
+    netWorth: getNetWorth({ accounts: cycleCashAccounts, cards: cycleCards, personFunds })
   };
 }
 

@@ -773,7 +773,7 @@ class BudgetProvider with ChangeNotifier {
   });
 
   // Held & Lent money: someone's money with you, or yours with them (never income or expense)
-  Future<Map<String, dynamic>> getPersonFunds() => _api.getPersonFunds();
+  Future<Map<String, dynamic>> getPersonFunds() => _api.getPersonFunds(year: _currentYear, month: _currentMonth);
 
   /// The server's net worth for the open month (bank + wallets + lent − cards − held), or null.
   Future<Map<String, dynamic>?> getNetWorth() async {

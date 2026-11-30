@@ -175,6 +175,7 @@ class _CardsSectionState extends State<CardsSection> {
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           for (final (label, value) in [
             ('Spent this cycle', _money(card.unbilledSoFar)),
+            ('Paid this cycle', _money((num.tryParse('${sim?['paidInCycle'] ?? 0}') ?? 0).round())),
             ('Next bill', _day(card.cycleEnd)),
             ('That bill is due', _day(card.cycleDueDate)),
           ])

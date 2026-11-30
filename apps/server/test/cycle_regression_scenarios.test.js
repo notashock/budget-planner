@@ -314,4 +314,58 @@ describe('Cycle carryover, safetyFloor, held/goals, and cross-year regression sc
     expect(novSalaryBal).toBe(600000);
     expect(decSalaryBal).toBe(1200000);
   });
+
+  it('returns cycle-specific card paidInCycle, person-funds carryForward vs in-cycle lent, and cycle netWorth', async () => {
+    vi.setSystemTime(new Date('2030-11-30T06:00:00Z'));
+    const { auth, userId, salaryAcc, nov } = await setupUser(100000);
+
+    const card = (await request(app).post('/api/v1/accounts').set('Authorization', auth).send({
+      name: 'Cycle Card', type: 'credit_card', creditLimit: 5000000, statementDay: 1, dueDay: 21,
+      payFromAccountId: salaryAcc.id, currentOutstanding: 500000
+    })).body.data;
+
+    // Carry-forward lent from Nov (40000) and held from Nov (20000)
+    await request(app).post('/api/v1/person-funds').set('Authorization', auth).send({
+      personName: 'Ravi', direction: 'lent', amount: 40000, date: '2030-11-15', accountId: salaryAcc.id
+    });
+    await request(app).post('/api/v1/person-funds').set('Authorization', auth).send({
+      personName: 'Meera', direction: 'held', amount: 20000, date: '2030-11-16', accountId: salaryAcc.id
+    });
+
+    // Start Dec cycle on Nov 30
+    await request(app).post('/api/months/2030/11/credit-salary').set('Authorization', auth)
+      .send({ amount: 600000, date: '2030-11-30' });
+
+    // Pay 200000 toward card bill in Dec cycle, and lend 15000 to Sam in Dec cycle
+    await request(app).post('/api/v1/transfers').set('Authorization', auth).send({
+      sourceAccountId: salaryAcc.id, destinationAccountId: card.id, amount: 200000, date: '2030-11-30', note: 'Bill pay'
+    });
+    await request(app).post('/api/v1/person-funds').set('Authorization', auth).send({
+      personName: 'Sam', direction: 'lent', amount: 15000, date: '2030-11-30', accountId: salaryAcc.id
+    });
+
+    const pfDec = await request(app).get('/api/v1/person-funds?year=2030&month=12').set('Authorization', auth);
+    expect(pfDec.status).toBe(200);
+    expect(pfDec.body.data.totals).toMatchObject({
+      carryForwardLent: 40000,
+      carryForwardHeld: 20000,
+      lentInCycle: 15000,
+      lent: 55000,
+      held: 20000
+    });
+    const ravi = pfDec.body.data.funds.find((f) => f.personName === 'Ravi');
+    const sam = pfDec.body.data.funds.find((f) => f.personName === 'Sam');
+    expect(ravi.carryForward).toBe(40000);
+    expect(ravi.inCycleOut).toBe(0);
+    expect(sam.carryForward).toBe(0);
+    expect(sam.inCycleOut).toBe(15000);
+
+    const decDetail = await request(app).get('/api/v1/periods/2030/12').set('Authorization', auth);
+    expect(decDetail.body.data.simulation.cards[0].paidInCycle).toBe(200000);
+
+    const novSummary = await request(app).get('/api/v1/periods/2030/11/summary').set('Authorization', auth);
+    expect(novSummary.status).toBe(200);
+    expect(novSummary.body.data.netWorth).toMatchObject({ lent: 40000, held: 20000 });
+    expect(nov.id).toBeTruthy();
+  });
 });

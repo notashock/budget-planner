@@ -24,10 +24,11 @@ export const monthHandlers = {
 
   // The Plan page's first numbers, then its chart on demand (?accountId= for one account)
   summary: route(async (req, res) => {
+    const [year, monthNum] = yearMonth(req);
     const [detail, cards, funds] = await Promise.all([
-      MonthLifecycle.getMonthDetails(req.userId, ...yearMonth(req)),
+      MonthLifecycle.getMonthDetails(req.userId, year, monthNum),
       AccountService.listAccounts(req.userId, { type: 'credit_card' }),
-      PersonFundService.listFunds(req.userId)
+      PersonFundService.listFunds(req.userId, { year, month: monthNum })
     ]);
     res.success(toSummary(detail, getTodayIso(), { cards, personFunds: funds.totals }), 200, {}, { aliases: false });
   }),
