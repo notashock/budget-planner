@@ -7,6 +7,8 @@ import '../models/person_fund.dart';
 import '../theme/app_form.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_palette.dart';
+import '../theme/app_typography.dart';
+import '../screens/onboarding_screen.dart' show SetupGroup, SetupRow;
 import '../widgets/floor_breach_notice.dart';
 import '../widgets/app_date_picker.dart';
 import '../widgets/account_selector.dart';
@@ -317,83 +319,116 @@ class _HeldLentFormState extends State<HeldLentForm> {
           ),
         ),
         const SizedBox(height: 14),
-        DropdownButtonFormField<String>(
-          borderRadius: BorderRadius.circular(8), // web .app-dropdown-menu
-          key: ValueKey('person-$_action-${_matching.length}'),
-          initialValue: _fundId,
-          isExpanded: true,
-          decoration: InputDecoration(labelText: _current.direction == 'held' ? 'Whose money' : 'Who'),
-          items: [
-            ..._matching.map((f) {
-              final out = f.outstanding;
-              final suffix = out > 0 ? ' (${formatCurrency(out)} ${f.direction == FundDirection.held ? 'held' : 'owed'})' : '';
-              return DropdownMenuItem(value: f.id, child: Text('${f.personName}$suffix'));
-            }),
-            if (_current.startsNew) const DropdownMenuItem(value: _newPerson, child: Text('+ New person')),
-            if (!_current.startsNew && _matching.isEmpty) const DropdownMenuItem<String>(value: null, child: Text('No one yet')),
-          ],
-          onChanged: (v) => setState(() {
-            _fundId = v;
-            _applySettleAccount();
-          }),
-        ),
-        if (_fundId == _newPerson) ...[
-          const SizedBox(height: 8),
-          Semantics(
-            label: 'Person name',
-            child: TextField(
-              key: const ValueKey('hl-person-name'),
-              controller: _nameCtrl,
-              maxLength: 80,
-              autofocus: true,
-              decoration: const InputDecoration(hintText: 'Name', counterText: ''),
-            ),
+        // Hero amount (matches UnifiedEntryModal)
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            color: p.surfaceSubtle.withAlpha(120),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: p.border),
           ),
-        ],
-        const SizedBox(height: 12),
-        // Web's .hl-row: amount and date side by side
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              TextField(
-                key: const ValueKey('hl-amount'),
-                controller: _amountCtrl,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                decoration: InputDecoration(labelText: 'Amount ($moneySymbol)', hintText: '0'),
+          child: Row(
+            children: [
+              Text(
+                moneySymbol,
+                style: AppTypography.inter(
+                  fontSize: 28,
+                  fontWeight: FontWeight.w500,
+                  color: _current.flow == 'in' ? p.goodInk : p.accent,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: TextField(
+                  key: const ValueKey('hl-amount'),
+                  controller: _amountCtrl,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  style: AppTypography.inter(fontSize: 32, fontWeight: FontWeight.w700, color: p.text)
+                      .copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+                  decoration: InputDecoration.collapsed(
+                    hintText: '0.00',
+                    hintStyle: AppTypography.inter(fontSize: 32, fontWeight: FontWeight.w700, color: p.textMuted),
+                  ),
+                ),
               ),
               if (!_current.startsNew && selected != null)
                 TextButton(
                   onPressed: () => setState(() => _amountCtrl.text = (selected.outstanding / 100).toString()),
                   child: Text('All ${formatCurrency(selected.outstanding)}'),
                 ),
-            ]),
+            ],
           ),
-          const SizedBox(width: 12),
-          Expanded(
+        ),
+        const SizedBox(height: 14),
+        SetupGroup(children: [
+          SetupRow(
+            label: _current.direction == 'held' ? 'Whose money' : 'Who',
+            labelWidth: 112,
+            child: DropdownButtonFormField<String>(
+              borderRadius: BorderRadius.circular(8),
+              key: ValueKey('person-$_action-${_matching.length}'),
+              initialValue: _fundId,
+              isExpanded: true,
+              decoration: const InputDecoration.collapsed(hintText: ''),
+              items: [
+                ..._matching.map((f) {
+                  final out = f.outstanding;
+                  final suffix = out > 0 ? ' (${formatCurrency(out)} ${f.direction == FundDirection.held ? 'held' : 'owed'})' : '';
+                  return DropdownMenuItem(value: f.id, child: Text('${f.personName}$suffix'));
+                }),
+                if (_current.startsNew) const DropdownMenuItem(value: _newPerson, child: Text('+ New person')),
+                if (!_current.startsNew && _matching.isEmpty) const DropdownMenuItem<String>(value: null, child: Text('No one yet')),
+              ],
+              onChanged: (v) => setState(() {
+                _fundId = v;
+                _applySettleAccount();
+              }),
+            ),
+          ),
+          if (_fundId == _newPerson)
+            SetupRow(
+              label: 'Name',
+              labelWidth: 112,
+              child: Semantics(
+                label: 'Person name',
+                child: TextField(
+                  key: const ValueKey('hl-person-name'),
+                  controller: _nameCtrl,
+                  maxLength: 80,
+                  autofocus: true,
+                  textAlign: TextAlign.end,
+                  decoration: const InputDecoration.collapsed(hintText: 'Name'),
+                ),
+              ),
+            ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            child: noAccounts
+                ? Text('Add a bank account or wallet first.', style: TextStyle(fontSize: 12, color: p.textMuted))
+                : AccountSelector(
+                    label: _current.flow == 'in' ? 'Into account' : 'From account',
+                    accountType: _accountType,
+                    selectedAccountId: _accountId,
+                    bankAccounts: budget.bankAccountModels,
+                    wallets: budget.walletModels,
+                    isRequired: true,
+                    onChanged: (t, id) => setState(() {
+                      _accountType = t;
+                      _accountId = id;
+                    }),
+                  ),
+          ),
+          SetupRow(
+            label: 'Date',
+            labelWidth: 112,
             child: _DateBox(
               key: const ValueKey('hl-date'),
-              label: 'Date',
+              label: '',
               value: _date,
               onChanged: (d) => setState(() => _date = d ?? _date),
             ),
           ),
         ]),
-        const SizedBox(height: 12),
-        if (noAccounts)
-          Text('Add a bank account or wallet first.', style: TextStyle(fontSize: 12, color: p.textMuted))
-        else
-          AccountSelector(
-            label: _current.flow == 'in' ? 'Into account' : 'From account',
-            accountType: _accountType,
-            selectedAccountId: _accountId,
-            bankAccounts: budget.bankAccountModels,
-            wallets: budget.walletModels,
-            isRequired: true,
-            onChanged: (t, id) => setState(() {
-              _accountType = t;
-              _accountId = id;
-            }),
-          ),
         if (mismatch && selected != null)
           Padding(
             padding: const EdgeInsets.only(top: 8),
@@ -415,23 +450,32 @@ class _HeldLentFormState extends State<HeldLentForm> {
         children: [
           Text("${_current.hint} It won't count as income or spending.",
               style: TextStyle(fontSize: 12, color: p.textMuted, height: 1.45)),
-          if (_current.startsNew) ...[
-            const SizedBox(height: 12),
-            _DateBox(
-              key: const ValueKey('expected-date'),
-              label: "${_current.key == 'lend' ? "They'll pay back by" : 'Give back by'} (optional)",
-              value: _expectedDate,
-              empty: 'No date',
-              notBefore: DateTime.now(),
-              onChanged: (d) => setState(() => _expectedDate = d),
+          const SizedBox(height: 10),
+          SetupGroup(children: [
+            if (_current.startsNew)
+              SetupRow(
+                label: _current.key == 'lend' ? "They'll pay back by (optional)" : 'Give back by (optional)',
+                labelWidth: 165,
+                child: _DateBox(
+                  key: const ValueKey('expected-date'),
+                  label: '',
+                  value: _expectedDate,
+                  empty: 'No date',
+                  notBefore: DateTime.now(),
+                  onChanged: (d) => setState(() => _expectedDate = d),
+                ),
+              ),
+            SetupRow(
+              label: 'Note (optional)',
+              labelWidth: 112,
+              child: TextField(
+                controller: _noteCtrl,
+                maxLength: 200,
+                textAlign: TextAlign.end,
+                decoration: const InputDecoration.collapsed(hintText: 'Optional note'),
+              ),
             ),
-          ],
-          const SizedBox(height: 12),
-          TextField(
-            controller: _noteCtrl,
-            maxLength: 200,
-            decoration: const InputDecoration(labelText: 'Note (optional)', counterText: ''),
-          ),
+          ]),
           // Lending spends your own money; returning held money doesn't (it was never yours)
           if (_current.key == 'lend') ...[
             const SizedBox(height: 8),
@@ -588,13 +632,20 @@ class _DateBox extends StatelessWidget {
       },
       child: InputDecorator(
         decoration: InputDecoration(
-          labelText: label,
+          labelText: label.isEmpty ? null : label,
+          border: label.isEmpty ? InputBorder.none : null,
+          isDense: label.isEmpty,
+          contentPadding: label.isEmpty ? const EdgeInsets.symmetric(vertical: 8) : null,
           suffixIcon: v != null && empty != null
               ? IconButton(tooltip: 'Remove date', icon: const Icon(Icons.close, size: 16), onPressed: () => onChanged(null))
               : const Icon(Icons.calendar_today_outlined, size: 16),
         ),
-        child: Text(v == null ? empty ?? '' : formatDisplayDate(_ymd(v), includeWeekday: false),
-            maxLines: 1, overflow: TextOverflow.ellipsis),
+        child: Text(
+          v == null ? empty ?? '' : formatDisplayDate(_ymd(v), includeWeekday: false),
+          textAlign: label.isEmpty ? TextAlign.end : TextAlign.start,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
       ),
     );
   }

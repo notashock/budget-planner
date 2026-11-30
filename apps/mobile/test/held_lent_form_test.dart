@@ -46,8 +46,8 @@ void main() {
     for (final r in segments.skip(1)) {
       expect((r.width - segments.first.width).abs(), lessThan(1), reason: 'equal widths');
     }
-    expect(tester.getRect(find.byKey(const ValueKey('hl-amount'))).top,
-        closeTo(tester.getRect(find.byKey(const ValueKey('hl-date'))).top, 1));
+    expect(tester.getRect(find.byKey(const ValueKey('hl-amount'))).bottom,
+        lessThan(tester.getRect(find.byKey(const ValueKey('hl-date'))).top));
     expect(find.text("They'll pay back by (optional)"), findsOneWidget);
     expect(find.text('No date'), findsOneWidget);
     expect(find.text('Lend'), findsWidgets);
