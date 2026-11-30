@@ -60,6 +60,27 @@ describe('Salary credited in next month window', () => {
     expect((await salaryTxsOf(res.body.data.advancedMonth.id)).map((t) => [t.amount, t.date])).toEqual([[510000, '2030-11-29']]);
   });
 
+  it('after December salary lands on Nov 30, entries dated from then go to December', async () => {
+    const { auth, bankId } = await userWithNovemberSalary();
+    const credit = await request(app).put('/api/months/2030/11').set('Authorization', auth)
+      .send({ salaryCreditedDate: '2030-11-30', isSalaryCredited: true });
+    const decId = credit.body.data.advancedMonth.id;
+    const spend = (date) => request(app).post('/api/months/2030/11/transactions').set('Authorization', auth)
+      .send({ name: 'Groceries', amount: 1000, date, origin: 'spot', status: 'successful', accountId: bankId, category: 'Food' });
+
+    const after = await spend('2030-11-30');
+    expect(after.status).toBe(201);
+    expect(after.body.data.monthId).toBe(decId);
+
+    const before = await spend('2030-11-29');
+    expect(before.status).toBe(201);
+    expect(before.body.data.monthId).not.toBe(decId);
+
+    const global = await request(app).post('/api/v1/transactions').set('Authorization', auth)
+      .send({ name: 'Snacks', amount: 500, date: '2030-11-30', origin: 'spot', status: 'successful', accountId: bankId, category: 'Food' });
+    expect(global.body.data.monthId).toBe(decId);
+  });
+
   it('credit-salary dated Nov 29 also goes to December and keeps November open', async () => {
     const { auth } = await userWithNovemberSalary();
     const res = await request(app).post('/api/months/2030/11/credit-salary').set('Authorization', auth)

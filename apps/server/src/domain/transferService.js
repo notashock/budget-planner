@@ -6,6 +6,7 @@ import { LedgerService } from './ledgerService.js';
 import { NotFoundError, ValidationError } from '../utils/errors.js';
 import { serialize } from '../utils/serializer.js';
 import { loadAccountTypeMap, attachAccountTypes } from '../utils/accountTypes.js';
+import { monthAfterSalary } from './monthHelpers.js';
 
 // Clients have sent the account ids under several names over time
 function sourceIdFrom(body) {
@@ -56,7 +57,7 @@ async function resolveMonth(userId, body) {
   if (month?.isClosed) {
     throw new ValidationError(`Cannot record a transfer in closed review period ${month.year}-${month.month}. Review periods are strictly read-only.`);
   }
-  return month;
+  return monthAfterSalary(userId, month, date);
 }
 
 async function findOwnedTransfer(userId, transferId) {

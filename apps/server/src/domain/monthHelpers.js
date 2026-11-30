@@ -31,6 +31,21 @@ export async function isNextCycleCredit(userId, month, creditDate) {
   return Boolean(earlier);
 }
 
+/**
+ * Once next month's salary has landed (e.g. 30 Nov pays December), anything dated on or
+ * after that day belongs to next month. Returns next month then, else [month] unchanged.
+ */
+export async function monthAfterSalary(userId, month, date) {
+  if (!month || !date) return month;
+  const nextYear = month.month === 12 ? month.year + 1 : month.year;
+  const nextMonthNum = month.month === 12 ? 1 : month.month + 1;
+  const next = await db.query.months.findFirst({
+    where: and(eq(s.months.userId, userId), eq(s.months.year, nextYear), eq(s.months.month, nextMonthNum))
+  });
+  const landed = next && !next.isClosed && next.isSalaryCredited && next.salaryCreditedDate;
+  return landed && date >= next.salaryCreditedDate ? next : month;
+}
+
 export function getTodayIso() {
   const d = localNow();
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;

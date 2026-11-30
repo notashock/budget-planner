@@ -8,6 +8,7 @@ import { NotFoundError, ValidationError } from '../utils/errors.js';
 import { isValidUuid } from '../middleware/auth.js';
 import { LedgerService } from './ledgerService.js';
 import { localNow } from '../utils/clock.js';
+import { monthAfterSalary } from './monthHelpers.js';
 
 /**
  * Held & Lent money (ADR 0069).
@@ -99,7 +100,7 @@ export async function resolveCoveringMonth(userId, date) {
   if (month && month.isClosed) {
     throw new ValidationError(`Cannot log money dated inside closed review period ${month.year}-${month.month}. Review periods are read-only.`);
   }
-  return month || null;
+  return (await monthAfterSalary(userId, month, date)) || null;
 }
 
 /**

@@ -14,6 +14,7 @@ import { ReportsExecution } from './reportsExecution.js';
 import { PersonFundService } from './personFundService.js';
 import { newRecurringPlan } from './recurringPlans.js';
 import { localNow } from '../utils/clock.js';
+import { monthAfterSalary } from './monthHelpers.js';
 
 /** Held & Lent rows always belong to a person; route them through PersonFundService. */
 function recordPassThrough(userId, payload) {
@@ -151,7 +152,7 @@ export const BudgetExecution = {
       throw new ValidationError('Valid amount is required');
     }
 
-    const month = await db.query.months.findFirst({
+    const viewedMonth = await db.query.months.findFirst({
       where: and(
         eq(s.months.userId, userId),
         eq(s.months.year, year),
@@ -159,13 +160,20 @@ export const BudgetExecution = {
       )
     });
 
-    if (!month) {
+    if (!viewedMonth) {
       throw new NotFoundError(`Month ${year}-${monthNum} not found`);
     }
 
-    if (month.isClosed) {
+    if (viewedMonth.isClosed) {
       throw new ValidationError('Cannot create transactions in a closed review period. Review periods are strictly read-only.');
     }
+
+    // Dated on/after next month's salary: it belongs to next month
+    const todayDate = localNow();
+    const month = await monthAfterSalary(userId, viewedMonth,
+      date || plannedDate || `${todayDate.getFullYear()}-${pad(todayDate.getMonth() + 1)}-${pad(todayDate.getDate())}`);
+    year = month.year;
+    monthNum = month.month;
 
     const numAmount = Math.round(Number(amount));
     const isCreditOrRefund = numAmount < 0 || Boolean(payload.isCredit) || Boolean(payload.isRefund);
@@ -1278,7 +1286,7 @@ export const BudgetExecution = {
             where: and(eq(s.months.userId, userId), eq(s.months.year, txYr), eq(s.months.month, txMo))
           })
         : null;
-      const linkedMonth = coveringMonth || calendarMonth;
+      const linkedMonth = await monthAfterSalary(userId, coveringMonth || calendarMonth, txDate);
       if (linkedMonth) {
         if (linkedMonth.isClosed) {
           throw new ValidationError(`Cannot log transactions dated inside closed review period ${linkedMonth.year}-${linkedMonth.month} (${linkedMonth.startDate} to ${linkedMonth.endDate}). Review periods are strictly read-only.`);

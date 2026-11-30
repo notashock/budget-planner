@@ -26,7 +26,9 @@ MonthPlace monthPlace(Map m, DateTime now) {
   final end = m['endDate'] as String?;
   final before = y < now.year || (y == now.year && mo < now.month);
   if (end != null ? end.compareTo(today) < 0 : before) return MonthPlace.past;
-  if (isFuturePeriod(m, now) || m['isClosed'] == true) return MonthPlace.future;
+  if (m['isClosed'] == true) return MonthPlace.future;
+  // Next month whose salary already landed (e.g. 30 Nov pays December) is listed too
+  if (isFuturePeriod(m, now) && m['isSalaryCredited'] != true) return MonthPlace.future;
   return MonthPlace.active;
 }
 

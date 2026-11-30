@@ -57,6 +57,16 @@ bool isFuturePeriod(Map m, DateTime today) {
 ({int year, int month})? pickInitialMonth(List<dynamic> months, DateTime today) {
   final parsed = <({int year, int month})>[];
   final today0 = '${today.year}-${'${today.month}'.padLeft(2, '0')}-${'${today.day}'.padLeft(2, '0')}';
+  // Next month whose salary already landed (30 Nov pays December): new entries go there
+  final nextKey = today.month == 12 ? (today.year + 1) * 12 + 1 : today.year * 12 + today.month + 1;
+  for (final m in months) {
+    if (m is! Map || m['isSalaryCredited'] != true || m['isClosed'] == true) continue;
+    final y = num.tryParse('${m['year']}')?.toInt(), mo = num.tryParse('${m['month']}')?.toInt();
+    final credited = m['salaryCreditedDate'];
+    if (y != null && mo != null && y * 12 + mo == nextKey && credited is String && credited.compareTo(today0) <= 0) {
+      return (year: y, month: mo);
+    }
+  }
   for (final m in months) {
     if (m is! Map) continue;
     // The cycle that contains today wins (a salary cycle can be named after the next month)
