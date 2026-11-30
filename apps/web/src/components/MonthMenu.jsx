@@ -177,7 +177,7 @@ export function MonthMenu({
             <>
               <div className="app-dropdown-divider" />
               <div style={{ padding: '6px 12px', fontSize: 'var(--fs-2xs)', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                <span>Previous Month Previews (Read-Only)</span>
+                <span>Previous</span>
               </div>
               {previousPreviewMonths.map((m) => {
                 const isSelected = currentMonth?.year === m.year && currentMonth?.month === m.month;

@@ -112,7 +112,7 @@ describe('Continuous Tracking & Read-Only Review Mode', () => {
 
       // Check dropdown category labels
       expect(screen.getByText(/^Active Planning Cycle$/i)).toBeInTheDocument();
-      expect(screen.getByText(/Previous Month Previews \(Read-Only\)/i)).toBeInTheDocument();
+      expect(screen.getByText(/^Previous$/i)).toBeInTheDocument();
     });
 
     it('does not render future months in the dropdown', () => {
@@ -162,7 +162,7 @@ describe('Continuous Tracking & Read-Only Review Mode', () => {
       );
 
       expect(screen.queryByText(/\+ New Entry/i)).toBeNull();
-      expect(screen.getByText(/Historical Preview/i)).toBeInTheDocument();
+      expect(screen.getByText(/^Preview$/i)).toBeInTheDocument();
     });
   });
 
@@ -197,7 +197,7 @@ describe('Continuous Tracking & Read-Only Review Mode', () => {
 
       expect(screen.queryByText(/Plan Ahead/i)).toBeNull();
       expect(screen.queryByText(/Log Spend/i)).toBeNull();
-      expect(screen.getByText(/Read-Only Review/i)).toBeInTheDocument();
+      expect(screen.getByText(/^Preview$/i)).toBeInTheDocument();
       expect(screen.queryByTitle(/Delete Transaction/i)).toBeNull();
     });
   });

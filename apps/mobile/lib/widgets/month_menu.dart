@@ -118,7 +118,7 @@ class MonthMenu extends StatelessWidget {
           for (final m in active) monthItem(m, 'Current'),
         if (past.isNotEmpty) ...[
           const PopupMenuDivider(),
-          heading('Previous month previews (read-only)'),
+          heading('Previous'),
           for (final m in past) monthItem(m, 'Preview'),
         ],
       ],

@@ -544,7 +544,7 @@ export function TransactionsScreen({
 
           {isReviewMode && (
             <span className="review-badge-tag desktop-only" style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '6px 12px' }}>
-              <EyeIcon size={13} /> Read-Only Review
+              <EyeIcon size={13} /> Preview
             </span>
           )}
         </div>
