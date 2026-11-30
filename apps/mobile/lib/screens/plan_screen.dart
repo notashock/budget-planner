@@ -298,11 +298,24 @@ class _PlanScreenState extends State<PlanScreen> {
     ];
     if (accounts.isEmpty) return const SizedBox.shrink();
 
-    // web's liveBalance(): this month, the account's own balance; other months,
+    // web's liveBalance(): this cycle, the account's own balance; other cycles,
     // the simulation's. Never the opening balance in place of today's.
     final now = DateTime.now();
+    final todayIso = '${now.year}-${'${now.month}'.padLeft(2, '0')}-${'${now.day}'.padLeft(2, '0')}';
     final month = budget.monthInfo;
-    final isThisMonth = month == null || (month.year == now.year && month.month == now.month);
+    final rawMonth = month == null
+        ? null
+        : budget.months.whereType<Map>().cast<Map?>().firstWhere(
+              (m) => m != null && '${m['year']}' == '${month.year}' && '${m['month']}' == '${month.month}',
+              orElse: () => null,
+            );
+    final startDate = rawMonth?['startDate']?.toString();
+    final endDate = rawMonth?['endDate']?.toString();
+    final isThisMonth = month == null ||
+        (!month.isClosed &&
+            !(endDate != null && todayIso.compareTo(endDate) > 0) &&
+            !(startDate != null && todayIso.compareTo(startDate) < 0) &&
+            ((startDate != null && endDate != null) || (month.year == now.year && month.month == now.month)));
     int? todayOf(Account a) => isThisMonth && a.currentBalance != null
         ? a.currentBalance
         : budget.accountSimulations[a.id]?.todaysBalance ?? budget.simulation?.accountBalances[a.id] ?? a.currentBalance;

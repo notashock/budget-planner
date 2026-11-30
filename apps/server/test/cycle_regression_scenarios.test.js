@@ -293,4 +293,25 @@ describe('Cycle carryover, safetyFloor, held/goals, and cross-year regression sc
     expect(res2.status).toBe(200);
     expect(res2.body.data.recommendedDate).toBe('2030-12-20');
   });
+
+  it('on Nov 30 boundary, Nov summary uses simulated ending balance (not live ledger with Dec salary)', async () => {
+    vi.setSystemTime(new Date('2030-11-30T06:00:00Z'));
+    const { auth, salaryAcc } = await setupUser(100000);
+
+    // Credit Dec salary (600000) on Nov 30: ledger becomes 100000+500000+600000 = 1200000
+    const credit = await request(app).post('/api/months/2030/11/credit-salary').set('Authorization', auth)
+      .send({ amount: 600000, date: '2030-11-30' });
+    expect(credit.status).toBe(200);
+
+    const novSummary = await request(app).get('/api/v1/periods/2030/11/summary').set('Authorization', auth);
+    const decSummary = await request(app).get('/api/v1/periods/2030/12/summary').set('Authorization', auth);
+    expect(novSummary.status).toBe(200);
+    expect(decSummary.status).toBe(200);
+
+    const novSalaryBal = novSummary.body.data.accounts.find((a) => a.id === salaryAcc.id)?.balance;
+    const decSalaryBal = decSummary.body.data.accounts.find((a) => a.id === salaryAcc.id)?.balance;
+    // Nov ended Nov 29 before Dec salary (600000), while Dec has Nov's carryover + Dec salary (1200000)
+    expect(novSalaryBal).toBe(600000);
+    expect(decSalaryBal).toBe(1200000);
+  });
 });
