@@ -517,18 +517,23 @@ export const CardService = {
         return mIdx > monthIdx;
       });
 
+      const monthStart = month.startDate || dateOn(Number(month.year), Number(month.month), 1);
       const creditCards = [];
       for (const c of cards) {
         const txs = await loadCardTransactions(c.id);
         // The simulation replays this month's own rows; everything else on the card
         // up to today (earlier months, rows not linked to this month) is the opening.
         const outside = txs.filter((t) => t.monthId !== month.id);
+        const paidInCycle = txs
+          .filter((t) => isPayment(t, c.id) && (t.monthId === month.id || (!t.monthId && t.date >= monthStart && t.date <= monthEnd)))
+          .reduce((sum, t) => sum + Math.abs(Number(t.amount) || 0), 0);
         creditCards.push({
           id: c.id,
           name: c.name,
           creditLimit: c.creditLimit,
           payFromAccountId: c.payFromAccountId,
           openingOutstanding: isSuperseded ? 0 : Math.max(0, owedAsOf(c, outside, cutoff)),
+          paidInCycle,
           superseded: isSuperseded,
           unbilledSoFar: c.unbilledSoFar,
           cycleStart: c.cycleStart,

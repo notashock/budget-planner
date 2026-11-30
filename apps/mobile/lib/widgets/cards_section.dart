@@ -98,9 +98,8 @@ class _CardsSectionState extends State<CardsSection> {
     final p = context.palette;
 
     // The payability score comes with the month simulation, the bills with /cards.
-    final scores = <String, CardPayability>{
-      for (final c in budget.simulatedCards)
-        if (c.payability != null) c.account.id: c.payability!,
+    final simCards = <String, SimulatedCard>{
+      for (final c in budget.simulatedCards) c.account.id: c,
     };
 
     return AcctSection(
@@ -115,12 +114,15 @@ class _CardsSectionState extends State<CardsSection> {
         if (_cards.isEmpty)
           AcctEmpty(label: 'Add a credit card', onAdd: () => _sheet(const AddCardModal()))
         else
-          AcctInset(children: [for (final card in _cards) _row(context, p, card, scores[card.account.id])]),
+          AcctInset(children: [
+            for (final card in _cards)
+              _row(context, p, card, simCards[card.account.id]?.payability, simCards[card.account.id]),
+          ]),
       ]),
     );
   }
 
-  Widget _row(BuildContext context, AppPalette p, CreditCardSummary card, CardPayability? score) {
+  Widget _row(BuildContext context, AppPalette p, CreditCardSummary card, CardPayability? score, SimulatedCard? sim) {
     final id = card.account.id;
     final owed = card.outstanding;
     final limit = card.account.creditLimit ?? 0;
@@ -175,6 +177,7 @@ class _CardsSectionState extends State<CardsSection> {
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           for (final (label, value) in [
             ('Spent this cycle', _money(card.unbilledSoFar)),
+            ('Paid this cycle', _money(sim?.paidInCycle ?? 0)),
             ('Next bill', _day(card.cycleEnd)),
             ('That bill is due', _day(card.cycleDueDate)),
           ])

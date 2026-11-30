@@ -297,7 +297,9 @@ class SimulatedCard {
   /// The bill to pay now, if any.
   final CardBill? openBill;
 
-  const SimulatedCard({required this.account, this.payability, this.openBill});
+  final int paidInCycle;
+
+  const SimulatedCard({required this.account, this.payability, this.openBill, this.paidInCycle = 0});
 
   factory SimulatedCard.fromJson(Object? source) {
     final r = JsonReader('SimulatedCard', source);
@@ -307,6 +309,7 @@ class SimulatedCard {
       account: Account.fromJson(r.json, fallbackKind: AccountKind.creditCard),
       payability: p == null ? null : CardPayability.fromJson(p),
       openBill: bill == null ? null : CardBill.fromJson(bill),
+      paidInCycle: r.optMoney('paidInCycle') ?? 0,
     );
   }
 }

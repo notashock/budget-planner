@@ -247,10 +247,16 @@ class _HeldLentSectionState extends State<HeldLentSection> {
                 final settled = f.status == FundStatus.settled;
                 final by = f.expectedSettleDate;
                 final late = !settled && by != null && by.compareTo(today) < 0;
+                final cycleAmt = f.cycleRemaining ?? f.outstanding;
+                final carryNote = f.carryForward > 0 ? ' · Carry forward ${_money(f.carryForward)}' : '';
+                final cycleNote = isHeld
+                    ? (f.inCycleIn > 0 ? ' · Held this cycle ${_money(f.inCycleIn)}' : '')
+                    : (f.inCycleOut > 0 ? ' · Lent this cycle ${_money(f.inCycleOut)}' : '');
                 final caption = settled
-                    ? 'Settled'
+                    ? 'Settled$carryNote$cycleNote'
                     : '${isHeld ? 'You hold their money' : 'Owes you'}'
-                        '${by != null ? ' · ${isHeld ? 'give back by' : 'back by'} ${formatDisplayDate(by, includeWeekday: false)}' : ''}';
+                        '${by != null ? ' · ${isHeld ? 'give back by' : 'back by'} ${formatDisplayDate(by, includeWeekday: false)}' : ''}'
+                        '$carryNote$cycleNote';
                 final isOpen = _expanded == f.id;
                 return AcctRow(
                   key: ValueKey('person-${f.id}'),
@@ -258,7 +264,7 @@ class _HeldLentSectionState extends State<HeldLentSection> {
                   title: f.personName,
                   caption: caption,
                   captionColor: late ? p.bad : null,
-                  amount: _money(f.outstanding < 0 ? 0 : f.outstanding),
+                  amount: _money(cycleAmt < 0 ? 0 : cycleAmt),
                   amountColor: settled ? p.textMuted : (isHeld ? p.indigo : p.text),
                   open: isOpen,
                   onTap: () => _toggle(f),

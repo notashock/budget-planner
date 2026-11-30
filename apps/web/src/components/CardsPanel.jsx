@@ -423,6 +423,14 @@ export function CardsPanel({
     if (addRequest) setModal({ kind: 'add' });
   }, [addRequest]);
 
+  const simById = useMemo(() => {
+    const map = {};
+    (simulationCards || []).forEach((c) => {
+      map[c.id] = c;
+    });
+    return map;
+  }, [simulationCards]);
+
   const scoreById = useMemo(() => {
     const m = {};
     (simulationCards || []).forEach((c) => {
@@ -487,6 +495,7 @@ export function CardsPanel({
         <ul className="acct-inset">
           {cards.map((card) => {
             const score = scoreById[card.id];
+            const simCard = simById[card.id];
             const util = card.creditLimit > 0 ? Math.min(1, card.outstanding / card.creditLimit) : null;
             const draft = card.statements?.find((st) => st.id === card.openBill?.statementId && st.isDraft) || null;
             const bill = card.openBill;
@@ -521,6 +530,7 @@ export function CardsPanel({
 
                     <dl className="cc-facts">
                       <div><dt>Spent this cycle</dt><dd className="tabular-nums">{money(card.unbilledSoFar, currencySymbol)}</dd></div>
+                      <div><dt>Paid this cycle</dt><dd className="tabular-nums">{money(simCard?.paidInCycle || 0, currencySymbol)}</dd></div>
                       <div><dt>Next bill</dt><dd>{dayLabel(card.cycleEnd)}</dd></div>
                       <div><dt>That bill is due</dt><dd>{dayLabel(card.cycleDueDate)}</dd></div>
                     </dl>

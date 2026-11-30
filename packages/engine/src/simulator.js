@@ -1734,6 +1734,7 @@ export function simulate(
       outstanding,
       openingOutstanding: Math.round(Number(card.openingOutstanding) || 0),
       endingOutstanding: Math.max(0, Math.round(Number((cardEndingBalances || {})[card.id]) || 0)),
+      paidInCycle: Math.round(Number(card.paidInCycle) || 0),
       unbilledSoFar,
       billedUnpaid,
       utilization: limit > 0 ? Math.round((outstanding / limit) * 1000) / 1000 : null,
