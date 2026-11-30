@@ -80,6 +80,8 @@ export default function App() {
   // Month & Items state
   const [months, setMonths] = useState([]);
   const [currentMonth, setCurrentMonth] = useState(null);
+  const currentMonthRef = useRef(null);
+  currentMonthRef.current = currentMonth;
   const [items, setItems] = useState([]);
   const [transactions, setTransactions] = useState([]);
   const [goals, setGoals] = useState([]);
@@ -328,21 +330,23 @@ export default function App() {
 
   const loadAccounts = async () => {
     try {
-      // High-performance single-hop account fetch
+      // High-performance single-hop account fetch (fallback when no cycle is loaded yet)
       const accountsRes = await api.getAllAccounts();
-      if (accountsRes && (accountsRes.bankAccounts || accountsRes.wallets)) {
-        setBankAccounts(accountsRes.bankAccounts || []);
-        setWallets(accountsRes.wallets || []);
-      } else if (Array.isArray(accountsRes)) {
-        setBankAccounts(accountsRes.filter((a) => a.type === 'bank'));
-        setWallets(accountsRes.filter((a) => a.type === 'wallet'));
-      } else {
-        const [banks, wals] = await Promise.all([
-          api.getBankAccounts(),
-          api.getWallets()
-        ]);
-        setBankAccounts(banks || []);
-        setWallets(wals || []);
+      if (!currentMonthRef.current) {
+        if (accountsRes && (accountsRes.bankAccounts || accountsRes.wallets)) {
+          setBankAccounts(accountsRes.bankAccounts || []);
+          setWallets(accountsRes.wallets || []);
+        } else if (Array.isArray(accountsRes)) {
+          setBankAccounts(accountsRes.filter((a) => a.type === 'bank'));
+          setWallets(accountsRes.filter((a) => a.type === 'wallet'));
+        } else {
+          const [banks, wals] = await Promise.all([
+            api.getBankAccounts(),
+            api.getWallets()
+          ]);
+          setBankAccounts(banks || []);
+          setWallets(wals || []);
+        }
       }
       setAccountsLoaded(true);
     } catch (err) {
@@ -1179,9 +1183,15 @@ export default function App() {
   return (
     <div className="app-shell">
       {dataLoading && (
-        <div className="top-activity-bar">
-          <div className="top-activity-line" />
-        </div>
+        <>
+          <div className="top-activity-bar">
+            <div className="top-activity-line" />
+          </div>
+          <div className="top-activity-pill" role="status" aria-live="polite">
+            <span className="top-activity-dot" aria-hidden="true" />
+            <span>{currentMonth ? 'Updating…' : 'Loading…'}</span>
+          </div>
+        </>
       )}
       <AppSidebar
         activeTab={activeTab}

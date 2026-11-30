@@ -201,6 +201,15 @@ export const PersonFundService = {
       const base = summarize(f, list);
       if (!hasCycle) return base;
 
+      const d = f.createdAt ? new Date(f.createdAt) : null;
+      const createdIso = d ? `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` : null;
+      const existedInCycle = list.some((t) =>
+        t.status !== 'cancelled' && (t.monthId === targetMonth?.id || t.date <= monthEnd)
+      );
+      if (!existedInCycle && (list.length > 0 || (createdIso && createdIso > monthEnd))) {
+        return null;
+      }
+
       let carryDelta = 0;
       let inCycleIn = 0;
       let inCycleOut = 0;
@@ -228,13 +237,14 @@ export const PersonFundService = {
       const cycleRemaining = Math.max(0, carryForward + inCycleDelta);
       return {
         ...base,
+        outstanding: cycleRemaining,
         carryForward,
         inCycleIn,
         inCycleOut,
         inCycleNet: inCycleDelta,
         cycleRemaining
       };
-    });
+    }).filter(Boolean);
 
     const totals = summaries.reduce((acc, f) => {
       if (hasCycle) {

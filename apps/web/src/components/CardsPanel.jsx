@@ -390,6 +390,7 @@ export function CardsPanel({
   wallets = [],
   simulationCards = [],
   simulation = null,
+  month = null,
   currencySymbol = '₹',
   isReviewMode = false,
   onChanged,
@@ -405,7 +406,7 @@ export function CardsPanel({
 
   const load = useCallback(async () => {
     try {
-      const res = await api.getCards();
+      const res = await api.getCards({ year: month?.year, month: month?.month });
       const list = Array.isArray(res) ? res : [];
       setCards(list);
       setLoadError('');
@@ -413,7 +414,7 @@ export function CardsPanel({
     } catch (err) {
       setLoadError(err?.message || 'Could not load cards.');
     }
-  }, []);
+  }, [month?.year, month?.month]);
 
   useEffect(() => {
     load();

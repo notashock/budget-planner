@@ -368,4 +368,70 @@ describe('Cycle carryover, safetyFloor, held/goals, and cross-year regression sc
     expect(novSummary.body.data.netWorth).toMatchObject({ lent: 40000, held: 20000 });
     expect(nov.id).toBeTruthy();
   });
+
+  it('scopes bank accounts, wallets, credit cards, and person funds to cycles on or after their creation', async () => {
+    vi.setSystemTime(new Date('2030-11-15T06:00:00Z'));
+    const { auth, salaryAcc: bank, nov } = await setupUser(100000);
+    await request(app).post('/api/v1/periods').set('Authorization', auth).send({
+      year: 2030,
+      month: 10,
+      startDate: '2030-10-01',
+      endDate: '2030-10-31',
+      openingBalance: 100000,
+      incomeAmount: 0
+    });
+    expect(nov.id).toBeTruthy();
+
+    // Create Nov-only bank, wallet, credit card, and person fund
+    await request(app).post('/api/v1/accounts').set('Authorization', auth).send({
+      name: 'Nov Bank',
+      type: 'bank',
+      openingBalance: 50000,
+      openingBalanceDate: '2030-11-05'
+    });
+    await request(app).post('/api/v1/accounts').set('Authorization', auth).send({
+      name: 'Nov Wallet',
+      type: 'wallet',
+      openingBalance: 10000,
+      openingBalanceDate: '2030-11-05'
+    });
+    await request(app).post('/api/v1/accounts').set('Authorization', auth).send({
+      name: 'Nov Card',
+      type: 'credit_card',
+      creditLimit: 500000,
+      openingBalance: 0,
+      openingBalanceDate: '2030-11-05',
+      statementDay: 15,
+      dueDay: 25
+    });
+    await request(app).post('/api/v1/person-funds').set('Authorization', auth).send({
+      personName: 'Nov Person',
+      direction: 'lent',
+      amount: 12000,
+      date: '2030-11-10',
+      accountId: bank.id
+    });
+
+    const octDetail = await request(app).get('/api/v1/periods/2030/10').set('Authorization', auth);
+    expect(octDetail.body.data.bankAccounts.some((a) => a.name === 'Nov Bank')).toBe(false);
+    expect(octDetail.body.data.wallets).toHaveLength(0);
+    expect(octDetail.body.data.creditCards).toHaveLength(0);
+
+    const octCards = await request(app).get('/api/v1/cards?year=2030&month=10').set('Authorization', auth);
+    expect(octCards.body.data).toHaveLength(0);
+
+    const octFunds = await request(app).get('/api/v1/person-funds?year=2030&month=10').set('Authorization', auth);
+    expect(octFunds.body.data.funds).toHaveLength(0);
+
+    const novDetail = await request(app).get('/api/v1/periods/2030/11').set('Authorization', auth);
+    expect(novDetail.body.data.bankAccounts.map((a) => a.name)).toContain('Nov Bank');
+    expect(novDetail.body.data.wallets.map((a) => a.name)).toContain('Nov Wallet');
+    expect(novDetail.body.data.creditCards.map((c) => c.name)).toContain('Nov Card');
+
+    const novCards = await request(app).get('/api/v1/cards?year=2030&month=11').set('Authorization', auth);
+    expect(novCards.body.data.map((c) => c.name)).toContain('Nov Card');
+
+    const novFunds = await request(app).get('/api/v1/person-funds?year=2030&month=11').set('Authorization', auth);
+    expect(novFunds.body.data.funds.map((f) => f.personName)).toContain('Nov Person');
+  });
 });
