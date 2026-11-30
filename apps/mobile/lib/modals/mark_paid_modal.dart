@@ -201,6 +201,7 @@ class _MarkPaidModalState extends State<MarkPaidModal> {
                 controller: _amountCtrl,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 autofocus: false,
+                autofillHints: const <String>[],
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w600,
@@ -221,7 +222,7 @@ class _MarkPaidModalState extends State<MarkPaidModal> {
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8),
-                    borderSide: BorderSide(color: context.palette.indigo, width: 1.5),
+                    borderSide: BorderSide(color: context.palette.accent, width: 1.5),
                   ),
                   contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                 ),

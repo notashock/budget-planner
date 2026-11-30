@@ -56,10 +56,10 @@
   width: 32px;
   height: 32px;
   border-radius: 9px;
-  background: var(--brand-subtle);
-  color: var(--brand);
+  background: var(--surface-subtle);
+  color: var(--text-secondary);
 }
-.acct-row-icon.wallet { background: rgba(16, 185, 129, 0.14); color: var(--positive); }
+.acct-row-icon.wallet { background: var(--surface-subtle); color: var(--text-secondary); }
 .acct-row-main { display: flex; flex-direction: column; min-width: 0; }
 .acct-row-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-body); font-weight: 500; }
 .acct-row-caption {

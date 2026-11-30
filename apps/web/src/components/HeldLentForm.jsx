@@ -272,7 +272,7 @@ export function HeldLentForm({
 
           <div className={`modal-amount-dock ${current.flow === 'in' ? 'is-positive' : 'is-transfer'}`}>
             <span className="modal-amount-prefix">{currencySymbol}</span>
-            <input autoComplete="off"
+            <input autoComplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other"
               id="hl-amount"
               className="tabular-nums modal-amount-input entry-text"
               type="number"
@@ -315,7 +315,7 @@ export function HeldLentForm({
             {fundId === NEW_PERSON && (
               <div className="sheet-row">
                 <label className="sheet-row-label" htmlFor="hl-new-person">Name</label>
-                <input autoComplete="off"
+                <input autoComplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other"
                   id="hl-new-person"
                   className="sheet-row-input"
                   placeholder="Person name"
@@ -382,7 +382,7 @@ export function HeldLentForm({
             <div className="sheet-row">
               <label className="sheet-row-label" htmlFor="hl-note">Note (optional)</label>
               <input
-                autoComplete="off"
+                autoComplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other"
                 id="hl-note"
                 className="sheet-row-input"
                 placeholder="Optional note"

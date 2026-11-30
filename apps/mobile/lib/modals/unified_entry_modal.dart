@@ -1280,6 +1280,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
               controller: _amountCtrl,
               focusNode: _amountFocus,
               autofocus: true,
+              autofillHints: const <String>[],
               textInputAction: TextInputAction.next,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               style: AppTypography.inter(fontSize: 32, fontWeight: FontWeight.w700, color: p.text)
@@ -1337,6 +1338,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
       key: key,
       controller: ctrl,
       onChanged: onChanged,
+      autofillHints: const <String>[],
       textAlign: TextAlign.end,
       textCapitalization: TextCapitalization.sentences,
       style: AppTypography.inter(fontSize: 16, color: p.text),

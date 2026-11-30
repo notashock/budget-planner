@@ -201,12 +201,12 @@ class _AddCardModalState extends State<AddCardModal> {
     final budget = context.budgetView();
     final owedShift = _isEdit ? toMinorUnits(num.tryParse(_owed.text) ?? 0) - _originalOwed : 0;
     return AppSheet(title: _isEdit ? 'Edit card' : 'Add a credit card', children: [
-      TextField(controller: _name, maxLength: 60, decoration: const InputDecoration(labelText: 'Card name', hintText: 'e.g. HDFC Millennia', counterText: '')),
+      TextField(controller: _name, maxLength: 60, autofillHints: const <String>[], decoration: const InputDecoration(labelText: 'Card name', hintText: 'e.g. HDFC Millennia', counterText: '')),
       const SizedBox(height: 10),
       Row(children: [
-        Expanded(child: TextField(controller: _limit, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: 'Credit limit ($moneySymbol)'))),
+        Expanded(child: TextField(controller: _limit, autofillHints: const <String>[], keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: 'Credit limit ($moneySymbol)'))),
         const SizedBox(width: 10),
-        Expanded(child: TextField(controller: _owed, keyboardType: const TextInputType.numberWithOptions(decimal: true), onChanged: (_) => setState(() {}), decoration: InputDecoration(labelText: _isEdit ? 'Owed when added ($moneySymbol)' : 'Owed right now ($moneySymbol)'))),
+        Expanded(child: TextField(controller: _owed, autofillHints: const <String>[], keyboardType: const TextInputType.numberWithOptions(decimal: true), onChanged: (_) => setState(() {}), decoration: InputDecoration(labelText: _isEdit ? 'Owed when added ($moneySymbol)' : 'Owed right now ($moneySymbol)'))),
       ]),
       if (owedShift != 0)
         Padding(
@@ -219,9 +219,9 @@ class _AddCardModalState extends State<AddCardModal> {
         ),
       const SizedBox(height: 10),
       Row(children: [
-        Expanded(child: TextField(controller: _billDay, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Bill generation day', hintText: '1-31'))),
+        Expanded(child: TextField(controller: _billDay, autofillHints: const <String>[], keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Bill generation day', hintText: '1-31'))),
         const SizedBox(width: 10),
-        Expanded(child: TextField(controller: _dueDay, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Payment due day', hintText: '1-31'))),
+        Expanded(child: TextField(controller: _dueDay, autofillHints: const <String>[], keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Payment due day', hintText: '1-31'))),
       ]),
       const SizedBox(height: 8),
       Text(

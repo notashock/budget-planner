@@ -114,19 +114,22 @@ export function SettleForm({
 
       <div className="form-group">
         <label className="form-label" htmlFor="settle-amount">Amount paid ({currencySymbol})</label>
-        <input autoComplete="off"
-          id="settle-amount"
-          type="number"
-          inputMode="decimal"
-          step="0.01"
-          min="0"
-          required
-          autoFocus
-          className="input-field tabular-nums settle-amount-input"
-          value={amount}
-          onChange={(e) => setAmount(e.target.value)}
-          aria-invalid={Boolean(localError) || undefined}
-        />
+        <div className="modal-amount-dock">
+          <span className="modal-amount-prefix">{currencySymbol}</span>
+          <input autoComplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other"
+            id="settle-amount"
+            type="number"
+            inputMode="decimal"
+            step="0.01"
+            min="0"
+            required
+            autoFocus
+            className="tabular-nums modal-amount-input entry-text settle-amount-input"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+            aria-invalid={Boolean(localError) || undefined}
+          />
+        </div>
       </div>
 
       {entered > 0 && difference > 0 && (
@@ -160,26 +163,30 @@ export function SettleForm({
         </p>
       )}
 
-      <div className="form-row">
-        <div className="form-group">
-          <label className="form-label">Paid on</label>
-          <DatePicker value={date} onChange={setDate} maxDate={todayIso()} required />
+      <div className="sheet-group" role="group" aria-label="Details">
+        <div className="sheet-row sheet-row-stack">
+          <span className="sheet-row-label">Paid from</span>
+          <div className="sheet-row-value">
+            <AccountSelect
+              accountType={accountType}
+              accountId={accountId}
+              onChange={({ accountType: t, accountId: id }) => {
+                setAccountType(t);
+                setAccountId(id);
+              }}
+              bankAccounts={bankAccounts}
+              wallets={wallets}
+              creditCards={creditCards}
+              currencySymbol={currencySymbol}
+              simulation={simulation}
+            />
+          </div>
         </div>
-        <div className="form-group">
-          <label className="form-label">Paid from</label>
-          <AccountSelect
-            accountType={accountType}
-            accountId={accountId}
-            onChange={({ accountType: t, accountId: id }) => {
-              setAccountType(t);
-              setAccountId(id);
-            }}
-            bankAccounts={bankAccounts}
-            wallets={wallets}
-            creditCards={creditCards}
-            currencySymbol={currencySymbol}
-            simulation={simulation}
-          />
+        <div className="sheet-row">
+          <span className="sheet-row-label">Paid on</span>
+          <div className="sheet-row-value">
+            <DatePicker compact value={date} onChange={setDate} maxDate={todayIso()} required />
+          </div>
         </div>
       </div>
 

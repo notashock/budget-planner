@@ -107,8 +107,8 @@ class AcctIcon extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final (icon, bg, fg) = switch (kind) {
-      AcctIconKind.bank => (WebIcons.buildingLibrary, p.indigo.withValues(alpha: 0.1), p.indigo),
-      AcctIconKind.wallet => (WebIcons.wallet, const Color(0x2410B981), p.good),
+      AcctIconKind.bank => (WebIcons.buildingLibrary, p.surfaceSubtle, p.textSecondary),
+      AcctIconKind.wallet => (WebIcons.wallet, p.surfaceSubtle, p.textSecondary),
       AcctIconKind.card => (WebIcons.creditCard, const Color(0x24F59E0B), p.warnInk),
       AcctIconKind.person => (WebIcons.user, p.surfaceSubtle, p.textSecondary),
     };

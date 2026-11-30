@@ -58,21 +58,42 @@ export function GoalEditForm({ goal, bankAccounts = [], wallets = [], currencySy
     <form autoComplete="off" className="form-stack" onSubmit={handleSubmit} data-testid="goal-edit-form">
       <h3 className="settle-modal-title">Edit goal</h3>
       <div className="form-group">
-        <label className="form-label" htmlFor="goal-edit-name">Goal</label>
-        <input autoComplete="off" id="goal-edit-name" className="input-field" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} />
-      </div>
-      <div className="form-group">
         <label className="form-label" htmlFor="goal-edit-price">Price ({currencySymbol})</label>
-        <input autoComplete="off"
-          id="goal-edit-price"
-          className="input-field tabular-nums"
-          type="number"
-          inputMode="decimal"
-          min="0"
-          step="0.01"
-          value={price}
-          onChange={(e) => setPrice(e.target.value)}
-        />
+        <div className="modal-amount-dock">
+          <span className="modal-amount-prefix">{currencySymbol}</span>
+          <input autoComplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other"
+            id="goal-edit-price"
+            className="tabular-nums modal-amount-input entry-text"
+            type="number"
+            inputMode="decimal"
+            min="0"
+            step="0.01"
+            value={price}
+            onChange={(e) => setPrice(e.target.value)}
+          />
+        </div>
+      </div>
+      <div className="sheet-group" role="group" aria-label="Details">
+        <div className="sheet-row">
+          <label className="sheet-row-label" htmlFor="goal-edit-name">Goal</label>
+          <input autoComplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" id="goal-edit-name" className="sheet-row-input" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} />
+        </div>
+        <div className="sheet-row sheet-row-stack">
+          <span className="sheet-row-label">Paid from</span>
+          <div className="sheet-row-value">
+            <AccountSelect
+              accountType={accountType}
+              accountId={accountId}
+              onChange={({ accountType: t, accountId: id }) => {
+                setAccountType(t);
+                setAccountId(id);
+              }}
+              bankAccounts={bankAccounts}
+              wallets={wallets}
+              currencySymbol={currencySymbol}
+            />
+          </div>
+        </div>
       </div>
       <div className="form-group">
         <span className="form-label">Priority</span>
@@ -89,20 +110,6 @@ export function GoalEditForm({ goal, bankAccounts = [], wallets = [], currencySy
             </button>
           ))}
         </div>
-      </div>
-      <div className="form-group">
-        <span className="form-label">Paid from</span>
-        <AccountSelect
-          accountType={accountType}
-          accountId={accountId}
-          onChange={({ accountType: t, accountId: id }) => {
-            setAccountType(t);
-            setAccountId(id);
-          }}
-          bankAccounts={bankAccounts}
-          wallets={wallets}
-          currencySymbol={currencySymbol}
-        />
       </div>
       {error && <div className="form-error" role="alert">{error}</div>}
       <div className="form-footer">

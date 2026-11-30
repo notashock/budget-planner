@@ -342,6 +342,7 @@ class _HeldLentFormState extends State<HeldLentForm> {
                 child: TextField(
                   key: const ValueKey('hl-amount'),
                   controller: _amountCtrl,
+                  autofillHints: const <String>[],
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
                   style: AppTypography.inter(fontSize: 32, fontWeight: FontWeight.w700, color: p.text)
                       .copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
@@ -396,6 +397,7 @@ class _HeldLentFormState extends State<HeldLentForm> {
                   controller: _nameCtrl,
                   maxLength: 80,
                   autofocus: true,
+                  autofillHints: const <String>[],
                   textAlign: TextAlign.end,
                   decoration: const InputDecoration.collapsed(hintText: 'Name'),
                 ),
@@ -471,6 +473,7 @@ class _HeldLentFormState extends State<HeldLentForm> {
               child: TextField(
                 controller: _noteCtrl,
                 maxLength: 200,
+                autofillHints: const <String>[],
                 textAlign: TextAlign.end,
                 decoration: const InputDecoration.collapsed(hintText: 'Optional note'),
               ),
