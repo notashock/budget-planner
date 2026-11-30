@@ -5,6 +5,7 @@ import { db, runMigrations } from '../src/db/index.js';
 import * as s from '../src/db/schema.js';
 import { and, eq } from 'drizzle-orm';
 import { MonthLifecycle } from '../src/domain/monthLifecycle.js';
+import { toSummary } from '../src/domain/monthViews.js';
 
 // Roadmap phase 3: the Plan page's summary and chart timeline, cut from the month detail.
 describe('Month summary and timeline', () => {
@@ -79,5 +80,28 @@ describe('Month summary and timeline', () => {
 
     const missing = await request(app).get('/api/v1/periods/2032/5/timeline?accountId=00000000-0000-4000-8000-000000000000').set(auth);
     expect(missing.status).toBe(404);
+  });
+
+  it('excludes credit cards without a generated bill from netWorth in preview cycles', () => {
+    const previewDetail = {
+      month: { year: 2026, month: 11, startDate: '2026-10-31', endDate: '2026-11-30', isClosed: true, currencySymbol: '₹' },
+      bankAccounts: [{ id: 'b1', name: 'Bank', type: 'bank', currentBalance: 50000, openingBalance: 50000, minimumBalance: 0 }],
+      wallets: [],
+      transactions: [],
+      accountSimulations: { b1: { todayBalance: 50000 } },
+      simulation: {
+        safeToSpendPerDay: 0,
+        daysLeft: 0,
+        todayBalance: 50000,
+        lowestBalance: 50000,
+        safetyFloor: 0,
+        cards: [
+          { id: 'c_unbilled', name: 'Unbilled Card', endingOutstanding: 15000, statements: [], openBill: null },
+          { id: 'c_billed', name: 'Billed Card', endingOutstanding: 8000, statements: [{ cycleEnd: '2026-11-15' }], openBill: null }
+        ]
+      }
+    };
+    const sum = toSummary(previewDetail, '2026-11-30', { personFunds: { lent: 0, held: 0 } });
+    expect(sum.netWorth).toEqual({ total: 42000, cash: 50000, lent: 0, cardsOwed: 8000, held: 0 });
   });
 });

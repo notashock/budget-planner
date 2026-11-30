@@ -36,9 +36,18 @@ export function toSummary(detail, today, { cards = [], personFunds = {} } = {}) 
     .map((t) => ({ id: t.id, name: t.name, amount: t.amount, date: t.date, accountId: t.accountId, isIncome: t.isIncome }));
 
   const cycleCashAccounts = accounts.map((a) => ({ ...a, currentBalance: a.balance }));
+  const monthStart = month.startDate || `${month.year}-${String(month.month).padStart(2, '0')}-01`;
+  const lastDay = new Date(Date.UTC(Number(month.year), Number(month.month), 0)).getUTCDate();
+  const monthEnd = month.endDate || `${month.year}-${String(month.month).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
   const cycleCards = current
     ? cards
-    : (sim.cards || []).map((c) => ({ ...c, outstanding: c.endingOutstanding ?? 0 }));
+    : (sim.cards || [])
+        .filter((c) => {
+          const hasBillInCycle = (c.statements || []).some((st) => st.cycleEnd && st.cycleEnd >= monthStart && st.cycleEnd <= monthEnd);
+          const hasOpenBill = Boolean(c.openBill && (!c.openBill.cycleEnd || c.openBill.cycleEnd <= monthEnd));
+          return hasBillInCycle || hasOpenBill;
+        })
+        .map((c) => ({ ...c, outstanding: c.endingOutstanding ?? 0 }));
 
   return {
     year: month.year,

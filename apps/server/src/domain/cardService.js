@@ -540,7 +540,8 @@ export const CardService = {
           cycleEnd: c.cycleEnd,
           cycleDueDate: c.cycleDueDate,
           openBill: isSuperseded ? null : c.openBill,
-          history: c.history
+          history: c.history,
+          statements: c.statements || []
         });
       }
       return { creditCards, nextIncome: await this.nextIncomeAfter(userId, month) };
