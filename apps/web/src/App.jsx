@@ -212,22 +212,36 @@ export default function App() {
         const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
         const currentYear = now.getFullYear();
         const currentMonthNum = now.getMonth() + 1;
+        const isFutureCycle = (m) => {
+          if (m.startDate && m.startDate > todayIso) return true;
+          const y = Number(m.year), mo = Number(m.month);
+          const namedLater = y > currentYear || (y === currentYear && mo > currentMonthNum);
+          if (!namedLater || !m.startDate) return namedLater;
+          const [sy, sm, sd] = m.startDate.split('-').map(Number);
+          const mid = new Date(Date.UTC(sy, sm - 1, sd + 15));
+          return !(mid.getUTCFullYear() === y && (mid.getUTCMonth() + 1) === mo);
+        };
+        const newestFirst = [...list].sort((a, b) => (Number(b.year) * 12 + Number(b.month)) - (Number(a.year) * 12 + Number(a.month)));
 
-        // 1. Prefer ongoing active cycle containing today (not future)
+        // 1. Prefer next/active cycle whose salary has already been credited
         if (!target) {
-          target = list.find((m) => !m.isClosed && m.startDate && m.endDate && m.startDate <= todayIso && m.endDate >= todayIso && !(m.year > currentYear || (m.year === currentYear && m.month > currentMonthNum)));
+          target = newestFirst.find((m) => !m.isClosed && m.isSalaryCredited && m.salaryCreditedDate && m.salaryCreditedDate <= todayIso && !isFutureCycle(m));
         }
-        // 2. Next check current calendar month
+        // 2. Prefer ongoing active cycle containing today (newest first, e.g. Nov 30-Dec 30 over Oct 31-Nov 30)
         if (!target) {
-          target = list.find((m) => !m.isClosed && m.year === currentYear && m.month === currentMonthNum);
+          target = newestFirst.find((m) => !m.isClosed && m.startDate && m.endDate && m.startDate <= todayIso && m.endDate >= todayIso && !isFutureCycle(m));
         }
-        // 3. Next prefer any active (unclosed) planning month that is not in future
+        // 3. Next check current calendar month
         if (!target) {
-          target = list.find((m) => !m.isClosed && !(m.startDate && m.startDate > todayIso) && !(m.year > currentYear || (m.year === currentYear && m.month > currentMonthNum)));
+          target = newestFirst.find((m) => !m.isClosed && m.year === currentYear && m.month === currentMonthNum);
         }
-        // 4. Fallback to latest available non-future month
+        // 4. Next prefer any active (unclosed) planning month that is not in future
         if (!target) {
-          target = list.find((m) => m.year < currentYear || (m.year === currentYear && m.month <= currentMonthNum)) || list[0];
+          target = newestFirst.find((m) => !m.isClosed && !isFutureCycle(m));
+        }
+        // 5. Fallback to latest available non-future month
+        if (!target) {
+          target = newestFirst.find((m) => !isFutureCycle(m)) || newestFirst[0];
         }
         await loadMonthDetails(target.year, target.month);
       } else {

@@ -67,11 +67,19 @@ bool isFuturePeriod(Map m, DateTime today) {
       return (year: y, month: mo);
     }
   }
-  for (final m in months) {
-    if (m is! Map) continue;
+  // Sort newest-first so boundary-day overlap (e.g. Nov 30 in both Oct-Nov and Nov-Dec) picks the newer cycle.
+  final sorted = months.whereType<Map>().toList()
+    ..sort((a, b) {
+      final ay = num.tryParse('${a['year']}')?.toInt() ?? 0;
+      final am = num.tryParse('${a['month']}')?.toInt() ?? 0;
+      final by = num.tryParse('${b['year']}')?.toInt() ?? 0;
+      final bm = num.tryParse('${b['month']}')?.toInt() ?? 0;
+      return (by * 12 + bm).compareTo(ay * 12 + am);
+    });
+  for (final m in sorted) {
     // The cycle that contains today wins (a salary cycle can be named after the next month)
     final start = m['startDate'], end = m['endDate'];
-    if (start is String && end is String && end.compareTo(today0) >= 0 && !isFuturePeriod(m, today) && m['isClosed'] != true) {
+    if (start is String && end is String && start.compareTo(today0) <= 0 && end.compareTo(today0) >= 0 && !isFuturePeriod(m, today) && m['isClosed'] != true) {
       final y = num.tryParse('${m['year']}')?.toInt(), mo = num.tryParse('${m['month']}')?.toInt();
       if (y != null && mo != null) return (year: y, month: mo);
     }
