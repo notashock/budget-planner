@@ -146,7 +146,7 @@ describe('UnifiedEntryModal - Plan Mode Recurring switch & Variable Info Popover
     expect(dayInput).toBeTruthy();
   });
 
-  it('opens and closes the Variable Info popover with clear Fixed vs Variable descriptions', () => {
+  it('toggles Fixed vs Variable rollover mode inline with a clear 1-line caption', () => {
     render(
       <UnifiedEntryModal
         isOpen={true}
@@ -160,24 +160,13 @@ describe('UnifiedEntryModal - Plan Mode Recurring switch & Variable Info Popover
       />
     );
 
-    // Initially popover is not visible
-    expect(screen.queryByRole('tooltip')).toBeNull();
+    const fixedBtn = screen.getByRole('button', { name: 'Fixed' });
+    const variableBtn = screen.getByRole('button', { name: 'Variable' });
+    expect(fixedBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText(/Carries into next month/i)).toBeTruthy();
 
-    // Click the "ℹ" info button
-    const infoBtn = screen.getByRole('button', { name: /About Variable vs Fixed expenses/i });
-    fireEvent.click(infoBtn);
-
-    // Popover is now visible
-    const tooltip = screen.getByRole('tooltip');
-    expect(tooltip).toBeTruthy();
-    expect(screen.getByText('Expense Rollover Mode')).toBeTruthy();
-    expect(screen.getByText(/Fixed \(Default\)/i)).toBeTruthy();
-    expect(tooltip.querySelector('.variable-badge.variable')).toBeTruthy();
-
-    // Click "Got it" button to dismiss
-    const gotItBtn = screen.getByRole('button', { name: /Got it/i });
-    fireEvent.click(gotItBtn);
-
-    expect(screen.queryByRole('tooltip')).toBeNull();
+    fireEvent.click(variableBtn);
+    expect(variableBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText(/drops automatically on rollover/i)).toBeTruthy();
   });
 });

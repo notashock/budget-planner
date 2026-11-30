@@ -13,17 +13,17 @@
   --border: #e4e4e7;
   --border-subtle: #f0f0f3;
   --border-strong: #d4d4d8;
-  --border-focus: #09090b;
+  --border-focus: var(--brand);
   --text: #09090b;
   --text-secondary: #52525b;
   --text-muted: #67676f; /* WCAG AA (4.5:1) on --surface-subtle; was #71717a (4.4) */
-  --accent: #09090b;
-  --accent-subtle: #f4f4f5;
 
-  /* Brand (indigo): primary buttons, focus, active nav. Colour elsewhere is status only. */
-  --brand: #4f46e5;
+  /* Brand (green by default; OS AccentColor when data-accent="system"): primary buttons, focus, active nav, selected pills. */
+  --brand: #047857;
   --brand-contrast: #ffffff;
-  --brand-subtle: rgba(79, 70, 229, 0.1);
+  --brand-subtle: rgba(4, 120, 87, 0.1);
+  --accent: var(--brand);
+  --accent-subtle: var(--brand-subtle);
 
   /* Calibrated Semantic Accents */
   --emerald: #10b981;
@@ -153,9 +153,9 @@
 }
 
 [data-theme="dark"] {
-  --brand: #8b85ff;
-  --brand-contrast: #0b0a1f;
-  --brand-subtle: rgba(139, 133, 255, 0.16);
+  --brand: #34d399;
+  --brand-contrast: #052e16;
+  --brand-subtle: rgba(52, 211, 153, 0.14);
   --primary: var(--brand);
   --cat-green: #34d399;
   --cat-indigo: #818cf8;
@@ -174,12 +174,12 @@
   --border: #27272a;
   --border-subtle: #1c1c20;
   --border-strong: #3f3f46;
-  --border-focus: #f4f4f5;
+  --border-focus: var(--brand);
   --text: #f4f4f5;
   --text-secondary: #a1a1aa;
   --text-muted: #8a8a93; /* WCAG AA on dark surfaces; was #71717a (3.7-4.1) */
-  --accent: #ffffff;
-  --accent-subtle: rgba(255, 255, 255, 0.08);
+  --accent: var(--brand);
+  --accent-subtle: var(--brand-subtle);
 
   --emerald: #34d399;
   --emerald-subtle: rgba(52, 211, 153, 0.1);
@@ -222,9 +222,9 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --brand: #8b85ff;
-    --brand-contrast: #0b0a1f;
-    --brand-subtle: rgba(139, 133, 255, 0.16);
+    --brand: #34d399;
+    --brand-contrast: #052e16;
+    --brand-subtle: rgba(52, 211, 153, 0.14);
     --primary: var(--brand);
     --cat-green: #34d399;
     --cat-indigo: #818cf8;
@@ -243,12 +243,12 @@
     --border: #27272a;
     --border-subtle: #1c1c20;
     --border-strong: #3f3f46;
-    --border-focus: #f4f4f5;
+    --border-focus: var(--brand);
     --text: #f4f4f5;
     --text-secondary: #a1a1aa;
     --text-muted: #8a8a93; /* WCAG AA on dark surfaces; was #71717a (3.7-4.1) */
-    --accent: #ffffff;
-    --accent-subtle: rgba(255, 255, 255, 0.08);
+    --accent: var(--brand);
+    --accent-subtle: var(--brand-subtle);
 
     --emerald: #34d399;
     --emerald-subtle: rgba(52, 211, 153, 0.1);
@@ -281,5 +281,19 @@
 
     --header-bg: rgba(17, 17, 20, 0.85);
     --dock-bg: rgba(17, 17, 20, 0.9);
+  }
+}
+
+/* System Colors accent mode: adopts the OS/browser AccentColor across every interactive control */
+@supports (color: AccentColor) {
+  :root[data-accent="system"],
+  [data-theme="dark"][data-accent="system"] {
+    --brand: AccentColor;
+    --brand-contrast: AccentColorText;
+    --brand-subtle: color-mix(in srgb, AccentColor 14%, transparent);
+    --primary: var(--brand);
+    --accent: var(--brand);
+    --accent-subtle: var(--brand-subtle);
+    --border-focus: var(--brand);
   }
 }

@@ -741,7 +741,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
                   ),
                   child: SafeArea(
                     top: false,
-                    child: _buildFooter(noAccounts),
+                    child: _buildFooter(budget, noAccounts),
                   ),
                 ),
             ],
@@ -788,6 +788,23 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
           _buildNoAccounts()
         else if (_activeType != EntryType.transfer)
           _buildRows(budget, isRecurring),
+
+        if (_activeType == EntryType.item) ...[
+          const SizedBox(height: 12),
+          SetupSegmented(
+            key: const ValueKey('entry-variable'),
+            value: _isFixed ? 'fixed' : 'variable',
+            options: const [('fixed', 'Fixed', null), ('variable', 'Variable', null)],
+            onChanged: (v) => setState(() => _isFixed = v == 'fixed'),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            _isFixed
+                ? "Carries into next month's plan if unpaid."
+                : 'This month only; drops automatically on rollover.',
+            style: AppTypography.inter(fontSize: 11.5, color: context.palette.textMuted),
+          ),
+        ],
 
         if (_activeType == EntryType.transfer) ...[
           _buildMoveRows(budget),
@@ -1107,12 +1124,10 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
 
   Widget _buildTopBar(BudgetProvider budget, bool noAccounts) {
     final p = context.palette;
-    final blocked = noAccounts && _activeType != EntryType.transfer && _activeType != EntryType.goal;
-    final isRefund = _activeType == EntryType.transaction && _txType == 'income';
     return Row(
       children: [
         SizedBox(
-          width: 88,
+          width: 72,
           child: Align(
             alignment: Alignment.centerLeft,
             child: TextButton(
@@ -1133,21 +1148,14 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
           ),
         ),
         SizedBox(
-          width: 88,
+          width: 72,
           child: Align(
             alignment: Alignment.centerRight,
-            child: _isPersonMove
-                ? const SizedBox.shrink()
-                : TextButton(
-                    key: const ValueKey('entry-primary'),
-                    onPressed: _submitting || blocked ? null : () => _handleSubmit(),
-                    child: Text(
-                      _sheetAction(budget),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontWeight: FontWeight.w700, color: isRefund ? p.goodInk : null),
-                    ),
-                  ),
+            child: IconButton(
+              tooltip: 'Close',
+              onPressed: () => Navigator.maybePop(context),
+              icon: WebIcon(WebIcons.x, size: 16, color: p.textSecondary),
+            ),
           ),
         ),
       ],
@@ -1302,48 +1310,24 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
   }
 
   Widget _buildQuickRow() {
-    final p = context.palette;
     final incs = quickIncrements[_activeType] ?? quickAmounts;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        Expanded(
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                for (var i = 0; i < incs.length; i++) ...[
-                  if (i > 0) const SizedBox(width: 6),
-                  ActionChip(
-                    label: Text(incs[i] >= 1000 ? '${incs[i] ~/ 1000}k' : '${incs[i]}'),
-                    onPressed: () {
-                      HapticFeedback.selectionClick();
-                      setState(() => _amountCtrl.text = '${incs[i]}');
-                      _amountFocus.requestFocus();
-                    },
-                  ),
-                ],
-              ],
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          for (var i = 0; i < incs.length; i++) ...[
+            if (i > 0) const SizedBox(width: 6),
+            ActionChip(
+              label: Text(incs[i] >= 1000 ? '${incs[i] ~/ 1000}k' : '${incs[i]}'),
+              onPressed: () {
+                HapticFeedback.selectionClick();
+                setState(() => _amountCtrl.text = '${incs[i]}');
+                _amountFocus.requestFocus();
+              },
             ),
-          ),
-        ),
-        if (_activeType == EntryType.item)
-          Row(mainAxisSize: MainAxisSize.min, children: [
-            Checkbox(
-              key: const ValueKey('entry-variable'),
-              value: !_isFixed,
-              semanticLabel: 'Variable expense',
-              onChanged: (v) => setState(() => _isFixed = !(v ?? false)),
-            ),
-            Text('Variable', style: AppTypography.inter(fontSize: 13, fontWeight: FontWeight.w600, color: p.text)),
-            IconButton(
-              key: const ValueKey('entry-variable-info'),
-              tooltip: 'About Variable vs Fixed expenses',
-              onPressed: _showVariableInfo,
-              icon: Text('ℹ', style: TextStyle(fontSize: 16, color: p.textSecondary)),
-            ),
-          ]),
-      ],
+          ],
+        ],
+      ),
     );
   }
 
@@ -1920,10 +1904,11 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
     );
   }
 
-  Widget _buildFooter(bool noAccounts) {
+  Widget _buildFooter(BudgetProvider budget, bool noAccounts) {
     final p = context.palette;
     final isPlan = _activeType == EntryType.item;
-    if (!isPlan && !_canAddAnother) return const SizedBox.shrink();
+    final blocked = noAccounts && _activeType != EntryType.transfer && _activeType != EntryType.goal;
+    final isRefund = _activeType == EntryType.transaction && _txType == 'income';
     return Row(
       children: [
         if (isPlan && !_isEditing)
@@ -1955,16 +1940,24 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
                 ]),
               ),
             ),
-          ),
-        const Spacer(),
-        if (_canAddAnother)
+          )
+        else if (_canAddAnother)
           Flexible(
             child: TextButton(
               key: const ValueKey('save-add-another'),
               onPressed: _submitting || noAccounts ? null : () => _handleSubmit(again: true),
               child: const Text('Add & log another', overflow: TextOverflow.ellipsis),
             ),
-          ),
+          )
+        else
+          const Spacer(),
+        if (isPlan || _canAddAnother) const Spacer(),
+        FilledButton(
+          key: const ValueKey('entry-primary'),
+          style: isRefund ? FilledButton.styleFrom(backgroundColor: p.goodInk, foregroundColor: Colors.white) : null,
+          onPressed: _submitting || blocked ? null : () => _handleSubmit(),
+          child: Text(_sheetAction(budget)),
+        ),
       ],
     );
   }

@@ -238,53 +238,40 @@ describe('Phase E: sheet top bar', () => {
   });
 });
 
-describe('Phase E: pickers push inside the sheet', () => {
-  it('the account row opens a list in the sheet; picking one goes back with it chosen', () => {
+describe('Phase E: inline pickers without pushed sub-pages', () => {
+  it('the account selector opens inline dropdown and keeps the entered amount', () => {
     renderEntry();
     fireEvent.change(amountInput(), { target: { value: '120' } });
     fireEvent.click(accountTrigger());
-    const page = screen.getByTestId('sheet-picker');
-    expect(page).toHaveTextContent('Paid from');
-    // No second popup: the list sits in the sheet, and the form is kept underneath
-    expect(document.body.querySelector('.custom-select-dropdown.is-inline')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('option', { name: /Cash Wallet/ }));
     expect(screen.queryByTestId('sheet-picker')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('option', { name: /Cash Wallet/ }));
     expect(accountTrigger()).toHaveTextContent('Cash Wallet');
     expect(amountInput()).toHaveValue(120);
   });
 
-  it('the date row opens the calendar in the sheet; Back and Escape return without changing it', () => {
+  it('the date row opens the calendar popover without hiding the form', () => {
     renderEntry();
     fireEvent.click(document.body.querySelector('.datepicker-trigger'));
-    expect(screen.getByTestId('sheet-picker')).toHaveTextContent('When');
-    fireEvent.click(screen.getByRole('button', { name: /Back/ }));
     expect(screen.queryByTestId('sheet-picker')).not.toBeInTheDocument();
-
-    fireEvent.click(document.body.querySelector('.datepicker-trigger'));
-    fireEvent.keyDown(window, { key: 'Escape' });
-    expect(screen.queryByTestId('sheet-picker')).not.toBeInTheDocument();
-    // Escape only closed the picker, not the sheet
     expect(screen.getByRole('heading', { name: 'New spend' })).toBeInTheDocument();
   });
 });
 
-describe('Phase E: Move and category pickers', () => {
-  it('the Move tab opens its To account in the sheet too', () => {
+describe('Phase E: Move and inline category pills', () => {
+  it('the Move tab opens its To account dropdown inline', () => {
     renderEntry({ initialMode: 'transfer' });
     const triggers = document.body.querySelectorAll('.app-select-trigger');
     fireEvent.click(triggers[triggers.length - 1]);
-    expect(screen.getByTestId('sheet-picker')).toHaveTextContent('To');
-    fireEvent.click(screen.getByRole('option', { name: /Cash Wallet/ }));
     expect(screen.queryByTestId('sheet-picker')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('option', { name: /Cash Wallet/ }));
     const after = document.body.querySelectorAll('.app-select-trigger');
     expect(after[after.length - 1]).toHaveTextContent('Cash Wallet');
   });
 
-  it('Category is a row that opens the list; the choice shows on the row', () => {
+  it('Category is an inline pill strip; clicking a pill selects it in 1 tap', () => {
     renderEntry();
-    expect(screen.getByTestId('category-row')).toHaveTextContent(/Category\s*Food/);
-    fireEvent.click(screen.getByTestId('category-row'));
+    expect(screen.getByRole('option', { name: 'Food' })).toHaveAttribute('aria-selected', 'true');
     fireEvent.click(screen.getByRole('option', { name: 'Utilities' }));
-    expect(screen.getByTestId('category-row')).toHaveTextContent(/Utilities/);
+    expect(screen.getByRole('option', { name: 'Utilities' })).toHaveAttribute('aria-selected', 'true');
   });
 });

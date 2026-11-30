@@ -248,17 +248,12 @@ describe('Salary Linking and Income Logging Integration', () => {
       />
     );
 
-    // Verify the Source choices
-    fireEvent.click(screen.getByTestId('category-row'));
+    // Verify the inline Source pills exclude Salary
     expect(screen.getByRole('option', { name: 'Bonus' })).toBeInTheDocument();
     expect(screen.getByRole('option', { name: 'Freelance' })).toBeInTheDocument();
     expect(screen.getByRole('option', { name: 'Investment' })).toBeInTheDocument();
     expect(screen.getByRole('option', { name: 'Other' })).toBeInTheDocument();
     expect(screen.queryByRole('option', { name: 'Salary' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Back/ }));
-
-    // Verify sole truth helper guidance text
-    expect(screen.getByText(/your primary monthly salary is managed in salary schedule/i)).toBeInTheDocument();
   });
   it('auto-heals ghost or invalid salaryBankAccountId by falling back to primary bank and submits successfully', async () => {
     // Month has an invalid/ghost salary bank account ID that does not exist in bankAccounts
