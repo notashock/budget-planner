@@ -10,7 +10,7 @@ import { CardService } from './cardService.js';
 import { NotFoundError, ConflictError, ValidationError } from '../utils/errors.js';
 import { serialize } from '../utils/serializer.js';
 import { loadAccountTypeMap, attachAccountTypes } from '../utils/accountTypes.js';
-import { pad, getTodayIso, isHistoricalPastMonth, attachAccountOpeningsToMonth, salaryTxCondition, isNextCycleCredit } from './monthHelpers.js';
+import { pad, getTodayIso, isHistoricalPastMonth, attachAccountOpeningsToMonth, salaryTxCondition, isNextCycleCredit, resolveCurrentDay } from './monthHelpers.js';
 import { MonthTransitions } from './monthTransitions.js';
 import { localNow } from '../utils/clock.js';
 
@@ -210,21 +210,7 @@ export const MonthLifecycle = {
       ...tx,
       derivedStatus: deriveTransactionState(tx, todayStr, dueWindowDays)
     }));
-    const currentYearMonth = now.getFullYear() * 12 + now.getMonth() + 1;
-    const viewingYearMonth = year * 12 + monthNum;
-
-    let currentDay = null;
-    if (month.startDate && month.endDate) {
-      // By the period's dates: a salary cycle can be named after the next month
-      if (month.startDate > todayStr) currentDay = 0;
-      else if (month.endDate >= todayStr) currentDay = now.getDate();
-    } else if (viewingYearMonth === currentYearMonth) {
-      currentDay = now.getDate();
-    } else if (viewingYearMonth < currentYearMonth) {
-      currentDay = null;
-    } else {
-      currentDay = 0;
-    }
+    const currentDay = resolveCurrentDay(month, now);
 
     const [goals, heldContext, cardContext] = await Promise.all([
       loadGoalsForUser(userId),
@@ -573,8 +559,7 @@ export const MonthLifecycle = {
     const wallets = allAccounts.filter(a => a.type === 'wallet');
 
     const now = localNow();
-    const isCurrentMonth = Number(year) === now.getFullYear() && Number(monthNum) === (now.getMonth() + 1);
-    const currentDay = isCurrentMonth ? now.getDate() : null;
+    const currentDay = resolveCurrentDay(month, now);
 
     const goalsForSim = await loadGoalsForUser(userId);
     const simulation = simulate(

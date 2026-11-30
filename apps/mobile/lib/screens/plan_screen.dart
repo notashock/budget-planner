@@ -74,9 +74,13 @@ class _PlanScreenState extends State<PlanScreen> {
     final activeSafetyFloor = isFilteringAccount ? selectedAccount!.minimumBalance : month.safetyFloor;
 
     final now = DateTime.now();
+    String iso(int y, int m, int d) => '$y-${m.toString().padLeft(2, '0')}-${d.toString().padLeft(2, '0')}';
+    final realToday = iso(now.year, now.month, now.day);
     final monthYear = month.year;
     final monthNum = month.month;
-    final isCurrentMonth = monthYear == now.year && monthNum == now.month;
+    final periodStart = month.raw['startDate'] as String? ?? iso(monthYear, monthNum, 1);
+    final periodEnd = month.raw['endDate'] as String? ?? iso(monthYear, monthNum, DateTime(monthYear, monthNum + 1, 0).day);
+    final isCurrentMonth = !month.isClosed && realToday.compareTo(periodStart) >= 0 && realToday.compareTo(periodEnd) <= 0;
     // The engine counts a salary cycle from its first day, so take today's day from it
     final engineDay = _unifiedSimulation(budget).currentDay;
     final currentDay = engineDay != null ? (engineDay >= 1 ? engineDay : null) : (isCurrentMonth ? now.day : null);
@@ -95,15 +99,9 @@ class _PlanScreenState extends State<PlanScreen> {
       paceStatus: sv.status,
       safeRate: sv.safeDailyAmount,
     );
-    String iso(int y, int m, int d) => '$y-${m.toString().padLeft(2, '0')}-${d.toString().padLeft(2, '0')}';
-    final realToday = iso(now.year, now.month, now.day);
-    // "Today" for Due soon: the real date this month, day 1 when planning ahead, none for past months.
-    final isFutureMonth = monthYear > now.year || (monthYear == now.year && monthNum > now.month);
-    final upcomingToday = isCurrentMonth ? realToday : (isFutureMonth ? iso(monthYear, monthNum, 1) : null);
-
-    // The month's span: a salary cycle's own dates, else the calendar month.
-    final periodStart = month.raw['startDate'] as String? ?? iso(monthYear, monthNum, 1);
-    final periodEnd = month.raw['endDate'] as String? ?? iso(monthYear, monthNum, DateTime(monthYear, monthNum + 1, 0).day);
+    // "Today" for Due soon: the real date this cycle, cycle start when planning ahead, none for past cycles.
+    final isFutureMonth = !month.isClosed && realToday.compareTo(periodStart) < 0;
+    final upcomingToday = isCurrentMonth ? realToday : (isFutureMonth ? periodStart : null);
 
     // The month in full (web's Details), shown at the top of the month review.
     void openReview() => showMonthReviewModal(
