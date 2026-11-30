@@ -6,7 +6,7 @@ import { SalaryTemplateService } from '../services/salaryTemplateService.js';
 import { loadGoalsForUser } from './simulationService.js';
 import { NotFoundError, ValidationError } from '../utils/errors.js';
 import { serialize } from '../utils/serializer.js';
-import { pad, attachAccountOpeningsToMonth, salaryTxCondition } from './monthHelpers.js';
+import { pad, attachAccountOpeningsToMonth, salaryTxCondition, isNextCycleCredit } from './monthHelpers.js';
 import { validateUserAccount } from '../services/accountValidation.js';
 import { getSalaryWindow, assertInWindow } from './salaryWindow.js';
 import { localNow } from '../utils/clock.js';
@@ -16,6 +16,73 @@ import { localNow } from '../utils/clock.js';
  * Merged into MonthLifecycle, so callers use MonthLifecycle.<method>().
  */
 export const MonthTransitions = {
+  /**
+   * Books a salary credited in next month's window (e.g. Nov 30) into next month,
+   * creating that month when it does not exist yet. Returns the next month row.
+   */
+  async bookNextCycleSalary(userId, month, { date, amount, accountId }) {
+    const nextYear = month.month === 12 ? month.year + 1 : month.year;
+    const nextMonthNum = month.month === 12 ? 1 : month.month + 1;
+    const findNext = () => db.query.months.findFirst({
+      where: and(eq(s.months.userId, userId), eq(s.months.year, nextYear), eq(s.months.month, nextMonthNum))
+    });
+
+    let next = await findNext();
+    if (!next) {
+      await this.createMonth(userId, {
+        year: nextYear,
+        month: nextMonthNum,
+        incomeAmount: amount,
+        incomeCreditDate: date,
+        safetyFloor: month.safetyFloor,
+        unplannedAllowance: month.unplannedAllowance,
+        currencySymbol: month.currencySymbol,
+        salaryAccountId: accountId
+      });
+      next = await findNext();
+    }
+    if (next.isClosed) {
+      throw new ValidationError(`Cannot credit salary into ${nextYear}-${pad(nextMonthNum)}: that period is closed.`);
+    }
+
+    const salaryAccountId = accountId || next.salaryAccountId;
+    const existingTx = await db.query.transactions.findFirst({
+      where: and(eq(s.transactions.userId, userId), eq(s.transactions.monthId, next.id), salaryTxCondition())
+    });
+    if (existingTx) {
+      await db.update(s.transactions)
+        .set({ amount, date, status: 'successful', accountId: salaryAccountId || existingTx.accountId, updatedAt: new Date() })
+        .where(eq(s.transactions.id, existingTx.id));
+    } else if (amount > 0) {
+      await db.insert(s.transactions).values({
+        userId,
+        monthId: next.id,
+        name: 'Monthly Salary',
+        status: 'successful',
+        origin: 'salary',
+        note: 'Monthly Salary',
+        category: 'Salary',
+        amount,
+        date,
+        isIncome: true,
+        accountId: salaryAccountId || null
+      });
+    }
+
+    const [updatedNext] = await db.update(s.months)
+      .set({
+        incomeAmount: amount,
+        incomeCreditDate: date,
+        salaryCreditedDate: date,
+        isSalaryCredited: true,
+        salaryAccountId: salaryAccountId || null,
+        updatedAt: new Date()
+      })
+      .where(eq(s.months.id, next.id))
+      .returning();
+    return updatedNext;
+  },
+
   /**
    * One-click salary credit recording.
    */
@@ -78,6 +145,16 @@ export const MonthTransitions = {
 
     if (month.isSalaryCredited && windowStatus.isLocked) {
       throw new ValidationError('Salary credit is locked outside the active 10-day salary window');
+    }
+
+    // Credited in next month's window: it pays next month; this month keeps its own salary.
+    if (await isNextCycleCredit(userId, rawMonth, creditDate)) {
+      const next = await this.bookNextCycleSalary(userId, rawMonth, {
+        date: creditDate,
+        amount: salaryAmt,
+        accountId: targetBank && targetBank.type !== 'credit_card' ? targetBank.id : null
+      });
+      return { ...(await this.getMonthDetails(userId, year, monthNum)), success: true, advancedMonth: serialize(next) };
     }
 
     let salaryTx = await db.query.transactions.findFirst({

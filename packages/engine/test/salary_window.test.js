@@ -79,6 +79,15 @@ describe('getSalaryWindowStatus (Strict 10-Day Rollover Window)', () => {
     expect(getSalaryWindowStatus(month, new Date(Date.UTC(2026, 10, 2))).isLocked).toBe(false);
   });
 
+  it('opens next month window from the current month (Nov 26 - Dec 5 on November)', () => {
+    const month = { year: 2026, month: 11, incomeAmount: 5000000, salaryBankAccountId: 'bank-1' };
+    const nov30 = getSalaryWindowStatus(month, new Date(Date.UTC(2026, 10, 30, 12)));
+    expect(nov30).toMatchObject({ isLocked: false, status: 'in_window', windowStartDate: '2026-11-26', windowEndDate: '2026-12-05' });
+    expect(nov30.reason).toContain('pays Dec');
+    expect(getSalaryWindowStatus(month, new Date(Date.UTC(2026, 10, 26, 0))).isLocked).toBe(false);
+    expect(getSalaryWindowStatus(month, new Date(Date.UTC(2026, 11, 6, 12))).isLocked).toBe(true);
+  });
+
   it('correctly handles year boundary transition (December to January)', () => {
     const janMonth = {
       year: 2027,

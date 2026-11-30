@@ -102,6 +102,13 @@ void main() {
       expect(late.message, 'Your salary was due by 5 Dec. Logging it now marks it late.');
       expect((late.canLog, late.isLate), (true, true));
     });
+    test('the salary just logged stays editable for 5 days', () {
+      // Logged 30 Nov: the next window (around 1 Jan) is not open, but 30 Nov can still be fixed.
+      Map<String, dynamic> after(String today) => {..._window('before', today: today), 'lastCreditedDate': '2026-11-30'};
+      expect(SalaryWindow.fromJson(after('2026-11-30')).canEditLast, isTrue);
+      expect(SalaryWindow.fromJson(after('2026-12-05')).canEditLast, isTrue);
+      expect(SalaryWindow.fromJson(after('2026-12-06')).canEditLast, isFalse);
+    });
     test('carryPreview: unpaid Fixed moves, unpaid Variable drops, monthly plans repeat', () {
       final c = carryPreview(FakeBudget(_window('open')).transactions.map(Transaction.fromJson).toList());
       expect(c.moved, ['Rent']);
