@@ -1720,7 +1720,7 @@ export function UnifiedEntryModal({
 
                 {/* Hero Amount & Date Side-by-Side Grid */}
                 <div className="modal-amount-date-grid">
-                  <div className="modal-amount-dock">
+                  <div className={`modal-amount-dock ${mode === 'income' || (mode === 'log' && isRefund) ? 'is-positive' : (mode === 'transfer' ? 'is-transfer' : '')}`}>
                     <span className="modal-amount-prefix">{currencySymbol}</span>
                     <input autoComplete="off"
                       type="number"
@@ -2511,7 +2511,10 @@ export function UnifiedEntryModal({
                   disabled={hasZeroAccounts || isSubmitting}
                   title="Ctrl + Enter (⌘ + Enter on Mac)"
                 >
-                  Add &amp; log another
+                  <span>Add &amp; log another</span>
+                  <kbd className="entry-kbd-hint" aria-hidden="true">
+                    {typeof navigator !== 'undefined' && /Mac|iPhone|iPad/i.test(navigator.platform || '') ? '⌘↵' : 'Ctrl↵'}
+                  </kbd>
                 </button>
               )}
             </div>

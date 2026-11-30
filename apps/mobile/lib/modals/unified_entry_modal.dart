@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../providers/budget_provider.dart';
 import '../providers/budget_view.dart';
@@ -1250,39 +1251,53 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
 
   Widget _buildHeroAmount() {
     final p = context.palette;
-    return Row(
-      children: [
-        Text(moneySymbol, style: AppTypography.inter(fontSize: 28, fontWeight: FontWeight.w500, color: p.textMuted)),
-        const SizedBox(width: 6),
-        Expanded(
-          child: TextField(
-            key: const ValueKey('entry-amount'),
-            controller: _amountCtrl,
-            focusNode: _amountFocus,
-            autofocus: true,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            style: AppTypography.inter(fontSize: 32, fontWeight: FontWeight.w700, color: p.text)
-                .copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
-            decoration: InputDecoration.collapsed(
-              hintText: '0.00',
-              hintStyle: AppTypography.inter(fontSize: 32, fontWeight: FontWeight.w700, color: p.textMuted),
+    final isPositive = _activeType == EntryType.income || (_activeType == EntryType.transaction && _txType == 'income');
+    final prefixColor = isPositive
+        ? p.goodInk
+        : (_activeType == EntryType.transfer ? p.accent : p.textMuted);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: p.surfaceSubtle.withAlpha(120),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: p.border),
+      ),
+      child: Row(
+        children: [
+          Text(moneySymbol, style: AppTypography.inter(fontSize: 28, fontWeight: FontWeight.w500, color: prefixColor)),
+          const SizedBox(width: 6),
+          Expanded(
+            child: TextField(
+              key: const ValueKey('entry-amount'),
+              controller: _amountCtrl,
+              focusNode: _amountFocus,
+              autofocus: true,
+              textInputAction: TextInputAction.next,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              style: AppTypography.inter(fontSize: 32, fontWeight: FontWeight.w700, color: p.text)
+                  .copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+              decoration: InputDecoration.collapsed(
+                hintText: '0.00',
+                hintStyle: AppTypography.inter(fontSize: 32, fontWeight: FontWeight.w700, color: p.textMuted),
+              ),
             ),
           ),
-        ),
-        ValueListenableBuilder<TextEditingValue>(
-          valueListenable: _amountCtrl,
-          builder: (_, v, _) => v.text.isEmpty
-              ? const SizedBox.shrink()
-              : TextButton(
-                  key: const ValueKey('entry-amount-clear'),
-                  onPressed: () {
-                    _amountCtrl.clear();
-                    _amountFocus.requestFocus();
-                  },
-                  child: const Text('Clear'),
-                ),
-        ),
-      ],
+          ValueListenableBuilder<TextEditingValue>(
+            valueListenable: _amountCtrl,
+            builder: (_, v, _) => v.text.isEmpty
+                ? const SizedBox.shrink()
+                : TextButton(
+                    key: const ValueKey('entry-amount-clear'),
+                    onPressed: () {
+                      HapticFeedback.selectionClick();
+                      _amountCtrl.clear();
+                      _amountFocus.requestFocus();
+                    },
+                    child: const Text('Clear'),
+                  ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -1302,6 +1317,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
                   ActionChip(
                     label: Text(incs[i] >= 1000 ? '${incs[i] ~/ 1000}k' : '${incs[i]}'),
                     onPressed: () {
+                      HapticFeedback.selectionClick();
                       setState(() => _amountCtrl.text = '${incs[i]}');
                       _amountFocus.requestFocus();
                     },
