@@ -120,4 +120,29 @@ describe('Cycle carryover, safetyFloor, held/goals, and cross-year regression sc
     });
     expect(janRes.body.data.advancedMonth.openingBalance).toBeGreaterThan(0);
   });
+
+  it('excludes held_return settled on new cycle startDate in prior month from heldReserve', async () => {
+    vi.setSystemTime(new Date('2030-11-30T06:00:00Z'));
+    const { auth, userId, salaryAcc, nov } = await setupUser(150000);
+
+    // Held in Oct 31, returned on Nov 30 (same date Dec cycle starts) under Nov month_id
+    await db.insert(s.transactions).values([
+      {
+        userId, monthId: nov.id, name: 'Held for Rithin', origin: 'held_in', status: 'successful',
+        category: 'Held', amount: 859900, date: '2030-10-31', isIncome: false, accountId: salaryAcc.id
+      },
+      {
+        userId, monthId: nov.id, name: 'Returned to Rithin', origin: 'held_return', status: 'successful',
+        category: 'Held', amount: 859900, date: '2030-11-30', isIncome: false, accountId: salaryAcc.id
+      }
+    ]);
+
+    const credit = await request(app).post('/api/months/2030/11/credit-salary').set('Authorization', auth)
+      .send({ amount: 600000, date: '2030-11-30' });
+    expect(credit.status).toBe(200);
+
+    const decDetail = await request(app).get('/api/months/2030/12').set('Authorization', auth);
+    expect(decDetail.status).toBe(200);
+    expect(decDetail.body.data.simulation.safeVelocity.heldReserve).toBe(0);
+  });
 });

@@ -1,4 +1,4 @@
-import { eq, and, or, lte, gte, lt, ne, isNull, inArray, desc } from 'drizzle-orm';
+import { eq, and, or, lte, gte, lt, ne, isNull, isNotNull, inArray, desc } from 'drizzle-orm';
 import { db } from '../db/index.js';
 import * as s from '../db/schema.js';
 import { PASS_THROUGH_ORIGINS, passThroughDeltas } from '@budget/engine';
@@ -458,7 +458,10 @@ export const PersonFundService = {
             eq(s.transactions.userId, userId),
             eq(s.transactions.status, 'successful'),
             inArray(s.transactions.origin, PASS_THROUGH_ORIGINS),
-            lt(s.transactions.date, monthStart),
+            or(
+              lt(s.transactions.date, monthStart),
+              and(lte(s.transactions.date, monthStart), isNotNull(s.transactions.monthId), ne(s.transactions.monthId, month.id))
+            ),
             or(isNull(s.transactions.monthId), ne(s.transactions.monthId, month.id))
           )
         }),
