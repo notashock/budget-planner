@@ -251,7 +251,9 @@ export const CardService = {
           remaining: latest.remaining,
           amount: latest.amount,
           minimumDue: latest.minimumDue,
+          cycleEnd: latest.cycleEnd,
           dueDate: latest.dueDate,
+          recommendedPayDate: await this.recommendBillPayDate(card.userId, latest.cycleEnd, latest.dueDate, today),
           isDraft: latest.isDraft,
           isOverdue: latest.state === 'overdue'
         }
@@ -312,8 +314,31 @@ export const CardService = {
   },
 
   /**
-   * Confirms a bill, optionally editing it to match the bank's statement.
-   * body: { statementAmount?, minimumDue?, dueDate?, logChargesDifference? }
+   * Recommends a payment date between bill generation (`cycleEnd`) and `dueDate`
+   * (clamped to >= `today` when possible). Prefers a salary credit date inside
+   * that window so cash is highest; otherwise defaults to `dueDate`.
+   */
+  async recommendBillPayDate(userId, cycleEnd, dueDate, today = todayIso()) {
+    if (!dueDate) return cycleEnd || today;
+    const windowStart = (cycleEnd && cycleEnd >= today) ? cycleEnd : (today <= dueDate ? today : (cycleEnd || dueDate));
+    if (windowStart >= dueDate) return dueDate;
+
+    const months = await db.query.months.findMany({
+      where: eq(s.months.userId, userId),
+      orderBy: [desc(s.months.year), desc(s.months.month)]
+    });
+    for (const m of months) {
+      const sal = m.salaryCreditedDate || m.incomeCreditDate;
+      if (sal && sal >= windowStart && sal <= dueDate) return sal;
+    }
+    return dueDate;
+  },
+
+  /**
+   * Confirms a bill, optionally editing it to match the bank's statement,
+   * and adds/updates a planned bill-payment transaction on the recommended date
+   * between the bill generated date and due date.
+   * body: { statementAmount?, minimumDue?, dueDate?, plannedDate?, fromAccountId?, logChargesDifference?, schedulePlanned? }
    * With logChargesDifference, a higher bank amount is logged as a card charge
    * (fees, interest) and a lower one as a card credit (cashback), so the card's
    * ledger matches the bank.
@@ -370,7 +395,62 @@ export const CardService = {
       updatedAt: new Date()
     }).where(eq(s.cardStatements.id, stmt.id)).returning();
 
-    return { statement: serialize(updated), adjustment, card: await this.describeCard(card) };
+    const recommendedDate = await this.recommendBillPayDate(userId, stmt.cycleEnd, dueDate);
+    let plannedDate = recommendedDate;
+    if (body.plannedDate && /^\d{4}-\d{2}-\d{2}$/.test(body.plannedDate)
+      && body.plannedDate >= stmt.cycleEnd && body.plannedDate <= dueDate) {
+      plannedDate = body.plannedDate;
+    }
+
+    let plannedTransaction = null;
+    const payFromId = body.fromAccountId || card.payFromAccountId;
+    if (amount > 0 && payFromId && body.schedulePlanned !== false) {
+      const covering = await resolveCoveringMonth(userId, plannedDate).catch(() => null);
+      const marker = `card_statement:${stmt.id}`;
+      const existingPlan = await db.query.transactions.findFirst({
+        where: and(
+          eq(s.transactions.userId, userId),
+          eq(s.transactions.note, marker),
+          or(eq(s.transactions.status, 'planned'), eq(s.transactions.status, 'scheduled'))
+        )
+      });
+      const planValues = {
+        monthId: covering ? covering.id : null,
+        name: `${card.name} bill`,
+        status: covering ? 'planned' : 'scheduled',
+        origin: 'planned',
+        amount,
+        date: plannedDate,
+        plannedAmount: amount,
+        plannedDate,
+        category: 'Card bill',
+        note: marker,
+        isIncome: false,
+        accountId: payFromId,
+        destinationAccountId: card.id,
+        updatedAt: new Date()
+      };
+      if (existingPlan) {
+        const [saved] = await db.update(s.transactions)
+          .set(planValues)
+          .where(eq(s.transactions.id, existingPlan.id))
+          .returning();
+        plannedTransaction = serialize(saved);
+      } else {
+        const [created] = await db.insert(s.transactions)
+          .values({ userId, ...planValues })
+          .returning();
+        plannedTransaction = serialize(created);
+      }
+    }
+
+    return {
+      statement: serialize(updated),
+      adjustment,
+      plannedTransaction,
+      recommendedDate,
+      card: await this.describeCard(card)
+    };
   },
 
   /**
@@ -414,10 +494,29 @@ export const CardService = {
     const empty = { creditCards: [], nextIncome: null };
     if (!userId || !month) return empty;
     try {
-      const cards = await this.listCards(userId);
       const monthEnd = month.endDate || dateOn(Number(month.year), Number(month.month), 31);
       const today = todayIso();
       const cutoff = today < monthEnd ? today : monthEnd;
+
+      const [cards, userMonths] = await Promise.all([
+        this.listCards(userId, cutoff),
+        db.query.months.findMany({ where: eq(s.months.userId, userId) })
+      ]);
+
+      const monthIdx = Number(month.year) * 12 + Number(month.month);
+      const isSuperseded = userMonths.some((m) => {
+        if (m.id === month.id) return false;
+        const mIdx = Number(m.year) * 12 + Number(m.month);
+        const started = Boolean(
+          (m.startDate && m.startDate <= today)
+          || m.isSalaryCredited
+          || (m.year * 12 + m.month) <= (Number(today.slice(0, 4)) * 12 + Number(today.slice(5, 7)))
+        );
+        if (!started) return false;
+        if (m.startDate && month.startDate) return m.startDate > month.startDate;
+        return mIdx > monthIdx;
+      });
+
       const creditCards = [];
       for (const c of cards) {
         const txs = await loadCardTransactions(c.id);
@@ -429,12 +528,13 @@ export const CardService = {
           name: c.name,
           creditLimit: c.creditLimit,
           payFromAccountId: c.payFromAccountId,
-          openingOutstanding: Math.max(0, owedAsOf(c, outside, cutoff)),
+          openingOutstanding: isSuperseded ? 0 : Math.max(0, owedAsOf(c, outside, cutoff)),
+          superseded: isSuperseded,
           unbilledSoFar: c.unbilledSoFar,
           cycleStart: c.cycleStart,
           cycleEnd: c.cycleEnd,
           cycleDueDate: c.cycleDueDate,
-          openBill: c.openBill,
+          openBill: isSuperseded ? null : c.openBill,
           history: c.history
         });
       }

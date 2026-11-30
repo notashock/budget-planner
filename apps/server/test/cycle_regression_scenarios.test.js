@@ -145,4 +145,79 @@ describe('Cycle carryover, safetyFloor, held/goals, and cross-year regression sc
     expect(decDetail.status).toBe(200);
     expect(decDetail.body.data.simulation.safeVelocity.heldReserve).toBe(0);
   });
+
+  it('shows cardReserve in Nov until Nov-Dec starts, then moves it to Nov-Dec only', async () => {
+    vi.setSystemTime(new Date('2030-11-25T06:00:00Z'));
+    const { auth, salaryAcc } = await setupUser(100000);
+
+    const cardRes = await request(app).post('/api/v1/accounts').set('Authorization', auth).send({
+      name: 'Pixel Card',
+      type: 'credit_card',
+      creditLimit: 5000000,
+      statementDay: 1,
+      dueDay: 21,
+      payFromAccountId: salaryAcc.id,
+      currentOutstanding: 750000
+    });
+    expect(cardRes.status).toBe(201);
+
+    // Before Nov-Dec starts: Nov owns the 750000 cardReserve
+    const novBefore = await request(app).get('/api/months/2030/11').set('Authorization', auth);
+    expect(novBefore.status).toBe(200);
+    expect(novBefore.body.data.simulation.safeVelocity.cardReserve).toBe(750000);
+
+    // Nov-Dec starts on Nov 30
+    vi.setSystemTime(new Date('2030-11-30T06:00:00Z'));
+    const credit = await request(app).post('/api/months/2030/11/credit-salary').set('Authorization', auth)
+      .send({ amount: 600000, date: '2030-11-30' });
+    expect(credit.status).toBe(200);
+
+    const decDetail = await request(app).get('/api/months/2030/12').set('Authorization', auth);
+    expect(decDetail.body.data.simulation.safeVelocity.cardReserve).toBe(750000);
+
+    const novAfter = await request(app).get('/api/months/2030/11').set('Authorization', auth);
+    expect(novAfter.body.data.simulation.safeVelocity.cardReserve).toBe(0);
+  });
+
+  it('confirming a draft card bill schedules a planned transaction on a recommended date between bill date and due date', async () => {
+    vi.setSystemTime(new Date('2030-11-05T06:00:00Z'));
+    const { auth, userId, salaryAcc } = await setupUser(100000);
+
+    const cardRes = await request(app).post('/api/v1/accounts').set('Authorization', auth).send({
+      name: 'HDFC Card',
+      type: 'credit_card',
+      creditLimit: 5000000,
+      statementDay: 1,
+      dueDay: 21,
+      payFromAccountId: salaryAcc.id,
+      currentOutstanding: 0
+    });
+    const card = cardRes.body.data;
+
+    // Create a draft statement for Nov 1 -> due Nov 21
+    const [stmt] = await db.insert(s.cardStatements).values({
+      userId,
+      accountId: card.id,
+      cycleStart: '2030-10-02',
+      cycleEnd: '2030-11-01',
+      dueDate: '2030-11-21',
+      newSpend: 750000,
+      computedAmount: 750000,
+      status: 'draft'
+    }).returning();
+
+    const confirmRes = await request(app).post(`/api/v1/cards/statements/${stmt.id}/confirm`).set('Authorization', auth).send({});
+    expect(confirmRes.status).toBe(200);
+    const { plannedTransaction, recommendedDate } = confirmRes.body.data;
+    expect(recommendedDate >= '2030-11-01' && recommendedDate <= '2030-11-21').toBe(true);
+    expect(plannedTransaction).toMatchObject({
+      name: 'HDFC Card bill',
+      status: 'planned',
+      origin: 'planned',
+      amount: 750000,
+      date: recommendedDate,
+      accountId: salaryAcc.id,
+      destinationAccountId: card.id
+    });
+  });
 });
