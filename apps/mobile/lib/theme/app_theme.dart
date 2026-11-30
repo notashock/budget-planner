@@ -12,16 +12,15 @@ class AppTheme {
   static ThemeData get lightTheme => build(Brightness.light);
   static ThemeData get darkTheme => build(Brightness.dark);
 
-  /// [accent] replaces the monochrome accent (buttons, focus, selection) with
-  /// the device's colour when the user turns on device colours. Neutrals and
+  /// [accent] replaces the default green accent (buttons, focus, selection) with
+  /// the device's colour when the user turns on system/device colours. Neutrals and
   /// the good / bad / warn colours never change: they carry meaning.
   static ThemeData build(Brightness brightness, {Color? accent}) {
     final isDark = brightness == Brightness.dark;
     final base = isDark ? AppPalette.dark : AppPalette.light;
     final p = accent == null ? base : base.copyWith(accent: accent);
-    // Text on the accent: white or web's --brand-contrast, whichever contrasts
-    // more (Flutter's brightness estimate calls #8B85FF dark and picks white, 3:1).
-    const ink = Color(0xFF0B0A1F);
+    // Text on the accent: white or deep ink, whichever contrasts more.
+    const ink = Color(0xFF052E16);
     final l = p.accent.computeLuminance();
     final onAccent = (1.05 / (l + 0.05)) >= ((l + 0.05) / (ink.computeLuminance() + 0.05)) ? Colors.white : ink;
 
@@ -34,8 +33,8 @@ class AppTheme {
         brightness: brightness,
         primary: p.accent,
         onPrimary: onAccent,
-        secondary: p.indigo,
-        onSecondary: Colors.white,
+        secondary: p.accent,
+        onSecondary: onAccent,
         error: p.bad,
         onError: Colors.white,
         surface: p.surface,
@@ -135,7 +134,7 @@ class AppTheme {
           side: BorderSide(color: p.border),
         ),
       ),
-      inputDecorationTheme: AppForm.inputTheme(isDark: isDark),
+      inputDecorationTheme: AppForm.inputTheme(isDark: isDark, accent: p.accent),
       chipTheme: AppForm.chipTheme(isDark: isDark, onSelected: onAccent),
       textTheme: GoogleFonts.interTextTheme((isDark ? ThemeData.dark() : ThemeData.light()).textTheme)
           .apply(bodyColor: p.text, displayColor: p.text),

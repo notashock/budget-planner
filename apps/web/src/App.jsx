@@ -69,7 +69,7 @@ export function resolveEntryModeFromItem(item) {
 }
 
 export default function App() {
-  const { themeMode, cycleTheme } = useThemeMode();
+  const { themeMode, cycleTheme, accentMode, cycleAccent } = useThemeMode();
 
   // Auth & Settings state
   const [user, setUser] = useState(null);
@@ -1176,6 +1176,8 @@ export default function App() {
       onLogout={handleLogout}
       themeMode={themeMode}
       onCycleTheme={cycleTheme}
+      accentMode={accentMode}
+      onCycleAccent={cycleAccent}
       onSelectTab={setActiveTab}
     />
   );

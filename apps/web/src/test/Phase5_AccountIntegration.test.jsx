@@ -362,6 +362,7 @@ describe('Phase 5: Multi-Account Frontend Integration', () => {
       );
 
       // Open SearchableItemPicker popover and pick item
+      fireEvent.click(screen.getByTestId('spend-more-toggle'));
       const pickerTrigger = screen.getByRole('button', { name: /unexpected spending/i });
       fireEvent.click(pickerTrigger);
       const coffeeOption = screen.getByText('Morning Coffee');
@@ -519,16 +520,13 @@ describe('Phase 5: Multi-Account Frontend Integration', () => {
       expect(incomeTabBtn).toBeInTheDocument();
       fireEvent.click(incomeTabBtn);
 
-      // Verify scheduled salary card is displayed
-      expect(screen.getByText(/Scheduled Monthly Salary/i)).toBeInTheDocument();
       expect(screen.getAllByText(/HDFC Salary Account/i).length).toBeGreaterThanOrEqual(1);
 
       // Fill in income form
       const amountInput = screen.getByPlaceholderText('0.00');
       fireEvent.change(amountInput, { target: { value: '25000' } });
 
-      // Choose Freelance from the Source picker
-      fireEvent.click(screen.getByTestId('category-row'));
+      // Choose Freelance from the inline Source pills
       fireEvent.click(screen.getByRole('option', { name: 'Freelance' }));
 
       // Submit income

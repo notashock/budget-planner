@@ -81,10 +81,10 @@ describe('B3: income opens with a category selected', () => {
         month={{ year: 2026, month: 11 }}
       />
     );
-    expect(screen.getByTestId('category-row')).toHaveTextContent(/Source\s*Other/);
-    fireEvent.click(screen.getByTestId('category-row'));
+    expect(screen.getByTestId('category-row')).toHaveTextContent(/Source/);
     const selected = screen.getAllByRole('option').filter((o) => o.getAttribute('aria-selected') === 'true');
     expect(selected).toHaveLength(1);
+    expect(selected[0]).toHaveTextContent('Other');
   });
 });
 

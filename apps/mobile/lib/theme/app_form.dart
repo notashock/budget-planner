@@ -32,10 +32,10 @@ class AppForm {
 
   /// One input look for every TextField / dropdown: filled, 8px radius,
   /// labels always above the value, same focus and error borders.
-  static InputDecorationTheme inputTheme({required bool isDark}) {
+  static InputDecorationTheme inputTheme({required bool isDark, Color? accent}) {
     final border = isDark ? AppColors.darkBorder : AppColors.lightBorder;
-    final focus = isDark ? AppColors.darkText : AppColors.lightText;
     final palette = isDark ? AppPalette.dark : AppPalette.light;
+    final focus = accent ?? palette.accent;
     OutlineInputBorder outline(Color c, [double w = 1]) =>
         OutlineInputBorder(borderRadius: radius, borderSide: BorderSide(color: c, width: w));
     return InputDecorationTheme(

@@ -19,6 +19,8 @@ export function YouMenu({
   onLogout,
   themeMode = 'system',
   onCycleTheme,
+  accentMode = 'default',
+  onCycleAccent,
   onSelectTab,
   className = ''
 }) {
@@ -110,6 +112,29 @@ export function YouMenu({
               {themeMode === 'system' ? <MonitorIcon size={13} /> : themeMode === 'dark' ? <MoonIcon size={13} /> : <SunIcon size={13} />}
               <span>Appearance: {themeMode === 'system' ? 'System' : themeMode === 'dark' ? 'Dark' : 'Light'}</span>
             </button>
+
+            {onCycleAccent && (
+              <button
+                type="button"
+                className="app-dropdown-item"
+                data-testid="cycle-accent-btn"
+                style={{ fontSize: 'var(--fs-xs)' }}
+                onClick={onCycleAccent}
+              >
+                <span
+                  aria-hidden="true"
+                  style={{
+                    width: 11,
+                    height: 11,
+                    borderRadius: '50%',
+                    background: 'var(--brand)',
+                    display: 'inline-block',
+                    flexShrink: 0
+                  }}
+                />
+                <span>Accent: {accentMode === 'system' ? 'System colors' : 'Green'}</span>
+              </button>
+            )}
 
             <div className="app-dropdown-divider" />
 

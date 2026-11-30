@@ -117,11 +117,17 @@ export function UnifiedEntryModal({
     [wallets]
   );
 
-  // Today string for date defaults
+  // Today & yesterday strings for date defaults / quick chips
   const now = new Date();
   const todayStr = useMemo(() => {
     const pad = (n) => String(n).padStart(2, '0');
     return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  }, []);
+  const yesterdayStr = useMemo(() => {
+    const y = new Date(now);
+    y.setDate(y.getDate() - 1);
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${y.getFullYear()}-${pad(y.getMonth() + 1)}-${pad(y.getDate())}`;
   }, []);
 
   // =========================================================================
@@ -159,7 +165,7 @@ export function UnifiedEntryModal({
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   // A picker pushed inside the sheet (plan §5.1): null | 'account' | 'date'
   const [picker, setPicker] = useState(null);
-  const [showSecondary, setShowSecondary] = useState(true);
+  const [showMoreSpendOptions, setShowMoreSpendOptions] = useState(false);
   // Editing: the values the record opened with, to show what is changing
   const [editSnapshot, setEditSnapshot] = useState(null);
   const [snapshotPending, setSnapshotPending] = useState(false);
@@ -295,6 +301,7 @@ export function UnifiedEntryModal({
       setFormError('');
       setConfirmDiscard(false);
       setPicker(null);
+      setShowMoreSpendOptions(Boolean(initialItem && (Number(initialItem.amount) < 0 || initialItem.plannedItemId || initialItem.legacyItemId || initialItem.refundTargetTransactionId)));
       setConfirmDelete(false);
       setDismissedAssists({});
       setPersonPreset(null);
@@ -763,6 +770,7 @@ export function UnifiedEntryModal({
         e.preventDefault();
         if (picker) {
           setPicker(null);
+      setShowMoreSpendOptions(Boolean(initialItem && (Number(initialItem.amount) < 0 || initialItem.plannedItemId || initialItem.legacyItemId || initialItem.refundTargetTransactionId)));
           return;
         }
         if (confirmDiscard) {
@@ -888,7 +896,6 @@ export function UnifiedEntryModal({
     if (mode === 'log') push('Type', editSnapshot.isRefund ? 'Refund' : 'Spend', isRefund ? 'Refund' : 'Spend');
     if (mode === 'plan') {
       push('Repeat', editSnapshot.itemType === 'recurring' ? 'Monthly' : 'Once', itemType === 'recurring' ? 'Monthly' : 'Once');
-      push('Priority', ['High', 'Medium', 'Low'][editSnapshot.priority] || '', ['High', 'Medium', 'Low'][Number(priority) || 0] || '');
       push('Rollover', editSnapshot.isFixed ? 'Fixed' : 'Variable', isFixed ? 'Fixed' : 'Variable');
       push('Status', editSnapshot.isPaid ? 'Paid' : 'Pending', isPaid ? 'Paid' : 'Pending');
     }
@@ -1341,7 +1348,7 @@ export function UnifiedEntryModal({
       >
         <div
           ref={contentRef}
-          className={`modal-content ${isExpanded ? 'is-expanded' : ''} entry-box ${picker ? 'has-picker' : ''} ${!settleItem ? 'is-two-col' : ''}`}
+          className={`modal-content ${isExpanded ? 'is-expanded' : ''} entry-box`}
           onClick={(e) => e.stopPropagation()}
           onScroll={handleScroll}
           onTouchStart={handleTouchStart}
@@ -1353,99 +1360,11 @@ export function UnifiedEntryModal({
             <div className="modal-drag-handle" />
           </div>
 
-          {/* A picker pushed inside the sheet: back arrow, then the list or calendar; the form stays mounted underneath */}
-          {picker && (
-            <div className="sheet-picker" data-testid="sheet-picker">
-              <div className="sheet-topbar">
-                <button type="button" className="sheet-topbar-btn sheet-back-btn" onClick={() => setPicker(null)}>
-                  <ChevronLeftIcon size={14} /> Back
-                </button>
-                <h2 className="sheet-topbar-title">
-                  {{ date: 'When', dest: 'To', category: categoryRowLabel }[picker] || accountRowLabel}
-                </h2>
-                <span className="sheet-topbar-btn" aria-hidden="true" />
-              </div>
-              {picker === 'account' || picker === 'dest' ? (
-                <AccountSelect
-                  inline
-                  accountType={picker === 'dest' ? destAccountType : accountType}
-                  accountId={picker === 'dest' ? destAccountId : accountId}
-                  onChange={({ accountType: newType, accountId: newId }) => {
-                    if (picker === 'dest') {
-                      setDestAccountType(newType);
-                      setDestAccountId(newId);
-                    } else {
-                      setAccountType(newType);
-                      setAccountId(newId);
-                    }
-                    setPicker(null);
-                  }}
-                  bankAccounts={bankAccounts}
-                  wallets={wallets}
-                  creditCards={picker === 'account' && (mode === 'log' || mode === 'plan') ? creditCards : []}
-                  currencySymbol={currencySymbol}
-                  simulation={simulation}
-                  accountSimulations={accountSimulations}
-                />
-              ) : picker === 'category' ? (
-                <div className="sheet-choice-list" role="listbox" aria-label={categoryRowLabel}>
-                  {(mode === 'income' ? INCOME_CATEGORIES : SPEND_CATEGORIES).map((t) => {
-                    const selected = (mode === 'income' ? incomeTag : tag) === t;
-                    return (
-                      <button
-                        key={t}
-                        type="button"
-                        role="option"
-                        aria-selected={selected}
-                        className={`sheet-choice ${selected ? 'is-selected' : ''}`}
-                        onClick={() => {
-                          if (mode === 'income') {
-                            setIncomeTag(t);
-                          } else {
-                            setTag(t);
-                            setCategoryTouched(true);
-                            setTagSuggested(false);
-                          }
-                          setPicker(null);
-                        }}
-                      >
-                        <span>{t}</span>
-                        {selected && <CheckCircleIcon size={16} />}
-                      </button>
-                    );
-                  })}
-                </div>
-              ) : (
-                <DatePicker
-                  inline
-                  value={date}
-                  onChange={(d) => {
-                    setDate(d);
-                    setPicker(null);
-                  }}
-                  month={month}
-                  required={mode !== 'plan'}
-                  minDate={mode === 'plan' ? planMinDate : null}
-                  maxDate={mode === 'plan' ? null : todayStr}
-                />
-              )}
-            </div>
-          )}
-
-          {/* Sheet top bar: Cancel, what this is, and the one action */}
+          {/* Sheet top bar: Cancel and title */}
           <div className="sheet-topbar">
             <button type="button" className="sheet-topbar-btn" onClick={() => requestClose()}>Cancel</button>
             <h2 className="sheet-topbar-title">{sheetTitle}</h2>
-            {showFormAction ? (
-              <button
-                type="submit"
-                form="entry-sheet-form"
-                className={`sheet-topbar-btn is-primary ${mode === 'log' && isRefund ? 'is-positive' : ''} ${floorBreach ? 'is-warn' : ''}`}
-                disabled={(mode !== 'transfer' && hasZeroAccounts) || isSubmitting}
-              >
-                {sheetAction}
-              </button>
-            ) : <span className="sheet-topbar-btn" aria-hidden="true" />}
+            <span className="sheet-topbar-btn" aria-hidden="true" />
           </div>
 
           {/* Modal Header & Symmetrical Mode Switcher */}
@@ -1642,84 +1561,59 @@ export function UnifiedEntryModal({
             }}
           >
             <div className="modal-form-scroll-body">
-              <div className="entry-two-col">
-                <div className="entry-col-primary">
-              {/* ---------------------------------------------------------------------
-                  SLOT 1: HERO AMOUNT & PRIMARY DIRECTION MODIFIER
-                 --------------------------------------------------------------------- */}
-              <div className="form-group entry-box-3">
-                <div className="entry-row-3">
-                  <div className="entry-row-4">
+              <div className="entry-single-col">
+                {/* 1. HERO AMOUNT + QUICK CHIPS */}
+                <div className="form-group entry-box-3">
+                  <div className="entry-row-3">
                     <label className="form-label entry-box-3">
                       {mode === 'log' && `Amount (${currencySymbol})`}
                       {mode === 'income' && `Income Amount (${currencySymbol}) *`}
                       {mode === 'plan' && `Planned amount (${currencySymbol})`}
-                      {mode === 'transfer' && `Transfer Amount (${currencySymbol}) *`}
+                      {mode === 'transfer' && `Amount (${currencySymbol}) *`}
                     </label>
-
-                    {mode === 'plan' && !isPaid && itemType !== 'recurring' && (
+                    {mode === 'log' && (
                       <button
                         type="button"
-                        className="sparkle-action-link entry-btn-3"
-                        onClick={handleRecommendDate}
-                        disabled={recommending}
-                        title="Recommend best safe date based on spending pace, balance, and floor buffer"
+                        className={`entry-toggle ${isRefund ? 'is-on credit-active-btn' : ''}`}
+                        aria-pressed={isRefund}
+                        onClick={(e) => handleMicroPress(e, () => {
+                          setIsRefund((prev) => !prev);
+                          setMatchedItemId('');
+                          setRefundTargetId('');
+                        })}
                       >
-                        <SparklesIcon size={11} className={recommending ? 'sparkle-spin-icon' : ''} />
-                        <span>{recommending ? 'Analyzing...' : 'Auto date'}</span>
+                        {isRefund ? (
+                          <>
+                            <CheckCircleIcon size={12} />
+                            <span>Credit / Refund</span>
+                          </>
+                        ) : (
+                          'Expense Debit'
+                        )}
                       </button>
+                    )}
+                    {mode === 'plan' && (
+                      <div className="entry-segment" role="group" aria-label="Repeat">
+                        <button
+                          type="button"
+                          className={`entry-segment-btn ${itemType === 'one-time' ? 'active' : ''}`}
+                          aria-pressed={itemType === 'one-time'}
+                          onClick={(e) => handleMicroPress(e, () => setItemType('one-time'))}
+                        >
+                          One-Time
+                        </button>
+                        <button
+                          type="button"
+                          className={`entry-segment-btn ${itemType === 'recurring' ? 'active' : ''}`}
+                          aria-pressed={itemType === 'recurring'}
+                          onClick={(e) => handleMicroPress(e, () => setItemType('recurring'))}
+                        >
+                          Recurring
+                        </button>
+                      </div>
                     )}
                   </div>
 
-                  {/* Slot 1 Modifier Pill / Segment */}
-                  {mode === 'log' && (
-                    <button
-                      type="button"
-                      className={`entry-toggle ${isRefund ? 'is-on credit-active-btn' : ''}`}
-                      aria-pressed={isRefund}
-                      onClick={(e) => handleMicroPress(e, () => {
-                        setIsRefund((prev) => !prev);
-                        // Refunds link to a past spend, spends to a planned bill: switching clears the other link
-                        setMatchedItemId('');
-                        setRefundTargetId('');
-                      })}
-                    >
-                      {isRefund ? (
-                        <>
-                          <CheckCircleIcon size={12} />
-                          <span>Credit / Refund</span>
-                        </>
-                      ) : (
-                        'Expense Debit'
-                      )}
-                    </button>
-                  )}
-
-                  {mode === 'plan' && (
-                    <div className="entry-segment" role="group" aria-label="Repeat">
-                      <button
-                        type="button"
-                        className={`entry-segment-btn ${itemType === 'one-time' ? 'active' : ''}`}
-                        aria-pressed={itemType === 'one-time'}
-                        onClick={(e) => handleMicroPress(e, () => setItemType('one-time'))}
-                      >
-                        One-Time
-                      </button>
-                      <button
-                        type="button"
-                        className={`entry-segment-btn ${itemType === 'recurring' ? 'active' : ''}`}
-                        aria-pressed={itemType === 'recurring'}
-                        onClick={(e) => handleMicroPress(e, () => setItemType('recurring'))}
-                      >
-                        Recurring
-                      </button>
-                    </div>
-                  )}
-
-                </div>
-
-                {/* Hero Amount & Date Side-by-Side Grid */}
-                <div className="modal-amount-date-grid">
                   <div className={`modal-amount-dock ${mode === 'income' || (mode === 'log' && isRefund) ? 'is-positive' : (mode === 'transfer' ? 'is-transfer' : '')}`}>
                     <span className="modal-amount-prefix">{currencySymbol}</span>
                     <input autoComplete="off"
@@ -1747,191 +1641,230 @@ export function UnifiedEntryModal({
                     )}
                   </div>
 
+                  <div className="modal-pills-row">
+                    <div className="modal-pills-left">
+                      {(QUICK_INCREMENTS[mode] || [100, 500, 1000, 2000]).map((inc) => (
+                        <button
+                          key={`quick-${inc}`}
+                          type="button"
+                          className="quick-amt-chip"
+                          onClick={() => handleQuickIncrement(inc)}
+                        >
+                          {inc >= 1000 ? `${inc / 1000}k` : inc}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 </div>
 
-                {/* Quick Increment Shortcut Chips & Compact Variable Checkbox */}
-                <div className="modal-pills-row">
-                  <div className="modal-pills-left">
-                    {(QUICK_INCREMENTS[mode] || [100, 500, 1000, 2000]).map((inc) => (
-                      <button
-                        key={`quick-${inc}`}
-                        type="button"
-                        className="quick-amt-chip"
-                        onClick={() => handleQuickIncrement(inc)}
-                      >
-                        {inc >= 1000 ? `${inc / 1000}k` : inc}
-                      </button>
-                    ))}
-                  </div>
+                {/* 2. WHAT FOR / NAME / NOTE */}
+                <div className="form-group entry-box-3">
+                  <label className="form-label" htmlFor="entry-what-for">
+                    {mode === 'plan' ? 'Name *' : mode === 'transfer' ? 'Note' : 'What for'}
+                  </label>
+                  <input autoComplete="off"
+                    id="entry-what-for"
+                    type="text"
+                    className="input-field"
+                    required={mode === 'plan'}
+                    placeholder={
+                      mode === 'log'
+                        ? 'Grocery, metro, coffee…'
+                        : mode === 'income'
+                        ? 'Salary payout…'
+                        : mode === 'plan'
+                        ? 'Rent, electricity…'
+                        : 'Optional note'
+                    }
+                    value={description}
+                    onChange={(e) => handleDescriptionChange(e.target.value)}
+                  />
+                </div>
 
-                  {/* Mode = Plan: Compact Variable Checkbox + Info Icon */}
-                  {mode === 'plan' && (
-                    <div
-                      className={`modal-variable-pill ${!isFixed ? 'active' : ''} ${showVariableInfo ? 'has-popover-open' : ''}`}
-                      onClick={() => setIsFixed((prev) => !prev)}
-                      role="checkbox"
-                      aria-checked={!isFixed}
-                      title={!isFixed ? 'Variable expense (click to make Fixed)' : 'Fixed expense (click to make Variable)'}
-                    >
-                      <input autoComplete="off"
-                        type="checkbox"
-                        checked={!isFixed}
-                        onChange={(e) => setIsFixed(!e.target.checked)}
-                        onClick={(e) => e.stopPropagation()}
-                        className="modal-variable-checkbox"
-                        aria-label="Variable expense"
-                      />
-                      <span>Variable</span>
-                      <button
-                        type="button"
-                        className="variable-info-btn"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setShowVariableInfo((prev) => !prev);
-                        }}
-                        title="About Variable vs Fixed expenses"
-                        aria-label="About Variable vs Fixed expenses"
-                      >
-                        ℹ
-                      </button>
-
-                      {/* Interactive Micro-Popover */}
-                      {showVariableInfo && (
-                        <div
-                          className="variable-info-popover"
-                          onClick={(e) => e.stopPropagation()}
-                          role="tooltip"
-                        >
-                          <div className="variable-info-header">
-                            <span className="variable-info-title">Expense Rollover Mode</span>
-                            <button
-                              type="button"
-                              className="variable-info-close"
-                              onClick={() => setShowVariableInfo(false)}
-                              aria-label="Close info"
-                            >
-                              <XIcon size={14} />
-                            </button>
-                          </div>
-
-                          <div className="variable-info-item">
-                            <div className="variable-badge fixed">Fixed (Default)</div>
-                            <p className="variable-info-desc">
-                              Automatically carries forward into next month's safe-to-spend allowance on rollover.
-                            </p>
-                          </div>
-
-                          <div className="variable-info-item">
-                            <div className="variable-badge variable">Variable</div>
-                            <p className="variable-info-desc">
-                              One-time commitment for this month only; drops automatically upon rollover.
-                            </p>
-                          </div>
-
-                          <button
-                            type="button"
-                            className="variable-info-gotit"
-                            onClick={() => setShowVariableInfo(false)}
-                          >
-                            Got it
-                          </button>
-                        </div>
-                      )}
+                {/* 3. INLINE 1-TAP CATEGORY / SOURCE PILLS */}
+                {mode !== 'transfer' && (
+                  <div className="form-group entry-box-3" data-testid="category-row">
+                    <div className="entry-row-3">
+                      <span className="form-label entry-box-3">
+                        {categoryRowLabel}
+                        {mode !== 'income' && tagSuggested && <span className="field-suggested"> · suggested</span>}
+                      </span>
                     </div>
+                    <div className="entry-pill-strip" role="listbox" aria-label={categoryRowLabel}>
+                      {(mode === 'income' ? INCOME_CATEGORIES : SPEND_CATEGORIES).map((t) => {
+                        const selected = (mode === 'income' ? incomeTag : tag) === t;
+                        return (
+                          <button
+                            key={t}
+                            type="button"
+                            role="option"
+                            aria-selected={selected}
+                            className={`entry-choice-pill ${selected ? 'is-selected' : ''}`}
+                            onClick={() => {
+                              if (mode === 'income') {
+                                setIncomeTag(t);
+                              } else {
+                                setTag(t);
+                                setCategoryTouched(true);
+                                setTagSuggested(false);
+                              }
+                            }}
+                          >
+                            {t}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* 4. ACCOUNT (OR MOVE CONDUIT: FROM -> TO) */}
+                <div className="form-group entry-box-3">
+                  <label className="form-label">{accountRowLabel}</label>
+                  {hasZeroAccounts ? (
+                    <div className="entry-box-4">
+                      <div className="entry-note-3">Bank Account Required</div>
+                      <div className="entry-note-4">
+                        You must register a bank account before recording transactions.
+                      </div>
+                      <button
+                        type="button"
+                        className="btn-primary entry-btn-4"
+                        onClick={() => {
+                          triggerExit(() => {
+                            onOpenAddBank?.();
+                          });
+                        }}
+                      >
+                        + Add Bank Account
+                      </button>
+                    </div>
+                  ) : (
+                    <AccountSelect
+                      accountType={accountType}
+                      accountId={accountId}
+                      onChange={({ accountType: newType, accountId: newId }) => {
+                        setAccountType(newType);
+                        setAccountId(newId);
+                      }}
+                      bankAccounts={bankAccounts}
+                      wallets={wallets}
+                      creditCards={mode === 'log' || mode === 'plan' ? creditCards : []}
+                      currencySymbol={currencySymbol}
+                      simulation={simulation}
+                      accountSimulations={accountSimulations}
+                    />
                   )}
                 </div>
-              </div>
 
-            {/* Grouped rows (Phase E §5.1): label left, value right */}
-            <div className="sheet-group" role="group" aria-label="Details">
-              <div className="sheet-row">
-                <label className="sheet-row-label" htmlFor="entry-what-for">
-                  {mode === 'plan' ? 'Name *' : mode === 'transfer' ? 'Note' : 'What for'}
-                </label>
-                <input autoComplete="off" className="sheet-row-input"
-                  id="entry-what-for"
-                  type="text"
-                  required={mode === 'plan'}
-                  placeholder={
-                    mode === 'log'
-                      ? 'Grocery, metro…'
-                      : mode === 'income'
-                      ? 'Salary payout…'
-                      : mode === 'plan'
-                      ? 'Rent, electricity…'
-                      : 'Optional'
-                  }
-                  value={description}
-                  onChange={(e) => handleDescriptionChange(e.target.value)}
-                />
-              </div>
-              {mode !== 'transfer' && (
-                <button
-                  type="button"
-                  className="sheet-row sheet-row-button"
-                  data-testid="category-row"
-                  onClick={() => setPicker('category')}
-                >
-                  <span className="sheet-row-label">
-                    {categoryRowLabel}
-                    {mode !== 'income' && tagSuggested && <span className="field-suggested"> · suggested</span>}
-                  </span>
-                  <span className="sheet-row-value">
-                    {mode === 'income' ? incomeTag : tag}
-                    <ChevronRightIcon size={14} />
-                  </span>
-                </button>
-              )}
-              <div className="sheet-row sheet-row-stack">
-                <span className="sheet-row-label">{accountRowLabel}</span>
-                <div className="sheet-row-value">
-              {hasZeroAccounts ? (
-                <div className="entry-box-4"
-                >
-                  <div className="entry-note-3">
-                    Bank Account Required
+                {mode === 'transfer' && (
+                  <div className="form-group entry-box-3">
+                    {moveTarget === 'card' ? (
+                      <>
+                        <label className="form-label">Card to pay *</label>
+                        <div className="move-card-list" role="group" aria-label="Card to pay">
+                          {creditCards.map((c) => {
+                            const id = c.id || c._id;
+                            const bill = c.openBill;
+                            const active = String(cardId) === String(id);
+                            return (
+                              <button
+                                key={id}
+                                type="button"
+                                className={`choice-card ${active ? 'active' : ''}`}
+                                aria-pressed={active}
+                                onClick={() => setCardId(id)}
+                              >
+                                <span className="choice-card-title">{c.name}</span>
+                                <span className="choice-card-sub">
+                                  Owes {formatCurrency(c.outstanding || 0, currencySymbol)}
+                                  {bill && bill.remaining > 0 ? ` · bill ${formatCurrency(bill.remaining, currencySymbol)}${bill.dueDate ? ` due ${formatDisplayDate(bill.dueDate, false)}` : ''}` : ''}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                        {selectedCard && (
+                          <div className="move-bill-chips">
+                            {selectedCard.openBill?.remaining > 0 && (
+                              <button type="button" className="quick-amt-chip" onClick={() => setAmount(String(selectedCard.openBill.remaining / 100))}>
+                                Bill {formatCurrency(selectedCard.openBill.remaining, currencySymbol)}
+                              </button>
+                            )}
+                            {selectedCard.openBill?.minimumDue > 0 && (
+                              <button type="button" className="quick-amt-chip" onClick={() => setAmount(String(Math.min(selectedCard.openBill.minimumDue, selectedCard.openBill.remaining) / 100))}>
+                                Minimum {formatCurrency(Math.min(selectedCard.openBill.minimumDue, selectedCard.openBill.remaining), currencySymbol)}
+                              </button>
+                            )}
+                            {selectedCard.outstanding > 0 && (
+                              <button type="button" className="quick-amt-chip" onClick={() => setAmount(String(selectedCard.outstanding / 100))}>
+                                All owed {formatCurrency(selectedCard.outstanding, currencySymbol)}
+                              </button>
+                            )}
+                          </div>
+                        )}
+                        <span className="field-hint">Paying a card moves money from your account to the card. It isn't counted as spending again.</span>
+                      </>
+                    ) : (
+                      <>
+                        <div className="entry-row-8">
+                          <label className="form-label entry-box-3">To</label>
+                          <button
+                            type="button"
+                            className="btn-subtle modal-conduit-swap-btn entry-btn-5"
+                            onClick={(e) => {
+                              const icon = e.currentTarget.querySelector('.modal-conduit-swap-icon');
+                              if (icon) {
+                                icon.style.transform = icon.style.transform === 'rotate(180deg)' ? 'rotate(0deg)' : 'rotate(180deg)';
+                              }
+                              handleInvertTransferAccounts();
+                            }}
+                            title="Swap source and destination"
+                          >
+                            <span className="modal-conduit-swap-icon">⇅</span>
+                            <span>Invert</span>
+                          </button>
+                        </div>
+                        <AccountSelect
+                          accountType={destAccountType}
+                          accountId={destAccountId}
+                          onChange={({ accountType: newType, accountId: newId }) => {
+                            setDestAccountType(newType);
+                            setDestAccountId(newId);
+                          }}
+                          bankAccounts={bankAccounts}
+                          wallets={wallets}
+                          currencySymbol={currencySymbol}
+                          simulation={simulation}
+                          accountSimulations={accountSimulations}
+                        />
+                      </>
+                    )}
                   </div>
-                  <div className="entry-note-4">
-                    You must register a bank account before recording transactions.
+                )}
+
+                {/* 5. WHEN (INLINE DATE CHIPS + PICKER, OR AUTO DATE FOR PLAN) */}
+                <div className="form-group entry-box-3">
+                  <div className="entry-row-3">
+                    <label className="form-label entry-box-3">When</label>
+                    {mode === 'plan' && !isPaid && itemType !== 'recurring' && (
+                      <button
+                        type="button"
+                        className="sparkle-action-link entry-btn-3"
+                        onClick={handleRecommendDate}
+                        disabled={recommending}
+                        title="Recommend best safe date based on spending pace, balance, and floor buffer"
+                      >
+                        <SparklesIcon size={11} className={recommending ? 'sparkle-spin-icon' : ''} />
+                        <span>{recommending ? 'Analyzing...' : 'Auto date'}</span>
+                      </button>
+                    )}
                   </div>
-                  <button
-                    type="button"
-                    className="btn-primary entry-btn-4"
-                    onClick={() => {
-                      triggerExit(() => {
-                        onOpenAddBank?.();
-                      });
-                    }}
-                  >
-                    + Add Bank Account
-                  </button>
-                </div>
-              ) : (
-                <AccountSelect
-                  accountType={accountType}
-                  accountId={accountId}
-                  onChange={({ accountType: newType, accountId: newId }) => {
-                    setAccountType(newType);
-                    setAccountId(newId);
-                  }}
-                  bankAccounts={bankAccounts}
-                  wallets={wallets}
-                  creditCards={mode === 'log' || mode === 'plan' ? creditCards : []}
-                  currencySymbol={currencySymbol}
-                  simulation={simulation}
-                  accountSimulations={accountSimulations}
-                  onOpen={() => setPicker('account')}
-                />
-              )}
-                </div>
-              </div>
-              <div className="sheet-row">
-                <span className="sheet-row-label">When</span>
-                <div className="sheet-row-value">
+
                   {mode === 'plan' && itemType === 'recurring' ? (
                     <div className="modal-day-stepper-dock" title="Day of month (1 - 31)">
                       <CalendarIcon size={14} color="var(--text-secondary)" />
-                      <span>Day</span>
+                      <span>Day of month</span>
                       <input autoComplete="off"
                         type="number"
                         inputMode="numeric"
@@ -1943,524 +1876,366 @@ export function UnifiedEntryModal({
                       />
                     </div>
                   ) : (
-                    <DatePicker
-                      compact
-                      value={date}
-                      onChange={(d) => setDate(d)}
-                      placeholder="Date"
-                      month={month}
-                      required={mode !== 'plan'}
-                      // Plans start today or later;
-                      // anything already paid or received can't be in the future.
-                      minDate={mode === 'plan' ? planMinDate : null}
-                      maxDate={mode === 'plan' ? null : todayStr}
-                      onOpen={() => setPicker('date')}
-                    />
-                  )}
-                </div>
-              </div>
-            </div>
-
-            {/* ---------------------------------------------------------------------
-                SLOT 3: CATEGORY / CLASSIFICATION (OR TRANSFER DESTINATION)
-               --------------------------------------------------------------------- */}
-            <div className="form-group entry-box-3">
-              {mode !== 'transfer' ? (
-                <>
-                  {mode === 'income' && (
-                    <span className="entry-note-5">
-                      Note: Your primary monthly salary is managed in Salary schedule. Use this form to record ad-hoc earnings, bonuses, or side income.
-                    </span>
-                  )}
-                </>
-              ) : moveTarget === 'card' ? (
-                <>
-                  <label className="form-label">Card to pay *</label>
-                  <div className="move-card-list" role="group" aria-label="Card to pay">
-                    {creditCards.map((c) => {
-                      const id = c.id || c._id;
-                      const bill = c.openBill;
-                      const active = String(cardId) === String(id);
-                      return (
-                        <button
-                          key={id}
-                          type="button"
-                          className={`choice-card ${active ? 'active' : ''}`}
-                          aria-pressed={active}
-                          onClick={() => setCardId(id)}
-                        >
-                          <span className="choice-card-title">{c.name}</span>
-                          <span className="choice-card-sub">
-                            Owes {formatCurrency(c.outstanding || 0, currencySymbol)}
-                            {bill && bill.remaining > 0 ? ` · bill ${formatCurrency(bill.remaining, currencySymbol)}${bill.dueDate ? ` due ${formatDisplayDate(bill.dueDate, false)}` : ''}` : ''}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                  {selectedCard && (
-                    <div className="move-bill-chips">
-                      {selectedCard.openBill?.remaining > 0 && (
-                        <button type="button" className="quick-amt-chip" onClick={() => setAmount(String(selectedCard.openBill.remaining / 100))}>
-                          Bill {formatCurrency(selectedCard.openBill.remaining, currencySymbol)}
-                        </button>
+                    <div className="entry-when-row">
+                      {mode !== 'plan' && (
+                        <div className="entry-pill-strip">
+                          <button
+                            type="button"
+                            className={`entry-choice-pill ${date === todayStr ? 'is-selected' : ''}`}
+                            onClick={() => setDate(todayStr)}
+                          >
+                            Today
+                          </button>
+                          <button
+                            type="button"
+                            className={`entry-choice-pill ${date === yesterdayStr ? 'is-selected' : ''}`}
+                            onClick={() => setDate(yesterdayStr)}
+                          >
+                            Yesterday
+                          </button>
+                        </div>
                       )}
-                      {selectedCard.openBill?.minimumDue > 0 && (
-                        <button type="button" className="quick-amt-chip" onClick={() => setAmount(String(Math.min(selectedCard.openBill.minimumDue, selectedCard.openBill.remaining) / 100))}>
-                          Minimum {formatCurrency(Math.min(selectedCard.openBill.minimumDue, selectedCard.openBill.remaining), currencySymbol)}
-                        </button>
-                      )}
-                      {selectedCard.outstanding > 0 && (
-                        <button type="button" className="quick-amt-chip" onClick={() => setAmount(String(selectedCard.outstanding / 100))}>
-                          All owed {formatCurrency(selectedCard.outstanding, currencySymbol)}
-                        </button>
-                      )}
+                      <DatePicker
+                        compact
+                        value={date}
+                        onChange={(d) => setDate(d)}
+                        placeholder="Pick date"
+                        month={month}
+                        required={mode !== 'plan'}
+                        minDate={mode === 'plan' ? planMinDate : null}
+                        maxDate={mode === 'plan' ? null : todayStr}
+                      />
                     </div>
                   )}
-                  <span className="field-hint">Paying a card moves money from your account to the card. It isn't counted as spending again.</span>
-                </>
-              ) : (
-                <>
-                  <div className="entry-row-8">
-                    <label className="form-label entry-box-3">To</label>
-                    <button
-                      type="button"
-                      className="btn-subtle modal-conduit-swap-btn entry-btn-5"
-                      onClick={(e) => {
-                        const icon = e.currentTarget.querySelector('.modal-conduit-swap-icon');
-                        if (icon) {
-                          icon.style.transform = icon.style.transform === 'rotate(180deg)' ? 'rotate(0deg)' : 'rotate(180deg)';
-                        }
-                        handleInvertTransferAccounts();
-                      }}
-                      title="Swap source and destination"
-                    >
-                      <span className="modal-conduit-swap-icon">⇅</span>
-                      <span>Invert</span>
-                    </button>
-                  </div>
-                  <AccountSelect
-                    accountType={destAccountType}
-                    accountId={destAccountId}
-                    onChange={({ accountType: newType, accountId: newId }) => {
-                      setDestAccountType(newType);
-                      setDestAccountId(newId);
-                    }}
-                    bankAccounts={bankAccounts}
-                    wallets={wallets}
-                    currencySymbol={currencySymbol}
-                    simulation={simulation}
-                    accountSimulations={accountSimulations}
-                    onOpen={() => setPicker('dest')}
-                  />
-                </>
-              )}
-            </div>
-
                 </div>
-                <div className="entry-col-secondary">
-                  <div className="entry-secondary-card">
+
+                {/* 6. PLAN: FIXED vs VARIABLE PILL (NO PRIORITY, NO INFO POPOVER) */}
+                {mode === 'plan' && (
+                  <div className="form-group entry-box-3">
+                    <div className="entry-row-3">
+                      <span className="form-label entry-box-3">Rollover</span>
+                      <div className="entry-segment" role="group" aria-label="Rollover mode">
+                        <button
+                          type="button"
+                          className={`entry-segment-btn ${isFixed ? 'active' : ''}`}
+                          aria-pressed={isFixed}
+                          onClick={() => setIsFixed(true)}
+                        >
+                          Fixed
+                        </button>
+                        <button
+                          type="button"
+                          className={`entry-segment-btn ${!isFixed ? 'active' : ''}`}
+                          aria-pressed={!isFixed}
+                          onClick={() => setIsFixed(false)}
+                        >
+                          Variable
+                        </button>
+                      </div>
+                    </div>
+                    <span className="field-hint">
+                      {isFixed ? "Carries into next month's plan on rollover." : 'This month only; drops automatically on rollover.'}
+                    </span>
+                  </div>
+                )}
+
+                {/* 7. SPEND: COLLAPSIBLE "MORE: REFUND OR LINK TO A BILL" */}
+                {mode === 'log' && (
+                  <div className="entry-more-section">
                     <button
                       type="button"
-                      className="entry-secondary-toggle"
-                      aria-expanded={showSecondary}
-                      onClick={() => setShowSecondary((v) => !v)}
+                      className="entry-more-toggle"
+                      data-testid="spend-more-toggle"
+                      aria-expanded={showMoreSpendOptions || isRefund || Boolean(matchedItemId)}
+                      onClick={() => setShowMoreSpendOptions((v) => !v)}
                     >
-                      <span>Options &amp; impact</span>
-                      <span className="entry-secondary-toggle-summary">
-                        {mode === 'plan'
-                          ? ['High priority', 'Medium priority', 'Low priority'][Number(priority) || 0]
-                          : (mode === 'log'
-                              ? (isRefund ? (refundTarget?.name || 'Refund link') : (matchedItemId ? 'Linked to bill' : 'Details'))
-                              : (mode === 'transfer' ? 'Zero-sum transfer' : 'Details'))}
+                      <span>
+                        {isRefund
+                          ? (refundTarget ? `Refunding: ${refundTarget.name}` : 'Link to a past spend')
+                          : matchedItemId
+                            ? 'Linked to planned bill'
+                            : 'More: Link to a planned bill'}
                       </span>
                       <ChevronRightIcon
                         size={14}
-                        className={`entry-secondary-chevron ${showSecondary ? 'is-open' : ''}`}
-                        style={{ transform: showSecondary ? 'rotate(90deg)' : 'rotate(0deg)' }}
+                        className={`entry-secondary-chevron ${(showMoreSpendOptions || isRefund || Boolean(matchedItemId)) ? 'is-open' : ''}`}
                       />
                     </button>
-                    <div className={`entry-secondary-body ${showSecondary ? '' : 'is-collapsed'}`}>
-            {/* ---------------------------------------------------------------------
-                SLOT 4: DESCRIPTION & CONTEXTUAL DETAILS
-               --------------------------------------------------------------------- */}
-            <div className="form-group entry-box-3">
 
-              {/* Mode-Specific Contextual Details below Description */}
+                    {(showMoreSpendOptions || isRefund || Boolean(matchedItemId)) && (
+                      <div className="entry-more-body">
+                        {isRefund && initialItem ? (
+                          <p className="field-hint" data-testid="refund-link-readonly">
+                            {refundTarget
+                              ? <>Refund for <strong>{refundTarget.name}</strong> ({formatCurrency(refundTarget.paid, currencySymbol)}{refundTarget.date ? `, ${formatDisplayDate(refundTarget.date, false)}` : ''}).</>
+                              : (initialItem.refundTargetTransactionId ? 'Linked to an earlier spend.' : 'Not linked to a spend.')}
+                          </p>
+                        ) : isRefund ? (
+                          <SearchableItemPicker
+                            items={refundPickerItems}
+                            selectedId={refundTargetId}
+                            onSelect={(id) => {
+                              setRefundTargetId(id);
+                              const target = refundTargets.find((t) => t._id === id);
+                              if (!target) return;
+                              if (!categoryTouched && SPEND_CATEGORIES.includes(target.category)) {
+                                setTag(target.category);
+                                setTagSuggested(false);
+                              }
+                              const pools = { bank: bankAccounts, wallet: wallets, credit_card: creditCards };
+                              const found = Object.entries(pools).find(([, list]) => (list || []).some((a) => String(a._id || a.id) === String(target.accountId)));
+                              if (found) {
+                                setAccountType(found[0]);
+                                setAccountId(target.accountId);
+                              }
+                              if (!description.trim()) setDescription(`Refund: ${target.name}`);
+                            }}
+                            currencySymbol={currencySymbol}
+                            placeholder="Not linked to a spend"
+                            noneLabel="Not linked"
+                            noneSub="A credit not tied to one spend"
+                            searchPlaceholder="Search your spends..."
+                            emptyText="No spends match"
+                            showDate
+                            ariaLabel="Refund for"
+                          />
+                        ) : (
+                          <SearchableItemPicker
+                            items={eligiblePlannedItems}
+                            selectedId={matchedItemId}
+                            onSelect={handleSelectMatchedItem}
+                            currencySymbol={currencySymbol}
+                          />
+                        )}
 
-              {/* SPENDING: Candidate match banner & Planned Item Matcher */}
-              {mode === 'log' && (
-                <div className="entry-box-6">
-                  {isRefund && initialItem ? (
-                    // The link is set when the refund is created; it can't be changed afterwards
-                    <p className="field-hint" data-testid="refund-link-readonly">
-                      {refundTarget
-                        ? <>Refund for <strong>{refundTarget.name}</strong> ({formatCurrency(refundTarget.paid, currencySymbol)}{refundTarget.date ? `, ${formatDisplayDate(refundTarget.date, false)}` : ''}).</>
-                        : (initialItem.refundTargetTransactionId ? 'Linked to an earlier spend.' : 'Not linked to a spend.')}
-                    </p>
-                  ) : isRefund ? (
-                    <SearchableItemPicker
-                      items={refundPickerItems}
-                      selectedId={refundTargetId}
-                      onSelect={(id) => {
-                        setRefundTargetId(id);
-                        const target = refundTargets.find((t) => t._id === id);
-                        if (!target) return;
-                        // Same category and account as the spend being refunded, unless already chosen
-                        if (!categoryTouched && SPEND_CATEGORIES.includes(target.category)) {
-                          setTag(target.category);
-                          setTagSuggested(false);
-                        }
-                        const pools = { bank: bankAccounts, wallet: wallets, credit_card: creditCards };
-                        const found = Object.entries(pools).find(([, list]) => (list || []).some((a) => String(a._id || a.id) === String(target.accountId)));
-                        if (found) {
-                          setAccountType(found[0]);
-                          setAccountId(target.accountId);
-                        }
-                        if (!description.trim()) setDescription(`Refund: ${target.name}`);
-                      }}
-                      currencySymbol={currencySymbol}
-                      placeholder="Not linked to a spend"
-                      noneLabel="Not linked"
-                      noneSub="A credit not tied to one spend"
-                      searchPlaceholder="Search your spends..."
-                      emptyText="No spends match"
-                      showDate
-                      ariaLabel="Refund for"
-                    />
-                  ) : (
-                    <SearchableItemPicker
-                      items={eligiblePlannedItems}
-                      selectedId={matchedItemId}
-                      onSelect={handleSelectMatchedItem}
-                      currencySymbol={currencySymbol}
-                    />
-                  )}
-
-                  <span className={`field-hint ${isRefund ? 'is-positive' : ''}`} data-testid="link-hint">
-                    {isRefund
-                      ? (refundTarget
-                          ? (Math.round(Math.abs(Number(amount) || 0) * 100) > refundTarget.remaining
-                              ? (refundTarget.remaining < refundTarget.paid
-                                  ? `More than the ${formatCurrency(refundTarget.remaining, currencySymbol)} left to refund on ${refundTarget.name} (${formatCurrency(refundTarget.paid, currencySymbol)} paid).`
-                                  : `More than the ${formatCurrency(refundTarget.paid, currencySymbol)} you paid for ${refundTarget.name}.`)
-                              : `Gives back money for ${refundTarget.name}: its net cost becomes ${formatCurrency(Math.max(0, refundTarget.remaining - Math.round(Math.abs(Number(amount) || 0) * 100)), currencySymbol)}.`)
-                          : 'Adds this credit back to your spending money. Link the spend it refunds to keep its category right.')
-                      : (matchedItemId
-                          ? 'Fulfills and replaces the planned item to prevent double-counting.'
-                          : 'Logs as unexpected spending, reducing your safe-to-spend allowance.')}
-                  </span>
-                </div>
-              )}
-
-              {/* INCOME: Scheduled Base Salary Info Card */}
-              {mode === 'income' && month?.incomeAmount && (
-                <div className="entry-stack-2"
-                >
-                  <div className="entry-row-11">
-                    <span className="entry-note-6">
-                      Scheduled Monthly Salary
-                    </span>
-                    <span className="entry-text-3">
-                      +{currencySymbol}{(month.incomeAmount / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                    </span>
+                        <span className={`field-hint ${isRefund ? 'is-positive' : ''}`} data-testid="link-hint">
+                          {isRefund
+                            ? (refundTarget
+                                ? (Math.round(Math.abs(Number(amount) || 0) * 100) > refundTarget.remaining
+                                    ? (refundTarget.remaining < refundTarget.paid
+                                        ? `More than the ${formatCurrency(refundTarget.remaining, currencySymbol)} left to refund on ${refundTarget.name} (${formatCurrency(refundTarget.paid, currencySymbol)} paid).`
+                                        : `More than the ${formatCurrency(refundTarget.paid, currencySymbol)} you paid for ${refundTarget.name}.`)
+                                    : `Gives back money for ${refundTarget.name}: its net cost becomes ${formatCurrency(Math.max(0, refundTarget.remaining - Math.round(Math.abs(Number(amount) || 0) * 100)), currencySymbol)}.`)
+                                : 'Adds this credit back to your spending money. Link the spend it refunds to keep its category right.')
+                            : (matchedItemId
+                                ? 'Fulfills and replaces the planned item to prevent double-counting.'
+                                : 'Logs as unexpected spending, reducing your safe-to-spend allowance.')}
+                        </span>
+                      </div>
+                    )}
                   </div>
-                  <div className="entry-row-12">
-                    <span>
-                      Deposit Target:{' '}
-                      <strong className="entry-text-4">
-                        {(() => {
-                          const bId = month.salaryBankAccountId?._id || month.salaryBankAccountId;
-                          const b = bankAccounts.find((x) => (x._id || x.id) === bId);
-                          return b ? b.name : (bId ? 'Assigned Bank' : 'Unassigned');
-                        })()}
-                      </strong>
-                    </span>
-                    <span>
-                      Day: <strong className="entry-text-4">{month.incomeCreditDate || `Day ${month.salaryDepositDay || 1}`}</strong>
-                    </span>
-                  </div>
-                </div>
-              )}
+                )}
 
-              {/* PLAN: Same-Day Priority Selector & Fixed Need Toggle */}
-              {mode === 'plan' && (
-                <div className="entry-stack-3">
-                  {/* Same-day priority */}
-                  <div>
-                    <label className="form-label entry-label">Same-day priority</label>
-                    <div className="priority-selector">
-                      {[
-                        { label: 'High', value: 0, bars: 3 },
-                        { label: 'Medium', value: 1, bars: 2 },
-                        { label: 'Low', value: 2, bars: 1 }
-                      ].map((tier) => {
-                        const isSelected = (Number(priority) || 0) === tier.value;
-                        return (
-                          <button
-                            key={tier.value}
-                            type="button"
-                            className={`priority-option-btn ${isSelected ? 'selected' : ''}`}
-                            onClick={(e) => handleMicroPress(e, () => setPriority(tier.value))}
-                          >
-                            <span className="priority-bars-icon" aria-hidden="true">
-                              <span className={`priority-bar bar-1 ${tier.bars >= 1 ? 'active' : ''}`} />
-                              <span className={`priority-bar bar-2 ${tier.bars >= 2 ? 'active' : ''}`} />
-                              <span className={`priority-bar bar-3 ${tier.bars >= 3 ? 'active' : ''}`} />
-                            </span>
-                            <span>{tier.label}</span>
+                {/* Recurrence Scope Selector for Recurring Planned Item Edit */}
+                {initialItem && mode === 'plan' && (initialItem.type === 'recurring' || itemType === 'recurring') && editChanges.length > 0 && (
+                  <div className="entry-box-7">
+                    <label className="form-label entry-label-2">Recurrence Update Scope</label>
+                    <div className="entry-grid">
+                      <button
+                        type="button"
+                        className={`choice-card ${cascadeScope === 'single' ? 'active active-scope' : ''}`}
+                        aria-pressed={cascadeScope === 'single'}
+                        onClick={() => setCascadeScope('single')}
+                      >
+                        <span className="choice-card-title">This month only</span>
+                        <span className="choice-card-sub">One-time override</span>
+                      </button>
+                      <button
+                        type="button"
+                        className={`choice-card ${cascadeScope === 'all_future' ? 'active active-scope' : ''}`}
+                        aria-pressed={cascadeScope === 'all_future'}
+                        onClick={() => setCascadeScope('all_future')}
+                      >
+                        <span className="choice-card-title">This & all future</span>
+                        <span className="choice-card-sub">Update baseline</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* Salary Template Sync for Salary Income Edit */}
+                {initialItem && mode === 'income' && (initialItem.origin === 'salary' || incomeTag === 'Salary') && (
+                  <div className={`choice-card is-static ${updateSalaryTemplate ? 'active' : ''}`}>
+                    <label className="entry-label-3">
+                      <div>
+                        <div className="choice-card-title">Update monthly salary template</div>
+                        <div className="entry-note-10">
+                          Applies this salary amount to upcoming months' safe-to-spend projections.
+                        </div>
+                      </div>
+                      <input autoComplete="off" className="entry-box-8"
+                        type="checkbox"
+                        checked={updateSalaryTemplate}
+                        onChange={(e) => setUpdateSalaryTemplate(e.target.checked)}
+                      />
+                    </label>
+                  </div>
+                )}
+
+                {/* Smart assists: bill > salary > person */}
+                {!initialItem && (() => {
+                  const minor = Math.round(Math.abs(Number(amount) || 0) * 100);
+                  if (mode === 'log' && candidateMatch && !matchedItemId && !dismissedAssists.bill) {
+                    return (
+                      <div className="assist-banner" data-testid="assist-bill">
+                        <SparklesIcon size={14} />
+                        <span>
+                          Paying <strong>{candidateMatch.name || candidateMatch.title}</strong>
+                          {' '}({formatCurrency(Math.abs(candidateMatch.plannedAmount ?? candidateMatch.amount ?? 0), currencySymbol)})?
+                        </span>
+                        <div className="assist-actions">
+                          <button type="button" className="btn-subtle" onClick={() => setDismissedAssists((d) => ({ ...d, bill: true }))}>No</button>
+                          <button type="button" className="btn-primary" onClick={() => handleSelectMatchedItem(candidateMatch._id || candidateMatch.id)}>
+                            Yes, settle it
                           </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* TRANSFER: Zero-sum informational note */}
-              {mode === 'transfer' && (
-                <div className="entry-note-7">
-                  Moving money between your own accounts doesn't change your total cash.
-                </div>
-              )}
-            </div>
-
-            {/* Recurrence Scope Selector for Recurring Planned Item Edit */}
-              {initialItem && mode === 'plan' && (initialItem.type === 'recurring' || itemType === 'recurring') && editChanges.length > 0 && (
-                <div className="entry-box-7">
-                  <label className="form-label entry-label-2">Recurrence Update Scope</label>
-                  <div className="entry-grid">
-                    <button
-                      type="button"
-                      className={`choice-card ${cascadeScope === 'single' ? 'active active-scope' : ''}`}
-                      aria-pressed={cascadeScope === 'single'}
-                      onClick={() => setCascadeScope('single')}
-                    >
-                      <span className="choice-card-title">This month only</span>
-                      <span className="choice-card-sub">One-time override</span>
-                    </button>
-                    <button
-                      type="button"
-                      className={`choice-card ${cascadeScope === 'all_future' ? 'active active-scope' : ''}`}
-                      aria-pressed={cascadeScope === 'all_future'}
-                      onClick={() => setCascadeScope('all_future')}
-                    >
-                      <span className="choice-card-title">This & all future</span>
-                      <span className="choice-card-sub">Update baseline</span>
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {/* Salary Template Sync for Salary Income Edit */}
-              {initialItem && mode === 'income' && (initialItem.origin === 'salary' || incomeTag === 'Salary') && (
-                <div className={`choice-card is-static ${updateSalaryTemplate ? 'active' : ''}`}>
-                  <label className="entry-label-3">
-                    <div>
-                      <div className="choice-card-title">
-                        Update monthly salary template
+                        </div>
                       </div>
-                      <div className="entry-note-10">
-                        Applies this salary amount to upcoming months' safe-to-spend projections.
+                    );
+                  }
+                  const salary = mode === 'income' && !dismissedAssists.salary
+                    ? detectDuplicateSalary({ description, amount: minor, month })
+                    : null;
+                  if (salary) {
+                    return (
+                      <div className="assist-banner tone-warn" data-testid="assist-salary">
+                        <AlertTriangleIcon size={14} />
+                        <span>
+                          Your <strong>{formatCurrency(salary.amount, currencySymbol)}</strong> salary
+                          {salary.date ? ` on ${formatDisplayDate(salary.date, false)}` : ''} is already in the plan. Logging it here counts it twice.
+                        </span>
+                        <div className="assist-actions">
+                          <button type="button" className="btn-subtle" onClick={() => setDismissedAssists((d) => ({ ...d, salary: true }))}>
+                            It's extra income
+                          </button>
+                          {onOpenSalarySchedule && (
+                            <button type="button" className="btn-primary" onClick={() => { setConfirmDiscard(false); triggerExit(() => onOpenSalarySchedule()); }}>
+                              Update salary instead
+                            </button>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                    <input autoComplete="off" className="entry-box-8"
-                      type="checkbox"
-                      checked={updateSalaryTemplate}
-                      onChange={(e) => setUpdateSalaryTemplate(e.target.checked)}
-                    />
-                  </label>
-                </div>
-              )}
+                    );
+                  }
+                  const flow = mode === 'income' || (mode === 'log' && isRefund) ? 'in' : 'out';
+                  const hint = (mode === 'log' || mode === 'income') && !dismissedAssists.person
+                    ? detectPersonHint({ description, flow, funds: personFunds })
+                    : null;
+                  if (hint) {
+                    const who = hint.personName || 'someone';
+                    const question = {
+                      hold: `Is this ${who === 'someone' ? "someone's" : `${who}'s`} money to keep?`,
+                      repaid: `Is ${who} paying back money you lent?`,
+                      lend: `Lending this to ${who}?`,
+                      return: `Giving back ${who === 'someone' ? "someone's" : `${who}'s`} money?`
+                    }[hint.action];
+                    return (
+                      <div className="assist-banner" data-testid="assist-person">
+                        <SparklesIcon size={14} />
+                        <span>{question} It wouldn't count as {flow === 'in' ? 'income' : 'spending'}.</span>
+                        <div className="assist-actions">
+                          <button type="button" className="btn-subtle" onClick={() => setDismissedAssists((d) => ({ ...d, person: true }))}>No</button>
+                          <button
+                            type="button"
+                            className="btn-primary"
+                            onClick={() => {
+                              setPersonPreset({ action: hint.action, fundId: hint.fund?.id || '', personName: hint.fund ? '' : hint.personName });
+                              setMode('transfer');
+                              setMoveTarget('person');
+                            }}
+                          >
+                            Track as {hint.action === 'hold' || hint.action === 'return' ? 'held' : 'lent'}
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  }
+                  return null;
+                })()}
 
-            {!initialItem && (() => {
-              // One assist at a time: bill > salary > person
-              const minor = Math.round(Math.abs(Number(amount) || 0) * 100);
-              if (mode === 'log' && candidateMatch && !matchedItemId && !dismissedAssists.bill) {
-                return (
-                  <div className="assist-banner" data-testid="assist-bill">
-                    <SparklesIcon size={14} />
-                    <span>
-                      Paying <strong>{candidateMatch.name || candidateMatch.title}</strong>
-                      {' '}({formatCurrency(Math.abs(candidateMatch.plannedAmount ?? candidateMatch.amount ?? 0), currencySymbol)})?
-                    </span>
-                    <div className="assist-actions">
-                      <button type="button" className="btn-subtle" onClick={() => setDismissedAssists((d) => ({ ...d, bill: true }))}>No</button>
-                      <button type="button" className="btn-primary" onClick={() => handleSelectMatchedItem(candidateMatch._id || candidateMatch.id)}>
-                        Yes, settle it
-                      </button>
-                    </div>
-                  </div>
-                );
-              }
-              const salary = mode === 'income' && !dismissedAssists.salary
-                ? detectDuplicateSalary({ description, amount: minor, month })
-                : null;
-              if (salary) {
-                return (
-                  <div className="assist-banner tone-warn" data-testid="assist-salary">
-                    <AlertTriangleIcon size={14} />
-                    <span>
-                      Your <strong>{formatCurrency(salary.amount, currencySymbol)}</strong> salary
-                      {salary.date ? ` on ${formatDisplayDate(salary.date, false)}` : ''} is already in the plan. Logging it here counts it twice.
-                    </span>
-                    <div className="assist-actions">
-                      <button type="button" className="btn-subtle" onClick={() => setDismissedAssists((d) => ({ ...d, salary: true }))}>
-                        It's extra income
-                      </button>
-                      {onOpenSalarySchedule && (
-                        <button type="button" className="btn-primary" onClick={() => { setConfirmDiscard(false); triggerExit(() => onOpenSalarySchedule()); }}>
-                          Update salary instead
+                {initialItem && (
+                  <div className="edit-summary" data-testid="edit-summary">
+                    <p className="edit-summary-text">
+                      {editChanges.length === 0
+                        ? 'No changes yet'
+                        : <>Changing: {editChanges.map((c, i) => (
+                            <span key={c.label} className="edit-change">
+                              {i > 0 && ' · '}{c.label} <span className="edit-from">{c.from || '—'}</span> → <strong>{c.to || '—'}</strong>
+                            </span>
+                          ))}</>}
+                    </p>
+                    <div className="edit-summary-actions">
+                      {onConvertEntry && (mode === 'log' || mode === 'income') && !confirmDelete && (
+                        <button type="button" className="link-btn" aria-expanded={showConvert} onClick={() => setShowConvert((v) => !v)}>
+                          Change type
                         </button>
+                      )}
+                      {onDeleteEntry && !confirmDelete && (
+                        <button type="button" className="link-btn danger" onClick={() => setConfirmDelete(true)}>Delete</button>
                       )}
                     </div>
                   </div>
-                );
-              }
-              const flow = mode === 'income' || (mode === 'log' && isRefund) ? 'in' : 'out';
-              const hint = (mode === 'log' || mode === 'income') && !dismissedAssists.person
-                ? detectPersonHint({ description, flow, funds: personFunds })
-                : null;
-              if (hint) {
-                const who = hint.personName || 'someone';
-                const question = {
-                  hold: `Is this ${who === 'someone' ? "someone's" : `${who}'s`} money to keep?`,
-                  repaid: `Is ${who} paying back money you lent?`,
-                  lend: `Lending this to ${who}?`,
-                  return: `Giving back ${who === 'someone' ? "someone's" : `${who}'s`} money?`
-                }[hint.action];
-                return (
-                  <div className="assist-banner" data-testid="assist-person">
-                    <SparklesIcon size={14} />
-                    <span>{question} It wouldn't count as {flow === 'in' ? 'income' : 'spending'}.</span>
-                    <div className="assist-actions">
-                      <button type="button" className="btn-subtle" onClick={() => setDismissedAssists((d) => ({ ...d, person: true }))}>No</button>
+                )}
+
+                {initialItem && showConvert && (
+                  <div className="inline-confirm convert-menu" role="group" aria-label="Change type to" data-testid="convert-menu">
+                    <span>Change this {mode === 'income' ? 'income' : 'spend'} to:</span>
+                    <div className="inline-confirm-actions">
+                      {[
+                        ['log', 'Spend'],
+                        ['income', 'Income'],
+                        ['transfer', 'Move']
+                      ].filter(([target]) => target !== mode).map(([target, label]) => (
+                        <button
+                          key={target}
+                          type="button"
+                          className="btn-subtle"
+                          onClick={() => {
+                            setShowConvert(false);
+                            onConvertEntry(initialItem, target, {
+                              amount: Math.round(Math.abs(Number(amount) || 0) * 100),
+                              date,
+                              note: description.trim(),
+                              accountId,
+                              category: tag
+                            });
+                          }}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                    <span className="field-hint">The {mode === 'income' ? 'income' : 'spend'} is replaced once the new entry is saved.</span>
+                  </div>
+                )}
+
+                {initialItem && confirmDelete && (
+                  <div className="inline-confirm" role="alertdialog" aria-label="Delete this entry?" data-testid="delete-confirm">
+                    <span>Delete this {mode === 'transfer' ? 'transfer' : (mode === 'plan' ? 'planned bill' : (mode === 'income' ? 'income' : 'spend'))}? This can't be undone.</span>
+                    <div className="inline-confirm-actions">
+                      <button type="button" className="btn-subtle" onClick={() => setConfirmDelete(false)}>Keep</button>
                       <button
                         type="button"
-                        className="btn-primary"
-                        onClick={() => {
-                          setPersonPreset({ action: hint.action, fundId: hint.fund?.id || '', personName: hint.fund ? '' : hint.personName });
-                          setMode('transfer');
-                          setMoveTarget('person');
+                        className="btn-primary danger"
+                        disabled={deleting}
+                        onClick={async () => {
+                          setDeleting(true);
+                          setFormError('');
+                          try {
+                            await onDeleteEntry(initialItem);
+                            triggerExit();
+                          } catch (err) {
+                            setFormError(err?.message || 'Could not delete. Please try again.');
+                            setConfirmDelete(false);
+                          } finally {
+                            setDeleting(false);
+                          }
                         }}
                       >
-                        Track as {hint.action === 'hold' || hint.action === 'return' ? 'held' : 'lent'}
+                        {deleting ? 'Deleting…' : 'Delete'}
                       </button>
                     </div>
                   </div>
-                );
-              }
-              return null;
-            })()}
-
-            {(() => {
-              // Live "After this: ..." line for the account the entry touches
-              if (mode === 'plan') return null;
-              const isTransfer = mode === 'transfer';
-              const pools = { bank: bankAccounts, wallet: wallets, credit_card: creditCards };
-              const acc = (pools[accountType] || []).find((a) => String(a._id || a.id) === String(accountId));
-              const flow = mode === 'income' || (mode === 'log' && isRefund) ? 'in' : 'out';
-              if (isTransfer && accountType === 'credit_card') return null;
-              return (
-                <ConsequenceLine
-                  account={acc}
-                  accountType={accountType}
-                  amount={Math.round(Math.abs(Number(amount) || 0) * 100)}
-                  flow={flow}
-                  simulation={simulation}
-                  accountSimulations={accountSimulations}
-                  currencySymbol={currencySymbol}
-                />
-              );
-            })()}
-
-            {initialItem && (
-              <div className="edit-summary" data-testid="edit-summary">
-                <p className="edit-summary-text">
-                  {editChanges.length === 0
-                    ? 'No changes yet'
-                    : <>Changing: {editChanges.map((c, i) => (
-                        <span key={c.label} className="edit-change">
-                          {i > 0 && ' · '}{c.label} <span className="edit-from">{c.from || '—'}</span> → <strong>{c.to || '—'}</strong>
-                        </span>
-                      ))}</>}
-                </p>
-                <div className="edit-summary-actions">
-                  {onConvertEntry && (mode === 'log' || mode === 'income') && !confirmDelete && (
-                    <button type="button" className="link-btn" aria-expanded={showConvert} onClick={() => setShowConvert((v) => !v)}>
-                      Change type
-                    </button>
-                  )}
-                  {onDeleteEntry && !confirmDelete && (
-                    <button type="button" className="link-btn danger" onClick={() => setConfirmDelete(true)}>Delete</button>
-                  )}
-                </div>
-              </div>
-            )}
-
-            {initialItem && showConvert && (
-              <div className="inline-confirm convert-menu" role="group" aria-label="Change type to" data-testid="convert-menu">
-                <span>Change this {mode === 'income' ? 'income' : 'spend'} to:</span>
-                <div className="inline-confirm-actions">
-                  {[
-                    ['log', 'Spend'],
-                    ['income', 'Income'],
-                    ['transfer', 'Move']
-                  ].filter(([target]) => target !== mode).map(([target, label]) => (
-                    <button
-                      key={target}
-                      type="button"
-                      className="btn-subtle"
-                      onClick={() => {
-                        setShowConvert(false);
-                        onConvertEntry(initialItem, target, {
-                          amount: Math.round(Math.abs(Number(amount) || 0) * 100),
-                          date,
-                          note: description.trim(),
-                          accountId,
-                          category: tag
-                        });
-                      }}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-                <span className="field-hint">The {mode === 'income' ? 'income' : 'spend'} is replaced once the new entry is saved.</span>
-              </div>
-            )}
-
-            {initialItem && confirmDelete && (
-              <div className="inline-confirm" role="alertdialog" aria-label="Delete this entry?" data-testid="delete-confirm">
-                <span>Delete this {mode === 'transfer' ? 'transfer' : (mode === 'plan' ? 'planned bill' : (mode === 'income' ? 'income' : 'spend'))}? This can't be undone.</span>
-                <div className="inline-confirm-actions">
-                  <button type="button" className="btn-subtle" onClick={() => setConfirmDelete(false)}>Keep</button>
-                  <button
-                    type="button"
-                    className="btn-primary danger"
-                    disabled={deleting}
-                    onClick={async () => {
-                      setDeleting(true);
-                      setFormError('');
-                      try {
-                        await onDeleteEntry(initialItem);
-                        triggerExit();
-                      } catch (err) {
-                        setFormError(err?.message || 'Could not delete. Please try again.');
-                        setConfirmDelete(false);
-                      } finally {
-                        setDeleting(false);
-                      }
-                    }}
-                  >
-                    {deleting ? 'Deleting…' : 'Delete'}
-                  </button>
-                </div>
-              </div>
-            )}
-                    </div>
-                  </div>
-                </div>
+                )}
               </div>
             </div>
 
@@ -2468,57 +2243,80 @@ export function UnifiedEntryModal({
               <div className="form-error" role="alert">{formError || transferError}</div>
             )}
 
-            {/* ---------------------------------------------------------------------
-                SLOT 6: UNIFIED ACTION FOOTER (FIXED DOCKED FOOTER)
-               --------------------------------------------------------------------- */}
-            {(mode === 'plan' || canAddAnother) && (
-            <div className="modal-footer-row">
-              {/* Left corner: a new bill that's already paid is a spend; editing keeps the paid toggle */}
-              {mode === 'plan' && !initialItem ? (
-                <button type="button" className="link-btn" onClick={() => handleSwitchMode('log')}>
-                  Already paid? Log it as spend
-                </button>
-              ) : mode === 'plan' ? (
-                <div
-                  className="recurring-toggle-switch"
-                  onClick={() => setIsPaid((prev) => !prev)}
-                  title={isPaid ? 'Payment done - click to toggle pending' : 'Payment pending - click to mark done'}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      setIsPaid((prev) => !prev);
-                    }
-                  }}
-                >
-                  <div className={`recurring-toggle-track ${isPaid ? 'active' : ''}`}>
-                    <div className="recurring-toggle-thumb" />
-                  </div>
-                  <span className={`recurring-toggle-label ${isPaid ? 'is-on' : ''}`}>
-                    {isPaid ? 'Payment done' : 'Payment pending'}
-                  </span>
-                </div>
-              ) : (
-                <div />
-              )}
+            {/* STICKY BOTTOM FOOTER: LIVE CONSEQUENCE + PRIMARY CTA */}
+            <div className="entry-sticky-footer">
+              {(() => {
+                if (mode === 'plan') return null;
+                const isTransfer = mode === 'transfer';
+                const pools = { bank: bankAccounts, wallet: wallets, credit_card: creditCards };
+                const acc = (pools[accountType] || []).find((a) => String(a._id || a.id) === String(accountId));
+                const flow = mode === 'income' || (mode === 'log' && isRefund) ? 'in' : 'out';
+                if (isTransfer && accountType === 'credit_card') return null;
+                return (
+                  <ConsequenceLine
+                    account={acc}
+                    accountType={accountType}
+                    amount={Math.round(Math.abs(Number(amount) || 0) * 100)}
+                    flow={flow}
+                    simulation={simulation}
+                    accountSimulations={accountSimulations}
+                    currencySymbol={currencySymbol}
+                  />
+                );
+              })()}
 
-              {canAddAnother && (
+              <div className="modal-footer-row">
+                {mode === 'plan' && !initialItem ? (
+                  <button type="button" className="link-btn" onClick={() => handleSwitchMode('log')}>
+                    Already paid? Log it as spend
+                  </button>
+                ) : mode === 'plan' ? (
+                  <div
+                    className="recurring-toggle-switch"
+                    onClick={() => setIsPaid((prev) => !prev)}
+                    title={isPaid ? 'Payment done - click to toggle pending' : 'Payment pending - click to mark done'}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setIsPaid((prev) => !prev);
+                      }
+                    }}
+                  >
+                    <div className={`recurring-toggle-track ${isPaid ? 'active' : ''}`}>
+                      <div className="recurring-toggle-thumb" />
+                    </div>
+                    <span className={`recurring-toggle-label ${isPaid ? 'is-on' : ''}`}>
+                      {isPaid ? 'Payment done' : 'Payment pending'}
+                    </span>
+                  </div>
+                ) : canAddAnother ? (
+                  <button
+                    type="button"
+                    className="btn-subtle entry-add-another"
+                    onClick={submitAndAddAnother}
+                    disabled={hasZeroAccounts || isSubmitting}
+                    title="Ctrl + Enter (⌘ + Enter on Mac)"
+                  >
+                    <span>Add &amp; log another</span>
+                    <kbd className="entry-kbd-hint" aria-hidden="true">
+                      {typeof navigator !== 'undefined' && /Mac|iPhone|iPad/i.test(navigator.platform || '') ? '⌘↵' : 'Ctrl↵'}
+                    </kbd>
+                  </button>
+                ) : (
+                  <div />
+                )}
+
                 <button
-                  type="button"
-                  className="btn-subtle entry-add-another"
-                  onClick={submitAndAddAnother}
-                  disabled={hasZeroAccounts || isSubmitting}
-                  title="Ctrl + Enter (⌘ + Enter on Mac)"
+                  type="submit"
+                  className={`btn-primary entry-submit ${mode === 'log' && isRefund ? 'is-positive' : ''} ${floorBreach ? 'is-warn' : ''}`}
+                  disabled={(mode !== 'transfer' && hasZeroAccounts) || isSubmitting}
                 >
-                  <span>Add &amp; log another</span>
-                  <kbd className="entry-kbd-hint" aria-hidden="true">
-                    {typeof navigator !== 'undefined' && /Mac|iPhone|iPad/i.test(navigator.platform || '') ? '⌘↵' : 'Ctrl↵'}
-                  </kbd>
+                  {sheetAction}
                 </button>
-              )}
+              </div>
             </div>
-            )}
           </form>
           )}
 

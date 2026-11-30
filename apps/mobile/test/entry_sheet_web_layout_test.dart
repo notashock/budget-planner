@@ -116,10 +116,9 @@ void main() {
     await pumpSheet(tester, const UnifiedEntryModal(initialType: EntryType.item));
     expect(find.text('New plan'), findsOneWidget);
 
-    await tapKey(tester, 'entry-variable-info');
-    expect(find.text('Expense Rollover Mode'), findsOneWidget);
-    await tester.tap(find.text('Got it'));
+    await tester.tap(find.text('Variable'));
     await tester.pumpAndSettle();
+    expect(find.textContaining('drops automatically on rollover'), findsOneWidget);
 
     await tester.tap(find.text('Recurring'));
     await tester.pumpAndSettle();
@@ -136,7 +135,7 @@ void main() {
     await pumpSheet(tester, const UnifiedEntryModal(), noAccounts: true);
     expect(find.text('Bank Account Required'), findsOneWidget);
     expect(find.text('+ Add Bank Account'), findsOneWidget);
-    expect(tester.widget<TextButton>(find.byKey(const ValueKey('entry-primary'))).onPressed, isNull);
+    expect(tester.widget<FilledButton>(find.byKey(const ValueKey('entry-primary'))).onPressed, isNull);
   });
 
   testWidgets('editing lists what changes, then saves', (tester) async {
@@ -167,7 +166,9 @@ void main() {
     final budget = await pumpSheet(tester, UnifiedEntryModal(initialType: EntryType.transaction, initialTransaction: tea()));
     await tapKey(tester, 'entry-change-type');
     expect(find.text('The spend is replaced once the new entry is saved.'), findsOneWidget);
-    await tester.tap(find.widgetWithText(OutlinedButton, 'Income'));
+    final incomeChoice = find.widgetWithText(OutlinedButton, 'Income');
+    await tester.ensureVisible(incomeChoice);
+    await tester.tap(incomeChoice);
     await tester.pumpAndSettle();
 
     expect(find.text('New income'), findsOneWidget);

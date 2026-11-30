@@ -2,11 +2,12 @@ import { useState, useEffect } from 'react';
 
 /**
  * Theme preference: 'system' | 'light' | 'dark', remembered in localStorage.
- * Applies the resolved theme as data-theme on <html> and follows the OS
- * setting live while on 'system'. cycleTheme steps system -> light -> dark.
+ * Accent preference: 'default' (green) | 'system' (OS AccentColor), remembered in localStorage.
+ * Applies data-theme and data-accent on <html> and follows OS changes live.
  */
 export function useThemeMode() {
   const [themeMode, setThemeMode] = useState(() => localStorage.getItem('budget_theme') || 'system');
+  const [accentMode, setAccentMode] = useState(() => localStorage.getItem('budget_accent') || 'default');
 
   useEffect(() => {
     localStorage.setItem('budget_theme', themeMode);
@@ -35,6 +36,15 @@ export function useThemeMode() {
     }
   }, [themeMode]);
 
+  useEffect(() => {
+    localStorage.setItem('budget_accent', accentMode);
+    if (accentMode === 'system') {
+      document.documentElement.setAttribute('data-accent', 'system');
+    } else {
+      document.documentElement.removeAttribute('data-accent');
+    }
+  }, [accentMode]);
+
   const cycleTheme = () => {
     setThemeMode((prev) => {
       if (prev === 'system') return 'light';
@@ -43,5 +53,9 @@ export function useThemeMode() {
     });
   };
 
-  return { themeMode, setThemeMode, cycleTheme };
+  const cycleAccent = () => {
+    setAccentMode((prev) => (prev === 'system' ? 'default' : 'system'));
+  };
+
+  return { themeMode, setThemeMode, cycleTheme, accentMode, setAccentMode, cycleAccent };
 }
