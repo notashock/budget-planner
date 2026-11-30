@@ -1331,36 +1331,6 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
     );
   }
 
-  Future<void> _showVariableInfo() => showDialog<void>(
-        context: context,
-        builder: (ctx) {
-          final p = ctx.palette;
-          Widget item(String title, String body) => Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(title, style: AppTypography.inter(fontSize: 13, fontWeight: FontWeight.w700, color: p.text)),
-                  const SizedBox(height: 2),
-                  Text(body, style: AppTypography.inter(fontSize: 12, color: p.textSecondary)),
-                ]),
-              );
-          return AlertDialog(
-            title: Row(children: [
-              const Expanded(child: Text('Expense Rollover Mode')),
-              IconButton(
-                tooltip: 'Close info',
-                onPressed: () => Navigator.pop(ctx),
-                icon: WebIcon(WebIcons.x, size: 14, color: p.textSecondary),
-              ),
-            ]),
-            content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              item('Fixed', 'Still unpaid when the next cycle starts? It moves there and shows as overdue. A monthly one repeats at the same amount.'),
-              item('Variable', 'Still unpaid when the next cycle starts? It is dropped. A monthly one still repeats, using the last amount as an estimate.'),
-            ]),
-            actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Got it'))],
-          );
-        },
-      );
-
   Widget _rowInput(TextEditingController ctrl, String hint, {Key? key, ValueChanged<String>? onChanged}) {
     final p = context.palette;
     return TextField(
