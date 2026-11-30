@@ -1341,7 +1341,7 @@ export function UnifiedEntryModal({
       >
         <div
           ref={contentRef}
-          className={`modal-content ${isExpanded ? 'is-expanded' : ''} entry-box ${picker ? 'has-picker' : ''} ${!settleItem && !(mode === 'transfer' && moveTarget === 'person') ? 'is-two-col' : ''}`}
+          className={`modal-content ${isExpanded ? 'is-expanded' : ''} entry-box ${picker ? 'has-picker' : ''} ${!settleItem ? 'is-two-col' : ''}`}
           onClick={(e) => e.stopPropagation()}
           onScroll={handleScroll}
           onTouchStart={handleTouchStart}
