@@ -1183,9 +1183,15 @@ export default function App() {
   return (
     <div className="app-shell">
       {dataLoading && (
-        <div className="top-activity-bar">
-          <div className="top-activity-line" />
-        </div>
+        <>
+          <div className="top-activity-bar">
+            <div className="top-activity-line" />
+          </div>
+          <div className="top-activity-pill" role="status" aria-live="polite">
+            <span className="top-activity-dot" aria-hidden="true" />
+            <span>{currentMonth ? 'Updating…' : 'Loading…'}</span>
+          </div>
+        </>
       )}
       <AppSidebar
         activeTab={activeTab}

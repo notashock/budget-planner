@@ -177,15 +177,28 @@ class _AppShellState extends State<AppShell> {
     // its blur; Scaffold passes its height to them as bottom padding.
     return Scaffold(
       extendBody: true,
-      body: IndexedStack(index: _currentIndex, children: _screens),
-      bottomNavigationBar: Column(
-        mainAxisSize: MainAxisSize.min,
+      body: Column(
         children: [
-          const LoadErrorBanner(),
-          const SyncStrip(),
-          AppDock(index: _currentIndex, onTab: (i) => setState(() => _currentIndex = i)),
+          SafeArea(
+            bottom: false,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: const [
+                LoadErrorBanner(),
+                SyncStrip(),
+              ],
+            ),
+          ),
+          Expanded(
+            child: MediaQuery.removePadding(
+              context: context,
+              removeTop: true,
+              child: IndexedStack(index: _currentIndex, children: _screens),
+            ),
+          ),
         ],
       ),
+      bottomNavigationBar: AppDock(index: _currentIndex, onTab: (i) => setState(() => _currentIndex = i)),
     );
   }
 }

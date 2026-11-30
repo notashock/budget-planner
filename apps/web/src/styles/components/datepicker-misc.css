@@ -249,6 +249,39 @@
   animation: topActivitySlide 1.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
+.top-activity-pill {
+  position: fixed;
+  top: max(8px, env(safe-area-inset-top, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: var(--z-progress);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  pointer-events: none;
+}
+
+.top-activity-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--accent, var(--text));
+  animation: topActivityPulse 1s ease-in-out infinite;
+}
+
+@keyframes topActivityPulse {
+  0%, 100% { opacity: 0.4; transform: scale(0.85); }
+  50% { opacity: 1; transform: scale(1.1); }
+}
+
 @keyframes topActivitySlide {
   0% { transform: translateX(-100%); }
   100% { transform: translateX(100%); }
