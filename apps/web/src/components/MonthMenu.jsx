@@ -44,7 +44,8 @@ export function MonthMenu({
       const isPast = m.endDate
         ? m.endDate < todayIso
         : (m.year < currentYear || (m.year === currentYear && m.month < currentMonthNum));
-      const isFuture = isFuturePeriod(m, todayIso);
+      // Next month whose salary already landed (e.g. 30 Nov pays December) is listed too
+      const isFuture = isFuturePeriod(m, todayIso) && !m.isSalaryCredited;
       return !isPast && !isFuture && !m.isClosed;
     });
   }, [months]);
