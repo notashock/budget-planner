@@ -58,7 +58,7 @@ describe('Header Dropdown and Plan Form Account Balance Audit', () => {
 
     // Check header section headers
     expect(screen.getByText(/Active Planning Cycle/i)).toBeInTheDocument();
-    expect(screen.getByText(/Previous Month Previews \(Read-Only\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/^Previous$/i)).toBeInTheDocument();
     // Future months must not be in the dropdown
     expect(screen.queryByText(/December/i)).toBeNull();
   });

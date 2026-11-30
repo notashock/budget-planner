@@ -4,7 +4,13 @@ import { NotFoundError } from '../utils/errors.js';
 // Small views of a month detail (roadmap phase 3): the Plan page loads the summary first and the chart's
 // timeline only when it is shown. Both are cut from getMonthDetails, so their numbers match it exactly.
 
-const isCurrentMonth = (month, today) => today.startsWith(`${month.year}-${String(month.month).padStart(2, '0')}`);
+const isCurrentMonth = (month, today) => {
+  if (!month || month.isClosed) return false;
+  if (month.endDate && today > month.endDate) return false;
+  if (month.startDate && today < month.startDate) return false;
+  if (month.startDate && month.endDate) return true;
+  return today.startsWith(`${month.year}-${String(month.month).padStart(2, '0')}`);
+};
 
 // `extras` carries what the month detail lacks for net worth: card accounts and Held & Lent totals
 export function toSummary(detail, today, { cards = [], personFunds = {} } = {}) {

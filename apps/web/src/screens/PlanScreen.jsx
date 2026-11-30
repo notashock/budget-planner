@@ -767,7 +767,7 @@ export function PlanScreen({
         <div className="account-toolbar-actions">
           {isReviewMode && (
             <span className="review-badge-tag plan-row-9">
-              <EyeIcon size={13} /> Historical Preview
+              <EyeIcon size={13} /> Preview
             </span>
           )}
         </div>

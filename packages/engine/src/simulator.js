@@ -823,10 +823,18 @@ export function simulate(
   });
 
   // 5b. Confirmed card bills not yet paid: a projected cash outflow on the due date
+  // (skip if a planned card-bill transaction already represents this statement)
   creditCards.forEach((card, cardIndex) => {
     const bill = card.openBill;
     const remaining = Math.max(0, Math.round(Number(bill?.remaining) || 0));
     if (!bill || remaining <= 0 || !bill.dueDate) return;
+    const hasPlannedBill = (transactions || []).some((tx) => (
+      tx && tx.status === 'planned' && (
+        String(tx.destinationAccountId || '') === String(card.id)
+        || (bill.statementId && String(tx.note || '').includes(`card_statement:${bill.statementId}`))
+      )
+    ));
+    if (hasPlannedBill) return;
     if (bill.dueDate > formatDate(year, monthNum, daysInMonth)) return; // due in a later month
     let billDay = getRelativeDay(bill.dueDate, year, monthNum);
     const isOverdue = typeof currentDay === 'number' && currentDay >= 1 && billDay < currentDay;
@@ -1336,14 +1344,19 @@ export function simulate(
   const lentEnding = events.length > 0 ? events[events.length - 1].lentAfter : lentOpeningBalance;
   const heldReserve = heldAtDay(heldByDay, heldOpeningBalance, heldEnding);
 
-  // What you owe on cards today: ring-fenced out of Safe-to-Spend from the swipe day
+  // What you owe on cards today: ring-fenced out of Safe-to-Spend from the swipe day.
+  // Once a cycle is superseded by a newer started cycle, unpaid card debt moves
+  // to the new cycle only so it isn't shown as owed in both cycles.
   const cardEndingBalances = events.length > 0 ? events[events.length - 1].cardBalances : cardOpeningBalances;
   const cardBalancesToday = (() => {
     if (currentDay === 0) return cardOpeningBalances;
     if (currentDay === null) return cardEndingBalances;
     return cardBalancesByDay[currentDay] || cardEndingBalances;
   })();
-  const cardReserve = Object.values(cardBalancesToday || {}).reduce((sum, v) => sum + Math.max(0, v), 0);
+  const isCardCycleSuperseded = creditCards.some((c) => c.superseded);
+  const cardReserve = isCardCycleSuperseded
+    ? 0
+    : Object.values(cardBalancesToday || {}).reduce((sum, v) => sum + Math.max(0, v), 0);
   const lentToday = (() => {
     if (currentDay === 0) return lentOpeningBalance;
     let lent = lentOpeningBalance;

@@ -193,6 +193,7 @@ function ConfirmBillForm({ card, statement, currencySymbol, onSaved, onCancel })
   const [amount, setAmount] = useState(toMajorInput(statement.amount));
   const [minimum, setMinimum] = useState(toMajorInput(statement.minimumDue));
   const [dueDate, setDueDate] = useState(statement.dueDate);
+  const [plannedDate, setPlannedDate] = useState(card.openBill?.recommendedPayDate || statement.dueDate);
   const [logDiff, setLogDiff] = useState(true);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -212,6 +213,7 @@ function ConfirmBillForm({ card, statement, currencySymbol, onSaved, onCancel })
         statementAmount: minor,
         minimumDue: minimum === '' ? null : toMinorUnits(minimum, 100),
         dueDate,
+        plannedDate,
         logChargesDifference: diff !== 0 && logDiff
       });
       onSaved?.({ payNext });
@@ -245,9 +247,18 @@ function ConfirmBillForm({ card, statement, currencySymbol, onSaved, onCancel })
           <input autoComplete="off" id="cb-min" className="input-field tabular-nums" type="number" min="0" step="0.01" inputMode="decimal" value={minimum} onChange={(e) => setMinimum(e.target.value)} />
         </div>
       </div>
-      <div className="form-group">
-        <label className="form-label">Due date</label>
-        <DatePicker compact value={dueDate} onChange={setDueDate} minDate={statement.cycleEnd} required />
+      <div className="hl-row">
+        <div className="form-group">
+          <label className="form-label">Due date</label>
+          <DatePicker compact value={dueDate} onChange={setDueDate} minDate={statement.cycleEnd} required />
+        </div>
+        <div className="form-group">
+          <label className="form-label">Planned payment date</label>
+          <DatePicker compact value={plannedDate} onChange={setPlannedDate} minDate={statement.cycleEnd} maxDate={dueDate} required />
+          <span className="field-hint">
+            Recommended: {dayLabel(card.openBill?.recommendedPayDate || dueDate)} (adds to Planned transactions).
+          </span>
+        </div>
       </div>
       {diff !== 0 && (
         <div className="settle-leftover" role="group" aria-label="The difference">
@@ -450,6 +461,21 @@ export function CardsPanel({
       <h2 id="cc-panel-title" className="acct-section-title">Cards</h2>
 
       {loadError && <div className="hl-error" role="alert">{loadError}</div>}
+
+      {!isReviewMode && cards.map((c) => {
+        const draftStmt = c.statements?.find((st) => st.id === c.openBill?.statementId && st.isDraft);
+        if (!draftStmt) return null;
+        return (
+          <div key={`draft-prompt-${c.id}`} className="acct-inset" style={{ marginBottom: 8, padding: '8px 12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }} data-testid={`draft-bill-prompt-${c.id}`}>
+            <span style={{ fontSize: 'var(--fs-xs)' }}>
+              {`${c.name} bill date (${dayLabel(draftStmt.cycleEnd)}) passed — generate bill (${money(draftStmt.computedAmount, currencySymbol)})?`}
+            </span>
+            <Button type="button" size="sm" variant="primary" onClick={() => setModal({ kind: 'confirm', card: c, statement: draftStmt })}>
+              Generate bill
+            </Button>
+          </div>
+        );
+      })}
 
       {cards.length === 0 ? (
         <div className="acct-inset acct-empty">

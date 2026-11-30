@@ -145,4 +145,173 @@ describe('Cycle carryover, safetyFloor, held/goals, and cross-year regression sc
     expect(decDetail.status).toBe(200);
     expect(decDetail.body.data.simulation.safeVelocity.heldReserve).toBe(0);
   });
+
+  it('shows cardReserve in Nov until Nov-Dec starts, then moves it to Nov-Dec only', async () => {
+    vi.setSystemTime(new Date('2030-11-25T06:00:00Z'));
+    const { auth, salaryAcc } = await setupUser(100000);
+
+    const cardRes = await request(app).post('/api/v1/accounts').set('Authorization', auth).send({
+      name: 'Pixel Card',
+      type: 'credit_card',
+      creditLimit: 5000000,
+      statementDay: 1,
+      dueDay: 21,
+      payFromAccountId: salaryAcc.id,
+      currentOutstanding: 750000
+    });
+    expect(cardRes.status).toBe(201);
+
+    // Before Nov-Dec starts: Nov owns the 750000 cardReserve
+    const novBefore = await request(app).get('/api/months/2030/11').set('Authorization', auth);
+    expect(novBefore.status).toBe(200);
+    expect(novBefore.body.data.simulation.safeVelocity.cardReserve).toBe(750000);
+
+    // Nov-Dec starts on Nov 30
+    vi.setSystemTime(new Date('2030-11-30T06:00:00Z'));
+    const credit = await request(app).post('/api/months/2030/11/credit-salary').set('Authorization', auth)
+      .send({ amount: 600000, date: '2030-11-30' });
+    expect(credit.status).toBe(200);
+
+    const decDetail = await request(app).get('/api/months/2030/12').set('Authorization', auth);
+    expect(decDetail.body.data.simulation.safeVelocity.cardReserve).toBe(750000);
+
+    const novAfter = await request(app).get('/api/months/2030/11').set('Authorization', auth);
+    expect(novAfter.body.data.simulation.safeVelocity.cardReserve).toBe(0);
+  });
+
+  it('confirming a draft card bill schedules a planned transaction on a recommended date between bill date and due date', async () => {
+    vi.setSystemTime(new Date('2030-11-05T06:00:00Z'));
+    const { auth, userId, salaryAcc } = await setupUser(100000);
+
+    const cardRes = await request(app).post('/api/v1/accounts').set('Authorization', auth).send({
+      name: 'HDFC Card',
+      type: 'credit_card',
+      creditLimit: 5000000,
+      statementDay: 1,
+      dueDay: 21,
+      payFromAccountId: salaryAcc.id,
+      currentOutstanding: 0
+    });
+    const card = cardRes.body.data;
+
+    // Create a draft statement for Nov 1 -> due Nov 21
+    const [stmt] = await db.insert(s.cardStatements).values({
+      userId,
+      accountId: card.id,
+      cycleStart: '2030-10-02',
+      cycleEnd: '2030-11-01',
+      dueDate: '2030-11-21',
+      newSpend: 750000,
+      computedAmount: 750000,
+      status: 'draft'
+    }).returning();
+
+    const confirmRes = await request(app).post(`/api/v1/cards/statements/${stmt.id}/confirm`).set('Authorization', auth).send({});
+    expect(confirmRes.status).toBe(200);
+    const { plannedTransaction, recommendedDate } = confirmRes.body.data;
+    expect(recommendedDate >= '2030-11-01' && recommendedDate <= '2030-11-21').toBe(true);
+    expect(plannedTransaction).toMatchObject({
+      name: 'HDFC Card bill',
+      status: 'planned',
+      origin: 'planned',
+      amount: 750000,
+      date: recommendedDate,
+      accountId: salaryAcc.id,
+      destinationAccountId: card.id
+    });
+
+    // Re-confirming with an explicit plannedDate updates the same planned tx without duplicating
+    const reconfirm = await request(app).post(`/api/v1/cards/statements/${stmt.id}/confirm`).set('Authorization', auth)
+      .send({ plannedDate: '2030-11-15' });
+    expect(reconfirm.status).toBe(200);
+    expect(reconfirm.body.data.plannedTransaction.id).toBe(plannedTransaction.id);
+    expect(reconfirm.body.data.plannedTransaction.date).toBe('2030-11-15');
+  });
+
+  it('dynamically reduces cardReserve on partial/full payments and across multiple cards with different cycles', async () => {
+    vi.setSystemTime(new Date('2030-11-30T06:00:00Z'));
+    const { auth, salaryAcc } = await setupUser(100000);
+
+    const cardA = (await request(app).post('/api/v1/accounts').set('Authorization', auth).send({
+      name: 'Card A', type: 'credit_card', creditLimit: 5000000, statementDay: 1, dueDay: 21, payFromAccountId: salaryAcc.id, currentOutstanding: 500000
+    })).body.data;
+    const cardB = (await request(app).post('/api/v1/accounts').set('Authorization', auth).send({
+      name: 'Card B', type: 'credit_card', creditLimit: 5000000, statementDay: 15, dueDay: 5, payFromAccountId: salaryAcc.id, currentOutstanding: 250000
+    })).body.data;
+
+    await request(app).post('/api/months/2030/11/credit-salary').set('Authorization', auth)
+      .send({ amount: 600000, date: '2030-11-30' });
+
+    const beforePay = await request(app).get('/api/months/2030/12').set('Authorization', auth);
+    expect(beforePay.body.data.simulation.safeVelocity.cardReserve).toBe(750000);
+
+    // Partial payment of 200000 on Card A
+    await request(app).post('/api/v1/transfers').set('Authorization', auth).send({
+      sourceAccountId: salaryAcc.id, destinationAccountId: cardA.id, amount: 200000, date: '2030-11-30', note: 'Partial A'
+    });
+    const afterPartial = await request(app).get('/api/months/2030/12').set('Authorization', auth);
+    expect(afterPartial.body.data.simulation.safeVelocity.cardReserve).toBe(550000);
+
+    // Full payoff of both cards
+    await request(app).post('/api/v1/transfers').set('Authorization', auth).send({
+      sourceAccountId: salaryAcc.id, destinationAccountId: cardA.id, amount: 300000, date: '2030-11-30', note: 'Payoff A'
+    });
+    await request(app).post('/api/v1/transfers').set('Authorization', auth).send({
+      sourceAccountId: salaryAcc.id, destinationAccountId: cardB.id, amount: 250000, date: '2030-11-30', note: 'Payoff B'
+    });
+    const afterFull = await request(app).get('/api/months/2030/12').set('Authorization', auth);
+    expect(afterFull.body.data.simulation.safeVelocity.cardReserve).toBe(0);
+  });
+
+  it('recommendBillPayDate picks salary date inside [cycleEnd, dueDate] and falls back to dueDate otherwise', async () => {
+    vi.setSystemTime(new Date('2030-11-30T06:00:00Z'));
+    const { auth, userId, salaryAcc } = await setupUser(100000);
+
+    // Credit Dec salary on Nov 30 so Nov 30 is in [2030-11-25, 2030-12-15]
+    const creditRes = await request(app).post('/api/months/2030/11/credit-salary').set('Authorization', auth)
+      .send({ amount: 600000, date: '2030-11-30' });
+    expect(creditRes.status).toBe(200);
+
+    const card = (await request(app).post('/api/v1/accounts').set('Authorization', auth).send({
+      name: 'Salary Window Card', type: 'credit_card', creditLimit: 5000000, statementDay: 25, dueDay: 15, payFromAccountId: salaryAcc.id, currentOutstanding: 0
+    })).body.data;
+
+    const [stmtWithSalary] = await db.insert(s.cardStatements).values({
+      userId, accountId: card.id, cycleStart: '2030-10-26', cycleEnd: '2030-11-25', dueDate: '2030-12-15',
+      newSpend: 400000, computedAmount: 400000, status: 'draft'
+    }).returning();
+    const res1 = await request(app).post(`/api/v1/cards/statements/${stmtWithSalary.id}/confirm`).set('Authorization', auth).send({});
+    expect(res1.status).toBe(200);
+    expect(res1.body.data.recommendedDate).toBe('2030-11-30');
+
+    // Window with no salary credit falls back to dueDate
+    const [stmtNoSalary] = await db.insert(s.cardStatements).values({
+      userId, accountId: card.id, cycleStart: '2030-12-01', cycleEnd: '2030-12-05', dueDate: '2030-12-20',
+      newSpend: 100000, computedAmount: 100000, status: 'draft'
+    }).returning();
+    const res2 = await request(app).post(`/api/v1/cards/statements/${stmtNoSalary.id}/confirm`).set('Authorization', auth).send({});
+    expect(res2.status).toBe(200);
+    expect(res2.body.data.recommendedDate).toBe('2030-12-20');
+  });
+
+  it('on Nov 30 boundary, Nov summary uses simulated ending balance (not live ledger with Dec salary)', async () => {
+    vi.setSystemTime(new Date('2030-11-30T06:00:00Z'));
+    const { auth, salaryAcc } = await setupUser(100000);
+
+    // Credit Dec salary (600000) on Nov 30: ledger becomes 100000+500000+600000 = 1200000
+    const credit = await request(app).post('/api/months/2030/11/credit-salary').set('Authorization', auth)
+      .send({ amount: 600000, date: '2030-11-30' });
+    expect(credit.status).toBe(200);
+
+    const novSummary = await request(app).get('/api/v1/periods/2030/11/summary').set('Authorization', auth);
+    const decSummary = await request(app).get('/api/v1/periods/2030/12/summary').set('Authorization', auth);
+    expect(novSummary.status).toBe(200);
+    expect(decSummary.status).toBe(200);
+
+    const novSalaryBal = novSummary.body.data.accounts.find((a) => a.id === salaryAcc.id)?.balance;
+    const decSalaryBal = decSummary.body.data.accounts.find((a) => a.id === salaryAcc.id)?.balance;
+    // Nov ended Nov 29 before Dec salary (600000), while Dec has Nov's carryover + Dec salary (1200000)
+    expect(novSalaryBal).toBe(600000);
+    expect(decSalaryBal).toBe(1200000);
+  });
 });
