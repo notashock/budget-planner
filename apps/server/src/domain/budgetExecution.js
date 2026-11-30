@@ -14,7 +14,7 @@ import { ReportsExecution } from './reportsExecution.js';
 import { PersonFundService } from './personFundService.js';
 import { newRecurringPlan } from './recurringPlans.js';
 import { localNow } from '../utils/clock.js';
-import { monthAfterSalary } from './monthHelpers.js';
+import { monthAfterSalary, resolveCurrentDay } from './monthHelpers.js';
 
 /** Held & Lent rows always belong to a person; route them through PersonFundService. */
 function recordPassThrough(userId, payload) {
@@ -948,11 +948,7 @@ export const BudgetExecution = {
       ]);
 
       const now = localNow();
-      const currentYear = now.getFullYear();
-      const currentMonthNum = now.getMonth() + 1;
-      const isPastMonth = Number(month.year) < currentYear || (Number(month.year) === currentYear && Number(month.month) < currentMonthNum);
-      const isCurrentMonth = Number(month.year) === currentYear && Number(month.month) === currentMonthNum;
-      const currentDay = isCurrentMonth ? now.getDate() : (isPastMonth ? null : 0);
+      const currentDay = resolveCurrentDay(month, now);
 
       for (const goal of activeGoals) {
         const rec = recommendPurchaseDate(
@@ -1011,11 +1007,7 @@ export const BudgetExecution = {
       ]);
 
       const now = localNow();
-      const currentYear = now.getFullYear();
-      const currentMonthNum = now.getMonth() + 1;
-      const isPastMonth = Number(month.year) < currentYear || (Number(month.year) === currentYear && Number(month.month) < currentMonthNum);
-      const isCurrentMonth = Number(month.year) === currentYear && Number(month.month) === currentMonthNum;
-      const currentDay = isCurrentMonth ? now.getDate() : (isPastMonth ? null : 0);
+      const currentDay = resolveCurrentDay(month, now);
 
       for (const goal of deferredGoals) {
         const rec = recommendPurchaseDate(

@@ -32,9 +32,22 @@ class _AcctRowData {
   final String caption;
 }
 
-_AcctRowData _rowFor(BudgetProvider budget, Account acc) {
+bool _isActiveCycle(BudgetProvider budget) {
+  final m = budget.monthInfo;
   final now = DateTime.now();
-  final isThisMonth = budget.currentYear == now.year && budget.currentMonth == now.month;
+  if (m == null) return true;
+  if (m.isClosed) return false;
+  final todayIso = '${now.year}-${'${now.month}'.padLeft(2, '0')}-${'${now.day}'.padLeft(2, '0')}';
+  final start = m.raw['startDate']?.toString();
+  final end = m.raw['endDate']?.toString();
+  if (end != null && todayIso.compareTo(end) > 0) return false;
+  if (start != null && todayIso.compareTo(start) < 0) return false;
+  if (start != null && end != null) return true;
+  return budget.currentYear == now.year && budget.currentMonth == now.month;
+}
+
+_AcctRowData _rowFor(BudgetProvider budget, Account acc) {
+  final isThisMonth = _isActiveCycle(budget);
   final sim = budget.accountSimulations[acc.id];
   // web's liveBalance(): this month, the account's own balance; other months, the plan's.
   final balance = isThisMonth && acc.currentBalance != null
@@ -201,8 +214,7 @@ class AccountPage extends StatelessWidget {
     final name = acc.name.isEmpty ? 'Account' : acc.name;
     final sim = budget.accountSimulations[acc.id];
     final daily = sim?.days.map((d) => d.closingBalance).toList() ?? const <int>[];
-    final now = DateTime.now();
-    final isThisMonth = budget.currentYear == now.year && budget.currentMonth == now.month;
+    final isThisMonth = _isActiveCycle(budget);
     final ending = sim?.closingBalance ?? acc.openingBalance;
     final recent = budget.transactionModels
         .where((t) => t.isSuccessful && (t.accountId == acc.id || t.destinationAccountId == acc.id))

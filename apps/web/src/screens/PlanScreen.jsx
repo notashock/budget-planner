@@ -3,6 +3,7 @@ import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
 import { playEntrance } from '../components/entranceMotion.js';
 import { formatCurrency, formatCurrencyWhole, calculateIrregularMetrics, getHeadroom, summarizeLowPoints, getMonthVerdict } from '@budget/engine';
+import { isCurrentCalendarMonth as isActiveCycleMonth } from '../utils/liveBalance.js';
 import {
   DetailedKpiGrid,
   IrregularHeroCards,
@@ -121,7 +122,7 @@ export function PlanScreen({
   } = activeSim || {};
 
   const now = new Date();
-  const isCurrentCalendarMonth = month ? (month.year === now.getFullYear() && month.month === (now.getMonth() + 1)) : false;
+  const isCurrentCalendarMonth = isActiveCycleMonth(month, now);
   // The engine counts a salary cycle from its first day, so take today's day from it
   const currentDay = typeof simulation?.currentDay === 'number'
     ? (simulation.currentDay >= 1 ? simulation.currentDay : null)
@@ -380,7 +381,7 @@ export function PlanScreen({
   // the month's first day when planning ahead, and nothing for past months.
   const pad2 = (n) => String(n).padStart(2, '0');
   const realTodayStr = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
-  const monthStartStr = month ? `${month.year}-${pad2(month.month)}-01` : null;
+  const monthStartStr = month ? (month.startDate || `${month.year}-${pad2(month.month)}-01`) : null;
   const upcomingTodayStr = isReviewMode || !month
     ? null
     : isCurrentCalendarMonth
