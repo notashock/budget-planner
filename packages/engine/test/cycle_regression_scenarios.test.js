@@ -150,6 +150,25 @@ describe('Salary-cycle, carryover, floor, and label regression scenarios', () =>
     );
     // Only 1 bill outflow of 200000 (not 400000)
     expect(sim.endingBalance).toBe(800000);
+    // The planned bill is committed, so the billed amount is not also owed on cards
+    expect(sim.safeVelocity.cardReserve).toBe(0);
+    // Paying the planned bill clears the card in the simulation
+    expect(sim.cards[0].endingOutstanding).toBe(0);
+
+    // Swipes beyond the billed amount stay owed on cards
+    const partial = simulate(
+      {
+        openingBalance: 1000000, incomeAmount: 0, safetyFloor: 0, currentDay: 1, scale: 100,
+        accounts: { bankAccounts: [bankA], wallets: [] },
+        accountOpeningBalances: [{ accountId: 'b1', openingBalance: 1000000 }],
+        transfers: [],
+        creditCards: [{ ...card, openingOutstanding: 250000 }]
+      },
+      [],
+      { year: 2026, month: 12, startDate: '2026-11-30', endDate: '2026-12-29' },
+      [plannedBillTx], [], [], [bankA]
+    );
+    expect(partial.safeVelocity.cardReserve).toBe(50000);
 
     const supersededSim = simulate(
       {

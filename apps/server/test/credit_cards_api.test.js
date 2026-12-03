@@ -155,7 +155,8 @@ describe('Credit cards API', () => {
     const after = await sim();
     expect(after.todayBalance).toBe(before.todayBalance);
     expect(after.totalExpenses).toBe(before.totalExpenses + 50000);
-    expect(after.cardReserve).toBe(260000);
+    // The confirmed 210000 bill is a planned bill (committed), so only the swipe is owed on cards
+    expect(after.cardReserve).toBe(50000);
     expect(after.safeVelocity.freeSurplus).toBe(Math.max(0, before.safeVelocity.freeSurplus - 50000));
     const card = after.cards.find((c) => c.id === cardId);
     expect(card.outstanding).toBe(260000);

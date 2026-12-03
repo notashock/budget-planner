@@ -393,6 +393,9 @@ export function simulate(
     const rawBankId = normalizeId(item.bankAccountId || item.accountId);
     const rawWallId = normalizeId(item.walletId);
     const plannedCardId = isCardId(rawBankId) ? rawBankId : null;
+    // A planned card bill (cash → card) pays the card down on its day
+    const rawDestId = normalizeId(item.destinationAccountId);
+    const plannedBillCardId = !plannedCardId && isCardId(rawDestId) ? rawDestId : null;
     const isKnownBank = rawBankId && normalizedAccounts.some((a) => a.id === rawBankId || a.altId === rawBankId);
     const isKnownWall = rawWallId && normalizedAccounts.some((a) => a.id === rawWallId || a.altId === rawWallId);
     const bankId = plannedCardId ? null : (isKnownBank ? rawBankId : (!isKnownWall ? (primaryBankId || designatedSalaryBankId) : null));
@@ -459,6 +462,7 @@ export function simulate(
         isPlannedTransaction: isPlannedTx,
         isCardSpend: Boolean(plannedCardId),
         cardAccountId: plannedCardId,
+        cardPaymentFor: isPlannedTx && !isIncomePlanned ? plannedBillCardId : null,
         passThroughKind,
         personFundId: item.personFundId || null,
         origin: item.origin || null,
@@ -1354,9 +1358,18 @@ export function simulate(
     return cardBalancesByDay[currentDay] || cardEndingBalances;
   })();
   const isCardCycleSuperseded = creditCards.some((c) => c.superseded);
+  // Upcoming planned bill payments are already in committedUpcomingItems; leave them out here
+  const reserveDay = currentDay || 1;
+  const plannedBillsAhead = {};
+  events.forEach((e) => {
+    if (e.cardPaymentFor && e.itemType !== 'card-bill' && !e.isActual && e.day > reserveDay) {
+      plannedBillsAhead[e.cardPaymentFor] = (plannedBillsAhead[e.cardPaymentFor] || 0) + Math.abs(e.amount);
+    }
+  });
   const cardReserve = isCardCycleSuperseded
     ? 0
-    : Object.values(cardBalancesToday || {}).reduce((sum, v) => sum + Math.max(0, v), 0);
+    : Object.entries(cardBalancesToday || {})
+        .reduce((sum, [id, v]) => sum + Math.max(0, v - (plannedBillsAhead[id] || 0)), 0);
   const lentToday = (() => {
     if (currentDay === 0) return lentOpeningBalance;
     let lent = lentOpeningBalance;
@@ -1484,7 +1497,7 @@ export function simulate(
 
       if (evt.isCardSpend) return;
       const isPt = evt.itemType === 'pass-through';
-      const isCardMove = evt.itemType === 'card-bill' || evt.sourceIsCard || evt.destinationIsCard;
+      const isCardMove = evt.itemType === 'card-bill' || Boolean(evt.cardPaymentFor) || evt.sourceIsCard || evt.destinationIsCard;
       if (isSpendRefundEvent(evt) && isDirectMatch) {
         // A refund gives spending back; it isn't income
         accExpenses -= evt.amount;
@@ -1635,7 +1648,7 @@ export function simulate(
   const totalSimIncome = effectiveSalaryAmount + totalLoggedIncome;
 
   const grossSimExpenses = events
-    .filter((e) => e.amount < 0 && e.itemType !== 'transfer' && e.itemType !== 'pass-through' && e.itemType !== 'card-bill')
+    .filter((e) => e.amount < 0 && e.itemType !== 'transfer' && e.itemType !== 'pass-through' && e.itemType !== 'card-bill' && !e.cardPaymentFor)
     .reduce((sum, e) => sum + Math.abs(e.amount), 0);
   // A refund of a spend (saved as a negative spend) gives that spending back
   const totalSimRefunds = events
@@ -1797,7 +1810,7 @@ export function simulate(
     totalPlannedExpenses: totalSimExpenses,
     // Spending that has actually happened (paid/logged), excluding transfers
     totalActualExpenses: events
-      .filter((e) => e.amount < 0 && e.itemType !== 'transfer' && e.itemType !== 'pass-through' && e.itemType !== 'card-bill' && (e.isActual || e.isPaid))
+      .filter((e) => e.amount < 0 && e.itemType !== 'transfer' && e.itemType !== 'pass-through' && e.itemType !== 'card-bill' && !e.cardPaymentFor && (e.isActual || e.isPaid))
       .reduce((sum, e) => sum + Math.abs(e.amount), 0),
     totalExpenses: totalSimExpenses,
     isSalaryCredited: Boolean(isSalaryMarkedCredited || salaryTx),
