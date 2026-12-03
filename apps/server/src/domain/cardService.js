@@ -501,6 +501,23 @@ export const CardService = {
       date: body.date || todayIso(),
       note: `${card.name} bill`
     });
+
+    // The payment covers the planned bill: shrink it, and cancel it once nothing is left
+    const plan = await db.query.transactions.findFirst({
+      where: and(
+        eq(s.transactions.userId, userId),
+        eq(s.transactions.note, `card_statement:${stmt.id}`),
+        or(eq(s.transactions.status, 'planned'), eq(s.transactions.status, 'scheduled'))
+      )
+    });
+    if (plan) {
+      const left = Math.max(0, (plan.plannedAmount ?? plan.amount) - amount);
+      await db.update(s.transactions)
+        .set(left > 0
+          ? { amount: left, plannedAmount: left, updatedAt: new Date() }
+          : { status: 'cancelled', updatedAt: new Date() })
+        .where(eq(s.transactions.id, plan.id));
+    }
     return { transfer: result.transfer, card: await this.describeCard(card) };
   },
 

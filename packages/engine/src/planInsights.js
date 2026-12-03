@@ -21,7 +21,7 @@ const isPassThroughEvent = (evt) =>
   evt?.itemType === 'pass-through' || PASS_THROUGH.includes(evt?.passThroughKind) || PASS_THROUGH.includes(evt?.origin);
 
 // A card bill payment is cash moving to the card; the swipes were the spending
-const isCardBillEvent = (evt) => evt?.itemType === 'card-bill';
+const isCardBillEvent = (evt) => evt?.itemType === 'card-bill' || Boolean(evt?.cardPaymentFor);
 
 /** Moves money without spending it: own-account transfers and held/lent money. */
 const isMoneyMovement = (evt) => isTransferEvent(evt) || isPassThroughEvent(evt) || isCardBillEvent(evt);
