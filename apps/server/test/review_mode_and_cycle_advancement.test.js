@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
 import { db, ensureDatabaseInitialized } from '../src/db/index.js';
@@ -7,6 +7,9 @@ import { eq, and } from 'drizzle-orm';
 import { migrateReviewModeAndClosedMonths } from '../src/scripts/migrate_review_mode_and_closed_months.js';
 
 describe('Continuous Tracking & Read-Only Review Mode Integration Suite', () => {
+  // Fixtures assume late November 2026; pin the clock so the suite does not depend on the real date.
+  beforeAll(() => vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-29T06:00:00Z'), shouldAdvanceTime: true }));
+  afterAll(() => vi.useRealTimers());
   let app;
   let testUser;
   let authToken;

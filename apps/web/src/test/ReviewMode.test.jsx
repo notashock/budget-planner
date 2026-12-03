@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, afterAll } from 'vitest';
 import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { PlanScreen } from '../screens/PlanScreen.jsx';
@@ -10,6 +10,9 @@ import { BottomNav } from '../components/BottomNav.jsx';
 import { MonthRolloverModal } from '../components/MonthRolloverModal.jsx';
 
 describe('Continuous Tracking & Read-Only Review Mode', () => {
+  // Fixtures assume November 2026 is the current month.
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-15T12:00:00') });
+  afterAll(() => vi.useRealTimers());
   const closedMonth = {
     _id: 'month-closed',
     id: 'month-closed',

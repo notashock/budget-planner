@@ -1,9 +1,12 @@
-import { describe, it, expect, beforeAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
 import { runMigrations, pool } from '../src/db/index.js';
 
 describe('V1 Domain Architecture & Idempotence Verification Suite', () => {
+  // Fixtures assume late November 2026; pin the clock so the suite does not depend on the real date.
+  beforeAll(() => vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-29T06:00:00Z'), shouldAdvanceTime: true }));
+  afterAll(() => vi.useRealTimers());
   let app;
   let token;
   let testUserEmail;
@@ -43,7 +46,9 @@ describe('V1 Domain Architecture & Idempotence Verification Suite', () => {
         type: 'bank',
         openingBalance: 100000, // ₹1,000
         minimumBalance: 10000,
-        isPrimary: true
+        isPrimary: true,
+        // created_at comes from Postgres now(), which the pinned test clock cannot reach
+        openingBalanceDate: '2026-11-01'
       });
 
     expect(bankRes.status).toBe(201);
@@ -58,7 +63,8 @@ describe('V1 Domain Architecture & Idempotence Verification Suite', () => {
         name: 'V1 Digital Wallet',
         type: 'wallet',
         openingBalance: 50000, // ₹500
-        minimumBalance: 0
+        minimumBalance: 0,
+        openingBalanceDate: '2026-11-01'
       });
 
     expect(walletRes.status).toBe(201);
