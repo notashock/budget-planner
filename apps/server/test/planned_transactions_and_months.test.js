@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { db, ensureDatabaseInitialized, pool } from '../src/db/index.js';
 import * as s from '../src/db/schema.js';
@@ -9,6 +9,9 @@ import { BudgetExecution } from '../src/domain/budgetExecution.js';
 import { pruneEmptyFutureMonths } from '../src/db/index.js';
 
 describe('Planned Transactions and Months Lifecycle Integration', () => {
+  // Fixtures assume late November 2026; pin the clock so the suite does not depend on the real date.
+  beforeAll(() => vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-29T06:00:00Z'), shouldAdvanceTime: true }));
+  afterAll(() => vi.useRealTimers());
   let testUserId;
   let testAccountId;
   let currentMonthId;
