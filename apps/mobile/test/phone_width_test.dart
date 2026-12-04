@@ -155,7 +155,11 @@ void main() {
   });
 
   testWidgets('the month menu lists the current cycle as web does, without rollover', (tester) async {
-    final budget = await loaded(tester);
+    // The fixture month is Nov 2026; keep its cycle open whatever today's date is
+    late BudgetProvider budget;
+    await tester.runAsync(() async {
+      budget = await FixtureBudget().load(edit: (f) => ((f['periods'] as List).first as Map)['endDate'] = '2099-12-31');
+    });
     await pumpAt(tester, shell(), budget, width: 393);
     await tester.tap(find.byKey(const ValueKey('header-month')));
     await tester.pumpAndSettle();
