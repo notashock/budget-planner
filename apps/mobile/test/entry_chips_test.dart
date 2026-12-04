@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:budget_mobile/widgets/choice_rail.dart';
 import 'package:budget_mobile/modals/unified_entry_modal.dart';
 import 'package:budget_mobile/providers/budget_provider.dart';
 import 'package:budget_mobile/services/storage_service.dart';
@@ -56,28 +57,29 @@ void main() {
     return (fb, budget);
   }
 
-  testWidgets('Spend shows the default account and Today as grouped rows, account first (as on web)', (tester) async {
+  bool selectedPill(WidgetTester tester, Finder rail, Pattern text) => tester
+      .widgetList<RailChip>(find.descendant(of: rail, matching: find.byType(RailChip)))
+      .any((c) => c.selected && c.label.contains(text));
+
+  testWidgets('Spend preselects the default account and Today as one-tap pills, account first', (tester) async {
     await openSheet(tester);
-    final date = find.byKey(const ValueKey('entry-date-chip'));
+    final date = find.byKey(const ValueKey('entry-date-0')); // Today
     final account = find.byKey(const ValueKey('entry-account-chip'));
-    expect(find.descendant(of: date, matching: find.text('Today')), findsOneWidget);
-    expect(find.descendant(of: account, matching: find.textContaining('Main')), findsOneWidget);
-    expect(find.text('Paid from'), findsOneWidget);
-    expect(find.text('When'), findsOneWidget);
+    expect(tester.widget<RailChip>(date).selected, isTrue);
+    expect(selectedPill(tester, account, 'Main'), isTrue);
+    expect(find.text('PAID FROM'), findsOneWidget);
+    expect(find.text('WHEN'), findsOneWidget);
     expect(tester.getRect(account).top, lessThan(tester.getRect(date).top));
   });
 
-  testWidgets('choosing a wallet from the chip updates it, and the spend is saved to it', (tester) async {
+  testWidgets('one tap on a wallet pill selects it, and the spend is saved to it', (tester) async {
     final (fb, _) = await openSheet(tester);
-    await tester.tap(find.byKey(const ValueKey('entry-account-chip')));
+    final rail = find.byKey(const ValueKey('entry-account-chip'));
+    final wallet = find.descendant(of: rail, matching: find.textContaining('UPI'));
+    await tester.ensureVisible(wallet);
+    await tester.tap(wallet);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Wallet').last);
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('entry-account-done')));
-    await tester.pumpAndSettle();
-    expect(
-        find.descendant(of: find.byKey(const ValueKey('entry-account-chip')), matching: find.textContaining('UPI')),
-        findsOneWidget);
+    expect(selectedPill(tester, rail, 'UPI'), isTrue);
 
     await tester.enterText(find.byKey(const ValueKey('entry-amount')), '120');
     await tester.pump();
@@ -98,11 +100,11 @@ void main() {
     expect(body['accountType'], 'wallet');
   });
 
-  testWidgets('screen readers can activate both chips', (tester) async {
+  testWidgets('screen readers hear the rail and choice, and can activate the pills', (tester) async {
     final handle = tester.ensureSemantics();
     await openSheet(tester);
-    for (final label in [RegExp(r'^When: '), RegExp(r'^Paid from: ')]) {
-      final node = tester.getSemantics(find.bySemanticsLabel(label));
+    for (final label in [RegExp(r'^When: Today$'), RegExp(r'^Paid from: '), RegExp(r'^Category: Food$')]) {
+      final node = tester.getSemantics(find.bySemanticsLabel(label).first);
       expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isTrue, reason: '$label');
     }
     handle.dispose();

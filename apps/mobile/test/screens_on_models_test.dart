@@ -253,7 +253,11 @@ void main() {
 
     testWidgets('web order: hero, cash split, Due soon, then Details opens the review with the chart and tiles', (tester) async {
       final fb = FixtureBudget();
-      final budget = (await tester.runAsync(fb.load))!;
+      // The fixture month is Nov 2026; keep its cycle current whatever today's date is
+      final budget = (await tester.runAsync(() => fb.load(edit: (f) {
+        ((f['periods'] as List).first as Map)['endDate'] = '2099-12-31';
+        ((f['month_detail'] as Map)['month'] as Map)['endDate'] = '2099-12-31';
+      })))!;
       await pump(tester, budget, const PlanScreen(), wide: true);
 
       expect(find.textContaining('safe to spend today'), findsOneWidget);

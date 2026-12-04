@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:budget_mobile/widgets/choice_rail.dart';
 import 'package:budget_mobile/models/account.dart';
 import 'package:budget_mobile/models/goal.dart';
 import 'package:budget_mobile/models/transaction.dart';
@@ -101,7 +102,7 @@ void main() {
     expect(find.text('Move'), findsNothing, reason: 'tabs are hidden while editing');
     expect(find.widgetWithText(TextField, '20'), findsOneWidget);
     expect(find.widgetWithText(TextField, 'Tea'), findsOneWidget);
-    expect(find.descendant(of: find.byKey(const ValueKey('entry-category')), matching: find.text('Travel')), findsOneWidget);
+    expect(tester.widget<RailChip>(find.byKey(const ValueKey('entry-pick-Travel'))).selected, isTrue);
     expect(find.text('Editing Settled Expense'), findsOneWidget);
     expect(find.text('Type Locked'), findsOneWidget);
     expect(find.text('No changes yet'), findsOneWidget);

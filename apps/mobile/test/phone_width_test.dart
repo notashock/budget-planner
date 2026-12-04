@@ -1,9 +1,11 @@
+import 'package:budget_mobile/main.dart';
 import 'package:budget_mobile/modals/unified_entry_modal.dart';
 import 'package:budget_mobile/providers/app_lock_provider.dart';
 import 'package:budget_mobile/providers/auth_provider.dart';
 import 'package:budget_mobile/providers/budget_provider.dart';
 import 'package:budget_mobile/providers/theme_provider.dart';
 import 'package:budget_mobile/screens/plan_screen.dart';
+import 'package:budget_mobile/screens/transactions_screen.dart';
 import 'package:budget_mobile/widgets/app_dock.dart';
 import 'package:budget_mobile/widgets/month_menu.dart';
 import 'package:budget_mobile/widgets/screen_header.dart';
@@ -93,6 +95,19 @@ void main() {
     handle.dispose();
   });
 
+  // Found on the phone: the last transactions sat behind the floating dock. The
+  // shell read the padding above its Scaffold, so lists cleared only the system
+  // inset, never the dock's height.
+  testWidgets('tab lists are padded clear of the floating dock', (tester) async {
+    final budget = await loaded(tester);
+    await pumpAt(tester, const AppShell(), budget, width: 393);
+    await tester.pumpAndSettle();
+    final dock = tester.getSize(find.byType(AppDock)).height;
+    expect(dock, greaterThan(100));
+    final screen = tester.element(find.byType(TransactionsScreen, skipOffstage: false));
+    expect(MediaQuery.paddingOf(screen).bottom, greaterThanOrEqualTo(dock));
+  });
+
   testWidgets('the Today bar opens the entry sheet on Spend', (tester) async {
     final budget = await loaded(tester);
     await pumpAt(tester, shell(), budget, width: 393);
@@ -140,7 +155,11 @@ void main() {
   });
 
   testWidgets('the month menu lists the current cycle as web does, without rollover', (tester) async {
-    final budget = await loaded(tester);
+    // The fixture month is Nov 2026; keep its cycle open whatever today's date is
+    late BudgetProvider budget;
+    await tester.runAsync(() async {
+      budget = await FixtureBudget().load(edit: (f) => ((f['periods'] as List).first as Map)['endDate'] = '2099-12-31');
+    });
     await pumpAt(tester, shell(), budget, width: 393);
     await tester.tap(find.byKey(const ValueKey('header-month')));
     await tester.pumpAndSettle();

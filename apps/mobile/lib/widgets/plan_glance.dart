@@ -7,6 +7,7 @@ import '../engine/plan_insights.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_typography.dart';
 import 'web_icons.dart';
+import 'glass.dart';
 
 const _tabular = [FontFeature.tabularFigures()];
 
@@ -26,9 +27,9 @@ class PlanCard extends StatelessWidget {
     return Container(
       padding: padding,
       decoration: BoxDecoration(
-        color: p.surface,
+        color: p.glassFill,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: p.border),
+        border: Border.all(color: p.glassEdge),
       ),
       child: child,
     );
@@ -75,8 +76,8 @@ class MonthHealthHero extends StatelessWidget {
       excludeSemantics: true,
       onTap: onToggleDetails,
       child: Material(
-        color: p.surface,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: p.border)),
+        color: p.glassFill,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: p.glassEdge)),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           key: const Key('plan-hero'),

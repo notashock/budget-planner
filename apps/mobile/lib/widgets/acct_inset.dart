@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_typography.dart';
 import 'web_icons.dart';
+import 'glass.dart';
 
 /// Web's Accounts building blocks (accounts-list.css): an uppercase section
 /// title over a rounded inset list, rows with an icon tile, and a footnote.
@@ -61,7 +62,7 @@ class AcctInset extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     return Material(
-      color: p.surface,
+      color: p.glassFill,
       borderRadius: BorderRadius.circular(14),
       clipBehavior: Clip.antiAlias,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

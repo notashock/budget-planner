@@ -1,10 +1,9 @@
-import 'dart:ui' show ImageFilter;
-
 import 'package:flutter/material.dart';
 
 import '../modals/unified_entry_modal.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_typography.dart';
+import 'glass.dart';
 import 'min_tap.dart';
 import 'web_icons.dart';
 import 'you_sheet.dart';
@@ -45,16 +44,8 @@ class AppDock extends StatelessWidget {
       minimum: const EdgeInsets.only(bottom: 8),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(28),
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: p.surface.withValues(alpha: 0.78),
-                borderRadius: BorderRadius.circular(28),
-                border: Border.all(color: p.border.withValues(alpha: 0.8)),
-              ),
+        child: Glass(
+              radius: BorderRadius.circular(30),
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(8, 8, 8, 2),
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -66,7 +57,7 @@ class AppDock extends StatelessWidget {
                         excludeSemantics: true,
                         onTap: () => _openEntry(context), // excludeSemantics drops the InkWell's own action
                         child: Material(
-                          color: p.surfaceSubtle.withValues(alpha: 0.9),
+                          color: p.glassFill,
                           shape: const StadiumBorder(),
                           child: InkWell(
                             key: const ValueKey('today-bar'),
@@ -110,8 +101,6 @@ class AppDock extends StatelessWidget {
                   ]),
                 ]),
               ),
-            ),
-          ),
         ),
       ),
     ));

@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:budget_mobile/engine/engine.dart';
 import 'package:budget_mobile/modals/unified_entry_modal.dart';
 import 'package:budget_mobile/providers/budget_provider.dart';
 import 'package:budget_mobile/theme/app_theme.dart';
@@ -65,7 +66,7 @@ void main() {
 
       // Unselected chips (the bug). The selected one ("Food") is checked by
       // colour below: its pixels measure differently on CI's Linux renderer.
-      for (final label in ['100', '500', '1k', 'Expense Debit']) {
+      for (final label in ['${moneySymbol}100', '${moneySymbol}500', '${moneySymbol}1k', 'Travel', 'Expense Debit']) {
         // Blank labels measure ~0; 50 leaves room for softer anti-aliasing on CI's Linux fonts.
         expect(spread(label), greaterThan(50), reason: '"$label" is not visible');
       }

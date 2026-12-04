@@ -1,5 +1,6 @@
 // Salary is logged from the entry sheet's Income tab, only in its window
 // (payday ± 5 days after the last salary).
+import 'package:budget_mobile/widgets/choice_rail.dart';
 import 'package:budget_mobile/models/month_detail.dart';
 import 'package:budget_mobile/models/salary_window.dart';
 import 'package:budget_mobile/models/transaction.dart';
@@ -145,12 +146,13 @@ void main() {
   testWidgets('before the window: Salary shows but is disabled, with when it opens', (tester) async {
     final budget = await open(tester, {..._window('before'), 'opensOn': _day(3), 'today': _day(0)});
     expect(find.byKey(const ValueKey('entry-income-note')), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('entry-source')));
-    await tester.pumpAndSettle();
-    final tile = tester.widget<ListTile>(find.byKey(const ValueKey('entry-pick-Salary')));
-    expect(tile.enabled, isFalse);
-    expect(find.descendant(of: find.byKey(const ValueKey('entry-pick-Salary')), matching: find.textContaining('Next salary can be logged from')), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('entry-pick-Salary')));
+    // The Salary pill is on the Source rail but can't be tapped; the note says when it opens
+    final pill = find.byKey(const ValueKey('entry-pick-Salary'));
+    await tester.ensureVisible(pill);
+    expect(tester.widget<RailChip>(pill).onTap, isNull);
+    final note = tester.widget<Text>(find.byKey(const ValueKey('entry-income-note')));
+    expect(note.data, contains('Next salary can be logged from'));
+    await tester.tap(pill, warnIfMissed: false);
     await tester.pumpAndSettle();
     expect(budget.credited, isNull);
   });

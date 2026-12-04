@@ -10,6 +10,7 @@ import '../widgets/acct_inset.dart';
 import '../widgets/confirm_dialog.dart';
 import '../widgets/min_tap.dart';
 import '../widgets/web_icons.dart';
+import '../widgets/glass.dart';
 
 /// Web's GoalsScreen groups, in its order.
 enum GoalKind { ready, saving, scheduled, later, past }
@@ -183,7 +184,7 @@ class _Shelf extends StatelessWidget {
           SizedBox(
             width: w < 150 ? 150 : w,
             child: Material(
-              color: p.surface,
+              color: p.glassFill,
               borderRadius: BorderRadius.circular(14),
               clipBehavior: Clip.antiAlias,
               child: InkWell(
@@ -359,7 +360,7 @@ class _GoalPageState extends State<GoalPage> {
               key: const ValueKey('goal-verdict'),
               margin: const EdgeInsets.only(bottom: 16),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(14)),
+              decoration: BoxDecoration(color: p.glassFill, borderRadius: BorderRadius.circular(14)),
               child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Padding(padding: const EdgeInsets.only(top: 2), child: WebIcon(icon, size: 14, color: iconColor)),
                 const SizedBox(width: 8),

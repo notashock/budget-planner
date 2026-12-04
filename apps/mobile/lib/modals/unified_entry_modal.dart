@@ -17,6 +17,8 @@ import 'mark_paid_modal.dart';
 import 'salary_safeline_modal.dart';
 import '../services/entry_memory.dart';
 import '../services/outbox.dart';
+import '../widgets/choice_rail.dart';
+import '../widgets/glass.dart';
 import '../widgets/confirm_dialog.dart';
 import '../theme/app_form.dart';
 import '../theme/app_colors.dart';
@@ -607,22 +609,30 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
           maxHeight: MediaQuery.sizeOf(context).height * 0.92,
           maxWidth: 820,
         ),
-        child: Container(
+        child: Glass(
+          radius: const BorderRadius.vertical(top: Radius.circular(32)),
+          blur: 40,
+          shadow: false,
+          child: Padding(
           padding: EdgeInsets.fromLTRB(
             AppForm.sheetPadding.left,
-            AppForm.sheetPadding.top,
+            8,
             AppForm.sheetPadding.right,
             12,
-          ),
-          decoration: BoxDecoration(
-            color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
-            border: Border.all(color: isDark ? AppColors.darkBorder : AppColors.lightBorder),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              // iOS sheet grabber
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 5,
+                  decoration: BoxDecoration(color: context.palette.textMuted.withAlpha(90), borderRadius: BorderRadius.circular(3)),
+                ),
+              ),
+              const SizedBox(height: 4),
               // Pinned header: Top bar + mode tabs + move target selector
               _buildTopBar(budget, noAccounts),
               const SizedBox(height: 12),
@@ -630,7 +640,10 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
               if (_isEditing && _activeType != EntryType.goal)
                 _buildEditBadge()
               else if (widget.initialType != EntryType.goal && !_isEditing)
-                Row(
+                Container(
+                  padding: const EdgeInsets.all(3),
+                  decoration: BoxDecoration(color: context.palette.glassFill, borderRadius: BorderRadius.circular(14), border: Border.all(color: context.palette.glassEdge, width: 0.8)),
+                  child: Row(
                   children: [
                     _buildTab(EntryType.transaction, 'Spending', WebIcons.zap, isDark),
                     const SizedBox(width: 4),
@@ -640,6 +653,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
                     const SizedBox(width: 4),
                     _buildTab(EntryType.transfer, 'Move', WebIcons.arrowRightLeft, isDark),
                   ],
+                ),
                 ),
 
               if (_sessionCount > 0)
@@ -746,6 +760,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
                 ),
             ],
           ),
+        ),
         ),
       ),
     ),
@@ -1264,15 +1279,15 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
         ? p.goodInk
         : (_activeType == EntryType.transfer ? p.accent : p.textMuted);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       decoration: BoxDecoration(
-        color: p.surfaceSubtle.withAlpha(120),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: p.border),
+        color: p.glassFill,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: p.glassEdge, width: 0.8),
       ),
       child: Row(
         children: [
-          Text(moneySymbol, style: AppTypography.inter(fontSize: 28, fontWeight: FontWeight.w500, color: prefixColor)),
+          Text(moneySymbol, style: AppTypography.inter(fontSize: 30, fontWeight: FontWeight.w500, color: prefixColor)),
           const SizedBox(width: 6),
           Expanded(
             child: TextField(
@@ -1283,12 +1298,12 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
               autofillHints: const <String>[],
               textInputAction: TextInputAction.next,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              style: AppTypography.inter(fontSize: 32, fontWeight: FontWeight.w700, color: p.text)
+              style: AppTypography.inter(fontSize: 40, fontWeight: FontWeight.w700, color: p.text, letterSpacing: -1)
                   .copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
               decoration: InputDecoration.collapsed(
-                hintText: '0.00',
-                hintStyle: AppTypography.inter(fontSize: 32, fontWeight: FontWeight.w700, color: p.textMuted),
-              ),
+                hintText: '0',
+                hintStyle: AppTypography.inter(fontSize: 40, fontWeight: FontWeight.w700, color: p.textMuted, letterSpacing: -1),
+              ).copyWith(focusedBorder: InputBorder.none, enabledBorder: InputBorder.none, filled: false),
             ),
           ),
           ValueListenableBuilder<TextEditingValue>(
@@ -1318,10 +1333,11 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
         children: [
           for (var i = 0; i < incs.length; i++) ...[
             if (i > 0) const SizedBox(width: 6),
-            ActionChip(
-              label: Text(incs[i] >= 1000 ? '${incs[i] ~/ 1000}k' : '${incs[i]}'),
-              onPressed: () {
-                HapticFeedback.selectionClick();
+            RailChip(
+              key: ValueKey('entry-quick-${incs[i]}'),
+              label: '$moneySymbol${incs[i] >= 1000 ? '${incs[i] ~/ 1000}k' : '${incs[i]}'}',
+              selected: _amountCtrl.text == '${incs[i]}',
+              onTap: () {
                 setState(() => _amountCtrl.text = '${incs[i]}');
                 _amountFocus.requestFocus();
               },
@@ -1348,58 +1364,12 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
       ).copyWith(
         constraints: const BoxConstraints(minHeight: 44),
         contentPadding: const EdgeInsets.symmetric(vertical: 12),
+        filled: false,
+        focusedBorder: InputBorder.none,
+        enabledBorder: InputBorder.none,
       ),
     );
   }
-
-  /// A grouped row's value that opens a picker: the value, then a chevron.
-  Widget _rowValue(String value, VoidCallback onTap, {required Key key, required String semantics, Color? color}) {
-    final p = context.palette;
-    return Semantics(
-      button: true,
-      label: '$semantics: $value. Change',
-      onTap: onTap,
-      excludeSemantics: true,
-      child: InkWell(
-        key: key,
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(8),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 48),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Flexible(
-              child: Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.end,
-                  style: AppTypography.inter(fontSize: 16, color: color ?? p.textSecondary)),
-            ),
-            const SizedBox(width: 4),
-            WebIcon(WebIcons.chevronRight, size: 14, color: p.textMuted),
-          ]),
-        ),
-      ),
-    );
-  }
-
-  Future<String?> _pickFrom(String title, List<String> options, String current, {Map<String, String> disabled = const {}}) => showModalBottomSheet<String>(
-        context: context,
-        showDragHandle: true,
-        builder: (sheet) => SafeArea(
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: Text(title, style: AppTypography.inter(fontSize: 16, fontWeight: FontWeight.w700, color: sheet.palette.text)),
-            ),
-            for (final o in options)
-              ListTile(
-                key: ValueKey('entry-pick-$o'),
-                title: Text(o),
-                enabled: !disabled.containsKey(o),
-                subtitle: disabled[o] == null ? null : Text(disabled[o]!),
-                trailing: o == current ? WebIcon(WebIcons.check, size: 16, color: sheet.palette.text) : null,
-                onTap: () => Navigator.pop(sheet, o),
-              ),
-          ]),
-        ),
-      );
 
   static const _incomeSources = ['Salary', 'Freelance', 'Bonus', 'Investment', 'Other'];
 
@@ -1433,7 +1403,6 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
   }
 
   Widget _buildRows(BudgetProvider budget, bool isRecurring) {
-    final p = context.palette;
     final isGoal = _activeType == EntryType.goal;
     final hasCategory = _activeType == EntryType.transaction || _activeType == EntryType.item;
     final (nameLabel, hint) = switch (_activeType) {
@@ -1447,138 +1416,172 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
       EntryType.item => 'Pay from',
       _ => 'Paid from',
     };
-    final account = budget.accountById(_selectedAccountId);
-    final accountText = account == null
-        ? (_activeType == EntryType.income ? 'Choose account' : 'No account')
-        : (account.name.isEmpty ? 'Account' : account.name);
-    final category = _isCustomCategory ? 'Custom' : _selectedCategory;
+    final w = _salaryWindow;
+    final accounts = [...budget.bankAccountModels, ...budget.walletModels, if (hasCategory) ...budget.cardAccountModels];
 
-    Future<void> pickDate() async {
-      final picked = await _pickEntryDate();
-      if (picked != null) {
-        setState(() {
-          _selectedDate = picked;
-          _dayCtrl.text = '${picked.day}';
-        });
-      }
+    // Every choice is a one-tap pill (no picker sheets): name first, then the
+    // rails in the order people decide them.
+    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      SetupGroup(children: [
+        SetupRow(
+          label: nameLabel,
+          child: _rowInput(_nameCtrl, hint, key: const ValueKey('entry-name'), onChanged: _onDescriptionChanged),
+        ),
+        if (isRecurring) SetupRow(label: 'When', child: _buildDayStepper()),
+      ]),
+      if (hasCategory) ...[
+        const SizedBox(height: 14),
+        ChoiceRail<String>(
+          key: const ValueKey('entry-category'),
+          label: _tagSuggested ? 'Category · suggested' : 'Category',
+          value: _isCustomCategory ? 'Custom…' : _selectedCategory,
+          options: [
+            for (final c in [..._quickCategories, 'Custom…']) RailOption(c, c, key: ValueKey('entry-pick-$c')),
+          ],
+          onSelected: (picked) => setState(() {
+            _categoryTouched = true;
+            _tagSuggested = false;
+            _isCustomCategory = picked == 'Custom…';
+            if (!_isCustomCategory) _selectedCategory = picked;
+          }),
+        ),
+        if (_isCustomCategory) ...[
+          const SizedBox(height: 8),
+          SetupGroup(children: [
+            SetupRow(label: 'Custom', child: _rowInput(_customCategoryCtrl, 'Rent, Utilities…', key: const ValueKey('entry-custom-category'))),
+          ]),
+        ],
+      ],
+      if (_activeType == EntryType.income) ...[
+        const SizedBox(height: 14),
+        ChoiceRail<String>(
+          key: const ValueKey('entry-source'),
+          label: 'Source',
+          value: _incSource,
+          options: [
+            for (final o in _incomeSources)
+              RailOption(o, o,
+                  key: ValueKey('entry-pick-$o'),
+                  enabled: !(o == 'Salary' && w != null && !w.canLog && !_isEditing)),
+          ],
+          onSelected: (picked) => setState(() {
+            _incSource = picked;
+            _sourceTouched = true;
+            if (picked == 'Salary' && w != null) _prefillSalary(w);
+          }),
+        ),
+      ],
+      if (!isGoal) ...[
+        const SizedBox(height: 14),
+        _accountRail(accountLabel, accounts, _selectedAccountId, (a) {
+          _accountType = _kindType(a);
+          _selectedAccountId = a.id;
+        }, railKey: const ValueKey('entry-account-chip'), keyPrefix: 'entry-acct'),
+      ],
+      if (!isRecurring) ...[
+        const SizedBox(height: 14),
+        _dateRail(isGoal ? 'Target date' : 'When'),
+      ],
+    ]);
+  }
+
+  String _kindType(Account a) => switch (a.kind) {
+        AccountKind.wallet => 'wallet',
+        AccountKind.creditCard => 'credit_card',
+        _ => 'bank',
+      };
+
+  /// Accounts as one-tap pills; [onPick] runs inside setState.
+  Widget _accountRail(String label, List<Account> accounts, String? selectedId, void Function(Account) onPick,
+          {required Key railKey, required String keyPrefix, Widget? action}) =>
+      ChoiceRail<String>(
+        key: railKey,
+        label: label,
+        value: selectedId,
+        action: action,
+        options: [
+          for (final a in accounts)
+            RailOption(a.id, a.name.isEmpty ? 'Account' : a.name,
+                key: ValueKey('$keyPrefix-${a.id}'),
+                icon: switch (a.kind) {
+                  AccountKind.wallet => Icons.account_balance_wallet_outlined,
+                  AccountKind.creditCard => Icons.credit_card,
+                  _ => Icons.account_balance_outlined,
+                }),
+        ],
+        onSelected: (id) => setState(() => onPick(accounts.firstWhere((a) => a.id == id))),
+      );
+
+  /// Today / Yesterday (or Tomorrow for a plan) as pills, and "Other…" for
+  /// the calendar, which then shows the picked date.
+  Widget _dateRail(String label) {
+    final t = _today;
+    final logged = _isPaid || (_activeType != EntryType.item && _activeType != EntryType.goal);
+    final presets = logged
+        ? [t, DateTime(t.year, t.month, t.day - 1), DateTime(t.year, t.month, t.day - 2)]
+        : [t, DateTime(t.year, t.month, t.day + 1)];
+    final sel = DateTime(_selectedDate.year, _selectedDate.month, _selectedDate.day);
+    final custom = !presets.contains(sel);
+    void set(DateTime d) {
+      _selectedDate = d;
+      _dayCtrl.text = '${d.day}';
     }
 
-    return SetupGroup(children: [
-      SetupRow(
-        label: nameLabel,
-        child: _rowInput(_nameCtrl, hint, key: const ValueKey('entry-name'), onChanged: _onDescriptionChanged),
-      ),
-      if (hasCategory)
-        SetupRow(
-          label: _tagSuggested ? 'Category · suggested' : 'Category',
-          labelWidth: _tagSuggested ? 150 : 104,
-          child: _rowValue(category, () async {
-            final picked = await _pickFrom('Category', [..._quickCategories, 'Custom…'], _isCustomCategory ? 'Custom…' : _selectedCategory);
-            if (picked == null) return;
-            setState(() {
-              _categoryTouched = true;
-              _tagSuggested = false;
-              if (picked == 'Custom…') {
-                _isCustomCategory = true;
-              } else {
-                _isCustomCategory = false;
-                _selectedCategory = picked;
-              }
-            });
-          }, key: const ValueKey('entry-category'), semantics: 'Category'),
+    return ChoiceRail<DateTime>(
+      label: label,
+      value: sel,
+      options: [
+        for (final d in presets)
+          RailOption(d, EntrySummaryChips.dateLabel(d), key: ValueKey('entry-date-${d.difference(t).inDays}')),
+      ],
+      onSelected: (d) => setState(() => set(d)),
+      trailing: [
+        RailChip(
+          key: const ValueKey('entry-date-chip'),
+          icon: Icons.event_outlined,
+          label: custom ? EntrySummaryChips.dateLabel(sel) : 'Other…',
+          semanticsLabel: '$label: ${custom ? EntrySummaryChips.dateLabel(sel) : 'pick another date'}',
+          selected: custom,
+          onTap: () async {
+            final picked = await _pickEntryDate();
+            if (picked != null) setState(() => set(picked));
+          },
         ),
-      if (hasCategory && _isCustomCategory)
-        SetupRow(label: 'Custom', child: _rowInput(_customCategoryCtrl, 'Rent, Utilities…', key: const ValueKey('entry-custom-category'))),
-      if (_activeType == EntryType.income)
-        SetupRow(
-          label: 'Source',
-          child: _rowValue(_incSource, () async {
-            final w = _salaryWindow;
-            final picked = await _pickFrom('Source', _incomeSources, _incSource,
-                disabled: w != null && !w.canLog && !_isEditing ? {'Salary': w.message} : const {});
-            if (picked != null) {
-              setState(() {
-                _incSource = picked;
-                _sourceTouched = true;
-                if (picked == 'Salary' && w != null) _prefillSalary(w);
-              });
-            }
-          }, key: const ValueKey('entry-source'), semantics: 'Source'),
-        ),
-      if (!isGoal)
-        SetupRow(
-          label: accountLabel,
-          child: _rowValue(
-            accountText,
-            () => EntrySummaryChips(
-              date: _selectedDate,
-              onDate: (_) {},
-              accountLabel: accountLabel,
-              accountType: _accountType,
-              accountId: _selectedAccountId,
-              banks: budget.bankAccountModels,
-              wallets: budget.walletModels,
-              cards: hasCategory ? budget.cardAccountModels : const [],
-              accountRequired: _activeType == EntryType.income,
-              onAccount: (type, id) => setState(() {
-                _accountType = type;
-                _selectedAccountId = id;
-              }),
-            ).pickAccount(context),
-            key: const ValueKey('entry-account-chip'),
-            semantics: accountLabel,
-            color: account == null && _activeType == EntryType.income ? p.warnInk : null,
-          ),
-        ),
-      if (isRecurring)
-        SetupRow(label: 'When', child: _buildDayStepper())
-      else
-        SetupRow(
-          label: isGoal ? 'Target date' : 'When',
-          child: _rowValue(EntrySummaryChips.dateLabel(_selectedDate), pickDate,
-              key: const ValueKey('entry-date-chip'), semantics: isGoal ? 'Target date' : 'When'),
-        ),
-    ]);
+      ],
+    );
   }
 
-  /// Move form, as on web: Note / From / When grouped rows.
+  /// Move form: note, then From and When as one-tap rails.
   Widget _buildMoveRows(BudgetProvider budget) {
     final label = _moveTarget == 'card' ? 'Pay from' : 'From';
-    final src = budget.accountById(_sourceAccountId);
-    return SetupGroup(children: [
-      SetupRow(label: 'Note', child: _rowInput(_nameCtrl, 'Optional', key: const ValueKey('entry-name'))),
-      SetupRow(
-        label: label,
-        child: _rowValue(
-          src == null ? 'Choose account' : (src.name.isEmpty ? 'Account' : src.name),
-          () => _pickMoveAccount(budget, label, _sourceAccountType, _sourceAccountId, (t, id) {
-            _sourceAccountType = t;
-            _sourceAccountId = id;
-          }),
-          key: const ValueKey('move-from'),
-          semantics: label,
-        ),
-      ),
-      SetupRow(
-        label: 'When',
-        child: _rowValue(EntrySummaryChips.dateLabel(_selectedDate), () async {
-          final picked = await _pickEntryDate();
-          if (picked != null) setState(() => _selectedDate = picked);
-        }, key: const ValueKey('entry-date-chip'), semantics: 'When'),
-      ),
+    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      SetupGroup(children: [
+        SetupRow(label: 'Note', child: _rowInput(_nameCtrl, 'Optional', key: const ValueKey('entry-name'))),
+      ]),
+      const SizedBox(height: 14),
+      _accountRail(label, [...budget.bankAccountModels, ...budget.walletModels], _sourceAccountId, (a) {
+        _sourceAccountType = _kindType(a);
+        _sourceAccountId = a.id;
+      }, railKey: const ValueKey('move-from'), keyPrefix: 'move-from'),
+      const SizedBox(height: 14),
+      _dateRail('When'),
     ]);
   }
 
-  /// "To" with web's Invert button, then the destination row.
-  Widget _buildMoveTo(BudgetProvider budget) {
-    final p = context.palette;
-    final dst = budget.accountById(_destAccountId);
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Row(children: [
-        Text('To', style: AppTypography.inter(fontSize: 12, fontWeight: FontWeight.w600, color: p.textSecondary)),
-        const Spacer(),
-        TextButton.icon(
+  /// "To" as a rail, with web's Invert on its caption line.
+  Widget _buildMoveTo(BudgetProvider budget) => _accountRail(
+        'To',
+        [...budget.bankAccountModels, ...budget.walletModels],
+        _destAccountId,
+        (a) {
+          _destAccountType = _kindType(a);
+          _destAccountId = a.id;
+        },
+        railKey: const ValueKey('move-to'),
+        keyPrefix: 'move-to',
+        action: TextButton.icon(
           key: const ValueKey('move-invert'),
+          style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
           onPressed: () => setState(() {
             final t = _sourceAccountType, id = _sourceAccountId;
             _sourceAccountType = _destAccountType;
@@ -1587,38 +1590,9 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
             _destAccountId = id;
           }),
           icon: const Icon(Icons.swap_vert, size: 16),
-          label: const Text('Invert'),
+          label: const Text('Swap'),
         ),
-      ]),
-      SetupGroup(children: [
-        SetupRow(
-          label: 'Account',
-          child: _rowValue(
-            dst == null ? 'Choose account' : (dst.name.isEmpty ? 'Account' : dst.name),
-            () => _pickMoveAccount(budget, 'To', _destAccountType, _destAccountId, (t, id) {
-              _destAccountType = t;
-              _destAccountId = id;
-            }),
-            key: const ValueKey('move-to'),
-            semantics: 'To',
-          ),
-        ),
-      ]),
-    ]);
-  }
-
-  Future<void> _pickMoveAccount(BudgetProvider budget, String label, String type, String? id, void Function(String, String?) set) =>
-      EntrySummaryChips(
-        date: _selectedDate,
-        onDate: (_) {},
-        accountLabel: label,
-        accountType: type,
-        accountId: id,
-        banks: budget.bankAccountModels,
-        wallets: budget.walletModels,
-        accountRequired: true,
-        onAccount: (t, i) => setState(() => set(t, i)),
-      ).pickAccount(context);
+      );
 
   /// The saved spend being edited is already out of [accountId]'s balance.
   int _savedSpendIn(String? accountId) {
@@ -1926,7 +1900,14 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
         if (isPlan || _canAddAnother) const Spacer(),
         FilledButton(
           key: const ValueKey('entry-primary'),
-          style: isRefund ? FilledButton.styleFrom(backgroundColor: p.goodInk, foregroundColor: Colors.white) : null,
+          style: FilledButton.styleFrom(
+            shape: const StadiumBorder(),
+            minimumSize: const Size(120, 50),
+            padding: const EdgeInsets.symmetric(horizontal: 28),
+            textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+            backgroundColor: isRefund ? p.goodInk : null,
+            foregroundColor: isRefund ? Colors.white : null,
+          ),
           onPressed: _submitting || blocked ? null : () => _handleSubmit(),
           child: Text(_sheetAction(budget)),
         ),
@@ -2058,9 +2039,8 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
 
   Widget _buildTab(EntryType type, String title, WebIconData icon, bool isDark) {
     final isSelected = _activeType == type;
-    final fg = isSelected
-        ? (type == EntryType.income ? Colors.white : Theme.of(context).colorScheme.onPrimary)
-        : (isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary);
+    final p = context.palette;
+    final fg = isSelected ? (type == EntryType.income ? p.goodInk : p.text) : p.textSecondary;
     return Expanded(
       child: Semantics(
         selected: isSelected,
@@ -2068,19 +2048,23 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
         child: InkWell(
           key: ValueKey('entry-tab-${type.name}'),
           onTap: () {
+            HapticFeedback.selectionClick();
             setState(() => _activeType = type);
             if (type == EntryType.goal) _fetchGoalRecommendation();
           },
-          borderRadius: BorderRadius.circular(6),
-          child: Container(
+          borderRadius: BorderRadius.circular(11),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            curve: Curves.easeOut,
             constraints: const BoxConstraints(minHeight: AppForm.controlHeight),
             alignment: Alignment.center,
             padding: const EdgeInsets.symmetric(horizontal: 4),
             decoration: BoxDecoration(
-              color: isSelected
-                  ? (type == EntryType.income ? context.palette.goodInk : Theme.of(context).colorScheme.primary)
-                  : (isDark ? AppColors.darkSurfaceSubtle : AppColors.lightSurfaceSubtle),
-              borderRadius: BorderRadius.circular(6),
+              color: isSelected ? (isDark ? const Color(0x33FFFFFF) : Colors.white) : Colors.transparent,
+              borderRadius: BorderRadius.circular(11),
+              boxShadow: isSelected && !isDark
+                  ? [BoxShadow(color: Colors.black.withAlpha(24), blurRadius: 8, offset: const Offset(0, 2))]
+                  : null,
             ),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               WebIcon(icon, size: 13, color: fg),
