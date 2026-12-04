@@ -1,6 +1,7 @@
 // The entry sheet laid out as on web: top bar, tabs, hero amount, grouped
 // rows, edit summary with Delete / Change type, and web's footer.
 import 'package:flutter/material.dart';
+import 'package:budget_mobile/engine/engine.dart';
 import 'package:budget_mobile/models/transaction.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -106,10 +107,10 @@ void main() {
   testWidgets('income: its own quick amounts and the salary note, no salary card', (tester) async {
     await pumpSheet(tester, const UnifiedEntryModal(initialType: EntryType.income));
     expect(find.text('New income'), findsOneWidget);
-    expect(find.text('10k'), findsOneWidget);
+    expect(find.text('${moneySymbol}10k'), findsOneWidget);
     expect(find.byKey(const ValueKey('entry-income-note')), findsOneWidget);
     expect(find.text('SCHEDULED MONTHLY SALARY'), findsNothing);
-    expect(find.text('Into'), findsOneWidget);
+    expect(find.text('INTO'), findsOneWidget);
   });
 
   testWidgets('a new plan: Variable info, a day stepper when recurring, and Already paid? switches to spend', (tester) async {
@@ -152,6 +153,7 @@ void main() {
     final budget = await pumpSheet(tester, UnifiedEntryModal(initialType: EntryType.transaction, initialTransaction: tea()));
     await tapKey(tester, 'entry-delete');
     expect(find.text("Delete this spend? This can't be undone."), findsOneWidget);
+    await tester.ensureVisible(find.text('Keep'));
     await tester.tap(find.text('Keep'));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('entry-delete-confirm')), findsNothing);

@@ -7,6 +7,7 @@ import '../theme/app_palette.dart';
 import '../theme/app_typography.dart';
 import 'min_tap.dart';
 import 'web_icons.dart';
+import 'glass.dart';
 
 class TimelineListWidget extends StatefulWidget {
   final SimulationResult simulation;
@@ -344,8 +345,8 @@ class _TimelineListWidgetState extends State<TimelineListWidget> {
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: p.surface,
-        border: Border.all(color: p.border),
+        color: p.glassFill,
+        border: Border.all(color: p.glassEdge),
         borderRadius: BorderRadius.circular(14),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
@@ -368,8 +369,8 @@ class _TimelineListWidgetState extends State<TimelineListWidget> {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
           decoration: BoxDecoration(
-            color: p.surface,
-            border: Border.all(color: p.border),
+            color: p.glassFill,
+            border: Border.all(color: p.glassEdge),
             borderRadius: BorderRadius.circular(999),
           ),
           child: Row(mainAxisSize: MainAxisSize.min, children: [

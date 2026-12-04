@@ -190,10 +190,14 @@ class _AppShellState extends State<AppShell> {
             ),
           ),
           Expanded(
-            child: MediaQuery.removePadding(
-              context: context,
-              removeTop: true,
-              child: IndexedStack(index: _currentIndex, children: _screens),
+            // Builder: the padding must be read below the Scaffold, where it
+            // includes the dock's height; the outer context has only the system inset.
+            child: Builder(
+              builder: (context) => MediaQuery.removePadding(
+                context: context,
+                removeTop: true,
+                child: IndexedStack(index: _currentIndex, children: _screens),
+              ),
             ),
           ),
         ],

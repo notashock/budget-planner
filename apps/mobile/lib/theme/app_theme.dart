@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../widgets/glass.dart';
 import 'app_form.dart';
 import 'app_palette.dart';
 
 /// Material 3 themes built from the shared design tokens (upgrade plan 3.1).
 class AppTheme {
   /// Card corners, as `--card-radius` on web.
-  static const double cardRadius = 12;
+  static const double cardRadius = 18; // Apple-style; web uses 12
 
   static ThemeData get lightTheme => build(Brightness.light);
   static ThemeData get darkTheme => build(Brightness.dark);
@@ -28,7 +29,8 @@ class AppTheme {
       useMaterial3: true,
       brightness: brightness,
       extensions: [p],
-      scaffoldBackgroundColor: p.bg,
+      // Pages sit on the GlassBackdrop each route paints (GlassPageTransitions)
+      scaffoldBackgroundColor: Colors.transparent,
       colorScheme: ColorScheme(
         brightness: brightness,
         primary: p.accent,
@@ -51,20 +53,23 @@ class AppTheme {
       dividerColor: p.border,
       // Android 14+ predictive back: the page follows the back gesture
       pageTransitionsTheme: const PageTransitionsTheme(builders: {
-        TargetPlatform.android: PredictiveBackPageTransitionsBuilder(),
-        TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.android: GlassPageTransitions(PredictiveBackPageTransitionsBuilder()),
+        TargetPlatform.iOS: GlassPageTransitions(CupertinoPageTransitionsBuilder()),
+        TargetPlatform.windows: GlassPageTransitions(ZoomPageTransitionsBuilder()),
+        TargetPlatform.linux: GlassPageTransitions(ZoomPageTransitionsBuilder()),
+        TargetPlatform.macOS: GlassPageTransitions(CupertinoPageTransitionsBuilder()),
       }),
       cardTheme: CardThemeData(
-        color: p.surface,
+        color: p.glassFill,
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          side: BorderSide(color: p.border, width: 1),
+          side: BorderSide(color: p.glassEdge, width: 0.8),
           borderRadius: const BorderRadius.all(Radius.circular(cardRadius)),
         ),
       ),
       appBarTheme: AppBarTheme(
-        backgroundColor: p.bg,
+        backgroundColor: Colors.transparent,
         foregroundColor: p.text,
         elevation: 0,
         scrolledUnderElevation: 0,
@@ -107,8 +112,8 @@ class AppTheme {
         elevation: 12,
         shadowColor: Colors.black.withAlpha(isDark ? 153 : 60),
         shape: RoundedRectangleBorder(
-          borderRadius: AppForm.radius,
-          side: BorderSide(color: p.borderStrong),
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(color: p.glassEdge),
         ),
         menuPadding: const EdgeInsets.all(4),
         labelTextStyle: WidgetStatePropertyAll(TextStyle(fontSize: 13, color: p.text)),
@@ -130,8 +135,8 @@ class AppTheme {
         surfaceTintColor: Colors.transparent,
         modalBackgroundColor: p.surface,
         shape: RoundedRectangleBorder(
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
-          side: BorderSide(color: p.border),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+          side: BorderSide(color: p.glassEdge),
         ),
       ),
       inputDecorationTheme: AppForm.inputTheme(isDark: isDark, accent: p.accent),

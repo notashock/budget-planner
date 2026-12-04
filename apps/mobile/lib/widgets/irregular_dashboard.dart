@@ -8,6 +8,7 @@ import '../theme/app_palette.dart';
 import '../theme/app_typography.dart';
 import 'plan_glance.dart' show PlanCard;
 import 'web_icons.dart';
+import 'glass.dart';
 
 TextStyle _inter(double size, FontWeight weight, Color color, {double? letterSpacing}) =>
     AppTypography.inter(fontSize: size, fontWeight: weight, color: color, letterSpacing: letterSpacing);
@@ -138,7 +139,7 @@ class _Kpi extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: p.surface,
+        color: p.glassFill,
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: negative ? p.bad.withAlpha(120) : p.border),
       ),

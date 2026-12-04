@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:budget_mobile/widgets/choice_rail.dart';
+import 'package:budget_mobile/engine/engine.dart';
 import 'package:budget_mobile/models/transaction.dart';
 import 'package:budget_mobile/providers/budget_provider.dart';
 import 'package:budget_mobile/modals/unified_entry_modal.dart';
@@ -98,9 +100,9 @@ void main() {
 
   testWidgets('quick amounts set the value', (tester) async {
     await pumpSheet(tester);
-    await tester.tap(find.text('500'));
+    await tester.tap(find.text('${moneySymbol}500'));
     await tester.pump();
-    await tester.tap(find.text('1k'));
+    await tester.tap(find.text('${moneySymbol}1k'));
     await tester.pump();
     expect(find.widgetWithText(TextField, '1000'), findsOneWidget);
   });
@@ -109,8 +111,8 @@ void main() {
     await pumpSheet(tester);
     await tester.enterText(find.byKey(const ValueKey('entry-name')), 'Uber to office');
     await tester.pump();
-    expect(find.text('Category · suggested'), findsOneWidget);
-    expect(find.descendant(of: find.byKey(const ValueKey('entry-category')), matching: find.text('Travel')), findsOneWidget);
+    expect(find.text('CATEGORY · SUGGESTED'), findsOneWidget);
+    expect(tester.widget<RailChip>(find.byKey(const ValueKey('entry-pick-Travel'))).selected, isTrue);
   });
 
   testWidgets('Add & log another keeps the sheet open, clears the amount and counts', (tester) async {

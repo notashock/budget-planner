@@ -18,6 +18,7 @@ import '../widgets/plan_glance.dart';
 import '../widgets/irregular_dashboard.dart';
 import '../engine/income_engine.dart';
 import '../widgets/web_icons.dart';
+import '../widgets/glass.dart';
 
 class PlanScreen extends StatefulWidget {
   const PlanScreen({super.key});
@@ -365,7 +366,7 @@ class _PlanScreenState extends State<PlanScreen> {
       selected: isSelected,
       button: true,
       child: Material(
-        color: isSelected ? p.text : p.surface,
+        color: isSelected ? p.text : p.glassFill,
         shape: StadiumBorder(side: BorderSide(color: isSelected ? p.text : (hasBreach ? p.bad : p.border))),
         clipBehavior: Clip.antiAlias,
         child: InkWell(

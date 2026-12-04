@@ -6,6 +6,7 @@ import '../providers/budget_provider.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_typography.dart';
 import '../widgets/web_icons.dart';
+import '../widgets/glass.dart';
 
 enum _Step { welcome, account, income, salary, done }
 
@@ -450,7 +451,7 @@ class SetupGroup extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     return Material(
-      color: p.surface,
+      color: p.glassFill,
       borderRadius: BorderRadius.circular(12),
       clipBehavior: Clip.antiAlias,
       child: Column(children: [

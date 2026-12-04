@@ -14,6 +14,7 @@ import '../widgets/min_tap.dart';
 import '../widgets/web_icons.dart';
 import '../services/outbox.dart' show WriteResult;
 import '../widgets/swipe_row.dart';
+import '../widgets/glass.dart';
 
 /// Web's sort options (TransactionsScreen.jsx SORT_OPTIONS).
 enum TxSort { recent, oldest, amountDesc, amountAsc }
@@ -317,7 +318,6 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     final bottom = MediaQuery.paddingOf(context).bottom + 16; // clears the dock
 
     return Scaffold(
-      backgroundColor: p.bg,
       body: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
@@ -576,8 +576,8 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
             constraints: const BoxConstraints(minHeight: MinTap.size),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             decoration: BoxDecoration(
-              color: p.surface,
-              border: Border.all(color: p.border),
+              color: p.glassFill,
+              border: Border.all(color: p.glassEdge),
               borderRadius: BorderRadius.circular(14),
             ),
             child: Row(children: [
@@ -634,8 +634,8 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
       key: const ValueKey('tx-category-breakdown'),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
-        color: p.surface,
-        border: Border.all(color: p.border),
+        color: p.glassFill,
+        border: Border.all(color: p.glassEdge),
         borderRadius: BorderRadius.circular(14),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -723,7 +723,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     const r = Radius.circular(14);
     final radius = BorderRadius.vertical(top: first ? r : Radius.zero, bottom: last ? r : Radius.zero);
     return Material(
-      color: p.surface,
+      color: p.glassFill,
       borderRadius: radius,
       clipBehavior: Clip.antiAlias,
       child: DecoratedBox(

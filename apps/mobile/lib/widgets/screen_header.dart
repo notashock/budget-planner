@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_palette.dart';
 import '../theme/app_typography.dart';
+import 'glass.dart';
 
 /// One header for every tab: the title on the left of the same row as the
 /// tab's month picker or buttons ([actions]), pinned while the screen scrolls
@@ -50,11 +51,13 @@ class _HeaderBar extends StatelessWidget {
     final top = MediaQuery.paddingOf(context).top;
     return ClipRect(
       child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: scrolled ? 20 : 0, sigmaY: scrolled ? 20 : 0),
+        // Always frosted: [scrolled] tracks only the outer scroll, and the tab's
+        // own list scrolls under this bar too.
+        filter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: scrolled ? p.bg.withValues(alpha: 0.72) : p.bg,
-            border: Border(bottom: BorderSide(color: scrolled ? p.border : Colors.transparent)),
+            color: p.glassStrong,
+            border: Border(bottom: BorderSide(color: scrolled ? p.glassEdge : Colors.transparent)),
           ),
           child: Padding(
             padding: EdgeInsets.only(top: top, left: 16, right: 8),

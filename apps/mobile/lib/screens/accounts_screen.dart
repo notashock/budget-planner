@@ -167,7 +167,6 @@ class _AccountsScreenState extends State<AccountsScreen> {
         );
 
     return Scaffold(
-      backgroundColor: p.bg,
       body: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: EdgeInsets.fromLTRB(14, 4, 14, MediaQuery.paddingOf(context).bottom + 16), // clears the dock
@@ -208,7 +207,7 @@ class AccountPage extends StatelessWidget {
     final budget = context.watch<BudgetProvider>();
     final p = context.palette;
     final acc = [...budget.bankAccountModels, ...budget.walletModels].where((a) => a.id == accountId).firstOrNull;
-    if (acc == null) return Scaffold(backgroundColor: p.bg); // archived while open
+    if (acc == null) return const Scaffold(); // archived while open
     final r = _rowFor(budget, acc);
     final isBank = acc.kind == AccountKind.bank;
     final name = acc.name.isEmpty ? 'Account' : acc.name;
@@ -239,7 +238,6 @@ class AccountPage extends StatelessWidget {
     }
 
     return Scaffold(
-      backgroundColor: p.bg,
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(14, 4, 14, 24),
