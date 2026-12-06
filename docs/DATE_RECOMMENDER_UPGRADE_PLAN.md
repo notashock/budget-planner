@@ -115,9 +115,9 @@ Fixes F6, F8, F9. As built: the spike cap applies only to periods with 5+ spends
 2. Drop the 15% heavy-bill rule. The lowest-balance-to-month-end check already covers it.
 3. Selection: among safe days, take the earliest day whose buffer is ≥ 90% of the best buffer. This is simple, explainable, and stops the bill-count quirk.
 
-### Phase 3: Multi-cycle horizon
+### Phase 3: Multi-cycle horizon (done, ADR 0074)
 
-Fixes F10, F3, F18.
+Fixes F10, F3, F18. As built: the next-cycle date goes in an additive `nextCycle` field and the explanation, while `feasible` stays false. The entry-modal route now decides past, current or future from the period's own dates.
 
 1. When infeasible this month, run the same scan over the next cycle using `nextIncome`. Return `recommendedDate` in the next cycle plus `crossesCycle: true`.
 2. Flag `dependsOnSalary: true` when the chosen date is on or after an uncredited salary. Explanation: "Safe only once salary is credited (expected 1 Jan)."

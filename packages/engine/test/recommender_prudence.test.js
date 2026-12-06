@@ -112,3 +112,72 @@ describe('recommender: Phase 2 pace and selection', () => {
     expect(rec.pipelineDetails.burnRatePerDay).toBe(1000000);
   });
 });
+
+describe('recommender: Phase 3 salary cycles, salary dependency, next cycle', () => {
+  // A salary cycle named December: 26 Nov - 25 Dec
+  const CYCLE = { year: 2026, month: 12, startDate: '2026-11-26', endDate: '2026-12-25' };
+
+  it('scans the salary cycle days, not the calendar month', () => {
+    // currentDay is the day of the month (28 Nov) = day 3 of the cycle
+    const rec = recommendPurchaseDate({ openingBalance: 10000000, safetyFloor: 0, currentDay: 28 }, [], CYCLE, 100000);
+    expect(rec.recommendedDate).toBe('2026-11-28');
+    expect(rec.recommendedDay).toBe(3);
+  });
+
+  it('flags a date that is safe only with a salary not yet credited', () => {
+    const settings = { openingBalance: 1000000, incomeAmount: 10000000, incomeCreditDay: 20, safetyFloor: 1000000, currentDay: 5 };
+    const rec = recommendPurchaseDate(settings, [], OCT, 1500000);
+    expect(rec.status).toBe('safe');
+    expect(rec.recommendedDay).toBe(20);
+    expect(rec.dependsOnSalary).toBe(true);
+    expect(rec.salaryExpectedDate).toBe('2026-10-20');
+    expect(rec.explanation).toContain('once your salary');
+  });
+
+  it('does not flag a salary already credited', () => {
+    const settings = { openingBalance: 0, incomeAmount: 10000000, incomeCreditDay: 1, isSalaryCredited: true, safetyFloor: 1000000, currentDay: 5 };
+    const rec = recommendPurchaseDate(settings, [], OCT, 1500000);
+    expect(rec.status).toBe('safe');
+    expect(rec.dependsOnSalary).toBe(false);
+  });
+
+  it('gives the earliest safe date next cycle when nothing fits this one', () => {
+    // 5,000 now, no income left this month; next salary 50,000 on 1 Nov; rent 10,000 on the 5th
+    const settings = { openingBalance: 500000, safetyFloor: 100000, currentDay: 10, nextIncome: { amount: 5000000, date: '2026-11-01' } };
+    const rent = { id: 'rent', type: 'recurring', name: 'Rent', amount: 1000000, dayOfMonth: 5, isFixed: true, date: '2026-10-05', isPaid: true, status: 'successful' };
+    const rec = recommendPurchaseDate(settings, [rent], OCT, 2000000);
+    expect(rec.feasible).toBe(false);
+    expect(rec.recommendedDate).toBeNull();
+    expect(rec.nextCycle.recommendedDate).toBe('2026-11-01');
+    expect(rec.nextCycle.dependsOnSalary).toBe(true);
+    expect(rec.explanation).toContain('Earliest safe date next cycle: 2026-11-01, once salary is credited');
+  });
+
+  it('carries recurring bills into the next cycle', () => {
+    // Same, but rent is 40,000: next cycle leaves 50,000 + 5,000 - 40,000 = 15,000, short of 20,000 + floor
+    const settings = { openingBalance: 500000, safetyFloor: 100000, currentDay: 10, nextIncome: { amount: 5000000, date: '2026-11-01' } };
+    const rent = { id: 'rent', type: 'recurring', name: 'Rent', amount: 4000000, dayOfMonth: 5, isFixed: true, date: '2026-10-05', isPaid: true, status: 'successful' };
+    const rec = recommendPurchaseDate(settings, [rent], OCT, 2000000);
+    expect(rec.nextCycle.recommendedDate).toBeNull();
+    expect(rec.nextCycle.status).toBe('infeasible');
+  });
+
+  it('projects the next salary cycle with the same span', () => {
+    const settings = { openingBalance: 0, safetyFloor: 0, currentDay: 28, nextIncome: { amount: 5000000, date: '2026-12-26' } };
+    const rec = recommendPurchaseDate(settings, [], CYCLE, 100000);
+    expect(rec.feasible).toBe(false);
+    expect(rec.nextCycle.recommendedDate).toBe('2026-12-26');
+  });
+});
+
+describe('recommender: next-cycle bills', () => {
+  it('counts a plan once when it is both a legacy item and its planned transaction', () => {
+    // 25,000 now; the Oct 25 rent leaves 5,000 to carry over
+    const settings = { openingBalance: 2500000, safetyFloor: 100000, currentDay: 10, nextIncome: { amount: 5000000, date: '2026-11-01' } };
+    const rent = { id: 'rent', type: 'recurring', name: 'Rent', amount: 2000000, dayOfMonth: 5, date: '2026-10-05', status: 'successful' };
+    const planned = { id: 'tx-rent', name: 'Rent', amount: 2000000, date: '2026-10-25', status: 'planned', origin: 'planned', recurrence: 'monthly', recurrenceDay: 5, legacyItemId: 'rent' };
+    // Next cycle 5,000 + 50,000 - 20,000 rent = 35,000; buying 20,000 leaves 15,000. Rent counted twice would not fit.
+    const rec = recommendPurchaseDate(settings, [rent], OCT, 2000000, [planned]);
+    expect(rec.nextCycle.recommendedDate).toBe('2026-11-01');
+  });
+});

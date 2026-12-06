@@ -721,9 +721,10 @@ export const MonthLifecycle = {
     });
     if (!rawMonth) throw new NotFoundError(`Month ${year}-${monthNum} not found`);
 
-    const now = localNow();
-    const isCurrentMonth = Number(year) === now.getFullYear() && Number(monthNum) === (now.getMonth() + 1);
-    const currentDay = (typeof clientDay === 'number' && clientDay >= 1) ? Math.floor(clientDay) : (isCurrentMonth ? now.getDate() : 0);
+    // The period's own dates decide whether it is past, current or future (a salary cycle
+    // is current across two calendar months). The client's day only refines a current period.
+    const serverDay = resolveCurrentDay(rawMonth, localNow());
+    const currentDay = (serverDay >= 1 && typeof clientDay === 'number' && clientDay >= 1) ? Math.floor(clientDay) : serverDay;
 
     const ctx = await loadRecommenderInputs(userId, rawMonth, { currentDay });
     return engineRecommendDate(
