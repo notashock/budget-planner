@@ -153,7 +153,8 @@ export async function loadRecommenderInputs(userId, rawMonth, opts = {}) {
     transactions: serialize(attachAccountTypes(rawTransactions, accountTypes)),
     transfers,
     accounts: serialize([...bankAccounts, ...wallets]),
-    period: { year: month.year, month: month.month }
+    // Cycle dates let the recommender scan a salary cycle (26 Nov - 25 Dec) on its own days
+    period: { year: month.year, month: month.month, startDate: month.startDate, endDate: month.endDate }
   };
 }
 

@@ -961,7 +961,9 @@ export const BudgetExecution = {
           await db.update(s.goals)
             .set({
               status: 'deferred',
-              deferredReason: 'Auto-deferred: recent purchase compromised safety buffer',
+              deferredReason: rec.nextCycle?.recommendedDate
+                ? `Auto-deferred: recent purchase compromised safety buffer. Earliest safe date next cycle: ${rec.nextCycle.recommendedDate}`
+                : 'Auto-deferred: recent purchase compromised safety buffer',
               updatedAt: new Date()
             })
             .where(eq(s.goals.id, goal.id));

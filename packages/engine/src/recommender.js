@@ -1,5 +1,5 @@
 import { getDaysInMonth, formatDate, clampDayToMonth } from './calendar.js';
-import { simulate } from './simulator.js';
+import { simulate, cycleFrame } from './simulator.js';
 
 /**
  * Goal statuses the engine evaluates for a purchase-date recommendation.
@@ -49,6 +49,27 @@ export function unplannedDailyRate(transactions, days) {
   }
   const total = amounts.reduce((sum, a) => sum + Math.min(a, cap), 0);
   return Math.round(total / Math.max(1, days));
+}
+
+/** ISO date `days` after `iso`. */
+function addDaysIso(iso, days) {
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
+
+/** ISO date one month after `iso`, clamped to that month's last day. */
+function addMonthIso(iso) {
+  const [y, m, d] = iso.split('-').map(Number);
+  const last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(y, m, Math.min(d, last))).toISOString().slice(0, 10);
+}
+
+/** The period after `month`: the next calendar month, or for a salary cycle the same span one month on. */
+function nextPeriodOf(month, frame) {
+  const year = month.month === 12 ? month.year + 1 : month.year;
+  const monthNum = month.month === 12 ? 1 : month.month + 1;
+  if (!frame) return { year, month: monthNum };
+  return { year, month: monthNum, startDate: addDaysIso(month.endDate, 1), endDate: addMonthIso(month.endDate) };
 }
 
 function median(values) {
@@ -106,7 +127,12 @@ export function recommendPurchaseDate(
   fundingSource = null
 ) {
   const { year, month: monthNum } = month;
-  const daysInMonth = getDaysInMonth(year, monthNum);
+  // A salary cycle (26 Nov - 25 Dec) is scanned on its own days, the same frame the simulator uses
+  const frame = cycleFrame(month);
+  const daysInMonth = frame ? frame.length : getDaysInMonth(year, monthNum);
+  const dateOfDay = (d) => (frame ? frame.dateOf(d) : formatDate(year, monthNum, d));
+  const dayOfDate = (iso) => clampDayToMonth(frame ? frame.dayOf(iso) : parseInt(iso.split('-')[2], 10), daysInMonth);
+  const dayOfMonthDay = (dom) => (frame ? frame.domDay(dom) : clampDayToMonth(dom, daysInMonth));
   const safetyFloor = Math.round(settings.safetyFloor ?? 0);
   const cost = Math.abs(Math.round(purchaseAmount || 0));
 
@@ -120,6 +146,8 @@ export function recommendPurchaseDate(
 
   if (typeof settings.currentDay === 'number') {
     currentDay = Math.floor(settings.currentDay);
+    // currentDay is a day of the month; inside a cycle it means that date's day in the cycle
+    if (frame && currentDay >= 1) currentDay = frame.domDay(currentDay);
     // Active month: today onward (ADR 0006: d >= currentDay). Future month (currentDay 0): Day 1 onward.
     candidateStartDay = currentDay >= 1 ? currentDay : 1;
   } else if (settings.currentDay === null) {
@@ -181,12 +209,12 @@ export function recommendPurchaseDate(
     if (item.status && item.status !== 'planned') return;
     let d = 1;
     if (item.date || item.plannedDate) {
-      const parts = (item.plannedDate || item.date).split('-');
-      if (parts.length === 3) {
-        d = clampDayToMonth(parseInt(parts[2], 10), daysInMonth);
+      const iso = item.plannedDate || item.date;
+      if (iso.split('-').length === 3) {
+        d = dayOfDate(iso);
       }
     } else if (item.type === 'recurring' || item.isFixed || item.dayOfMonth) {
-      d = clampDayToMonth(item.dayOfMonth ?? 1, daysInMonth);
+      d = dayOfMonthDay(item.dayOfMonth ?? 1);
     } else {
       d = clampDayToMonth(item.day ?? 1, daysInMonth);
     }
@@ -204,23 +232,17 @@ export function recommendPurchaseDate(
   // the burn expected between today and that point.
   const burnUntil = (day) => effectiveBurnRate * Math.max(0, day - currentDay);
 
-  const safeCandidates = [];
-  let highestBuffer = -Infinity;
-  let highestRawBuffer = -Infinity;
-  let bestLowestBalance = -Infinity;
-  let bestLowestDate = null;
-  let accountDeficitFound = false;
-
-  for (let d = candidateStartDay; d <= daysInMonth; d++) {
+  /** The floor test for buying on day `d`, against a simulated timeline. */
+  const evaluateDay = (sim, d) => {
     // Gather all running balances from day d through month-end
     const candidatePoints = [
-      ...baselineSim.dailyBalances.filter((p) => p.day >= d).map((p) => ({ balance: p.balance, date: p.date, day: p.day })),
-      ...baselineSim.events.filter((e) => e.day >= d).map((e) => ({ balance: e.balanceAfter, date: e.date, day: e.day }))
+      ...sim.dailyBalances.filter((p) => p.day >= d).map((p) => ({ balance: p.balance, date: p.date, day: p.day })),
+      ...sim.events.filter((e) => e.day >= d).map((e) => ({ balance: e.balanceAfter, date: e.date, day: e.day }))
     ];
 
-    let minRawBalance = baselineSim.endingBalance;
-    let minBalanceFromDToEnd = baselineSim.endingBalance - burnUntil(daysInMonth);
-    let minPointDate = formatDate(year, monthNum, daysInMonth);
+    let minRawBalance = sim.endingBalance;
+    let minBalanceFromDToEnd = sim.endingBalance - burnUntil(daysInMonth);
+    let minPointDate = dateOfDay(daysInMonth);
 
     if (candidatePoints.length > 0) {
       minRawBalance = Infinity;
@@ -237,48 +259,121 @@ export function recommendPurchaseDate(
 
     // Safety buffer: lowest pace-adjusted balance from the purchase date to month-end, minus price, minus floor
     const buffer = minBalanceFromDToEnd - cost - safetyFloor;
-    const projectedLowest = minBalanceFromDToEnd - cost;
     // Same test without future day-to-day spend: tells "tight" apart from "unaffordable"
     const rawBuffer = minRawBalance - cost - safetyFloor;
-    if (rawBuffer > highestRawBuffer) highestRawBuffer = rawBuffer;
-
-    if (buffer > highestBuffer) {
-      highestBuffer = buffer;
-      bestLowestBalance = projectedLowest;
-      bestLowestDate = minPointDate;
-    }
 
     // Check if aggregate balance on day d itself (after spending until then) can absorb the cost
-    const dayBalancePoint = baselineSim.dailyBalances.find((p) => p.day === d);
+    const dayBalancePoint = sim.dailyBalances.find((p) => p.day === d);
     const balanceOnDay = dayBalancePoint ? dayBalancePoint.balance - burnUntil(d) : minBalanceFromDToEnd;
     const canAffordOnDay = (balanceOnDay - cost) >= safetyFloor;
 
     // Check designated funding source solvency if configured
     let fundingSourceSafe = true;
     if (resolvedFundingSource && resolvedFundingSource.id) {
-      const accDaily = baselineSim.accountDailyBalances?.[String(resolvedFundingSource.id)] || [];
+      const accDaily = sim.accountDailyBalances?.[String(resolvedFundingSource.id)] || [];
       const accRemaining = accDaily.filter((p) => p.day >= d);
       const minAccBal = accRemaining.length > 0
         ? Math.min(...accRemaining.map((p) => p.balance))
         : 0;
       const minRequired = Math.round(Number(resolvedFundingSource.minimumBalance) || 0);
-
-      if ((minAccBal - cost) < minRequired) {
-        fundingSourceSafe = false;
-        accountDeficitFound = true;
-      }
+      fundingSourceSafe = (minAccBal - cost) >= minRequired;
     }
 
-    if (buffer >= 0 && canAffordOnDay && fundingSourceSafe) {
-      safeCandidates.push({
-        day: d,
-        date: formatDate(year, monthNum, d),
-        minBalanceFromDToEnd,
-        projectedLowestBalance: projectedLowest,
-        savingsBuffer: buffer,
-        lowestDate: minPointDate
+    return {
+      day: d,
+      date: dateOfDay(d),
+      minBalanceFromDToEnd,
+      projectedLowestBalance: minBalanceFromDToEnd - cost,
+      savingsBuffer: buffer,
+      rawBuffer,
+      lowestDate: minPointDate,
+      fundingSourceSafe,
+      safe: buffer >= 0 && canAffordOnDay && fundingSourceSafe
+    };
+  };
+
+  const safeCandidates = [];
+  let highestBuffer = -Infinity;
+  let highestRawBuffer = -Infinity;
+  let bestLowestBalance = -Infinity;
+  let bestLowestDate = null;
+  let accountDeficitFound = false;
+
+  for (let d = candidateStartDay; d <= daysInMonth; d++) {
+    const day = evaluateDay(baselineSim, d);
+    if (day.rawBuffer > highestRawBuffer) highestRawBuffer = day.rawBuffer;
+    if (day.savingsBuffer > highestBuffer) {
+      highestBuffer = day.savingsBuffer;
+      bestLowestBalance = day.projectedLowestBalance;
+      bestLowestDate = day.lowestDate;
+    }
+    if (!day.fundingSourceSafe) accountDeficitFound = true;
+    if (day.safe) safeCandidates.push(day);
+  }
+
+  /**
+   * Projects the next period from this one's closing position and re-runs the
+   * recommender on it: paced closing cash, next salary (settings.nextIncome),
+   * this period's recurring bills again, and card balances still owed.
+   * shortcut: aggregate cash only, no per-account or funding-source check and no
+   * one-off plans already made for next period; upgrade once next periods are
+   * created ahead of time.
+   */
+  function projectNextCycle() {
+    const nextPeriod = nextPeriodOf(month, frame);
+    const nextStart = frame ? nextPeriod.startDate : formatDate(nextPeriod.year, nextPeriod.month, 1);
+    const nextEnd = frame ? nextPeriod.endDate : formatDate(nextPeriod.year, nextPeriod.month, getDaysInMonth(nextPeriod.year, nextPeriod.month));
+    const thisEnd = dateOfDay(daysInMonth);
+
+    const recurringItems = items.filter((i) => i.type === 'recurring' && !i.isIncome);
+    // A legacy item and its planned transaction are one plan; count it once
+    const itemIds = new Set(recurringItems.map((i) => String(i.id || i._id)));
+    const recurringBills = [
+      ...recurringItems,
+      ...(transactions || []).filter((t) => t.status === 'planned' && (t.recurrence || t.recurrenceDay) && !t.isIncome
+        && !itemIds.has(String(t.legacyItemId)) && !itemIds.has(String(t.plannedItemId)))
+    ].map((r, i) => ({
+      id: `next_${r.id || r._id || i}`,
+      type: 'recurring',
+      name: r.name,
+      amount: Math.abs(Math.round(Number(r.plannedAmount ?? r.amount) || 0)),
+      dayOfMonth: Number(r.recurrenceDay || r.dayOfMonth) || Number(String(r.plannedDate || r.date || '').slice(8, 10)) || 1,
+      isFixed: true
+    }));
+    const cardDues = (baselineSim.cards || [])
+      .filter((c) => c.endingOutstanding > 0)
+      .map((c) => {
+        let due = c.nextDueDate && c.nextDueDate > thisEnd ? c.nextDueDate : nextStart;
+        if (due > nextEnd) due = nextEnd; // still owed; provide for it within the period
+        return { id: `next_card_${c.id}`, type: 'one-time', name: `${c.name} bill`, amount: c.endingOutstanding, date: due };
       });
-    }
+
+    const nextIncome = settings.nextIncome && Number(settings.nextIncome.amount) > 0 ? settings.nextIncome : null;
+    const next = recommendPurchaseDate(
+      {
+        openingBalance: Math.round(baselineSim.endingBalance - burnUntil(daysInMonth)),
+        incomeAmount: nextIncome ? Math.round(Number(nextIncome.amount)) : 0,
+        incomeCreditDate: nextIncome?.date || undefined,
+        incomeCreditDay: nextIncome?.date ? Number(nextIncome.date.slice(8, 10)) : 1,
+        safetyFloor,
+        unplannedAllowance: settings.unplannedAllowance || 0,
+        burnHistory: [effectiveBurnRate],
+        currentDay: 0,
+        currencySymbol,
+        scale,
+        isNextCycleProjection: true
+      },
+      [...recurringBills, ...cardDues],
+      nextPeriod,
+      cost
+    );
+    return {
+      recommendedDate: next.recommendedDate,
+      status: next.status,
+      savingsBuffer: next.savingsBuffer,
+      dependsOnSalary: Boolean(next.dependsOnSalary),
+      projectedOpeningBalance: Math.round(baselineSim.endingBalance - burnUntil(daysInMonth))
+    };
   }
 
   // Pipeline Step 5: Decision & Selection with Daily Outflow Smoothing
@@ -289,15 +384,29 @@ export function recommendPurchaseDate(
     const bestBuffer = Math.max(...safeCandidates.map((c) => c.savingsBuffer));
     const chosen = safeCandidates.find((c) => c.savingsBuffer >= 0.9 * bestBuffer);
 
+    // Prudence: income not yet received is not cash in hand. If the date is safe only
+    // with the expected salary, say so.
+    const pendingSalary = settings.isSalaryCredited
+      ? null
+      : baselineSim.events.find((e) => e.isSalary && !e.isActual && e.amount > 0);
+    let dependsOnSalary = false;
+    if (pendingSalary) {
+      const withoutSalary = simulate({ ...settings, incomeAmount: 0, defaultIncomeAmount: 0 }, items, month, transactions, goals, transfers);
+      dependsOnSalary = !evaluateDay(withoutSalary, chosen.day).safe;
+    }
+    const salaryNote = dependsOnSalary ? ` Safe only once your salary (expected ${pendingSalary.date}) is credited.` : '';
+
     return {
       recommendedDate: chosen.date,
       recommendedDay: chosen.day,
       feasible: true,
       status: 'safe',
+      dependsOnSalary,
+      salaryExpectedDate: dependsOnSalary ? pendingSalary.date : null,
       projectedLowestBalance: chosen.projectedLowestBalance,
       savingsBuffer: chosen.savingsBuffer,
       lowestDate: chosen.lowestDate,
-      explanation: `Purchasing on ${chosen.date} preserves a safety buffer of ${money(chosen.savingsBuffer, currencySymbol, scale)} after clearing scheduled monthly obligations and accounting for spending pace.`,
+      explanation: `Purchasing on ${chosen.date} preserves a safety buffer of ${money(chosen.savingsBuffer, currencySymbol, scale)} after clearing scheduled monthly obligations and accounting for spending pace.${salaryNote}`,
       pipelineDetails: {
         currentDay,
         burnRatePerDay: effectiveBurnRate,
@@ -322,11 +431,21 @@ export function recommendPurchaseDate(
     explanation = `Selected funding account (${resolvedFundingSource.name || 'account'}) does not have sufficient balance to cover this purchase while respecting its minimum required balance. Transfer funds into this account or select a different funding source.`;
   }
 
+  // Look one period ahead so "not this month" comes with a date (upgrade plan Phase 3)
+  let nextCycle = null;
+  if (!settings.isNextCycleProjection) {
+    nextCycle = projectNextCycle();
+    if (nextCycle && nextCycle.recommendedDate) {
+      explanation += ` Earliest safe date next cycle: ${nextCycle.recommendedDate}${nextCycle.dependsOnSalary ? ', once salary is credited' : ''}.`;
+    }
+  }
+
   return {
     recommendedDate: null,
     recommendedDay: null,
     feasible: false,
     status,
+    nextCycle,
     projectedLowestBalance: bestLowestBalance,
     savingsBuffer: highestBuffer,
     projectedFloorDeficit: deficit,
