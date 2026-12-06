@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { recommendPurchaseDate } from '../src/index.js';
+import { recommendPurchaseDate, unplannedDailyRate } from '../src/index.js';
 
 // Upgrade plan Phase 1 (docs/DATE_RECOMMENDER_UPGRADE_PLAN.md): a recommended date
 // must survive the day-to-day spending still expected this month.
@@ -77,5 +77,38 @@ describe('recommender: card bills are in the cash timeline', () => {
     const withBill = recommendPurchaseDate(cardSettings([billedCard]), [], NOV, 1500000);
     expect(withBill.feasible).toBe(false);
     expect(withBill.status).toBe('infeasible');
+  });
+});
+
+describe('recommender: Phase 2 pace and selection', () => {
+  it('waits for salary when buying earlier would give up most of the headroom', () => {
+    // 30,000 now, 1,00,000 salary on day 20. Day 5 is safe but leaves 5,000 over the
+    // floor; from day 20 it leaves 1,05,000.
+    const settings = { openingBalance: 3000000, incomeAmount: 10000000, incomeCreditDay: 20, safetyFloor: 1000000, currentDay: 5, scale: 100 };
+    const rec = recommendPurchaseDate(settings, [], OCT, 1500000);
+    expect(rec.status).toBe('safe');
+    expect(rec.recommendedDay).toBe(20);
+  });
+
+  it('caps a one-off spike so it does not set the pace', () => {
+    const small = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => spot(100000, { id: `s${i}` }));
+    const big = spot(5000000, { id: 'big' });
+    // 9 × 1,000 + one 50,000: capped at the 90th percentile (1,000) → 10,000 over 10 days
+    expect(unplannedDailyRate([...small, big], 10)).toBe(100000);
+    // Fewer than 5 spends: no cap
+    expect(unplannedDailyRate([big], 10)).toBe(500000);
+  });
+
+  it('leans on past cycles early in the month', () => {
+    // Day 1 of 31: one 10,000 spend today alone would read as 10,000/day
+    const early = { ...base, currentDay: 1, burnHistory: [100000, 120000, 500000] };
+    const rec = recommendPurchaseDate(early, [], OCT, 100000, [spot(1000000)]);
+    // weight on history = 30/31; median history 1,200/day
+    expect(rec.pipelineDetails.burnRatePerDay).toBe(Math.round((1 / 31) * 1000000 + (30 / 31) * 120000));
+  });
+
+  it('uses this cycle alone when there is no history', () => {
+    const rec = recommendPurchaseDate({ ...base, currentDay: 1 }, [], OCT, 100000, [spot(1000000)]);
+    expect(rec.pipelineDetails.burnRatePerDay).toBe(1000000);
   });
 });

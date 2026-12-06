@@ -107,9 +107,9 @@ Fixes F1, F2, F4, F5, F7. As built: `feasible` stays a boolean, and a new additi
 
 Acceptance: existing `engine.test.js` and `goal_evaluation.test.js` updated, plus new cases for card bill in month, pending debit, today-is-safe and pace-unsafe.
 
-### Phase 2: Robust burn rate
+### Phase 2: Robust burn rate (done, ADR 0073)
 
-Fixes F6, F8, F9.
+Fixes F6, F8, F9. As built: the spike cap applies only to periods with 5+ spends. History skips periods with nothing logged. `heavyBillDays` stays in the response (pinned by the mobile fixture) but no longer affects the date.
 
 1. Burn = blend of this cycle's pace and the median of the last 3 cycles, weighted by days passed (early month leans on history). Cap single transactions above the 90th percentile.
 2. Drop the 15% heavy-bill rule. The lowest-balance-to-month-end check already covers it.
