@@ -48,6 +48,15 @@
 .goal-verdict svg { flex: none; margin-top: 2px; }
 .goal-verdict-ready svg, .goal-verdict-scheduled svg { color: var(--positive); }
 .goal-verdict-saving svg { color: var(--negative); }
+.goal-notes,
+.entry-rec-notes {
+  margin: -8px 0 16px;
+  padding: 0 4px 0 22px;
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+.entry-rec-notes { margin: 6px 0 0; padding-left: 18px; }
 .goal-page-action { width: 100%; padding: 12px; font-size: var(--fs-body); }
 
 @media (min-width: 1024px) {

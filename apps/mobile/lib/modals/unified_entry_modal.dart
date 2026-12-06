@@ -962,6 +962,17 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
                               color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
                             ),
                           ),
+                          for (final n in goalRec.notes)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 2),
+                              child: Text(
+                                n,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                                ),
+                              ),
+                            ),
                         ],
                       ),
                     ),
