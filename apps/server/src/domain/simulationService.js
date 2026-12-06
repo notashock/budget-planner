@@ -1,5 +1,5 @@
-import { eq, and } from 'drizzle-orm';
-import { simulate } from '@budget/engine';
+import { eq, and, or, lt, desc, inArray } from 'drizzle-orm';
+import { simulate, unplannedDailyRate } from '@budget/engine';
 import { db } from '../db/index.js';
 import * as schema from '../db/schema.js';
 import { serialize } from '../utils/serializer.js';
@@ -68,6 +68,42 @@ export function buildSimulationSettings({
   };
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+function periodDays(m) {
+  if (m.startDate && m.endDate) {
+    return Math.round((Date.parse(`${m.endDate}T00:00:00Z`) - Date.parse(`${m.startDate}T00:00:00Z`)) / DAY_MS) + 1;
+  }
+  return new Date(Date.UTC(Number(m.year), Number(m.month), 0)).getUTCDate();
+}
+
+/**
+ * Daily day-to-day spending rates of the user's last `count` periods before
+ * `month`, newest first. The recommender blends their median with this
+ * period's pace (upgrade plan Phase 2).
+ * @returns {Promise<number[]>} minor units per day
+ */
+export async function loadBurnHistory(userId, month, count = 3) {
+  const prior = await db.query.months.findMany({
+    where: and(
+      eq(schema.months.userId, userId),
+      or(
+        lt(schema.months.year, month.year),
+        and(eq(schema.months.year, month.year), lt(schema.months.month, month.month))
+      )
+    ),
+    orderBy: [desc(schema.months.year), desc(schema.months.month)],
+    limit: count
+  });
+  if (prior.length === 0) return [];
+  const txs = await db.query.transactions.findMany({
+    where: and(eq(schema.transactions.userId, userId), inArray(schema.transactions.monthId, prior.map((m) => m.id)))
+  });
+  // A period with nothing logged is missing data, not zero spending
+  return prior
+    .map((m) => txs.filter((t) => t.monthId === m.id).length > 0 ? unplannedDailyRate(txs.filter((t) => t.monthId === m.id), periodDays(m)) : null)
+    .filter((r) => r !== null);
+}
+
 /**
  * Loads everything the purchase-date recommender needs for a period, built the
  * same way as the Plan screen simulation.
@@ -78,14 +114,15 @@ export function buildSimulationSettings({
 export async function loadRecommenderInputs(userId, rawMonth, opts = {}) {
   const month = await attachAccountOpeningsToMonth(rawMonth);
   const byMonth = (table) => and(eq(table.userId, userId), eq(table.monthId, month.id));
-  const [rawItems, rawTransactions, rawTransfers, allAccounts, accountTypes, heldContext, cardContext] = await Promise.all([
+  const [rawItems, rawTransactions, rawTransfers, allAccounts, accountTypes, heldContext, cardContext, burnHistory] = await Promise.all([
     db.query.items.findMany({ where: byMonth(schema.items) }),
     db.query.transactions.findMany({ where: byMonth(schema.transactions) }),
     db.query.transfers.findMany({ where: byMonth(schema.transfers) }),
     db.query.accounts.findMany({ where: and(eq(schema.accounts.userId, userId), eq(schema.accounts.isArchived, false)) }),
     loadAccountTypeMap(userId),
     PersonFundService.getSimulationContext(userId, month),
-    CardService.getSimulationContext(userId, month)
+    CardService.getSimulationContext(userId, month),
+    loadBurnHistory(userId, month)
   ]);
 
   const bankAccounts = allAccounts.filter((a) => a.type === 'bank');
@@ -99,16 +136,19 @@ export async function loadRecommenderInputs(userId, rawMonth, opts = {}) {
 
   return {
     month,
-    settings: buildSimulationSettings({
-      month,
-      bankAccounts,
-      wallets,
-      accountOpenings: month.accountOpeningBalances || [],
-      transfers,
-      currentDay,
-      heldContext,
-      cardContext
-    }),
+    settings: {
+      ...buildSimulationSettings({
+        month,
+        bankAccounts,
+        wallets,
+        accountOpenings: month.accountOpeningBalances || [],
+        transfers,
+        currentDay,
+        heldContext,
+        cardContext
+      }),
+      burnHistory
+    },
     items: serialize(attachAccountTypes(rawItems, accountTypes)),
     transactions: serialize(attachAccountTypes(rawTransactions, accountTypes)),
     transfers,

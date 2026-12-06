@@ -16,6 +16,47 @@ function money(minor, symbol = '₹', scale = 100) {
   return `${major < 0 ? '-' : ''}${symbol}${Math.abs(major).toLocaleString('en-IN')}`;
 }
 
+/** Day-to-day (unplanned) spends in a period's transactions, in minor units. */
+function unplannedAmounts(transactions) {
+  return (transactions || [])
+    .filter((tx) => {
+      if (tx.isIncome) return false;
+      if (['held_in', 'held_return', 'lent_out', 'lent_repaid'].includes(tx.origin)) return false;
+      if (Number(tx.amount) <= 0) return false;
+      // Pending debits are real outflows already committed, so they count toward pace
+      if (tx.status && tx.status !== 'successful' && tx.status !== 'pending') return false;
+      if (tx.origin === 'spot') return true;
+      if (!tx.plannedItemId && tx.origin !== 'planned' && tx.origin !== 'goal') return true;
+      return false;
+    })
+    .map((tx) => Math.round(Number(tx.amount)));
+}
+
+/**
+ * Daily day-to-day spending rate over `days`. One-off spikes are capped at the
+ * 90th percentile so a single big purchase does not set the pace for the month.
+ * shortcut: the cap needs 5+ spends to mean anything; below that amounts are used as-is.
+ * @param {Array<object>} transactions
+ * @param {number} days
+ * @returns {number} minor units per day
+ */
+export function unplannedDailyRate(transactions, days) {
+  const amounts = unplannedAmounts(transactions);
+  let cap = Infinity;
+  if (amounts.length >= 5) {
+    const sorted = [...amounts].sort((a, b) => a - b);
+    cap = sorted[Math.ceil(0.9 * sorted.length) - 1];
+  }
+  const total = amounts.reduce((sum, a) => sum + Math.min(a, cap), 0);
+  return Math.round(total / Math.max(1, days));
+}
+
+function median(values) {
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[mid] : Math.round((sorted[mid - 1] + sorted[mid]) / 2);
+}
+
 /**
  * Goal Date Estimation Pipeline
  * 
@@ -112,34 +153,30 @@ export function recommendPurchaseDate(
     };
   }
 
-  // Pipeline Step 2: Analyse spending velocity / daily burn rate from logged transactions
-  const unexpectedSpend = (transactions || [])
-    .filter((tx) => {
-      if (tx.isIncome) return false;
-      if (['held_in', 'held_return', 'lent_out', 'lent_repaid'].includes(tx.origin)) return false;
-      if (Number(tx.amount) <= 0) return false;
-      // Pending debits are real outflows already committed, so they count toward pace
-      if (tx.status && tx.status !== 'successful' && tx.status !== 'pending') return false;
-      if (tx.origin === 'spot') return true;
-      if (!tx.plannedItemId && tx.origin !== 'planned' && tx.origin !== 'goal') return true;
-      return false;
-    })
-    .reduce((sum, tx) => sum + Math.round(Number(tx.amount)), 0);
-
+  // Pipeline Step 2: Spending pace. This cycle's rate is blended with the median
+  // of past cycles (settings.burnHistory, minor units/day), leaning on history
+  // early in the cycle when a few days of data say little.
   const daysPassed = Math.max(1, currentDay);
-  const actualDailyBurnRate = Math.round(unexpectedSpend / daysPassed);
+  const actualDailyBurnRate = unplannedDailyRate(transactions, daysPassed);
+  const burnHistory = (Array.isArray(settings.burnHistory) ? settings.burnHistory : [])
+    .map(Number)
+    .filter((r) => Number.isFinite(r) && r >= 0);
+  const historyWeight = burnHistory.length > 0 ? 1 - Math.min(1, daysPassed / daysInMonth) : 0;
+  const pacedRate = Math.round(
+    (1 - historyWeight) * actualDailyBurnRate + historyWeight * (burnHistory.length > 0 ? median(burnHistory) : 0)
+  );
   const plannedDailyRate = settings.unplannedAllowance
     ? Math.round(settings.unplannedAllowance / daysInMonth)
     : 0;
-  const effectiveBurnRate = Math.max(actualDailyBurnRate, plannedDailyRate);
+  const effectiveBurnRate = Math.max(pacedRate, plannedDailyRate);
 
-  // Pipeline Step 3: Identify heavy scheduled bills and compute daily planned load
+  // Pipeline Step 3: Heavy scheduled bills, reported for the UI only. Timing around
+  // them is already covered: every candidate must keep the floor through month end.
   const heavyBillThreshold = settings.incomeAmount > 0
     ? Math.round(settings.incomeAmount * 0.15)
     : Math.max(cost, 10000);
 
   const heavyBillDays = new Set();
-  const dailyPlannedLoad = {};
   items.forEach((item) => {
     if (item.status && item.status !== 'planned') return;
     let d = 1;
@@ -157,12 +194,7 @@ export function recommendPurchaseDate(
     if (d >= currentDay && amt >= heavyBillThreshold) {
       heavyBillDays.add(d);
     }
-    dailyPlannedLoad[d] = (dailyPlannedLoad[d] || 0) + amt;
   });
-
-  const latestHeavyBillDay = heavyBillDays.size > 0
-    ? Math.max(...heavyBillDays)
-    : currentDay;
 
   // Pipeline Step 4: Compute baseline simulation timeline (same as Plan screen)
   const baselineSim = simulate(settings, items, month, transactions, goals, transfers);
@@ -244,8 +276,6 @@ export function recommendPurchaseDate(
         minBalanceFromDToEnd,
         projectedLowestBalance: projectedLowest,
         savingsBuffer: buffer,
-        existingDailyLoad: dailyPlannedLoad[d] || 0,
-        isAfterHeavyBills: d >= latestHeavyBillDay,
         lowestDate: minPointDate
       });
     }
@@ -253,20 +283,11 @@ export function recommendPurchaseDate(
 
   // Pipeline Step 5: Decision & Selection with Daily Outflow Smoothing
   if (safeCandidates.length > 0) {
-    // Every safe candidate already provides for spending pace (no unsafe fallback)
-    const preferredCandidates = safeCandidates.filter((c) => c.isAfterHeavyBills);
-    const activePool = preferredCandidates.length > 0 ? preferredCandidates : safeCandidates;
-
-    activePool.sort((a, b) => {
-      // 1. Primary: Daily Outflow Smoothing (lowest existing scheduled spend on that date)
-      if (a.existingDailyLoad !== b.existingDailyLoad) {
-        return a.existingDailyLoad - b.existingDailyLoad;
-      }
-      // 2. Secondary: earliest day
-      return a.day - b.day;
-    });
-
-    const chosen = activePool[0];
+    // Every safe candidate already provides for spending pace (no unsafe fallback).
+    // Take the earliest day that keeps at least 90% of the best achievable buffer:
+    // as soon as it is safe, without giving up most of the headroom waiting for it.
+    const bestBuffer = Math.max(...safeCandidates.map((c) => c.savingsBuffer));
+    const chosen = safeCandidates.find((c) => c.savingsBuffer >= 0.9 * bestBuffer);
 
     return {
       recommendedDate: chosen.date,

@@ -265,7 +265,7 @@ describe('Engine Suite - Core & Sprint Features', () => {
       expect(result.dailyBalances[2].balance).toBe(5700000);
     });
 
-    it('estimates goal date dynamically: ignores past dates and schedules after heavy bills', () => {
+    it('estimates goal date dynamically: ignores past dates, keeps the floor through a later heavy bill', () => {
       const settings = {
         openingBalance: 1000000,
         incomeAmount: 10000000, // 100,000
@@ -291,8 +291,10 @@ describe('Engine Suite - Core & Sprint Features', () => {
       expect(recommendation.feasible).toBe(true);
       // Must not recommend any day before today (day 10)
       expect(recommendation.recommendedDay).toBeGreaterThanOrEqual(10);
-      // Diversifies load by scheduling after the heavy rent bill on Day 15 onto zero-load Day 16
-      expect(recommendation.recommendedDay).toBe(16);
+      // Floor holds through the Day 15 rent even when buying today (ADR 0072 Phase 2:
+      // no forced wait for heavy bills), so today is the answer
+      expect(recommendation.recommendedDay).toBe(10);
+      expect(recommendation.pipelineDetails.heavyBillDays).toEqual([15]);
       expect(recommendation.savingsBuffer).toBeGreaterThanOrEqual(0);
     });
 
@@ -451,7 +453,7 @@ describe('Engine Suite - Core & Sprint Features', () => {
     });
 
     describe('ADR 0041: Dynamic Velocity Unpaid Exclusion, Load Smoothing, and Forward-Rolling', () => {
-      it('diversifies date recommendations to avoid heavy-load days', () => {
+      it('does not delay a purchase for a heavy-load day the floor already covers', () => {
         const settings = {
           openingBalance: 500000,
           incomeAmount: 5000000,
@@ -469,8 +471,8 @@ describe('Engine Suite - Core & Sprint Features', () => {
         // Recommend purchase for 1,500 (150000 minor units)
         const rec = recommendPurchaseDate(settings, items, { year: 2026, month: 10 }, 150000);
         expect(rec.feasible).toBe(true);
-        // Instead of stacking on Day 12, recommender picks the zero-load Day 13
-        expect(rec.recommendedDay).toBe(13);
+        // Buffer is the same on every day (the Day 12 bill is inside every window), so the earliest day wins
+        expect(rec.recommendedDay).toBe(10);
       });
 
       it('rolls overdue unpaid items into future days and preserves originalDay', () => {
