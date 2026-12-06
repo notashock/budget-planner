@@ -181,3 +181,42 @@ describe('recommender: next-cycle bills', () => {
     expect(rec.nextCycle.recommendedDate).toBe('2026-11-01');
   });
 });
+
+describe('recommender: Phase 4 card timing', () => {
+  const NOV = { year: 2026, month: 11 };
+  const bank = { id: 'b1', type: 'bank', name: 'Bank', isPrimary: true, openingBalance: 10000000 };
+  // Statement on 20 Nov, bill due 8 Dec
+  const visa = { id: 'c1', name: 'Visa', creditLimit: 5000000, openingOutstanding: 0, payFromAccountId: 'b1', cycleStart: '2026-10-21', cycleEnd: '2026-11-20', cycleDueDate: '2026-12-08', unbilledSoFar: 0, openBill: null, history: [] };
+  const settings = (extra = {}) => ({
+    openingBalance: 10000000, incomeAmount: 0, incomeCreditDay: 1, safetyFloor: 1000000, currentDay: 10, scale: 100,
+    accounts: { bankAccounts: [bank], wallets: [] }, accountOpeningBalances: [{ accountId: 'b1', amount: 10000000 }],
+    creditCards: [visa], ...extra
+  });
+
+  it('offers the card alongside a safe cash date, with the bill date and a later swipe tip', () => {
+    const rec = recommendPurchaseDate(settings(), [], NOV, 1000000);
+    expect(rec.status).toBe('safe');
+    expect(rec.cardOption).toMatchObject({
+      cardName: 'Visa', swipeDate: '2026-11-10', billDueDate: '2026-12-08', interestFreeDays: 28,
+      payabilityBand: 'comfortable', laterSwipeDate: '2026-11-21', laterBillDueDate: '2027-01-08'
+    });
+    expect(rec.explanation).toContain('Or put it on Visa on 2026-11-10');
+  });
+
+  it('offers the card when cash breaks the floor but the bill is payable after salary', () => {
+    const rec = recommendPurchaseDate(settings({ safetyFloor: 9500000, nextIncome: { amount: 5000000, date: '2026-12-01' } }), [], NOV, 1000000);
+    expect(rec.feasible).toBe(false);
+    expect(rec.cardOption.cardName).toBe('Visa');
+    expect(rec.explanation).toContain('Paying by Visa works');
+  });
+
+  it('does not offer a card without enough credit left', () => {
+    expect(recommendPurchaseDate(settings(), [], NOV, 6000000).cardOption).toBeNull();
+  });
+
+  it('does not offer a card whose bill day-to-day spending would make tight', () => {
+    const s = { safetyFloor: 9500000, nextIncome: { amount: 5000000, date: '2026-12-01' } };
+    // 48,000 a month = 1,600/day; 28 days to the due date eat 44,800 of the 55,000 capacity
+    expect(recommendPurchaseDate(settings({ ...s, unplannedAllowance: 4800000 }), [], NOV, 1000000).cardOption).toBeNull();
+  });
+});
