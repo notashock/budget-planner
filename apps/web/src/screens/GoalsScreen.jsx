@@ -5,6 +5,7 @@ import { ScreenHeader } from '../components/ScreenHeader.jsx';
 import { AnimatedModal } from '../components/AnimatedModal.jsx';
 import { GoalEditForm } from '../components/GoalEditForm.jsx';
 import { ActionMenu } from '../components/ActionMenu.jsx';
+import { recommendationNotes } from '../utils/recommendationNotes.js';
 
 const PAST = new Set(['completed', 'achieved', 'cancelled', 'dropped']);
 const idOf = (g) => g._id || g.id;
@@ -100,7 +101,7 @@ export function GoalsScreen({
   const captionFor = (g) => {
     const rec = g.recommendation;
     switch (kindOf(g)) {
-      case 'ready': return `Safe from ${formatDisplayDate(rec.recommendedDate, true)}`;
+      case 'ready': return `${rec.status === 'tight' ? 'Tight' : 'Safe'} from ${formatDisplayDate(rec.recommendedDate, true)}`;
       case 'saving': return rec?.projectedFloorDeficit ? `${money(Math.abs(rec.projectedFloorDeficit))} short this month` : "Doesn't fit this month";
       case 'scheduled': return 'In this month’s plan';
       case 'later': return g.deferredReason || 'Deferred to next month';
@@ -173,6 +174,7 @@ export function GoalsScreen({
     const rec = g.recommendation;
     const id = idOf(g);
     const busy = actingGoalId === id;
+    const notes = recommendationNotes(rec, { money, date: (d) => formatDisplayDate(d, true) });
     const primaryAction = isReviewMode ? null
       : kind === 'ready' ? { label: busy ? 'Scheduling…' : 'Schedule', fn: onConvertGoalToItem }
         : kind === 'saving' ? { label: busy ? 'Deferring…' : 'Defer to next month', fn: onDeferGoal }
@@ -200,6 +202,12 @@ export function GoalsScreen({
           {kind === 'later' && <><AlertTriangleIcon size={14} /><span>{g.deferredReason || 'Deferred to next month.'}</span></>}
           {kind === 'past' && <><CheckCircleIcon size={14} /><span>{captionFor(g)}.</span></>}
         </div>
+
+        {(kind === 'ready' || kind === 'saving') && notes.length > 0 && (
+          <ul className="goal-notes" aria-label="Details">
+            {notes.map((n) => <li key={n}>{n}</li>)}
+          </ul>
+        )}
 
         <ul className="acct-inset">
           <li className="acct-kv"><span>Pay from</span><span>{fundingName(g) || 'Primary account'}</span></li>

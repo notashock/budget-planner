@@ -31,6 +31,7 @@ import { HeldLentForm } from './HeldLentForm.jsx';
 import { SettleForm } from './SettleForm.jsx';
 import { ConsequenceLine } from './ConsequenceLine.jsx';
 import { suggestCategory } from '../utils/categorySuggest.js';
+import { recommendationNotes } from '../utils/recommendationNotes.js';
 import { findBillMatch, detectDuplicateSalary, detectPersonHint } from '../utils/entryAssists.js';
 import {
   lastAccountFor,
@@ -184,6 +185,7 @@ export function UnifiedEntryModal({
   // UI status states
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [recommending, setRecommending] = useState(false);
+  const [recNotes, setRecNotes] = useState([]);
   const [transferError, setTransferError] = useState('');
   // Move tab: where the money goes ('account' = between my accounts, 'card' = pay a card bill, 'person' = held/lent)
   const [moveTarget, setMoveTarget] = useState('account');
@@ -970,8 +972,13 @@ export function UnifiedEntryModal({
     const year = month?.year || new Date().getFullYear();
     const monthNum = month?.month || (new Date().getMonth() + 1);
     setRecommending(true);
+    setRecNotes([]);
     try {
       const rec = await api.recommendPurchaseDate(year, monthNum, amt > 0 ? amt : 1000);
+      setRecNotes(recommendationNotes(rec, {
+        money: (v) => formatCurrency(v, month?.currencySymbol || '₹'),
+        date: (d) => formatDisplayDate(d, true)
+      }));
       if (rec?.recommendedDate) {
         setDate(rec.recommendedDate);
       } else {
@@ -1814,7 +1821,7 @@ export function UnifiedEntryModal({
                           <DatePicker
                             compact
                             value={date}
-                            onChange={(d) => setDate(d)}
+                            onChange={(d) => { setDate(d); setRecNotes([]); }}
                             placeholder="Pick date"
                             month={month}
                             required={mode !== 'plan'}
@@ -1824,6 +1831,11 @@ export function UnifiedEntryModal({
                         </div>
                       )}
                     </div>
+                    {mode === 'plan' && recNotes.length > 0 && (
+                      <ul className="entry-rec-notes" aria-label="About this date">
+                        {recNotes.map((n) => <li key={n}>{n}</li>)}
+                      </ul>
+                    )}
                   </div>
                 </div>
 

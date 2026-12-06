@@ -1,4 +1,5 @@
 import 'json_read.dart';
+import 'recommendation_notes.dart';
 
 /// Goal statuses as the server sets them: created `logged`, `scheduled` once
 /// it has a planned transaction, `deferred` by Defer and `active` again by
@@ -29,6 +30,10 @@ class GoalRecommendation {
   final int? projectedFloorDeficit;
   final int? savingsBuffer;
   final String? lowestDate;
+  /// 'safe' | 'tight' | 'infeasible' | 'account' (ADR 0074).
+  final String? status;
+  /// Readable notes for the extra fields: see recommendation_notes.dart.
+  final List<String> notes;
 
   const GoalRecommendation({
     required this.feasible,
@@ -38,6 +43,8 @@ class GoalRecommendation {
     this.projectedFloorDeficit,
     this.savingsBuffer,
     this.lowestDate,
+    this.status,
+    this.notes = const [],
   });
 
   factory GoalRecommendation.fromJson(Object? source) {
@@ -50,6 +57,8 @@ class GoalRecommendation {
       projectedFloorDeficit: r.optInt('projectedFloorDeficit'),
       savingsBuffer: r.optInt('savingsBuffer'),
       lowestDate: r.optDate('lowestDate'),
+      status: r.optString('status'),
+      notes: recommendationNotes(r.json),
     );
   }
 }

@@ -1,3 +1,5 @@
+import 'recommendation_notes.dart';
+
 // Purchase-date recommendation returned by the server
 // (POST /api/v1/periods/:year/:month/goals/recommend-date). The app only parses it;
 // the recommendation itself is computed by @budget/engine on the server.
@@ -10,6 +12,8 @@ class RecommendationResult {
   final int savingsBuffer;
   final int? projectedFloorDeficit;
   final String explanation;
+  final String? status;
+  final List<String> notes;
 
   RecommendationResult({
     this.recommendedDate,
@@ -19,6 +23,8 @@ class RecommendationResult {
     required this.savingsBuffer,
     this.projectedFloorDeficit,
     required this.explanation,
+    this.status,
+    this.notes = const [],
   });
 
   Map<String, dynamic> toMap() => {
@@ -29,6 +35,7 @@ class RecommendationResult {
     'savingsBuffer': savingsBuffer,
     'projectedFloorDeficit': projectedFloorDeficit,
     'explanation': explanation,
+    'status': status,
   };
 
   factory RecommendationResult.fromJson(Map<String, dynamic> json) {
@@ -42,6 +49,8 @@ class RecommendationResult {
           ? (num.tryParse('${json['projectedFloorDeficit']}') ?? 0).round()
           : null,
       explanation: json['explanation']?.toString() ?? '',
+      status: json['status']?.toString(),
+      notes: recommendationNotes(json),
     );
   }
 }

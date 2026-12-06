@@ -28,7 +28,7 @@ String _money(int minor) => formatCurrency(minor);
 String goalCaption(Goal g) {
   final rec = g.recommendation;
   return switch (goalKind(g)) {
-    GoalKind.ready => 'Safe from ${formatDisplayDate(rec!.recommendedDate!)}',
+    GoalKind.ready => '${rec!.status == 'tight' ? 'Tight' : 'Safe'} from ${formatDisplayDate(rec.recommendedDate!)}',
     // Not evaluated is not the same as not affordable: say which.
     GoalKind.saving => rec == null
         ? 'No safe purchase date checked yet'
@@ -370,6 +370,21 @@ class _GoalPageState extends State<GoalPage> {
                 ),
               ]),
             ),
+            if ((kind == GoalKind.ready || kind == GoalKind.saving) && (rec?.notes.isNotEmpty ?? false))
+              Padding(
+                key: const ValueKey('goal-notes'),
+                padding: const EdgeInsets.fromLTRB(4, 0, 4, 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (final n in rec!.notes)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 4),
+                        child: Text('• $n', style: AppTypography.inter(fontSize: 12, color: p.textMuted)),
+                      ),
+                  ],
+                ),
+              ),
             AcctInset(children: [
               kv('Pay from', budget.accountName(g.fundingAccountId) ?? 'Primary account'),
               if (g.targetDate != null) kv('Wanted by', formatDisplayDate(g.targetDate!)),
