@@ -15,7 +15,9 @@ const EVALUABLE_GOAL_STATUSES = new Set(['logged', 'active', 'evaluating', 'read
 /** Whole currency units with Indian digit grouping, for user-facing explanations. */
 function money(minor, symbol = '₹', scale = 100) {
   const major = Math.round((Number(minor) || 0) / (Number(scale) || 100));
-  return `${major < 0 ? '-' : ''}${symbol}${Math.abs(major).toLocaleString('en-IN')}`;
+  // Lakh/crore grouping for rupees, thousands grouping otherwise
+  const locale = symbol === '₹' ? 'en-IN' : 'en-US';
+  return `${major < 0 ? '-' : ''}${symbol}${Math.abs(major).toLocaleString(locale)}`;
 }
 
 /** Day-to-day (unplanned) spends in a period's transactions, in minor units. */
@@ -116,6 +118,17 @@ function bestCardOption(cards, cost, swipeDate, burnRatePerDay = 0) {
     .filter((o) => o.payabilityBand === 'comfortable' || o.payabilityBand === 'on-track')
     .sort((a, b) => b.payabilityScore - a.payabilityScore || b.interestFreeDays - a.interestFreeDays);
   return options[0] || null;
+}
+
+/** Consecutive days with the same reason, as { from, to, reason } ranges. */
+function toRanges(days) {
+  const ranges = [];
+  for (const { date, reason } of days) {
+    const last = ranges[ranges.length - 1];
+    if (last && last.reason === reason) last.to = date;
+    else ranges.push({ from: date, to: date, reason });
+  }
+  return ranges;
 }
 
 function median(values) {
@@ -355,7 +368,7 @@ export function recommendPurchaseDate(
       const accRemaining = accDaily.filter((p) => p.day >= d);
       const minAccBal = accRemaining.length > 0
         ? Math.min(...accRemaining.map((p) => p.balance))
-        : 0;
+        : 0; // an account the simulation does not know (archived, deleted) cannot fund the purchase
       const minRequired = Math.round(Number(resolvedFundingSource.minimumBalance) || 0);
       fundingSourceSafe = (minAccBal - cost) >= minRequired;
     }
@@ -369,7 +382,15 @@ export function recommendPurchaseDate(
       rawBuffer,
       lowestDate: minPointDate,
       fundingSourceSafe,
-      safe: buffer >= 0 && canAffordOnDay && fundingSourceSafe
+      safe: buffer >= 0 && canAffordOnDay && fundingSourceSafe,
+      // Why the day fails, first cause first: the floor on scheduled money alone, then
+      // expected day-to-day spending, then other goals' set-asides, then the day itself, then the account
+      reason: rawBuffer + goalProvision < 0 ? 'floor'
+        : buffer + goalProvision < 0 ? 'pace'
+          : buffer < 0 ? 'goal_reserve'
+            : !canAffordOnDay ? 'day_balance'
+              : !fundingSourceSafe ? 'account_min'
+                : null
     };
   };
 
@@ -380,8 +401,10 @@ export function recommendPurchaseDate(
   let bestLowestDate = null;
   let accountDeficitFound = false;
 
+  const allDays = [];
   for (let d = candidateStartDay; d <= daysInMonth; d++) {
     const day = evaluateDay(baselineSim, d);
+    allDays.push(day);
     if (day.rawBuffer > highestRawBuffer) highestRawBuffer = day.rawBuffer;
     if (day.savingsBuffer > highestBuffer) {
       highestBuffer = day.savingsBuffer;
@@ -460,6 +483,12 @@ export function recommendPurchaseDate(
       const withoutSalary = simulate({ ...settings, incomeAmount: 0, defaultIncomeAmount: 0 }, items, month, transactions, goals, transfers);
       dependsOnSalary = !evaluateDay(withoutSalary, chosen.day).safe;
     }
+    // Days before the chosen one, and why each was passed over ('headroom': safe, but waiting keeps far more buffer)
+    const skippedDays = toRanges(allDays.filter((x) => x.day < chosen.day).map((x) => ({ date: x.date, reason: x.reason || 'headroom' })));
+    // How much to trust the date: past cycles to judge pace by, and whether it rests on unreceived salary
+    const confidence = dependsOnSalary || (burnHistory.length === 0 && daysPassed < 7) ? 'low'
+      : burnHistory.length >= 2 ? 'high'
+        : 'medium';
     const salaryNote = dependsOnSalary ? ` Safe only once your salary (expected ${pendingSalary.date}) is credited.` : '';
 
     const cardOption = settings.isNextCycleProjection ? null : bestCardOption(baselineSim.cards, cost, dateOfDay(candidateStartDay), effectiveBurnRate);
@@ -472,6 +501,8 @@ export function recommendPurchaseDate(
       recommendedDay: chosen.day,
       cardOption,
       floorAdvice,
+      skippedDays,
+      confidence,
       feasible: true,
       status: 'safe',
       dependsOnSalary,
@@ -530,6 +561,8 @@ export function recommendPurchaseDate(
     nextCycle,
     cardOption,
     floorAdvice,
+    skippedDays: toRanges(allDays.map((x) => ({ date: x.date, reason: x.reason }))),
+    confidence: null,
     projectedLowestBalance: bestLowestBalance,
     savingsBuffer: highestBuffer,
     projectedFloorDeficit: deficit,

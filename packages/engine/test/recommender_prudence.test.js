@@ -260,3 +260,40 @@ describe('recommender: Phase 5 provisioning', () => {
     });
   });
 });
+
+describe('recommender: Phase 6 explanations', () => {
+  it('says why earlier days were passed over', () => {
+    // Day 5-19 is safe but leaves 5,000; waiting for the day-20 salary leaves 1,05,000
+    const waiting = { openingBalance: 3000000, incomeAmount: 10000000, incomeCreditDay: 20, safetyFloor: 1000000, currentDay: 5 };
+    expect(recommendPurchaseDate(waiting, [], OCT, 1500000).skippedDays)
+      .toEqual([{ from: '2026-10-05', to: '2026-10-19', reason: 'headroom' }]);
+    // With 10,000 now, days before salary break the floor outright
+    const short = { ...waiting, openingBalance: 1000000 };
+    expect(recommendPurchaseDate(short, [], OCT, 1500000).skippedDays)
+      .toEqual([{ from: '2026-10-05', to: '2026-10-19', reason: 'floor' }]);
+  });
+
+  it('names spending pace and other goals as reasons on a result with no date', () => {
+    expect(recommendPurchaseDate(base, [], OCT, 3000000, [spot(4000000)]).skippedDays)
+      .toEqual([{ from: '2026-10-10', to: '2026-10-31', reason: 'pace' }]);
+    const saving = { id: 'g1', name: 'Phone', targetAmount: 3000000, targetDate: '2026-12-15', status: 'active' };
+    expect(recommendPurchaseDate({ ...base, provisionGoals: [saving] }, [], OCT, 7500000).skippedDays)
+      .toEqual([{ from: '2026-10-10', to: '2026-10-31', reason: 'goal_reserve' }]);
+  });
+
+  it('rates confidence from history depth and salary status', () => {
+    const paid = { ...base, isSalaryCredited: true };
+    expect(recommendPurchaseDate({ ...paid, burnHistory: [1000, 2000] }, [], OCT, 100000).confidence).toBe('high');
+    expect(recommendPurchaseDate({ ...paid, burnHistory: [1000] }, [], OCT, 100000).confidence).toBe('medium');
+    expect(recommendPurchaseDate({ ...paid, currentDay: 3 }, [], OCT, 100000).confidence).toBe('low');
+    const salaryLater = { openingBalance: 1000000, incomeAmount: 10000000, incomeCreditDay: 20, safetyFloor: 1000000, currentDay: 5, burnHistory: [1, 2] };
+    expect(recommendPurchaseDate(salaryLater, [], OCT, 1500000).confidence).toBe('low');
+    expect(recommendPurchaseDate(base, [], OCT, 9000000).confidence).toBeNull();
+  });
+
+  it('groups digits by the currency', () => {
+    const rich = { ...base, openingBalance: 790000000 };
+    expect(recommendPurchaseDate(rich, [], OCT, 100000).explanation).toContain('₹79,79,000');
+    expect(recommendPurchaseDate({ ...rich, currencySymbol: '$' }, [], OCT, 100000).explanation).toContain('$7,979,000');
+  });
+});

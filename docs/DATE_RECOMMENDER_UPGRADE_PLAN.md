@@ -142,7 +142,9 @@ Fixes F11, F12, F13.
 2. Periodic liabilities: items with `frequency: annual | quarterly` get a monthly provision (amount ÷ months to due date), subtracted before the floor test.
 3. Optional dynamic floor = N × average essential monthly outflow, with the user choosing N (default 3).
 
-### Phase 6: Explainability
+### Phase 6: Explainability (done, ADR 0077)
+
+As built: `skippedDays` ranges, `confidence`, and digit grouping by currency. F16 turned out to be a false finding: a missing daily series means an unknown account, and 0 is the right answer.
 
 Fixes F15, F16.
 
