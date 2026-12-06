@@ -499,7 +499,7 @@ describe('Engine Suite - Core & Sprint Features', () => {
         expect(pastItemEvt.day).toBe(10);
       });
 
-      it('only recommends future dates strictly greater than currentDay and never past dates', () => {
+      it('recommends today or later (ADR 0006/0041: currentDay..daysInMonth), never past dates', () => {
         const settings = {
           openingBalance: 1000000,
           incomeAmount: 5000000,
@@ -510,8 +510,8 @@ describe('Engine Suite - Core & Sprint Features', () => {
 
         const rec = recommendPurchaseDate(settings, [], { year: 2026, month: 10 }, 50000);
         expect(rec.feasible).toBe(true);
-        // Must be strictly greater than present day (6)
-        expect(rec.recommendedDay).toBeGreaterThan(6);
+        // Plenty of headroom and nothing scheduled: today itself (6) is the answer
+        expect(rec.recommendedDay).toBe(6);
       });
     });
   });

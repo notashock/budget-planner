@@ -14,7 +14,8 @@ import { ReportsExecution } from './reportsExecution.js';
 import { PersonFundService } from './personFundService.js';
 import { newRecurringPlan } from './recurringPlans.js';
 import { localNow } from '../utils/clock.js';
-import { monthAfterSalary, resolveCurrentDay } from './monthHelpers.js';
+import { monthAfterSalary } from './monthHelpers.js';
+import { loadRecommenderInputs } from './simulationService.js';
 
 /** Held & Lent rows always belong to a person; route them through PersonFundService. */
 function recordPassThrough(userId, payload) {
@@ -942,30 +943,17 @@ export const BudgetExecution = {
 
       if (activeGoals.length === 0) return;
 
-      const [items, allTransactions] = await Promise.all([
-        db.query.items.findMany({ where: and(eq(s.items.userId, userId), eq(s.items.monthId, month.id)) }),
-        db.query.transactions.findMany({ where: and(eq(s.transactions.userId, userId), eq(s.transactions.monthId, month.id)) })
-      ]);
-
-      const now = localNow();
-      const currentDay = resolveCurrentDay(month, now);
+      const ctx = await loadRecommenderInputs(userId, month);
 
       for (const goal of activeGoals) {
         const rec = recommendPurchaseDate(
-          {
-            openingBalance: month.openingBalance,
-            incomeAmount: month.incomeAmount,
-            incomeCreditDate: month.incomeCreditDate,
-            incomeCreditDay: month.incomeCreditDate ? parseInt(month.incomeCreditDate.split('-')[2], 10) : 1,
-            safetyFloor: month.safetyFloor,
-            unplannedAllowance: month.unplannedAllowance || 0,
-            currentDay,
-            scale: 100
-          },
-          items,
-          { year: month.year, month: month.month },
+          ctx.settings,
+          ctx.items,
+          ctx.period,
           goal.targetAmount,
-          allTransactions
+          ctx.transactions,
+          [],
+          ctx.transfers
         );
 
         if (!rec.feasible) {
@@ -1001,30 +989,17 @@ export const BudgetExecution = {
 
       if (deferredGoals.length === 0) return;
 
-      const [items, allTransactions] = await Promise.all([
-        db.query.items.findMany({ where: and(eq(s.items.userId, userId), eq(s.items.monthId, month.id)) }),
-        db.query.transactions.findMany({ where: and(eq(s.transactions.userId, userId), eq(s.transactions.monthId, month.id)) })
-      ]);
-
-      const now = localNow();
-      const currentDay = resolveCurrentDay(month, now);
+      const ctx = await loadRecommenderInputs(userId, month);
 
       for (const goal of deferredGoals) {
         const rec = recommendPurchaseDate(
-          {
-            openingBalance: month.openingBalance,
-            incomeAmount: month.incomeAmount,
-            incomeCreditDate: month.incomeCreditDate,
-            incomeCreditDay: month.incomeCreditDate ? parseInt(month.incomeCreditDate.split('-')[2], 10) : 1,
-            safetyFloor: month.safetyFloor,
-            unplannedAllowance: month.unplannedAllowance || 0,
-            currentDay,
-            scale: 100
-          },
-          items,
-          { year: month.year, month: month.month },
+          ctx.settings,
+          ctx.items,
+          ctx.period,
           goal.targetAmount,
-          allTransactions
+          ctx.transactions,
+          [],
+          ctx.transfers
         );
 
         if (rec.feasible) {

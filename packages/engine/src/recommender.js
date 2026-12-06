@@ -79,15 +79,15 @@ export function recommendPurchaseDate(
 
   if (typeof settings.currentDay === 'number') {
     currentDay = Math.floor(settings.currentDay);
-    // If currentDay is within active month (>= 1), only recommend future dates (currentDay + 1 .. daysInMonth)
-    // If currentDay === 0 (future month planning), start at Day 1
-    candidateStartDay = currentDay >= 1 ? currentDay + 1 : 1;
+    // Active month: today onward (ADR 0006: d >= currentDay). Future month (currentDay 0): Day 1 onward.
+    candidateStartDay = currentDay >= 1 ? currentDay : 1;
   } else if (settings.currentDay === null) {
     // Explicitly a completed past month
     return {
       recommendedDate: null,
       recommendedDay: null,
       feasible: false,
+      status: 'infeasible',
       projectedLowestBalance: 0,
       savingsBuffer: 0,
       projectedFloorDeficit: cost,
@@ -104,6 +104,7 @@ export function recommendPurchaseDate(
       recommendedDate: null,
       recommendedDay: null,
       feasible: false,
+      status: 'infeasible',
       projectedLowestBalance: 0,
       savingsBuffer: 0,
       projectedFloorDeficit: cost,
@@ -117,7 +118,8 @@ export function recommendPurchaseDate(
       if (tx.isIncome) return false;
       if (['held_in', 'held_return', 'lent_out', 'lent_repaid'].includes(tx.origin)) return false;
       if (Number(tx.amount) <= 0) return false;
-      if (tx.status && tx.status !== 'successful') return false;
+      // Pending debits are real outflows already committed, so they count toward pace
+      if (tx.status && tx.status !== 'successful' && tx.status !== 'pending') return false;
       if (tx.origin === 'spot') return true;
       if (!tx.plannedItemId && tx.origin !== 'planned' && tx.origin !== 'goal') return true;
       return false;
@@ -165,10 +167,15 @@ export function recommendPurchaseDate(
   // Pipeline Step 4: Compute baseline simulation timeline (same as Plan screen)
   const baselineSim = simulate(settings, items, month, transactions, goals, transfers);
 
+  // The simulated timeline holds only scheduled and logged money; day-to-day spending
+  // still to come is not in it. Provide for it (prudence): every point is reduced by
+  // the burn expected between today and that point.
+  const burnUntil = (day) => effectiveBurnRate * Math.max(0, day - currentDay);
+
   const safeCandidates = [];
   let highestBuffer = -Infinity;
+  let highestRawBuffer = -Infinity;
   let bestLowestBalance = -Infinity;
-  let bestDay = null;
   let bestLowestDate = null;
   let accountDeficitFound = false;
 
@@ -179,38 +186,39 @@ export function recommendPurchaseDate(
       ...baselineSim.events.filter((e) => e.day >= d).map((e) => ({ balance: e.balanceAfter, date: e.date, day: e.day }))
     ];
 
-    let minBalanceFromDToEnd = baselineSim.endingBalance;
+    let minRawBalance = baselineSim.endingBalance;
+    let minBalanceFromDToEnd = baselineSim.endingBalance - burnUntil(daysInMonth);
     let minPointDate = formatDate(year, monthNum, daysInMonth);
 
     if (candidatePoints.length > 0) {
-      let minVal = Infinity;
+      minRawBalance = Infinity;
+      minBalanceFromDToEnd = Infinity;
       for (const pt of candidatePoints) {
-        if (pt.balance < minVal) {
-          minVal = pt.balance;
+        if (pt.balance < minRawBalance) minRawBalance = pt.balance;
+        const paced = pt.balance - burnUntil(pt.day);
+        if (paced < minBalanceFromDToEnd) {
+          minBalanceFromDToEnd = paced;
           minPointDate = pt.date;
         }
       }
-      minBalanceFromDToEnd = minVal;
     }
 
-    // Safety buffer: minimum balance from the purchase date to month-end, minus price, minus floor
+    // Safety buffer: lowest pace-adjusted balance from the purchase date to month-end, minus price, minus floor
     const buffer = minBalanceFromDToEnd - cost - safetyFloor;
     const projectedLowest = minBalanceFromDToEnd - cost;
+    // Same test without future day-to-day spend: tells "tight" apart from "unaffordable"
+    const rawBuffer = minRawBalance - cost - safetyFloor;
+    if (rawBuffer > highestRawBuffer) highestRawBuffer = rawBuffer;
 
     if (buffer > highestBuffer) {
       highestBuffer = buffer;
       bestLowestBalance = projectedLowest;
-      bestDay = d;
       bestLowestDate = minPointDate;
     }
 
-    const daysRemaining = Math.max(0, daysInMonth - d);
-    const projectedBurnRemaining = effectiveBurnRate * daysRemaining;
-    const paceBuffer = buffer - projectedBurnRemaining;
-
-    // Check if aggregate balance on day d itself can absorb the cost
+    // Check if aggregate balance on day d itself (after spending until then) can absorb the cost
     const dayBalancePoint = baselineSim.dailyBalances.find((p) => p.day === d);
-    const balanceOnDay = dayBalancePoint ? dayBalancePoint.balance : minBalanceFromDToEnd;
+    const balanceOnDay = dayBalancePoint ? dayBalancePoint.balance - burnUntil(d) : minBalanceFromDToEnd;
     const canAffordOnDay = (balanceOnDay - cost) >= safetyFloor;
 
     // Check designated funding source solvency if configured
@@ -236,7 +244,6 @@ export function recommendPurchaseDate(
         minBalanceFromDToEnd,
         projectedLowestBalance: projectedLowest,
         savingsBuffer: buffer,
-        paceBuffer,
         existingDailyLoad: dailyPlannedLoad[d] || 0,
         isAfterHeavyBills: d >= latestHeavyBillDay,
         lowestDate: minPointDate
@@ -246,25 +253,16 @@ export function recommendPurchaseDate(
 
   // Pipeline Step 5: Decision & Selection with Daily Outflow Smoothing
   if (safeCandidates.length > 0) {
+    // Every safe candidate already provides for spending pace (no unsafe fallback)
     const preferredCandidates = safeCandidates.filter((c) => c.isAfterHeavyBills);
-    const candidatePool = preferredCandidates.length > 0 ? preferredCandidates : safeCandidates;
-
-    const paceSafeCandidates = candidatePool.filter((c) => c.paceBuffer >= 0);
-    const activePool = paceSafeCandidates.length > 0 ? paceSafeCandidates : candidatePool;
+    const activePool = preferredCandidates.length > 0 ? preferredCandidates : safeCandidates;
 
     activePool.sort((a, b) => {
       // 1. Primary: Daily Outflow Smoothing (lowest existing scheduled spend on that date)
       if (a.existingDailyLoad !== b.existingDailyLoad) {
         return a.existingDailyLoad - b.existingDailyLoad;
       }
-      // 2. Secondary: Earliest day if pace-safe
-      if (paceSafeCandidates.length > 0) {
-        return a.day - b.day;
-      }
-      // 3. Fallback: Highest savings buffer, then earliest day
-      if (b.savingsBuffer !== a.savingsBuffer) {
-        return b.savingsBuffer - a.savingsBuffer;
-      }
+      // 2. Secondary: earliest day
       return a.day - b.day;
     });
 
@@ -274,6 +272,7 @@ export function recommendPurchaseDate(
       recommendedDate: chosen.date,
       recommendedDay: chosen.day,
       feasible: true,
+      status: 'safe',
       projectedLowestBalance: chosen.projectedLowestBalance,
       savingsBuffer: chosen.savingsBuffer,
       lowestDate: chosen.lowestDate,
@@ -283,15 +282,22 @@ export function recommendPurchaseDate(
         burnRatePerDay: effectiveBurnRate,
         heavyBillDays: Array.from(heavyBillDays),
         safeDaysCount: safeCandidates.length,
-        paceSafeDaysCount: paceSafeCandidates.length
+        paceSafeDaysCount: safeCandidates.length
       }
     };
   }
 
   // Pipeline Step 6: Infeasible
   const deficit = Math.abs(highestBuffer);
+  // Affordable on scheduled money alone, but not once expected day-to-day spending is provided for
+  const isTight = highestBuffer < 0 && highestRawBuffer >= 0;
+  let status = isTight ? 'tight' : 'infeasible';
   let explanation = `Price is too high for this month. Purchasing would breach your safety floor by ${money(deficit, currencySymbol, scale)}. Wait for next month.`;
+  if (isTight) {
+    explanation = `Tight this month: at your spending pace of ${money(effectiveBurnRate, currencySymbol, scale)}/day, buying would breach your safety floor by ${money(deficit, currencySymbol, scale)}. Cut day-to-day spending or wait for next month.`;
+  }
   if (accountDeficitFound && highestBuffer >= 0 && resolvedFundingSource) {
+    status = 'account';
     explanation = `Selected funding account (${resolvedFundingSource.name || 'account'}) does not have sufficient balance to cover this purchase while respecting its minimum required balance. Transfer funds into this account or select a different funding source.`;
   }
 
@@ -299,6 +305,7 @@ export function recommendPurchaseDate(
     recommendedDate: null,
     recommendedDay: null,
     feasible: false,
+    status,
     projectedLowestBalance: bestLowestBalance,
     savingsBuffer: highestBuffer,
     projectedFloorDeficit: deficit,
