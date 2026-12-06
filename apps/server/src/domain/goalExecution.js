@@ -7,6 +7,7 @@ import { serialize } from '../utils/serializer.js';
 import { NotFoundError, ValidationError } from '../utils/errors.js';
 import { localNow } from '../utils/clock.js';
 import { resolveCurrentDay } from './monthHelpers.js';
+import { loadRecommenderInputs } from './simulationService.js';
 
 function pad(n) {
   return String(n).padStart(2, '0');
@@ -33,46 +34,23 @@ export const GoalExecution = {
       throw new NotFoundError(`Month ${year}-${monthNum} not found`);
     }
 
-    const [goals, items, transactions, transfers, accountsList] = await Promise.all([
+    const now = localNow();
+    const [goals, ctx] = await Promise.all([
       db.query.goals.findMany({
         where: and(eq(s.goals.userId, userId), eq(s.goals.monthId, month.id)),
         orderBy: [asc(s.goals.priority), asc(s.goals.createdAt)]
       }),
-      db.query.items.findMany({
-        where: and(eq(s.items.userId, userId), eq(s.items.monthId, month.id))
-      }),
-      db.query.transactions.findMany({
-        where: and(eq(s.transactions.userId, userId), eq(s.transactions.monthId, month.id))
-      }),
-      db.query.transfers.findMany({
-        where: and(eq(s.transfers.userId, userId), eq(s.transfers.monthId, month.id))
-      }),
-      db.query.accounts.findMany({
-        where: and(eq(s.accounts.userId, userId), eq(s.accounts.isArchived, false))
-      })
+      loadRecommenderInputs(userId, month, { currentDay: resolveCurrentDay(month, now) ?? 0 })
     ]);
 
-    const now = localNow();
-    const currentDay = resolveCurrentDay(month, now) ?? 0;
-
     const evaluatedGoals = evaluateGoalsWithReservation({
-      settings: {
-        openingBalance: month.openingBalance,
-        incomeAmount: month.incomeAmount,
-        incomeCreditDate: month.incomeCreditDate,
-        incomeCreditDay: month.incomeCreditDate ? parseInt(month.incomeCreditDate.split('-')[2], 10) : 1,
-        safetyFloor: month.safetyFloor,
-        unplannedAllowance: month.unplannedAllowance || 0,
-        currentDay,
-        scale: 100,
-        currencySymbol: month.currencySymbol || undefined
-      },
-      items: serialize(items),
-      month: { year, month: monthNum },
+      settings: ctx.settings,
+      items: ctx.items,
+      month: ctx.period,
       goals: serialize(goals),
-      transactions: serialize(transactions),
-      transfers: serialize(transfers),
-      accounts: serialize(accountsList)
+      transactions: ctx.transactions,
+      transfers: ctx.transfers,
+      accounts: ctx.accounts
     });
 
     return serialize(evaluatedGoals);
@@ -364,29 +342,16 @@ export const GoalExecution = {
       throw new NotFoundError(`Month ${year}-${monthNum} not found`);
     }
 
-    const [items, transactions] = await Promise.all([
-      db.query.items.findMany({ where: and(eq(s.items.userId, userId), eq(s.items.monthId, month.id)) }),
-      db.query.transactions.findMany({ where: and(eq(s.transactions.userId, userId), eq(s.transactions.monthId, month.id)) })
-    ]);
-
-    const now = localNow();
-    const currentDay = resolveCurrentDay(month, now);
-
+    const ctx = await loadRecommenderInputs(userId, month);
     const rec = recommendPurchaseDate(
-      {
-        openingBalance: month.openingBalance,
-        incomeAmount: month.incomeAmount,
-        incomeCreditDate: month.incomeCreditDate,
-        incomeCreditDay: month.incomeCreditDate ? parseInt(month.incomeCreditDate.split('-')[2], 10) : 1,
-        safetyFloor: month.safetyFloor,
-        unplannedAllowance: month.unplannedAllowance || 0,
-        currentDay,
-        scale: 100
-      },
-      items,
-      { year, month: monthNum },
+      ctx.settings,
+      ctx.items,
+      ctx.period,
       numAmount,
-      transactions
+      ctx.transactions,
+      [],
+      ctx.transfers,
+      fundingSource || null
     );
 
     return rec;

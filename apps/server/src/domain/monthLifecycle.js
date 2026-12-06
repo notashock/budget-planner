@@ -4,7 +4,7 @@ import * as s from '../db/schema.js';
 import { simulate, recommendPurchaseDate as engineRecommendDate, deriveTransactionState, isFuturePeriod } from '@budget/engine';
 import { validateUserAccount } from '../services/accountValidation.js';
 import { SalaryTemplateService } from '../services/salaryTemplateService.js';
-import { SimulationService, loadGoalsForUser } from './simulationService.js';
+import { SimulationService, loadGoalsForUser, loadRecommenderInputs } from './simulationService.js';
 import { PersonFundService } from './personFundService.js';
 import { CardService } from './cardService.js';
 import { NotFoundError, ConflictError, ValidationError } from '../utils/errors.js';
@@ -721,43 +721,19 @@ export const MonthLifecycle = {
     });
     if (!rawMonth) throw new NotFoundError(`Month ${year}-${monthNum} not found`);
 
-    const month = await attachAccountOpeningsToMonth(rawMonth);
-
-    const [items, transactions, transfers, allAccounts] = await Promise.all([
-      db.query.items.findMany({ where: and(eq(s.items.userId, userId), eq(s.items.monthId, month.id)) }),
-      db.query.transactions.findMany({ where: and(eq(s.transactions.userId, userId), eq(s.transactions.monthId, month.id)) }),
-      db.query.transfers.findMany({ where: and(eq(s.transfers.userId, userId), eq(s.transfers.monthId, month.id)) }),
-      db.query.accounts.findMany({ where: and(eq(s.accounts.userId, userId), eq(s.accounts.isArchived, false)) })
-    ]);
-
-    const bankAccounts = allAccounts.filter(a => a.type === 'bank');
-    const wallets = allAccounts.filter(a => a.type === 'wallet');
-
     const now = localNow();
     const isCurrentMonth = Number(year) === now.getFullYear() && Number(monthNum) === (now.getMonth() + 1);
     const currentDay = (typeof clientDay === 'number' && clientDay >= 1) ? Math.floor(clientDay) : (isCurrentMonth ? now.getDate() : 0);
 
+    const ctx = await loadRecommenderInputs(userId, rawMonth, { currentDay });
     return engineRecommendDate(
-      {
-        openingBalance: month.openingBalance,
-        incomeAmount: month.incomeAmount,
-        incomeCreditDate: month.incomeCreditDate,
-        incomeCreditDay: month.incomeCreditDate ? parseInt(month.incomeCreditDate.split('-')[2], 10) : 1,
-        salaryBankAccountId: month.salaryAccountId,
-        safetyFloor: month.safetyFloor,
-        unplannedAllowance: month.unplannedAllowance || 0,
-        currentDay,
-        scale: 100,
-        accounts: { bankAccounts: serialize(bankAccounts), wallets: serialize(wallets) },
-        accountOpeningBalances: month.accountOpeningBalances || [],
-        transfers: serialize(transfers)
-      },
-      serialize(items),
-      { year, month: monthNum },
+      ctx.settings,
+      ctx.items,
+      ctx.period,
       amount,
-      serialize(transactions),
+      ctx.transactions,
       [],
-      serialize(transfers),
+      ctx.transfers,
       fundingSource || null
     );
   },
