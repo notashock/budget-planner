@@ -132,7 +132,9 @@ Fixes F2 (lever) and part of F14.
 1. If the goal can go on a card, compute the cash date = that card's bill due date. Recommend the swipe day just after the statement date, provided `scoreCardPayability` stays in a good band after adding the purchase.
 2. Output both options: "Pay cash on 18 Dec, or swipe card on 21 Dec (bill due 10 Feb)."
 
-### Phase 5: Provisioning (accrual)
+### Phase 5: Provisioning (accrual) (partly done, ADR 0076)
+
+As built, engine and server only: other goals' monthly share is provisioned (by priority), dated goals get a per-period saving amount, and floor advice is reported, not enforced. Still open, because they need schema and UI: `savedAmount`, quarterly/yearly plans, and a floor-months setting.
 
 Fixes F11, F12, F13.
 

@@ -1,6 +1,7 @@
 import { getDaysInMonth, formatDate, clampDayToMonth } from './calendar.js';
 import { simulate, cycleFrame } from './simulator.js';
 import { scoreCardPayability, daysBetween } from './cardPayability.js';
+import { getGoalMonthlyReserve } from './planInsights.js';
 
 /**
  * Goal statuses the engine evaluates for a purchase-date recommendation.
@@ -243,6 +244,41 @@ export function recommendPurchaseDate(
     : 0;
   const effectiveBurnRate = Math.max(pacedRate, plannedDailyRate);
 
+  // Sinking funds: other open goals with a target date set aside this period's
+  // share (target / periods left) before this purchase can use the money.
+  const goalProvision = settings.isNextCycleProjection
+    ? 0
+    : getGoalMonthlyReserve(settings.provisionGoals || [], { year, month: monthNum }).total;
+
+  // This period's recurring bills: repeated in the next-cycle projection and the
+  // base for the suggested safety floor
+  const recurringItems = items.filter((i) => i.type === 'recurring' && !i.isIncome);
+  // A legacy item and its planned transaction are one plan; count it once
+  const recurringItemIds = new Set(recurringItems.map((i) => String(i.id || i._id)));
+  const recurringBills = [
+    ...recurringItems,
+    ...(transactions || []).filter((t) => t.status === 'planned' && (t.recurrence || t.recurrenceDay) && !t.isIncome
+      && !recurringItemIds.has(String(t.legacyItemId)) && !recurringItemIds.has(String(t.plannedItemId)))
+  ].map((r, i) => ({
+    id: `next_${r.id || r._id || i}`,
+    type: 'recurring',
+    name: r.name,
+    amount: Math.abs(Math.round(Number(r.plannedAmount ?? r.amount) || 0)),
+    dayOfMonth: Number(r.recurrenceDay || r.dayOfMonth) || Number(String(r.plannedDate || r.date || '').slice(8, 10)) || 1,
+    isFixed: true
+  }));
+
+  // Emergency reserve guidance: N months (default 3) of fixed bills. Reported, not enforced.
+  const floorMonths = Number(settings.floorMonths) > 0 ? Number(settings.floorMonths) : 3;
+  const monthlyFixedOutflow = recurringBills.reduce((sum, b) => sum + b.amount, 0);
+  const suggestedFloor = floorMonths * monthlyFixedOutflow;
+  const floorAdvice = !settings.isNextCycleProjection && suggestedFloor > safetyFloor
+    ? { suggestedFloor, months: floorMonths, monthlyFixedOutflow, currentFloor: safetyFloor }
+    : null;
+  const floorNote = floorAdvice
+    ? ` Your safety floor is below ${floorMonths} months of fixed bills (${money(suggestedFloor, currencySymbol, scale)}); consider raising it.`
+    : '';
+
   // Pipeline Step 3: Heavy scheduled bills, reported for the UI only. Timing around
   // them is already covered: every candidate must keep the floor through month end.
   const heavyBillThreshold = settings.incomeAmount > 0
@@ -303,14 +339,14 @@ export function recommendPurchaseDate(
     }
 
     // Safety buffer: lowest pace-adjusted balance from the purchase date to month-end, minus price, minus floor
-    const buffer = minBalanceFromDToEnd - cost - safetyFloor;
+    const buffer = minBalanceFromDToEnd - cost - safetyFloor - goalProvision;
     // Same test without future day-to-day spend: tells "tight" apart from "unaffordable"
-    const rawBuffer = minRawBalance - cost - safetyFloor;
+    const rawBuffer = minRawBalance - cost - safetyFloor - goalProvision;
 
     // Check if aggregate balance on day d itself (after spending until then) can absorb the cost
     const dayBalancePoint = sim.dailyBalances.find((p) => p.day === d);
     const balanceOnDay = dayBalancePoint ? dayBalancePoint.balance - burnUntil(d) : minBalanceFromDToEnd;
-    const canAffordOnDay = (balanceOnDay - cost) >= safetyFloor;
+    const canAffordOnDay = (balanceOnDay - cost - goalProvision) >= safetyFloor;
 
     // Check designated funding source solvency if configured
     let fundingSourceSafe = true;
@@ -370,21 +406,6 @@ export function recommendPurchaseDate(
     const nextEnd = frame ? nextPeriod.endDate : formatDate(nextPeriod.year, nextPeriod.month, getDaysInMonth(nextPeriod.year, nextPeriod.month));
     const thisEnd = dateOfDay(daysInMonth);
 
-    const recurringItems = items.filter((i) => i.type === 'recurring' && !i.isIncome);
-    // A legacy item and its planned transaction are one plan; count it once
-    const itemIds = new Set(recurringItems.map((i) => String(i.id || i._id)));
-    const recurringBills = [
-      ...recurringItems,
-      ...(transactions || []).filter((t) => t.status === 'planned' && (t.recurrence || t.recurrenceDay) && !t.isIncome
-        && !itemIds.has(String(t.legacyItemId)) && !itemIds.has(String(t.plannedItemId)))
-    ].map((r, i) => ({
-      id: `next_${r.id || r._id || i}`,
-      type: 'recurring',
-      name: r.name,
-      amount: Math.abs(Math.round(Number(r.plannedAmount ?? r.amount) || 0)),
-      dayOfMonth: Number(r.recurrenceDay || r.dayOfMonth) || Number(String(r.plannedDate || r.date || '').slice(8, 10)) || 1,
-      isFixed: true
-    }));
     const cardDues = (baselineSim.cards || [])
       .filter((c) => c.endingOutstanding > 0)
       .map((c) => {
@@ -450,6 +471,7 @@ export function recommendPurchaseDate(
       recommendedDate: chosen.date,
       recommendedDay: chosen.day,
       cardOption,
+      floorAdvice,
       feasible: true,
       status: 'safe',
       dependsOnSalary,
@@ -457,10 +479,11 @@ export function recommendPurchaseDate(
       projectedLowestBalance: chosen.projectedLowestBalance,
       savingsBuffer: chosen.savingsBuffer,
       lowestDate: chosen.lowestDate,
-      explanation: `Purchasing on ${chosen.date} preserves a safety buffer of ${money(chosen.savingsBuffer, currencySymbol, scale)} after clearing scheduled monthly obligations and accounting for spending pace.${salaryNote}${cardNote}`,
+      explanation: `Purchasing on ${chosen.date} preserves a safety buffer of ${money(chosen.savingsBuffer, currencySymbol, scale)} after clearing scheduled monthly obligations and accounting for spending pace.${salaryNote}${cardNote}${floorNote}`,
       pipelineDetails: {
         currentDay,
         burnRatePerDay: effectiveBurnRate,
+        goalProvision,
         heavyBillDays: Array.from(heavyBillDays),
         safeDaysCount: safeCandidates.length,
         paceSafeDaysCount: safeCandidates.length
@@ -497,6 +520,8 @@ export function recommendPurchaseDate(
     }
   }
 
+  explanation += floorNote;
+
   return {
     recommendedDate: null,
     recommendedDay: null,
@@ -504,6 +529,7 @@ export function recommendPurchaseDate(
     status,
     nextCycle,
     cardOption,
+    floorAdvice,
     projectedLowestBalance: bestLowestBalance,
     savingsBuffer: highestBuffer,
     projectedFloorDeficit: deficit,
@@ -512,6 +538,7 @@ export function recommendPurchaseDate(
     pipelineDetails: {
       currentDay,
       burnRatePerDay: effectiveBurnRate,
+      goalProvision,
       heavyBillDays: Array.from(heavyBillDays),
       safeDaysCount: 0
     }
@@ -593,8 +620,13 @@ export function evaluateGoalsWithReservation({
   });
 
   const evaluated = [];
+  const goalId = (g) => String(g._id || g.id || '');
+  const listedIds = new Set(goals.map(goalId));
+  // Goals outside this list (other periods) keep their sinking-fund share
+  const outsideGoals = (settings.provisionGoals || []).filter((g) => !listedIds.has(goalId(g)));
+  const reservedIds = new Set();
 
-  for (const item of indexedGoals) {
+  for (const [position, item] of indexedGoals.entries()) {
     const g = item.goal;
     const goalObj = typeof g.toObject === 'function' ? g.toObject() : (g._doc ? { ...g._doc } : { ...g });
     const isEvaluable = !goalObj.status || EVALUABLE_GOAL_STATUSES.has(String(goalObj.status).toLowerCase());
@@ -620,8 +652,13 @@ export function evaluateGoalsWithReservation({
       };
     }
 
+    // Sinking funds of goals ahead of this one (by priority) that are still saving up;
+    // goals already booked in full are in committedItems instead
+    const aheadSaving = indexedGoals.slice(0, position)
+      .map((x) => x.goal)
+      .filter((x) => !reservedIds.has(goalId(x)));
     const recommendation = recommendPurchaseDate(
-      simSettings,
+      { ...simSettings, provisionGoals: [...outsideGoals, ...aheadSaving] },
       committedItems,
       month,
       g.targetAmount,
@@ -631,7 +668,15 @@ export function evaluateGoalsWithReservation({
       resolvedFunding
     );
 
+    // A dated goal that does not fit yet: what to set aside each period to buy it on time
+    const share = getGoalMonthlyReserve([{ ...goalObj, status: 'active' }], month).items[0];
+    recommendation.sinkingFund = share ? { perPeriod: share.reserve, periodsLeft: share.monthsRemaining, targetDate: goalObj.targetDate } : null;
+    if (!recommendation.feasible && share) {
+      recommendation.explanation += ` Set aside ${money(share.reserve, settings.currencySymbol || '₹', settings.scale || 100)} a month to buy it by ${goalObj.targetDate}.`;
+    }
+
     if (recommendation.feasible && recommendation.recommendedDay) {
+      reservedIds.add(goalId(g));
       // Reserve this goal's funds on and after its recommendedDay
       committedItems.push({
         _id: `goal_res_${g._id || g.id || item.originalIndex}`,

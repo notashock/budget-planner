@@ -17,6 +17,20 @@ import { localNow } from '../utils/clock.js';
 import { monthAfterSalary } from './monthHelpers.js';
 import { loadRecommenderInputs } from './simulationService.js';
 
+/** Goals in priority order (0 = high), oldest first within a priority. */
+const byPriority = (goals) => [...goals].sort((a, b) =>
+  (Number(a.priority ?? 0) - Number(b.priority ?? 0)) || (new Date(a.createdAt) - new Date(b.createdAt)));
+
+/**
+ * Sinking funds a goal must leave room for: every other goal except those behind
+ * it in `ordered` (lower priority yields), the same rule the Goals screen uses.
+ */
+function goalsAhead(allGoals, ordered, index) {
+  const self = String(ordered[index].id);
+  const behind = new Set(ordered.slice(index + 1).map((g) => String(g.id)));
+  return (allGoals || []).filter((g) => String(g.id) !== self && !behind.has(String(g.id)));
+}
+
 /** Held & Lent rows always belong to a person; route them through PersonFundService. */
 function recordPassThrough(userId, payload) {
   if (!payload.personFundId) {
@@ -944,10 +958,11 @@ export const BudgetExecution = {
       if (activeGoals.length === 0) return;
 
       const ctx = await loadRecommenderInputs(userId, month);
+      const ordered = byPriority(activeGoals);
 
-      for (const goal of activeGoals) {
+      for (const [index, goal] of ordered.entries()) {
         const rec = recommendPurchaseDate(
-          ctx.settings,
+          { ...ctx.settings, provisionGoals: goalsAhead(ctx.settings.provisionGoals, ordered, index) },
           ctx.items,
           ctx.period,
           goal.targetAmount,
@@ -993,9 +1008,9 @@ export const BudgetExecution = {
 
       const ctx = await loadRecommenderInputs(userId, month);
 
-      for (const goal of deferredGoals) {
+      for (const [index, goal] of deferredGoals.entries()) {
         const rec = recommendPurchaseDate(
-          ctx.settings,
+          { ...ctx.settings, provisionGoals: goalsAhead(ctx.settings.provisionGoals, deferredGoals, index) },
           ctx.items,
           ctx.period,
           goal.targetAmount,
