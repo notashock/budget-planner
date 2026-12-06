@@ -1,5 +1,6 @@
 import { getDaysInMonth, formatDate, clampDayToMonth } from './calendar.js';
 import { simulate, cycleFrame } from './simulator.js';
+import { scoreCardPayability, daysBetween } from './cardPayability.js';
 
 /**
  * Goal statuses the engine evaluates for a purchase-date recommendation.
@@ -70,6 +71,50 @@ function nextPeriodOf(month, frame) {
   const monthNum = month.month === 12 ? 1 : month.month + 1;
   if (!frame) return { year, month: monthNum };
   return { year, month: monthNum, startDate: addDaysIso(month.endDate, 1), endDate: addMonthIso(month.endDate) };
+}
+
+/**
+ * The best card to put this purchase on, if any: enough credit left and the next
+ * bill still comfortably payable (band comfortable / on-track) with the purchase
+ * added. Paying by card moves the cash out to the bill's due date.
+ * @returns {object|null}
+ */
+function bestCardOption(cards, cost, swipeDate, burnRatePerDay = 0) {
+  const options = (cards || [])
+    .filter((c) => c.payability && c.nextDueDate && c.availableCredit !== null && c.availableCredit >= cost)
+    .map((c) => {
+      const p = c.payability;
+      const days = Math.max(0, daysBetween(swipeDate, c.nextDueDate));
+      const after = scoreCardPayability({
+        billedUnpaid: c.billedUnpaid,
+        unbilledSoFar: c.unbilledSoFar + cost,
+        projectedCycleSpend: Math.max(0, p.projectedBill - c.billedUnpaid) + cost,
+        // Day-to-day spending until the due date comes out of the same cash (prudence)
+        capacity: p.capacity - burnRatePerDay * days,
+        daysRemaining: p.daysRemaining,
+        creditLimit: c.creditLimit,
+        outstanding: c.outstanding + cost,
+        history: c.history || [],
+        dueDate: c.nextDueDate
+      });
+      // Swiping the day after the statement date puts the purchase on the next bill, a month later.
+      // shortcut: that later bill is not scored (it falls in a cycle not simulated yet).
+      const afterStatement = c.nextStatementDate && c.nextStatementDate >= swipeDate ? addDaysIso(c.nextStatementDate, 1) : null;
+      return {
+        cardId: c.id,
+        cardName: c.name,
+        swipeDate,
+        billDueDate: c.nextDueDate,
+        interestFreeDays: days,
+        payabilityBand: after.band,
+        payabilityScore: after.score,
+        laterSwipeDate: afterStatement,
+        laterBillDueDate: afterStatement ? addMonthIso(c.nextDueDate) : null
+      };
+    })
+    .filter((o) => o.payabilityBand === 'comfortable' || o.payabilityBand === 'on-track')
+    .sort((a, b) => b.payabilityScore - a.payabilityScore || b.interestFreeDays - a.interestFreeDays);
+  return options[0] || null;
 }
 
 function median(values) {
@@ -396,9 +441,15 @@ export function recommendPurchaseDate(
     }
     const salaryNote = dependsOnSalary ? ` Safe only once your salary (expected ${pendingSalary.date}) is credited.` : '';
 
+    const cardOption = settings.isNextCycleProjection ? null : bestCardOption(baselineSim.cards, cost, dateOfDay(candidateStartDay), effectiveBurnRate);
+    const cardNote = cardOption
+      ? ` Or put it on ${cardOption.cardName} on ${cardOption.swipeDate}: cash leaves on ${cardOption.billDueDate} and the bill stays payable.`
+      : '';
+
     return {
       recommendedDate: chosen.date,
       recommendedDay: chosen.day,
+      cardOption,
       feasible: true,
       status: 'safe',
       dependsOnSalary,
@@ -406,7 +457,7 @@ export function recommendPurchaseDate(
       projectedLowestBalance: chosen.projectedLowestBalance,
       savingsBuffer: chosen.savingsBuffer,
       lowestDate: chosen.lowestDate,
-      explanation: `Purchasing on ${chosen.date} preserves a safety buffer of ${money(chosen.savingsBuffer, currencySymbol, scale)} after clearing scheduled monthly obligations and accounting for spending pace.${salaryNote}`,
+      explanation: `Purchasing on ${chosen.date} preserves a safety buffer of ${money(chosen.savingsBuffer, currencySymbol, scale)} after clearing scheduled monthly obligations and accounting for spending pace.${salaryNote}${cardNote}`,
       pipelineDetails: {
         currentDay,
         burnRatePerDay: effectiveBurnRate,
@@ -431,6 +482,12 @@ export function recommendPurchaseDate(
     explanation = `Selected funding account (${resolvedFundingSource.name || 'account'}) does not have sufficient balance to cover this purchase while respecting its minimum required balance. Transfer funds into this account or select a different funding source.`;
   }
 
+  // Not affordable in cash this period: a card whose bill stays payable can still carry it
+  const cardOption = settings.isNextCycleProjection ? null : bestCardOption(baselineSim.cards, cost, dateOfDay(candidateStartDay), effectiveBurnRate);
+  if (cardOption) {
+    explanation += ` Paying by ${cardOption.cardName} works: swipe on ${cardOption.swipeDate}, bill due ${cardOption.billDueDate}, still payable.`;
+  }
+
   // Look one period ahead so "not this month" comes with a date (upgrade plan Phase 3)
   let nextCycle = null;
   if (!settings.isNextCycleProjection) {
@@ -446,6 +503,7 @@ export function recommendPurchaseDate(
     feasible: false,
     status,
     nextCycle,
+    cardOption,
     projectedLowestBalance: bestLowestBalance,
     savingsBuffer: highestBuffer,
     projectedFloorDeficit: deficit,

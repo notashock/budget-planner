@@ -123,7 +123,9 @@ Fixes F10, F3, F18. As built: the next-cycle date goes in an additive `nextCycle
 2. Flag `dependsOnSalary: true` when the chosen date is on or after an uncredited salary. Explanation: "Safe only once salary is credited (expected 1 Jan)."
 3. Auto-defer uses the new date instead of a bare "deferred".
 
-### Phase 4: Card timing
+### Phase 4: Card timing (done, ADR 0075)
+
+As built: the card option scores swiping now on the current bill, with expected spending provided for until the due date. The "after statement date" swipe is returned as an unscored tip.
 
 Fixes F2 (lever) and part of F14.
 
