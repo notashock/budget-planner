@@ -114,7 +114,7 @@ export async function loadBurnHistory(userId, month, count = 3) {
 export async function loadRecommenderInputs(userId, rawMonth, opts = {}) {
   const month = await attachAccountOpeningsToMonth(rawMonth);
   const byMonth = (table) => and(eq(table.userId, userId), eq(table.monthId, month.id));
-  const [rawItems, rawTransactions, rawTransfers, allAccounts, accountTypes, heldContext, cardContext, burnHistory] = await Promise.all([
+  const [rawItems, rawTransactions, rawTransfers, allAccounts, accountTypes, heldContext, cardContext, burnHistory, goals] = await Promise.all([
     db.query.items.findMany({ where: byMonth(schema.items) }),
     db.query.transactions.findMany({ where: byMonth(schema.transactions) }),
     db.query.transfers.findMany({ where: byMonth(schema.transfers) }),
@@ -122,7 +122,8 @@ export async function loadRecommenderInputs(userId, rawMonth, opts = {}) {
     loadAccountTypeMap(userId),
     PersonFundService.getSimulationContext(userId, month),
     CardService.getSimulationContext(userId, month),
-    loadBurnHistory(userId, month)
+    loadBurnHistory(userId, month),
+    loadGoalsForUser(userId)
   ]);
 
   const bankAccounts = allAccounts.filter((a) => a.type === 'bank');
@@ -147,7 +148,9 @@ export async function loadRecommenderInputs(userId, rawMonth, opts = {}) {
         heldContext,
         cardContext
       }),
-      burnHistory
+      burnHistory,
+      // Open dated goals set aside their monthly share before a new purchase (sinking funds)
+      provisionGoals: goals
     },
     items: serialize(attachAccountTypes(rawItems, accountTypes)),
     transactions: serialize(attachAccountTypes(rawTransactions, accountTypes)),

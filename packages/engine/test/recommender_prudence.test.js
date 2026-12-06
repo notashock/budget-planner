@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { recommendPurchaseDate, unplannedDailyRate } from '../src/index.js';
+import { recommendPurchaseDate, unplannedDailyRate, evaluateGoalsWithReservation } from '../src/index.js';
 
 // Upgrade plan Phase 1 (docs/DATE_RECOMMENDER_UPGRADE_PLAN.md): a recommended date
 // must survive the day-to-day spending still expected this month.
@@ -218,5 +218,45 @@ describe('recommender: Phase 4 card timing', () => {
     const s = { safetyFloor: 9500000, nextIncome: { amount: 5000000, date: '2026-12-01' } };
     // 48,000 a month = 1,600/day; 28 days to the due date eat 44,800 of the 55,000 capacity
     expect(recommendPurchaseDate(settings({ ...s, unplannedAllowance: 4800000 }), [], NOV, 1000000).cardOption).toBeNull();
+  });
+});
+
+describe('recommender: Phase 5 provisioning', () => {
+  it('leaves room for other goals\' monthly share (sinking funds)', () => {
+    // A 30,000 goal due in December sets aside 10,000 this October
+    const saving = { id: 'g1', name: 'Phone', targetAmount: 3000000, targetDate: '2026-12-15', status: 'active' };
+    expect(recommendPurchaseDate(base, [], OCT, 7500000).feasible).toBe(true);
+    const rec = recommendPurchaseDate({ ...base, provisionGoals: [saving] }, [], OCT, 7500000);
+    expect(rec.feasible).toBe(false);
+    expect(rec.pipelineDetails.goalProvision).toBe(1000000);
+  });
+
+  it('suggests a floor of 3 months of fixed bills without enforcing it', () => {
+    const rent = { id: 'rent', type: 'recurring', name: 'Rent', amount: 4000000, dayOfMonth: 15, isFixed: true };
+    const rec = recommendPurchaseDate(base, [rent], OCT, 100000);
+    expect(rec.feasible).toBe(true);
+    expect(rec.floorAdvice).toEqual({ suggestedFloor: 12000000, months: 3, monthlyFixedOutflow: 4000000, currentFloor: 2000000 });
+    expect(rec.explanation).toContain('below 3 months of fixed bills');
+    expect(recommendPurchaseDate({ ...base, safetyFloor: 12000000, openingBalance: 20000000 }, [rent], OCT, 100000).floorAdvice).toBeNull();
+  });
+
+  describe('across goals', () => {
+    const big = { id: 'a', name: 'Laptop', targetAmount: 15000000, targetDate: '2026-12-20', status: 'active' };
+    const small = { id: 'b', name: 'Shoes', targetAmount: 4000000, status: 'active' };
+    const run = (goals) => evaluateGoalsWithReservation({ settings: base, month: OCT, goals });
+
+    it('a lower-priority goal leaves room for a higher one still saving up', () => {
+      const [laptop, shoes] = run([{ ...big, priority: 0 }, { ...small, priority: 1 }]);
+      expect(laptop.recommendation.feasible).toBe(false);
+      expect(laptop.recommendation.sinkingFund).toEqual({ perPeriod: 5000000, periodsLeft: 3, targetDate: '2026-12-20' });
+      expect(laptop.recommendation.explanation).toContain('Set aside ₹50,000 a month to buy it by 2026-12-20');
+      // 1,00,000 - 40,000 - 20,000 floor - 50,000 set aside < 0
+      expect(shoes.recommendation.feasible).toBe(false);
+    });
+
+    it('a higher-priority goal does not wait for a lower one', () => {
+      const [, shoes] = run([{ ...big, priority: 1 }, { ...small, priority: 0 }]);
+      expect(shoes.recommendation.feasible).toBe(true);
+    });
   });
 });
