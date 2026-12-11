@@ -163,7 +163,7 @@
 .accounts-note-10 {
   font-size: var(--fs-xs);
   font-weight: 600;
-  color: var(--positive);
+  color: var(--good);
 }
 
 .accounts-note-11 {
@@ -295,7 +295,7 @@
   padding: 10px;
   border-radius: 8px;
   border: 1px solid var(--border);
-  background: var(--card-hover);
+  background: var(--surface-hover);
 }
 
 .accounts-label-2 {

@@ -26,7 +26,9 @@
     "mobile:devices": "\"C:\\Other_Files\\flutter\\bin\\flutter.bat\" devices",
     "mobile:test": "\"C:\\Other_Files\\flutter\\bin\\flutter.bat\" test apps/mobile/test",
     "mobile:run": "cd apps/mobile && \"C:\\Other_Files\\flutter\\bin\\flutter.bat\" run",
-    "mobile:build-apk": "cd apps/mobile && \"C:\\Other_Files\\flutter\\bin\\flutter.bat\" build apk --debug --target-platform android-arm64"
+    "mobile:build-apk": "cd apps/mobile && \"C:\\Other_Files\\flutter\\bin\\flutter.bat\" build apk --debug --target-platform android-arm64",
+    "tokens": "node packages/tokens/build.mjs",
+    "tokens:check": "node packages/tokens/build.mjs --check"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

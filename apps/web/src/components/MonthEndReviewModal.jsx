@@ -331,7 +331,7 @@ export function MonthEndReviewModal({
                           padding: '2px 8px',
                           borderRadius: 'var(--radius-pill)',
                           background: review.netCashflow >= 0 ? 'rgba(16, 185, 129, 0.12)' : 'rgba(239, 68, 68, 0.12)',
-                          color: review.netCashflow >= 0 ? 'var(--positive)' : 'var(--danger)',
+                          color: review.netCashflow >= 0 ? 'var(--good)' : 'var(--bad)',
                           fontWeight: 600,
                           border: `1px solid ${review.netCashflow >= 0 ? 'rgba(16, 185, 129, 0.25)' : 'rgba(239, 68, 68, 0.25)'}`
                         }}
@@ -341,7 +341,7 @@ export function MonthEndReviewModal({
                     </div>
                     <div
                       className="month-review-hero-value tabular-nums"
-                      style={{ color: review.netCashflow >= 0 ? 'var(--positive)' : 'var(--danger)' }}
+                      style={{ color: review.netCashflow >= 0 ? 'var(--good)' : 'var(--bad)' }}
                     >
                       {review.netCashflow >= 0 ? '+' : ''}{formatCurrency(review.netCashflow, currencySymbol)}
                     </div>
@@ -366,7 +366,7 @@ export function MonthEndReviewModal({
                     </div>
                     <div className="review-row-3">
                       <span>Daily spending limit: <strong className="tabular-nums review-text-3">{formatCurrency(safeVelocityPerDay, currencySymbol)}/day</strong></span>
-                      <span>Actual unplanned: <strong className="tabular-nums" style={{ color: review.totalUnplannedActual > survivalCushion ? 'var(--danger)' : 'var(--text)' }}>{formatCurrency(review.totalUnplannedActual, currencySymbol)}</strong></span>
+                      <span>Actual unplanned: <strong className="tabular-nums" style={{ color: review.totalUnplannedActual > survivalCushion ? 'var(--bad)' : 'var(--text)' }}>{formatCurrency(review.totalUnplannedActual, currencySymbol)}</strong></span>
                     </div>
                   </div>
                 )}
@@ -425,7 +425,7 @@ export function MonthEndReviewModal({
                       <span
                         className="summary-value tabular-nums"
                         style={{
-                          color: review.totalUnplannedActual > survivalCushion ? 'var(--danger)' : 'var(--text)'
+                          color: review.totalUnplannedActual > survivalCushion ? 'var(--bad)' : 'var(--text)'
                         }}
                       >
                         {formatCurrency(review.totalUnplannedActual, currencySymbol)}

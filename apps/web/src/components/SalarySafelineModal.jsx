@@ -162,7 +162,7 @@ export function SalarySafelineModal({
               display: 'flex',
               alignItems: 'center',
               gap: '8px',
-              color: 'var(--text-primary)'
+              color: 'var(--text)'
             }}
             data-testid="mid-month-warning-banner"
           >

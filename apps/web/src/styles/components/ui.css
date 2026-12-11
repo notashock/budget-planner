@@ -38,19 +38,19 @@
 }
 
 .ui-chip-good {
-  background: var(--emerald-subtle);
+  background: var(--good-subtle);
   color: var(--good-ink);
-  border-color: var(--emerald-border);
+  border-color: var(--good-border);
 }
 
 .ui-chip-warning {
-  background: var(--amber-subtle);
+  background: var(--warn-subtle);
   color: var(--warn-ink);
-  border-color: var(--amber-border);
+  border-color: var(--warn-border);
 }
 
 .ui-chip-critical {
-  background: var(--rose-subtle);
+  background: var(--bad-subtle);
   color: var(--bad-ink);
-  border-color: var(--rose-border);
+  border-color: var(--bad-border);
 }

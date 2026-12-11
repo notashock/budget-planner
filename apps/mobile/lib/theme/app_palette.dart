@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
-/// The design tokens of `apps/web/src/styles/tokens.css`, per brightness
-/// (upgrade plan 3.1). `test/design_tokens_test.dart` reads that file and
-/// fails if a value here drifts from the web.
+import 'app_tokens.dart';
+
+/// The design tokens per brightness, from packages/tokens/tokens.json, the
+/// one source shared with the web app. Values come from the generated
+/// `app_tokens.dart`; `test/design_tokens_test.dart` fails if it is stale.
 ///
 /// Status colours change with the theme (lighter in dark mode, as on web) and
 /// carry meaning: [good] money in / healthy, [bad] money out / breach, [warn]
@@ -43,56 +45,56 @@ class AppPalette extends ThemeExtension<AppPalette> {
     required this.goal,
   });
 
-  /// `:root` in tokens.css.
+  /// Light values from packages/tokens/tokens.json (via app_tokens.dart).
   static const light = AppPalette(
-    bg: Color(0xFFFCFCFD),
-    surface: Color(0xFFFFFFFF),
-    surfaceSubtle: Color(0xFFF4F4F6),
-    surfaceHover: Color(0xFFECECEE),
-    border: Color(0xFFE4E4E7),
-    borderSubtle: Color(0xFFF0F0F3),
-    borderStrong: Color(0xFFD4D4D8),
-    text: Color(0xFF09090B),
-    textSecondary: Color(0xFF52525B),
-    textMuted: Color(0xFF67676F),
-    accent: Color(0xFF047857), // --brand (green)
-    good: Color(0xFF10B981),
-    goodSubtle: Color(0x1410B981), // rgba(16, 185, 129, 0.08)
-    goodInk: Color(0xFF047857),
-    bad: Color(0xFFF43F5E),
-    badSubtle: Color(0x14F43F5E), // rgba(244, 63, 94, 0.08)
-    badInk: Color(0xFFBE123C),
-    warn: Color(0xFFF59E0B),
-    warnSubtle: Color(0x14F59E0B), // rgba(245, 158, 11, 0.08)
-    warnInk: Color(0xFFB45309),
-    indigo: Color(0xFF6366F1),
-    goal: Color(0xFFEA580C),
+    bg: AppTokens.lightBg,
+    surface: AppTokens.lightSurface,
+    surfaceSubtle: AppTokens.lightSurfaceSubtle,
+    surfaceHover: AppTokens.lightSurfaceHover,
+    border: AppTokens.lightBorder,
+    borderSubtle: AppTokens.lightBorderSubtle,
+    borderStrong: AppTokens.lightBorderStrong,
+    text: AppTokens.lightText,
+    textSecondary: AppTokens.lightTextSecondary,
+    textMuted: AppTokens.lightTextMuted,
+    accent: AppTokens.lightBrand,
+    good: AppTokens.lightGood,
+    goodSubtle: AppTokens.lightGoodSubtle,
+    goodInk: AppTokens.lightGoodInk,
+    bad: AppTokens.lightBad,
+    badSubtle: AppTokens.lightBadSubtle,
+    badInk: AppTokens.lightBadInk,
+    warn: AppTokens.lightWarn,
+    warnSubtle: AppTokens.lightWarnSubtle,
+    warnInk: AppTokens.lightWarnInk,
+    indigo: AppTokens.lightIndigo,
+    goal: AppTokens.lightGoal,
   );
 
-  /// `[data-theme="dark"]` in tokens.css.
+  /// Dark values from packages/tokens/tokens.json (via app_tokens.dart).
   static const dark = AppPalette(
-    bg: Color(0xFF09090B),
-    surface: Color(0xFF111114),
-    surfaceSubtle: Color(0xFF18181C),
-    surfaceHover: Color(0xFF222226),
-    border: Color(0xFF27272A),
-    borderSubtle: Color(0xFF1C1C20),
-    borderStrong: Color(0xFF3F3F46),
-    text: Color(0xFFF4F4F5),
-    textSecondary: Color(0xFFA1A1AA),
-    textMuted: Color(0xFF8A8A93),
-    accent: Color(0xFF34D399), // --brand (green)
-    good: Color(0xFF34D399),
-    goodSubtle: Color(0x1A34D399), // rgba(52, 211, 153, 0.1)
-    goodInk: Color(0xFF6EE7B7),
-    bad: Color(0xFFFB7185),
-    badSubtle: Color(0x1AFB7185), // rgba(251, 113, 133, 0.1)
-    badInk: Color(0xFFFDA4AF),
-    warn: Color(0xFFFBBF24),
-    warnSubtle: Color(0x1AFBBF24), // rgba(251, 191, 36, 0.1)
-    warnInk: Color(0xFFFCD34D),
-    indigo: Color(0xFF818CF8),
-    goal: Color(0xFFFB923C),
+    bg: AppTokens.darkBg,
+    surface: AppTokens.darkSurface,
+    surfaceSubtle: AppTokens.darkSurfaceSubtle,
+    surfaceHover: AppTokens.darkSurfaceHover,
+    border: AppTokens.darkBorder,
+    borderSubtle: AppTokens.darkBorderSubtle,
+    borderStrong: AppTokens.darkBorderStrong,
+    text: AppTokens.darkText,
+    textSecondary: AppTokens.darkTextSecondary,
+    textMuted: AppTokens.darkTextMuted,
+    accent: AppTokens.darkBrand,
+    good: AppTokens.darkGood,
+    goodSubtle: AppTokens.darkGoodSubtle,
+    goodInk: AppTokens.darkGoodInk,
+    bad: AppTokens.darkBad,
+    badSubtle: AppTokens.darkBadSubtle,
+    badInk: AppTokens.darkBadInk,
+    warn: AppTokens.darkWarn,
+    warnSubtle: AppTokens.darkWarnSubtle,
+    warnInk: AppTokens.darkWarnInk,
+    indigo: AppTokens.darkIndigo,
+    goal: AppTokens.darkGoal,
   );
 
   /// The palette of the nearest theme; the light one if a test pumps a bare

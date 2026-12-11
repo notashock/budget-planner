@@ -1249,7 +1249,7 @@ export default function App() {
             className="salary-scheduled-banner app-row-2"
           >
             <div className="app-row-3">
-              <BanknoteIcon size={20} style={{ flexShrink: 0, color: 'var(--positive)' }} />
+              <BanknoteIcon size={20} style={{ flexShrink: 0, color: 'var(--good)' }} />
               <div className="app-box-2">
                 <div className="app-text">
                   Salary Deposit Scheduled: {pendingSalaryTx.title} ({currentMonth?.currencySymbol || settings?.currencySymbol || '₹'}{pendingSalaryTx.amount})
