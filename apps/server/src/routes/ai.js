@@ -6,6 +6,7 @@ import * as s from '../db/schema.js';
 import { requireAuth } from '../middleware/auth.js';
 import { GeminiAssistantAdapter } from '../ai/geminiAdapter.js';
 import { config } from '../config.js';
+import { sharedRateLimitStore } from '../middleware/rateLimitStore.js';
 
 export const aiRouter = express.Router();
 aiRouter.use(requireAuth);
@@ -16,7 +17,9 @@ const aiLimiter = rateLimit({
   max: 20,
   message: { error: 'Too many assistant requests. Please wait a few minutes before trying again.' },
   standardHeaders: true,
-  legacyHeaders: false
+  legacyHeaders: false,
+  store: sharedRateLimitStore('ai'),
+  passOnStoreError: true
 });
 
 aiRouter.use(aiLimiter);
