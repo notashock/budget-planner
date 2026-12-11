@@ -1,0 +1,163 @@
+/* ==========================================================================
+   Motion layer: one quiet set of animations for the whole app.
+   Everything uses the motion tokens (--dur-*, --ease-*), moves at most a
+   few pixels, and finishes in 100–320ms. With prefers-reduced-motion it
+   all turns off (end of file).
+
+   - Screens fade up when you switch tabs
+   - Cards and list rows fade up as they appear, a few ms apart
+   - Buttons, chips, pills and rows ease their colours and sink a little
+     when pressed
+   - Fields ease their border and focus ring
+   - Menus grow from their trigger (menu.css); sheets slide (ui-kit.css)
+   ========================================================================== */
+
+@keyframes motion-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes motion-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes motion-pop {
+  0% { transform: scale(0.92); }
+  60% { transform: scale(1.04); }
+  100% { transform: scale(1); }
+}
+
+/* ---- Screens: a short fade-up each time a tab opens ---- */
+.app-box-3 > :where(:not(.modal-overlay)) {
+  animation: motion-fade-up var(--dur-base) var(--ease-out) backwards;
+}
+
+/* ---- Cards and rows: fade up as they appear, slightly staggered ---- */
+:where(
+  .ui-card,
+  .card,
+  .summary-card,
+  .kpi-card,
+  .ob-card,
+  .timeline-card,
+  .acct-row,
+  .hl-row,
+  .ui-row,
+  .goal-card,
+  .month-review-bento-row
+) {
+  animation: motion-fade-up var(--dur-base) var(--ease-out) backwards;
+}
+
+:where(.timeline-card, .acct-row, .hl-row, .ui-row, .summary-card, .card):nth-child(2) { animation-delay: 20ms; }
+:where(.timeline-card, .acct-row, .hl-row, .ui-row, .summary-card, .card):nth-child(3) { animation-delay: 40ms; }
+:where(.timeline-card, .acct-row, .hl-row, .ui-row, .summary-card, .card):nth-child(4) { animation-delay: 60ms; }
+:where(.timeline-card, .acct-row, .hl-row, .ui-row, .summary-card, .card):nth-child(5) { animation-delay: 80ms; }
+:where(.timeline-card, .acct-row, .hl-row, .ui-row, .summary-card, .card):nth-child(n + 6) { animation-delay: 100ms; }
+
+/* Cards that lift on hover ease into it */
+:where(.ui-card, .card, .summary-card, .timeline-card, .acct-row, .goal-card) {
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out),
+    transform var(--dur-fast) var(--ease-out);
+}
+
+/* ---- Controls: ease colours, sink a touch when pressed ---- */
+:where(
+  button,
+  [role='button'],
+  .btn-primary,
+  .btn-subtle,
+  .ui-icon-btn,
+  .ui-cycle,
+  .quick-amt-chip,
+  .entry-choice-pill,
+  .filter-pill,
+  .modal-tab-btn,
+  .app-sidebar-item,
+  .app-dropdown-item,
+  .sheet-row-button,
+  a
+) {
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out),
+    opacity var(--dur-fast) var(--ease-out),
+    transform var(--dur-instant) var(--ease-out);
+}
+
+:where(
+  .btn-primary,
+  .btn-subtle,
+  .ui-icon-btn,
+  .ui-cycle,
+  .quick-amt-chip,
+  .entry-choice-pill,
+  .filter-pill,
+  .modal-tab-btn,
+  .sheet-topbar-btn,
+  .month-picker-btn,
+  .sort-menu-trigger,
+  .action-menu-trigger
+):active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+/* A choice that just became selected gives a small pop */
+:where(.entry-choice-pill.is-selected, .filter-pill.active, .ui-cycle .ui-cycle-dots .is-on) {
+  animation: motion-pop var(--dur-base) var(--ease-spring);
+}
+
+/* Tap-to-cycle: the label slides in when it changes */
+.ui-cycle-label,
+.move-cycle-main > span {
+  display: inline-block;
+  animation: motion-fade-up var(--dur-fast) var(--ease-out);
+}
+
+/* ---- Fields: border and focus ring ease in ---- */
+:where(input, textarea, select, .app-select-trigger, .datepicker-trigger, .modal-amount-dock) {
+  transition:
+    border-color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out),
+    background-color var(--dur-fast) var(--ease-out);
+}
+
+/* Dropdown chevrons turn instead of jumping */
+:where(.sort-menu-chevron, .acct-row-chev, .app-select-trigger svg) {
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+/* ---- Small things that appear: hints, notices, banners, toasts ---- */
+:where(.field-hint, .form-error, .floor-breach-notice, .entry-more-body, .ui-toast, .toast, .banner, .alert) {
+  animation: motion-fade-in var(--dur-fast) var(--ease-out) backwards;
+}
+
+/* Progress bars fill in */
+:where(.progress-fill, .goal-progress-fill, .bar-fill) {
+  transition: width var(--dur-slow) var(--ease-out);
+}
+
+/* ---- Reduced motion: nothing moves ---- */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

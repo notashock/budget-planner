@@ -20,6 +20,7 @@ import 'widgets/screen_header.dart';
 import 'widgets/load_error_banner.dart';
 import 'widgets/sync_strip.dart';
 import 'widgets/app_lock_gate.dart';
+import 'widgets/motion.dart';
 import 'widgets/tab_states.dart';
 
 void main() async {
@@ -196,7 +197,7 @@ class _AppShellState extends State<AppShell> {
               builder: (context) => MediaQuery.removePadding(
                 context: context,
                 removeTop: true,
-                child: IndexedStack(index: _currentIndex, children: _screens),
+                child: TabFade(index: _currentIndex, child: IndexedStack(index: _currentIndex, children: _screens)),
               ),
             ),
           ),

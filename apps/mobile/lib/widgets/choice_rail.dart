@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 
 import '../theme/app_palette.dart';
 import '../theme/app_typography.dart';
+import 'motion.dart';
+import '../theme/app_tokens.dart';
 import 'glass.dart';
 
 /// One choice in a [ChoiceRail].
@@ -144,9 +146,11 @@ class _RailChipState extends State<RailChip> {
           constraints: const BoxConstraints(minHeight: 44),
           child: Center(
             widthFactor: 1,
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 160),
-              curve: Curves.easeOut,
+            child: PressScale(
+              enabled: onTap != null,
+              child: AnimatedContainer(
+              duration: AppMotion.of(context, AppTokens.durFast),
+              curve: AppTokens.easeOut,
               height: 36,
               padding: const EdgeInsets.symmetric(horizontal: 14),
               decoration: BoxDecoration(
@@ -164,6 +168,7 @@ class _RailChipState extends State<RailChip> {
                     style: AppTypography.inter(
                         fontSize: 14, fontWeight: selected ? FontWeight.w600 : FontWeight.w500, color: fg)),
               ]),
+            ),
             ),
           ),
         ),
