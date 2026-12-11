@@ -10,6 +10,7 @@ import '../theme/app_palette.dart';
 import '../widgets/floor_breach_notice.dart';
 import '../widgets/account_selector.dart';
 import '../widgets/app_date_picker.dart';
+import '../widgets/choice_rail.dart';
 
 String _ymd(DateTime d) {
   String pad(int n) => n.toString().padLeft(2, '0');
@@ -50,8 +51,7 @@ class AppSheet extends StatelessWidget {
         padding: AppForm.sheetPadding,
         decoration: BoxDecoration(
           color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
-          border: Border.all(color: isDark ? AppColors.darkBorder : AppColors.lightBorder),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
         ),
         child: SingleChildScrollView(
           child: Column(
@@ -500,12 +500,16 @@ class _PayBillModalState extends State<PayBillModal> {
     return AppSheet(title: 'Pay ${widget.card.account.name} bill', children: [
       const Text('Paying moves money from your bank to the card. It isn\'t counted as spending again.', style: TextStyle(fontSize: 12)),
       const SizedBox(height: 12),
-      Wrap(spacing: 6, children: [
-        ChoiceChip(label: Text('Full ${formatCurrency(widget.bill.remaining)}'), selected: _choice == 'full', onSelected: (_) => setState(() => _choice = 'full')),
-        if (hasMinimum)
-          ChoiceChip(label: const Text('Minimum'), selected: _choice == 'minimum', onSelected: (_) => setState(() => _choice = 'minimum')),
-        ChoiceChip(label: const Text('Other amount'), selected: _choice == 'custom', onSelected: (_) => setState(() => _choice = 'custom')),
-      ]),
+      ChoiceRail<String>(
+        label: 'How much',
+        value: _choice,
+        onSelected: (c) => setState(() => _choice = c),
+        options: [
+          RailOption('full', 'Full ${formatCurrency(widget.bill.remaining)}'),
+          if (hasMinimum) const RailOption('minimum', 'Minimum'),
+          const RailOption('custom', 'Other amount'),
+        ],
+      ),
       if (_choice == 'custom') ...[
         const SizedBox(height: 10),
         TextField(

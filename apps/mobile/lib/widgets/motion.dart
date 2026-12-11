@@ -64,6 +64,11 @@ class _PressScaleState extends State<PressScale> {
 
 /// Fades its child up 6 px when it first appears; [index] staggers a list by
 /// 20 ms a row (up to 100 ms).
+///
+/// [staggerIn] wraps a page's sections so they settle in one after another.
+List<Widget> staggerIn(List<Widget> children) =>
+    [for (final (i, c) in children.indexed) FadeSlideIn(index: i, child: c)];
+
 class FadeSlideIn extends StatefulWidget {
   const FadeSlideIn({super.key, required this.child, this.index = 0});
   final Widget child;

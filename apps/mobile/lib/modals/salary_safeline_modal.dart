@@ -170,8 +170,7 @@ class _SalarySafelineModalState extends State<SalarySafelineModal> {
       child: Container(
         decoration: BoxDecoration(
           color: p.surface,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
-          border: Border.all(color: p.border),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
         ),
         child: SafeArea(
         top: false,

@@ -8,6 +8,7 @@ import '../theme/app_typography.dart';
 import 'min_tap.dart';
 import 'web_icons.dart';
 import 'motion.dart';
+import 'segmented_pill.dart';
 import 'glass.dart';
 
 class TimelineListWidget extends StatefulWidget {
@@ -221,76 +222,23 @@ class _TimelineListWidgetState extends State<TimelineListWidget> {
       ('actuals', 'Paid'),
       ('breaches', 'Below minimum'),
     ];
-    return SizedBox(
-      height: 48,
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Stack(children: [
-          Positioned.fill(
-            top: 6,
-            bottom: 6,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: p.surfaceSubtle,
-                border: Border.all(color: p.border),
-                borderRadius: BorderRadius.circular(10),
-              ),
-            ),
+    return SegmentedPill<String>(
+      expand: false,
+      height: 32,
+      fontSize: 12,
+      value: _filter,
+      onChanged: (id) => setState(() => _filter = id),
+      segments: [
+        for (final (id, label) in tabs)
+          PillSegment(
+            value: id,
+            key: Key('timeline-filter-$id'),
+            label: label,
+            semanticsLabel: '$label, ${counts[id]}',
+            trailing: (_) => Text('${counts[id]}',
+                style: AppTypography.inter(fontSize: 11, fontWeight: FontWeight.w600, color: p.textMuted)),
           ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 3),
-            child: Row(children: [
-              for (final (i, (id, label)) in tabs.indexed) ...[
-                if (i > 0) const SizedBox(width: 2),
-                _tab(p, id, label, counts[id]!),
-              ],
-            ]),
-          ),
-        ]),
-      ),
-    );
-  }
-
-  Widget _tab(AppPalette p, String id, String label, int count) {
-    final active = _filter == id;
-    return Semantics(
-      selected: active,
-      button: true,
-      label: '$label, $count',
-      excludeSemantics: true,
-      onTap: () => setState(() => _filter = id),
-      child: InkWell(
-        key: Key('timeline-filter-$id'),
-        onTap: () => setState(() => _filter = id),
-        child: SizedBox(
-          height: 48,
-          child: Center(
-            child: Container(
-              height: 28,
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              decoration: active
-                  ? BoxDecoration(
-                      color: p.surface,
-                      borderRadius: BorderRadius.circular(7),
-                      boxShadow: const [
-                        BoxShadow(color: Color(0x14000000), blurRadius: 3, offset: Offset(0, 1)),
-                        BoxShadow(color: Color(0x0A000000), blurRadius: 1, offset: Offset(0, 0.5)),
-                      ],
-                    )
-                  : null,
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Text(label,
-                    style: AppTypography.inter(
-                        fontSize: 12,
-                        fontWeight: active ? FontWeight.w600 : FontWeight.w500,
-                        color: active ? p.text : p.textSecondary)),
-                const SizedBox(width: 6),
-                Text('$count', style: AppTypography.inter(fontSize: 11, fontWeight: FontWeight.w600, color: p.textMuted)),
-              ]),
-            ),
-          ),
-        ),
-      ),
+      ],
     );
   }
 

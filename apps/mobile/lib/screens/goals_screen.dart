@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/motion.dart';
 import 'package:provider/provider.dart';
 import '../providers/budget_provider.dart';
 import '../engine/engine.dart';
@@ -150,7 +151,7 @@ class GoalsScreen extends StatelessWidget {
           body: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: EdgeInsets.fromLTRB(14, 4, 14, MediaQuery.paddingOf(context).bottom + 16), // clears the dock
-            children: [
+            children: [...staggerIn([
               if (groups[GoalKind.ready]!.isNotEmpty)
                 AcctSection(title: 'Ready to buy', child: _Shelf(groups[GoalKind.ready]!)),
               list('Saving', GoalKind.saving),
@@ -159,7 +160,7 @@ class GoalsScreen extends StatelessWidget {
               if (showPast) list('Past goals', GoalKind.past),
               if (!hasCurrent && !(showPast && groups[GoalKind.past]!.isNotEmpty))
                 AcctEmpty(label: 'Add something you want to buy', onAdd: () => _newGoal(context)),
-            ],
+            ])],
           ),
         );
       },
