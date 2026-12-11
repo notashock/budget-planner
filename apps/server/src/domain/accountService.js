@@ -1,5 +1,5 @@
 import { eq, and, desc, asc, count } from 'drizzle-orm';
-import { db, pool } from '../db/index.js';
+import { db, query, transactional, savepoint } from '../db/index.js';
 import * as s from '../db/schema.js';
 import { backfillUnassignedTransactions } from '../services/accountMigration.js';
 import { LedgerService } from './ledgerService.js';
@@ -193,7 +193,7 @@ export const AccountService = {
           .returning();
       }
       try {
-        await backfillUnassignedTransactions(userId, account);
+        await savepoint(() => backfillUnassignedTransactions(userId, account));
       } catch (backfillErr) {
         console.error('Failed to backfill transactions on bank account creation:', backfillErr);
       }
@@ -257,7 +257,7 @@ export const AccountService = {
       // moves by that difference too (writing the raw opening there made the month start wrong)
       const shift = openingBalance - (Number(account.openingBalance) || 0);
       if (shift) {
-        await pool.query(
+        await query(
           `UPDATE "month_account_openings" o SET "amount" = o."amount" + $1
            FROM "months" m
            WHERE o."month_id" = m."id" AND m."user_id" = $2 AND m."is_closed" = false AND o."account_id" = $3`,
@@ -281,3 +281,11 @@ export const AccountService = {
     return serialize(updated);
   }
 };
+
+// Each of these writes several rows: run each call as one database transaction
+// (db/index.js withTransaction), so a failure part-way leaves nothing half-done.
+transactional(AccountService, [
+  'createAccount',
+  'updateAccount',
+  'archiveAccount'
+]);
