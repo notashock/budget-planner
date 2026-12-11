@@ -1,0 +1,140 @@
+import { createRequire } from 'node:module';
+
+// Bank alert parser (ADR 0078). The phone runs a Kotlin copy of these rules on SMS;
+// the server runs this one on bank emails and uses redact() on every snippet.
+// Both are checked against test/fixtures/capture_corpus.json.
+
+const require = createRequire(import.meta.url);
+export const SENDERS = require('./senders.json');
+
+const BY_HEADER = new Map();
+for (const bank of SENDERS.banks) for (const h of bank.smsSenders) BY_HEADER.set(h, bank);
+
+/** 'VM-HDFCBK-S' -> 'HDFCBK'. Personal numbers come back unchanged (all digits). */
+export function normalizeSender(address) {
+  return String(address || '').trim().toUpperCase().replace(/^[A-Z]{2}-/, '').replace(/-[A-Z]$/, '');
+}
+
+export function bankForSender(address) {
+  return BY_HEADER.get(normalizeSender(address)) || null;
+}
+
+/** Bank whose domain (or a subdomain of it) sent this email address. */
+export function bankForEmail(fromAddress) {
+  const domain = String(fromAddress || '').toLowerCase().split('@').pop().replace(/>$/, '');
+  return SENDERS.banks.find((b) => b.emailDomains.some((d) => domain === d || domain.endsWith(`.${d}`))) || null;
+}
+
+const EXCLUDE = /\b(otp|one[- ]time password|verification code|pre-?approved|offer|eligible|apply now|will be (?:debited|deducted|charged)|is due|due (?:on|date|by)|minimum (?:amount )?due|has requested|collect request|requested money|statement (?:is|has been) generated|e-?mandate (?:registered|created))\b/i;
+const FAILED = /\b(declined|failed|unsuccessful)\b/i;
+const REVERSAL = /\b(revers\w*|refund\w*)\b/i;
+const DEBIT = /\b(debited|spent|withdrawn|deducted|paid|sent|purchase|charged)\b/i;
+const CREDIT = /\b(credited|received|deposited|refunded|reversed|added)\b/i;
+
+const MONEY = /(?:rs\.?|inr|₹)\s*([\d,]+(?:\.\d{1,2})?)/gi;
+const FOREIGN = /\b(usd|eur|gbp|aed|sgd|aud|cad|jpy|chf)\s*([\d,]+(?:\.\d{1,2})?)/i;
+const BALANCE = /(?:avl\.?\s*bal(?:ance)?|available\s+bal(?:ance)?|bal(?:ance)?)\s*(?:is|:|-)?\s*(?:rs\.?|inr|₹)\s*([\d,]+(?:\.\d{1,2})?)/i;
+const ACCOUNT = /\b(a\/c|acct|account|card)\b(?:\s*(?:no\.?|number|ending(?:\s*(?:with|in))?))?[\s:]*[x*.]*\s*(\d{3,4})\b/i;
+const MASKED = /\b[x*]{2,}(\d{3,4})\b/i;
+const REFERENCE = /\b(?:upi\s*ref(?:erence)?(?:\s*no\.?)?|upi|ref(?:erence)?(?:\s*(?:no|number))?\.?|rrn|utr|txn\s*id)[\s.:#-]*([a-z0-9]{6,22})\b/i;
+const COUNTERPARTY = /\b(?:to|at|towards|by|from|info:?)\s+(?:vpa\s+)?([a-z0-9@._&' -]{3,40}?)(?=\s+(?:on|ref|upi|via|avl|is|for|thru|using|at)\b|[.;,()]|\s*$)/i;
+const ISO_DATE = /\b(20\d{2})-(\d{2})-(\d{2})\b/;
+const DATE = /\b(\d{1,2})(?:[-/ ]?([a-z]{3})[-/ ,]*|[-/ ](\d{1,2})[-/ ,]+)(\d{2,4})\b/i;
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+
+/** '12,345.5' -> 1234550 (minor units), integer math only. */
+export function toMinor(text) {
+  const [whole, frac = ''] = String(text).replace(/,/g, '').split('.');
+  if (!/^\d+$/.test(whole)) return null;
+  return Number(whole) * 100 + Number((frac + '00').slice(0, 2));
+}
+
+function istDate(date) {
+  return new Date(date.getTime() + 330 * 60_000).toISOString().slice(0, 10);
+}
+
+function parseDate(text, fallback) {
+  const iso = ISO_DATE.exec(text);
+  const m = iso ? [null, iso[3], null, iso[2], iso[1]] : DATE.exec(text);
+  if (m) {
+    const day = Number(m[1]);
+    const mon = m[2] ? MONTHS.indexOf(m[2].toLowerCase()) + 1 : Number(m[3]);
+    let year = Number(m[4]);
+    if (year < 100) year += 2000;
+    const iso = `${year}-${String(mon).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    const d = new Date(`${iso}T00:00:00Z`);
+    if (mon >= 1 && mon <= 12 && !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === iso) return iso;
+  }
+  return istDate(fallback);
+}
+
+function firstIndex(re, text) {
+  const m = re.exec(text);
+  return m ? m.index : Infinity;
+}
+
+/** The first money amount that isn't a balance or a limit. */
+function findAmount(text) {
+  MONEY.lastIndex = 0;
+  for (let m; (m = MONEY.exec(text));) {
+    const before = text.slice(Math.max(0, m.index - 25), m.index).toLowerCase();
+    if (/\b(bal|balance|limit|lmt)\b/.test(before)) continue;
+    const minor = toMinor(m[1]);
+    if (minor) return { amount: minor, currency: 'INR', span: [m.index, m.index + m[0].length] };
+  }
+  const f = FOREIGN.exec(text);
+  if (f && toMinor(f[2])) return { amount: toMinor(f[2]), currency: f[1].toUpperCase(), span: [f.index, f.index + f[0].length] };
+  return null;
+}
+
+/**
+ * Reads a bank alert. Returns null when it isn't a completed debit or credit
+ * (OTPs, offers, reminders, declined payments). The caller checks the sender.
+ * @param {string} text
+ * @param {{ receivedAt?: Date }} [opts]
+ */
+export function parseMessage(text, { receivedAt = new Date() } = {}) {
+  const body = String(text || '').replace(/\s+/g, ' ').trim();
+  if (!body || EXCLUDE.test(body)) return null;
+  if (FAILED.test(body) && !REVERSAL.test(body)) return null;
+
+  const found = findAmount(body);
+  if (!found) return null;
+  const d = firstIndex(DEBIT, body);
+  const c = firstIndex(CREDIT, body);
+  if (d === Infinity && c === Infinity) return null;
+  const direction = REVERSAL.test(body) && c !== Infinity ? 'credit' : d < c ? 'debit' : 'credit';
+
+  const acct = ACCOUNT.exec(body);
+  const masked = acct ? null : MASKED.exec(body);
+  const ref = REFERENCE.exec(body);
+  const cp = COUNTERPARTY.exec(body);
+  const bal = BALANCE.exec(body);
+  const counterparty = cp ? cp[1].trim() : '';
+
+  return {
+    direction,
+    amount: found.amount,
+    currency: found.currency,
+    last4: acct ? acct[2] : masked ? masked[1] : null,
+    instrument: acct && /card/i.test(acct[1]) ? 'card' : acct || masked ? 'account' : null,
+    reference: ref && /\d{6,}/.test(ref[1]) ? ref[1] : null,
+    counterparty: /^(your|a\/c|ac|acct|account|card)\b/i.test(counterparty) ? '' : counterparty.slice(0, 60),
+    txnDate: parseDate(body, receivedAt),
+    balanceAfter: bal ? toMinor(bal[1]) : null,
+    isReversal: REVERSAL.test(body)
+  };
+}
+
+/**
+ * Masks digit runs of 5 or more (references, phone numbers, codes) outside the
+ * amount, and cuts to 160 characters. Account last-4s stay readable.
+ */
+export function redact(text) {
+  const body = String(text || '').replace(/\s+/g, ' ').trim();
+  const found = findAmount(body);
+  const [a, b] = found ? found.span : [-1, -1];
+  return body
+    .replace(/\d{5,}/g, (run, at) => (at >= a && at < b ? run : `${'*'.repeat(run.length - 2)}${run.slice(-2)}`))
+    .slice(0, 160);
+}

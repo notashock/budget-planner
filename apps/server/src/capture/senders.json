@@ -1,0 +1,23 @@
+{
+  "version": "2026-12-11.1",
+  "note": "Seed list. Indian DLT sender headers without the 2-letter operator prefix and -S/-T suffix. Verify each against real messages before trusting it; add headers as banks are found.",
+  "banks": [
+    { "code": "HDFC", "name": "HDFC Bank", "type": "bank", "smsSenders": ["HDFCBK", "HDFCBN"], "emailDomains": ["hdfcbank.net", "hdfcbank.com"] },
+    { "code": "ICICI", "name": "ICICI Bank", "type": "bank", "smsSenders": ["ICICIB", "ICICIT"], "emailDomains": ["icicibank.com"] },
+    { "code": "SBI", "name": "State Bank of India", "type": "bank", "smsSenders": ["SBIINB", "SBIUPI", "ATMSBI", "CBSSBI", "SBIPSG"], "emailDomains": ["sbi.co.in"] },
+    { "code": "SBICARD", "name": "SBI Card", "type": "card", "smsSenders": ["SBICRD"], "emailDomains": ["sbicard.com"] },
+    { "code": "AXIS", "name": "Axis Bank", "type": "bank", "smsSenders": ["AXISBK"], "emailDomains": ["axisbank.com"] },
+    { "code": "KOTAK", "name": "Kotak Mahindra Bank", "type": "bank", "smsSenders": ["KOTAKB"], "emailDomains": ["kotak.com"] },
+    { "code": "IDFC", "name": "IDFC FIRST Bank", "type": "bank", "smsSenders": ["IDFCFB"], "emailDomains": ["idfcfirstbank.com"] },
+    { "code": "INDUSIND", "name": "IndusInd Bank", "type": "bank", "smsSenders": ["INDUSB"], "emailDomains": ["indusind.com"] },
+    { "code": "YES", "name": "Yes Bank", "type": "bank", "smsSenders": ["YESBNK"], "emailDomains": ["yesbank.in"] },
+    { "code": "PNB", "name": "Punjab National Bank", "type": "bank", "smsSenders": ["PNBSMS"], "emailDomains": ["pnb.co.in"] },
+    { "code": "BOB", "name": "Bank of Baroda", "type": "bank", "smsSenders": ["BOBTXN", "BOBSMS"], "emailDomains": ["bankofbaroda.com", "bankofbaroda.co.in"] },
+    { "code": "CANARA", "name": "Canara Bank", "type": "bank", "smsSenders": ["CANBNK"], "emailDomains": ["canarabank.com"] },
+    { "code": "UNION", "name": "Union Bank of India", "type": "bank", "smsSenders": ["UNIONB"], "emailDomains": ["unionbankofindia.bank"] },
+    { "code": "FEDERAL", "name": "Federal Bank", "type": "bank", "smsSenders": ["FEDBNK"], "emailDomains": ["federalbank.co.in"] },
+    { "code": "AU", "name": "AU Small Finance Bank", "type": "bank", "smsSenders": ["AUBANK"], "emailDomains": ["aubank.in"] },
+    { "code": "PAYTMPB", "name": "Paytm Payments Bank", "type": "wallet", "smsSenders": ["PAYTMB"], "emailDomains": ["paytmbank.com"] },
+    { "code": "AMEX", "name": "American Express", "type": "card", "smsSenders": ["AMEXIN"], "emailDomains": ["americanexpress.com"] }
+  ]
+}

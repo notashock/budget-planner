@@ -258,6 +258,61 @@ export async function syncRecurringPlanSchema() {
   `);
 }
 
+/** Detected Transactions, confirmed banks and capture tokens (ADR 0078). Idempotent. */
+export async function syncCaptureSchema() {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS "detections" (
+      "id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      "user_id" uuid NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+      "source" text NOT NULL,
+      "fingerprint" text NOT NULL,
+      "direction" text NOT NULL,
+      "amount" bigint NOT NULL,
+      "currency" text DEFAULT 'INR' NOT NULL,
+      "txn_date" text NOT NULL,
+      "received_at" timestamp with time zone NOT NULL,
+      "account_id" uuid REFERENCES "accounts"("id") ON DELETE SET NULL,
+      "bank_code" text,
+      "last4" text,
+      "instrument" text,
+      "counterparty" text DEFAULT '' NOT NULL,
+      "reference" text,
+      "balance_after" bigint,
+      "status" text DEFAULT 'pending' NOT NULL,
+      "merged_into_id" uuid,
+      "transaction_id" uuid REFERENCES "transactions"("id") ON DELETE SET NULL,
+      "snippet" text DEFAULT '' NOT NULL,
+      "created_at" timestamp with time zone DEFAULT now() NOT NULL,
+      "updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+      CONSTRAINT "chk_detection_direction" CHECK (direction IN ('debit', 'credit')),
+      CONSTRAINT "chk_detection_status" CHECK (status IN ('pending', 'confirmed', 'ignored', 'merged')),
+      CONSTRAINT "chk_detection_amount" CHECK (amount > 0)
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS "uq_detections_user_fingerprint" ON "detections" ("user_id", "fingerprint");
+    CREATE INDEX IF NOT EXISTS "idx_detections_user_status" ON "detections" ("user_id", "status", "received_at");
+
+    CREATE TABLE IF NOT EXISTS "user_banks" (
+      "user_id" uuid NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+      "bank_code" text NOT NULL,
+      "sender_headers" text[] DEFAULT '{}' NOT NULL,
+      "status" text DEFAULT 'tracked' NOT NULL,
+      "updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+      CONSTRAINT "chk_user_bank_status" CHECK (status IN ('tracked', 'ignored'))
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS "uq_user_banks" ON "user_banks" ("user_id", "bank_code");
+
+    CREATE TABLE IF NOT EXISTS "capture_tokens" (
+      "id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      "user_id" uuid NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+      "device_name" text DEFAULT '' NOT NULL,
+      "revoked_at" timestamp with time zone,
+      "last_used_at" timestamp with time zone,
+      "created_at" timestamp with time zone DEFAULT now() NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS "idx_capture_tokens_user" ON "capture_tokens" ("user_id");
+  `);
+}
+
 export async function syncCreditCardSchema() {
   try {
     await pool.query(`
@@ -440,6 +495,7 @@ export async function runMigrations() {
     await syncCreditCardSchema();
     await syncIdempotencySchema();
     await syncRecurringPlanSchema();
+    await syncCaptureSchema();
     await syncPlannedItemsToTransactions();
     await syncDatabaseNormalFormsAndConstraints();
     await migrateLedgerAndMaterializedBalances();
@@ -565,6 +621,16 @@ export async function ensureDatabaseInitialized() {
         if (!rpRes.rows[0]?.has_series_column) {
           console.log('[DevOps Auto-Init] Adding recurring plan columns...');
           await syncRecurringPlanSchema();
+        }
+        const capRes = await pool.query(`
+          SELECT EXISTS (
+            SELECT 1 FROM information_schema.tables
+            WHERE table_schema = 'public' AND table_name = 'capture_tokens'
+          ) AS has_capture_tables;
+        `);
+        if (!capRes.rows[0]?.has_capture_tables) {
+          console.log('[DevOps Auto-Init] Adding capture schema (detections)...');
+          await syncCaptureSchema();
         }
         await ensureBalanceTrigger();
         await ensureOpeningCarryTrigger(pool);

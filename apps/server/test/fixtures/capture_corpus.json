@@ -1,0 +1,64 @@
+{
+  "note": "Synthetic bank alerts in common Indian formats (no real messages). Shared by the server parser test and, later, the Kotlin parser test. receivedAt is the fallback date. expect=null means not a transaction.",
+  "receivedAt": "2026-12-10T06:30:00Z",
+  "cases": [
+    {
+      "sender": "VM-HDFCBK-S",
+      "text": "Sent Rs.450.00 From HDFC Bank A/C *1234 To SWIGGY On 09/12/26 Ref 634512987654 Not You? Call 18002586161/SMS BLOCK UPI to 7308080808",
+      "expect": { "direction": "debit", "amount": 45000, "currency": "INR", "last4": "1234", "instrument": "account", "reference": "634512987654", "counterparty": "SWIGGY", "txnDate": "2026-12-09" }
+    },
+    {
+      "sender": "AX-ICICIT-S",
+      "text": "ICICI Bank Acct XX567 debited for Rs 1,250.00 on 08-Dec-26; AMAZON PAY credited. UPI:634599887766. Call 18002662 for dispute.",
+      "expect": { "direction": "debit", "amount": 125000, "last4": "567", "instrument": "account", "reference": "634599887766", "txnDate": "2026-12-08" }
+    },
+    {
+      "sender": "JD-SBIUPI-S",
+      "text": "Dear UPI user A/C X9012 debited by 300.0 on date 07Dec26 trf to RAVI KUMAR Refno 634500112233 If not u? call 1800111109. -SBI",
+      "expect": null,
+      "why": "SBI UPI alerts give the amount without Rs/INR; not supported until a per-bank template exists"
+    },
+    {
+      "sender": "VK-AXISBK-S",
+      "text": "INR 2,000.00 credited to A/c no. XX3456 on 05-12-2026 by a/c linked to VPA friend@okaxis (UPI Ref no 634511223344). Avl Bal INR 15,320.50 - Axis Bank",
+      "expect": { "direction": "credit", "amount": 200000, "last4": "3456", "instrument": "account", "reference": "634511223344", "txnDate": "2026-12-05", "balanceAfter": 1532050 }
+    },
+    {
+      "sender": "BZ-HDFCBK-T",
+      "text": "Spent Rs.799 On HDFC Bank Card 5678 At FLIPKART On 2026-12-06:14:22:01 Bal Rs.45000 Not You? Call 18002586161",
+      "expect": { "direction": "debit", "amount": 79900, "last4": "5678", "instrument": "card", "counterparty": "FLIPKART", "txnDate": "2026-12-06", "balanceAfter": 4500000 }
+    },
+    {
+      "sender": "AD-KOTAKB-S",
+      "text": "Rs.12000 is credited in your Kotak Bank a/c XX4321 on 01-Dec-26 towards SALARY. Avl bal Rs.52,100.00",
+      "expect": { "direction": "credit", "amount": 1200000, "last4": "4321", "txnDate": "2026-12-01", "balanceAfter": 5210000 }
+    },
+    {
+      "sender": "VM-ATMSBI-S",
+      "text": "Dear Customer, Rs 5,000 withdrawn from A/c XX8899 at ATM on 04Dec26. Avl Bal Rs 20,000.00 -SBI",
+      "expect": { "direction": "debit", "amount": 500000, "last4": "8899", "txnDate": "2026-12-04" }
+    },
+    {
+      "sender": "VM-ICICIB-S",
+      "text": "USD 20.00 spent on ICICI Bank Card XX2468 on 03-Dec-26 at NETFLIX.COM. Avl Lmt: INR 1,20,000.00",
+      "expect": { "direction": "debit", "amount": 2000, "currency": "USD", "last4": "2468", "instrument": "card" }
+    },
+    {
+      "sender": "VM-HDFCBK-S",
+      "text": "Refund of Rs.1,299.00 reversed to HDFC Bank Card 5678 from MYNTRA on 02-12-26.",
+      "expect": { "direction": "credit", "amount": 129900, "last4": "5678", "instrument": "card", "isReversal": true }
+    },
+    {
+      "sender": "VM-HDFCBK-S",
+      "text": "Payment of Rs.12,000.00 received towards your HDFC Bank Credit Card ending 5678 on 01-12-26. Thank you.",
+      "expect": { "direction": "credit", "amount": 1200000, "last4": "5678", "instrument": "card" }
+    },
+    { "sender": "VM-HDFCBK-S", "text": "345678 is your OTP for txn of Rs.2,500.00 at AMAZON on HDFC Bank Card 5678. Valid for 5 mins. Do not share.", "expect": null },
+    { "sender": "VM-AXISBK-S", "text": "Congratulations! You are eligible for a pre-approved Personal Loan of Rs.5,00,000. Apply now.", "expect": null },
+    { "sender": "VM-ICICIB-S", "text": "Rs 499 will be debited from your A/c XX567 on 15-Dec-26 for NETFLIX e-mandate.", "expect": null },
+    { "sender": "VM-HDFCBK-S", "text": "Your HDFC Bank Credit Card 5678 statement is generated. Total due Rs.18,400. Minimum due Rs.920 is due on 20-12-26.", "expect": null },
+    { "sender": "VM-SBIUPI-S", "text": "Transaction of Rs.300 to RAVI failed. Money not debited.", "expect": null },
+    { "sender": "VM-PAYTMB-S", "text": "Rs.150 requested by abc@paytm. Collect request pending. Approve in app.", "expect": null },
+    { "sender": "9876543210", "text": "Bro sent you Rs 500 for dinner, check", "expect": { "direction": "debit", "amount": 50000 }, "why": "parser alone accepts it; the sender check (personal number) is what drops it" }
+  ]
+}

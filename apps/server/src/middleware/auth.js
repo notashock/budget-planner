@@ -26,7 +26,8 @@ export function resolveAuthUser(req) {
   if (authHeader && authHeader.startsWith('Bearer ')) {
     const token = authHeader.slice(7).trim();
     const decoded = verifyToken(token, config.jwtSecret);
-    if (decoded && decoded.userId && isValidUuid(decoded.userId)) {
+    // Scoped tokens (capture, ADR 0078) never act as a full login
+    if (decoded && !decoded.scope && decoded.userId && isValidUuid(decoded.userId)) {
       req.userId = decoded.userId;
       req.user = decoded;
       return decoded;
@@ -37,7 +38,7 @@ export function resolveAuthUser(req) {
   const cookieToken = readAuthCookie(req);
   if (cookieToken) {
     const decoded = verifyToken(cookieToken, config.jwtSecret);
-    if (decoded && decoded.userId && isValidUuid(decoded.userId)) {
+    if (decoded && !decoded.scope && decoded.userId && isValidUuid(decoded.userId)) {
       req.userId = decoded.userId;
       req.user = decoded;
       req.authVia = 'cookie';
