@@ -9,16 +9,38 @@ import { config } from '../config.js';
 import { signToken } from '../utils/jwt.js';
 import { resolveAuthUser, isValidUuid } from '../middleware/auth.js';
 import { serialize } from '../utils/serializer.js';
+import { sharedRateLimitStore } from '../middleware/rateLimitStore.js';
 
 export const authRouter = express.Router();
 
+// Counts live in Postgres (middleware/rateLimitStore.js) so every serverless
+// instance shares them. If that table can't be reached the request goes on:
+// login needs the database anyway.
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
   max: 5,
   standardHeaders: true,
   legacyHeaders: false,
+  store: sharedRateLimitStore('login-ip'),
+  passOnStoreError: true,
   skip: () => process.env.NODE_ENV === 'test',
   message: { error: 'Too many login attempts. Please try again later.' }
+});
+
+// Guessing one account's password from many IPs: count failed logins per email
+// too. Successful logins don't count, so the owner is never locked out by their
+// own sign-ins, and the window is short so a stranger can only delay them briefly.
+const loginEmailLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  store: sharedRateLimitStore('login-email'),
+  passOnStoreError: true,
+  skipSuccessfulRequests: true,
+  keyGenerator: (req) => String(req.body?.email || '').trim().toLowerCase() || 'no-email',
+  skip: () => process.env.NODE_ENV === 'test',
+  message: { error: 'Too many login attempts for this account. Please try again later.' }
 });
 
 const registerLimiter = rateLimit({
@@ -26,6 +48,8 @@ const registerLimiter = rateLimit({
   max: 2,
   standardHeaders: true,
   legacyHeaders: false,
+  store: sharedRateLimitStore('register-ip'),
+  passOnStoreError: true,
   skip: () => process.env.NODE_ENV === 'test',
   message: { error: 'Too many registrations from this IP. Please try again later.' }
 });
@@ -93,7 +117,7 @@ authRouter.post('/register', registerLimiter, async (req, res) => {
 });
 
 // Login
-authRouter.post('/login', loginLimiter, async (req, res) => {
+authRouter.post('/login', loginLimiter, loginEmailLimiter, async (req, res) => {
   try {
     const { email, password } = req.body;
     if (!email || !password) {
