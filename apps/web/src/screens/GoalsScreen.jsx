@@ -3,6 +3,7 @@ import { formatCurrency, formatDisplayDate, evaluateGoalsWithReservation } from 
 import { PlusIcon, AlertTriangleIcon, CheckCircleIcon, CalendarIcon, XIcon } from '../components/Icons.jsx';
 import { ScreenHeader } from '../components/ScreenHeader.jsx';
 import { AnimatedModal } from '../components/AnimatedModal.jsx';
+import { IconButton } from '../components/ui/IconButton.jsx';
 import { GoalEditForm } from '../components/GoalEditForm.jsx';
 import { ActionMenu } from '../components/ActionMenu.jsx';
 import { recommendationNotes } from '../utils/recommendationNotes.js';
@@ -234,9 +235,9 @@ export function GoalsScreen({
             actions={(
               <>
                 {!isReviewMode && (
-                  <button type="button" className="action-menu-trigger acct-add-btn" aria-label="New goal" onClick={() => { setGoalError(''); setNewOpen(true); }}>
+                  <IconButton tone="tinted" label="New goal" onClick={() => { setGoalError(''); setNewOpen(true); }}>
                     <PlusIcon size={16} />
-                  </button>
+                  </IconButton>
                 )}
                 {groups.past.length > 0 && (
                   <ActionMenu

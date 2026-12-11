@@ -24,6 +24,7 @@ import { DashboardSkeleton } from './components/DashboardSkeleton.jsx';
 import { AnimatedLogo } from './components/AnimatedLogo.jsx';
 import { EyeIcon, ZapIcon, BanknoteIcon } from './components/Icons.jsx';
 import { useThemeMode } from './hooks/useThemeMode.js';
+import { useConfirm } from './components/ui/ConfirmDialog.jsx';
 
 /**
  * Planned-bill payload for the part of a bill still owed after a partial
@@ -69,6 +70,7 @@ export function resolveEntryModeFromItem(item) {
 }
 
 export default function App() {
+  const confirm = useConfirm();
   const { themeMode, cycleTheme, accentMode, cycleAccent } = useThemeMode();
 
   // Auth & Settings state
@@ -570,7 +572,7 @@ export default function App() {
   };
 
   const handleDeleteTransaction = async (id) => {
-    if (!window.confirm('Delete this transaction?')) return;
+    if (!(await confirm({ title: 'Delete this transaction?', confirmLabel: 'Delete', danger: true }))) return;
     try {
       // Optimistically evict from both transactions and items states
       setTransactions((prev) => prev.filter((t) => (t.id || t._id) !== id && t.plannedItemId !== id && t.legacyItemId !== id));
@@ -710,7 +712,7 @@ export default function App() {
   };
 
   const handleDeleteItem = async (id) => {
-    if (!window.confirm('Delete this item from the month?')) return;
+    if (!(await confirm({ title: 'Delete this item from the month?', confirmLabel: 'Delete', danger: true }))) return;
     try {
       // Optimistically evict from both items and transactions states
       setItems((prev) => prev.filter((i) => (i.id || i._id) !== id));
@@ -869,7 +871,7 @@ export default function App() {
   };
 
   const handleArchiveBankAccount = async (id) => {
-    if (!window.confirm('Are you sure you want to archive this bank account? Historical records will be preserved.')) return;
+    if (!(await confirm({ title: 'Archive this bank account?', message: 'Its past transactions are kept.', confirmLabel: 'Archive', danger: true }))) return;
     try {
       await api.deleteBankAccount(id);
       await loadAccounts();
@@ -901,7 +903,7 @@ export default function App() {
   };
 
   const handleArchiveWallet = async (id) => {
-    if (!window.confirm('Are you sure you want to archive this wallet? Historical records will be preserved.')) return;
+    if (!(await confirm({ title: 'Archive this wallet?', message: 'Its past transactions are kept.', confirmLabel: 'Archive', danger: true }))) return;
     try {
       await api.deleteWallet(id);
       await loadAccounts();
@@ -955,7 +957,7 @@ export default function App() {
     }
   };
 
-  // Delete from inside the edit form (the form asks to confirm inline, so no window.confirm here)
+  // Delete from inside the edit form (the form asks to confirm inline, so no confirm sheet here)
   // Change an entry's type (spend <-> income <-> move): reopen the sheet on the new
   // tab with the same values; the original is deleted only after the new entry saves.
   const handleConvertEntry = (item, targetMode, carry) => {
@@ -1005,7 +1007,7 @@ export default function App() {
   };
 
   const handleDeleteTransfer = async (id) => {
-    if (!window.confirm('Are you sure you want to delete this transfer?')) return;
+    if (!(await confirm({ title: 'Delete this transfer?', confirmLabel: 'Delete', danger: true }))) return;
     try {
       await api.deleteTransfer(id);
       await loadAccounts();
