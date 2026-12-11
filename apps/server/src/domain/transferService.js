@@ -1,5 +1,5 @@
 import { eq, and, asc, lte, gte } from 'drizzle-orm';
-import { db } from '../db/index.js';
+import { db, transactional } from '../db/index.js';
 import * as s from '../db/schema.js';
 import { validateUserAccount } from '../services/accountValidation.js';
 import { LedgerService } from './ledgerService.js';
@@ -221,3 +221,11 @@ export const TransferService = {
     return serialize(existing);
   }
 };
+
+// Each of these writes several rows: run each call as one database transaction
+// (db/index.js withTransaction), so a failure part-way leaves nothing half-done.
+transactional(TransferService, [
+  'createTransfer',
+  'updateTransfer',
+  'deleteTransfer'
+]);
