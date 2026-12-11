@@ -115,7 +115,7 @@ describe('Phase 5: someone else\'s money?', () => {
     fireEvent.change(screen.getByPlaceholderText(/Salary payout/i), { target: { value: 'Cash from Meera to keep' } });
     fireEvent.click(within(screen.getByTestId('assist-person')).getByRole('button', { name: 'Track as held' }));
     expect(await screen.findByTestId('held-lent-form')).toBeInTheDocument();
-    expect(screen.getByRole('radio', { name: 'Receive to hold' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByTestId('hl-action')).toHaveAttribute('data-value', 'hold');
     expect(screen.getByLabelText(/Amount/)).toHaveValue(2000);
     expect(await screen.findByLabelText('Person name')).toHaveValue('Meera');
   });

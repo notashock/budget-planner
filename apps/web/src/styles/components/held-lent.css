@@ -673,3 +673,9 @@
   flex-wrap: wrap;
   gap: var(--space-2);
 }
+
+/* Person form: one flow like the other entry forms (amount, rows, extras) */
+.hl-flow .hl-what-row .sheet-row-value { justify-content: flex-end; }
+.hl-flow .hl-row-hint { padding: 0 var(--space-3) var(--space-2); }
+.hl-flow .hl-action-cycle.is-in .ui-cycle-label { color: var(--good-ink); }
+.hl-flow .sheet-row-stack .sheet-row-value { justify-content: flex-start; }

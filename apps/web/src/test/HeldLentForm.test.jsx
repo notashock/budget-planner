@@ -75,8 +75,7 @@ describe('HeldLentForm', () => {
     api.getPersonFunds.mockResolvedValue({ funds: [{ ...ravi, settleAccountId: 'w1' }], totals: { held: 200000, lent: 0 } });
     render(<HeldLentForm bankAccounts={[bank]} wallets={[cash]} initialAction="return" onSaved={() => {}} />);
     await screen.findByText('Ravi');
-    fireEvent.click(await screen.findByRole('button', { name: /Cash/ }));
-    fireEvent.click(await screen.findByRole('option', { name: /Main/ }));
+    fireEvent.click(await screen.findByRole('radio', { name: /Main/ }));
     expect(await screen.findByTestId('hl-account-mismatch')).toHaveTextContent("Ravi's money went into Cash. Returning it from Main lowers Main.");
   });
 
@@ -142,5 +141,33 @@ describe('HeldLentForm: money already logged (incident 2026-11-18)', () => {
     await screen.findByText('Vamsi');
     fireEvent.change(screen.getByLabelText(/Amount/), { target: { value: '7000' } });
     expect(screen.queryByTestId('hl-already-logged')).not.toBeInTheDocument();
+  });
+});
+
+describe('HeldLentForm: one tap per choice', () => {
+  beforeEach(() => window.localStorage.clear());
+
+  it('cycles Lent → Got back → Kept for them → Returned with one button', async () => {
+    render(<HeldLentForm bankAccounts={[{ id: 'b1', name: 'Main', isPrimary: true }]} wallets={[]} initialAction="lend" />);
+    const cycle = screen.getByTestId('hl-action');
+    expect(cycle).toHaveAccessibleName('What happened: Lent');
+    fireEvent.click(cycle);
+    expect(cycle).toHaveAccessibleName('What happened: Got back');
+    fireEvent.click(cycle);
+    expect(cycle).toHaveAccessibleName('What happened: Kept for them');
+    fireEvent.click(cycle);
+    expect(cycle).toHaveAccessibleName('What happened: Returned');
+  });
+
+  it('starts on the action picked most often', () => {
+    window.localStorage.setItem('bp.choiceUses.v1', JSON.stringify({ person: { lend: 3, hold: 1 } }));
+    render(<HeldLentForm bankAccounts={[{ id: 'b1', name: 'Main', isPrimary: true }]} wallets={[]} />);
+    expect(screen.getByTestId('hl-action')).toHaveAttribute('data-value', 'lend');
+  });
+
+  it('accounts are chips', () => {
+    render(<HeldLentForm bankAccounts={[{ id: 'b1', name: 'Main', isPrimary: true }]} wallets={[{ id: 'w1', name: 'Cash' }]} initialAction="lend" />);
+    fireEvent.click(screen.getByRole('radio', { name: /Cash/ }));
+    expect(screen.getByRole('radio', { name: /Cash/ })).toHaveAttribute('aria-checked', 'true');
   });
 });

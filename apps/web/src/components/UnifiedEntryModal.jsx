@@ -1568,7 +1568,7 @@ export function UnifiedEntryModal({
           ) : mode === 'transfer' && moveTarget === 'person' ? (
             <div className="modal-form-scroll-body hl-modal-body">
               <HeldLentForm
-                initialAction={personPreset?.action || initialPreset?.heldLent?.action || 'hold'}
+                initialAction={personPreset?.action || initialPreset?.heldLent?.action}
                 initialFundId={personPreset?.fundId || initialPreset?.heldLent?.fundId || ''}
                 initialPersonName={personPreset?.personName || ''}
                 bankAccounts={bankAccounts}

@@ -1,6 +1,7 @@
 import 'package:budget_mobile/modals/held_lent_modal.dart';
 import 'package:budget_mobile/providers/budget_provider.dart';
-import 'package:budget_mobile/widgets/account_selector.dart';
+import 'package:budget_mobile/widgets/choice_rail.dart';
+import 'package:budget_mobile/widgets/cycle_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -8,7 +9,8 @@ import 'package:provider/provider.dart';
 import 'helpers/fake_font_http.dart';
 import 'helpers/fixture_budget.dart';
 
-/// The Move tab's "A person" form laid out like web's HeldLentForm.
+/// The Move tab's "A person" form: same flow as the other entry forms, one
+/// tap-to-cycle button for what happened and one-tap rails for the rest.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   useFakeFontHttp();
@@ -33,24 +35,36 @@ void main() {
     await tester.pump();
   }
 
-  String selectedAccount(WidgetTester tester) => tester.widget<AccountSelector>(find.byType(AccountSelector)).selectedAccountId!;
+  String selectedAccount(WidgetTester tester) => tester.widget<ChoiceRail<String>>(find.byKey(const ValueKey('hl-account'))).value!;
 
-  testWidgets('four actions in a 2x2 pill grid; amount and date share a row; pay-back date is optional', (tester) async {
+  testWidgets('one button cycles Lent, Got back, Kept for them, Returned; rails for who, account and when', (tester) async {
     final budget = (await tester.runAsync(FixtureBudget().load))!;
     await pumpForm(tester, budget);
 
-    final segments = [for (final k in ['hold', 'return', 'lend', 'repaid']) tester.getRect(find.byKey(ValueKey('hl-action-$k')))];
-    expect((segments[1].top - segments[0].top).abs(), lessThan(1), reason: 'hold & return share top row');
-    expect((segments[3].top - segments[2].top).abs(), lessThan(1), reason: 'lend & repaid share bottom row');
-    expect(segments[2].top, greaterThan(segments[0].bottom), reason: '2x2 grid has two distinct rows');
-    for (final r in segments.skip(1)) {
-      expect((r.width - segments.first.width).abs(), lessThan(1), reason: 'equal widths');
+    final cycle = find.byKey(const ValueKey('hl-action'));
+    String action() => tester.widget<CycleButton<String>>(cycle).value;
+    expect(action(), 'lend');
+    for (final next in ['repaid', 'hold', 'return', 'lend']) {
+      await tester.tap(cycle);
+      await tester.pump();
+      expect(action(), next);
     }
+    expect(find.byKey(const ValueKey('hl-person')), findsOneWidget);
+    expect(find.byKey(const ValueKey('hl-account')), findsOneWidget);
+    expect(find.text('Today'), findsOneWidget);
     expect(tester.getRect(find.byKey(const ValueKey('hl-amount'))).bottom,
         lessThan(tester.getRect(find.byKey(const ValueKey('hl-date'))).top));
     expect(find.text("They'll pay back by (optional)"), findsOneWidget);
     expect(find.text('No date'), findsOneWidget);
-    expect(find.text('Lend'), findsWidgets);
+    expect(find.text('Lend'), findsOneWidget, reason: 'the save button names the action');
+  });
+
+  testWidgets('picking an account is one tap on its chip', (tester) async {
+    final budget = (await tester.runAsync(FixtureBudget().load))!;
+    await pumpForm(tester, budget, account: main);
+    await tester.tap(find.byKey(const ValueKey('hl-account-$upi')));
+    await tester.pump();
+    expect(selectedAccount(tester), upi);
   });
 
   testWidgets('Got back defaults to the account the lent money left', (tester) async {
