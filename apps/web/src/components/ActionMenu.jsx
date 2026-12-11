@@ -6,7 +6,7 @@ import { CheckIcon } from './Icons.jsx';
  * Transactions filters. Items: { label, onClick, ariaLabel?, danger?, checked? }
  * or { heading } for a section label. Esc or a click outside closes it.
  */
-export function ActionMenu({ label, items, className = '', triggerContent = '⋯' }) {
+export function ActionMenu({ label, items, className = '', triggerContent = '⋯', tone = 'plain' }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
 
@@ -28,7 +28,7 @@ export function ActionMenu({ label, items, className = '', triggerContent = '⋯
     <div ref={ref} className={`action-menu ${className}`.trim()}>
       <button
         type="button"
-        className="action-menu-trigger"
+        className={`action-menu-trigger ui-icon-btn ui-icon-btn-${tone}`}
         aria-label={label}
         aria-haspopup="menu"
         aria-expanded={open}

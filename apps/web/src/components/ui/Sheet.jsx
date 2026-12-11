@@ -1,0 +1,155 @@
+import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+
+const EXIT_MS = 180;
+
+function prefersReducedMotion() {
+  return typeof window !== 'undefined'
+    && typeof window.matchMedia === 'function'
+    && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+/**
+ * The one sheet: a bottom sheet on phones (< 768px), a centred panel on wider
+ * screens. The backdrop is the only glass; the sheet itself is solid so text
+ * stays readable.
+ *
+ * Optional top bar: pass `title` (and `actionLabel` + `onAction` for the
+ * right-hand button). Without a title the children draw their own header.
+ *
+ * `children` may be a function `({ requestClose }) => …`; requestClose plays
+ * the exit and then calls onClose (and an optional callback).
+ */
+export function Sheet({
+  isOpen,
+  onClose,
+  children,
+  title,
+  actionLabel,
+  onAction,
+  actionDisabled = false,
+  cancelLabel = 'Cancel',
+  maxWidth = '460px',
+  dataTestId,
+  className = '',
+  style = {}
+}) {
+  const [mounted, setMounted] = useState(isOpen);
+  const [phase, setPhase] = useState(isOpen ? 'open' : 'closed');
+  const closingRef = useRef(false);
+  const panelRef = useRef(null);
+  const returnFocusRef = useRef(null);
+  const titleId = useId();
+
+  const finishClose = useCallback((onDone) => {
+    setMounted(false);
+    setPhase('closed');
+    closingRef.current = false;
+    if (typeof onDone === 'function') onDone();
+    onClose?.();
+  }, [onClose]);
+
+  const requestClose = useCallback((onDone) => {
+    if (closingRef.current) return;
+    closingRef.current = true;
+    setPhase('closing');
+    if (prefersReducedMotion()) finishClose(onDone);
+    else setTimeout(() => finishClose(onDone), EXIT_MS);
+  }, [finishClose]);
+
+  // Open: mount, then flip to "open" on the next frame so the CSS transition runs.
+  useEffect(() => {
+    if (isOpen) {
+      closingRef.current = false;
+      returnFocusRef.current = typeof document !== 'undefined' ? document.activeElement : null;
+      setMounted(true);
+      setPhase('entering');
+      const raf = typeof requestAnimationFrame === 'function'
+        ? requestAnimationFrame(() => setPhase('open'))
+        : setTimeout(() => setPhase('open'), 0);
+      return () => {
+        if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(raf);
+        clearTimeout(raf);
+      };
+    }
+    if (mounted && !closingRef.current) {
+      closingRef.current = true;
+      setPhase('closing');
+      const t = setTimeout(() => {
+        setMounted(false);
+        setPhase('closed');
+        closingRef.current = false;
+      }, prefersReducedMotion() ? 0 : EXIT_MS);
+      return () => clearTimeout(t);
+    }
+    return undefined;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen]);
+
+  // Escape closes; focus moves into the sheet and back to where it was afterwards.
+  useEffect(() => {
+    if (!mounted) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        requestClose();
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    const panel = panelRef.current;
+    if (panel && !panel.contains(document.activeElement)) panel.focus({ preventScroll: true });
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      const back = returnFocusRef.current;
+      if (back && typeof back.focus === 'function' && document.contains(back)) back.focus({ preventScroll: true });
+    };
+  }, [mounted, requestClose]);
+
+  if (!mounted) return null;
+
+  const body = typeof children === 'function' ? children({ requestClose }) : children;
+
+  const sheet = (
+    <div
+      className="ui-sheet-backdrop modal-overlay"
+      data-state={phase}
+      onClick={() => requestClose()}
+      data-testid={dataTestId}
+    >
+      <div
+        ref={panelRef}
+        className={`ui-sheet modal-content ${className}`.trim()}
+        data-state={phase}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={title ? titleId : undefined}
+        tabIndex={-1}
+        onClick={(e) => e.stopPropagation()}
+        style={{ maxWidth, width: '100%', ...style }}
+      >
+        {title && (
+          <div className="ui-sheet-bar">
+            <button type="button" className="ui-sheet-bar-btn" onClick={() => requestClose()}>
+              {cancelLabel}
+            </button>
+            <h2 id={titleId} className="ui-sheet-title">{title}</h2>
+            {actionLabel ? (
+              <button
+                type="button"
+                className="ui-sheet-bar-btn ui-sheet-bar-action"
+                onClick={onAction}
+                disabled={actionDisabled}
+              >
+                {actionLabel}
+              </button>
+            ) : <span className="ui-sheet-bar-spacer" aria-hidden="true" />}
+          </div>
+        )}
+        {body}
+      </div>
+    </div>
+  );
+
+  // Rendered on <body> so no screen's stacking context can trap it under the header or dock.
+  return typeof document === 'undefined' ? sheet : createPortal(sheet, document.body);
+}

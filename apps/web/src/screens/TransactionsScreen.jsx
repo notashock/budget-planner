@@ -4,6 +4,7 @@ import { XIcon, SearchIcon, EyeIcon, CheckIcon } from '../components/Icons.jsx';
 import { SortMenu } from '../components/SortMenu.jsx';
 import { ScreenHeader } from '../components/ScreenHeader.jsx';
 import { AnimatedModal } from '../components/AnimatedModal.jsx';
+import { useConfirm } from '../components/ui/ConfirmDialog.jsx';
 import { ReclassifyHeldLentModal } from '../components/ReclassifyHeldLentModal.jsx';
 import { SettleForm } from '../components/SettleForm.jsx';
 import { ActionMenu } from '../components/ActionMenu.jsx';
@@ -76,6 +77,7 @@ export function TransactionsScreen({
   simulation = null,
   month = null
 }) {
+  const confirm = useConfirm();
   // Main view segment: 'transactions' (successful) vs 'planned' (commitments)
   const [activeSegment, setActiveSegment] = useState('transactions'); // 'transactions' | 'planned'
   
@@ -307,11 +309,11 @@ export function TransactionsScreen({
   };
 
   // Cancellation prompt
-  const handlePromptCancel = (tx) => {
+  const handlePromptCancel = async (tx) => {
     if (tx.origin === 'goal' || tx.goalId) {
       setCancellingGoalTx(tx);
     } else {
-      if (window.confirm(`Cancel scheduled transaction "${tx.name}"? It will be removed from your forecast.`)) {
+      if (await confirm({ title: `Cancel "${tx.name}"?`, message: 'It will be removed from your forecast.', confirmLabel: 'Remove', cancelLabel: 'Keep', danger: true })) {
         onCancelTransaction?.(tx.id || tx._id);
       }
     }
