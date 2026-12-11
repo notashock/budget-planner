@@ -4,11 +4,12 @@ import 'package:google_fonts/google_fonts.dart';
 import '../widgets/glass.dart';
 import 'app_form.dart';
 import 'app_palette.dart';
+import 'app_tokens.dart';
 
 /// Material 3 themes built from the shared design tokens (upgrade plan 3.1).
 class AppTheme {
   /// Card corners, as `--card-radius` on web.
-  static const double cardRadius = 18; // Apple-style; web uses 12
+  static const double cardRadius = AppTokens.radiusCard; // same as web
 
   static ThemeData get lightTheme => build(Brightness.light);
   static ThemeData get darkTheme => build(Brightness.dark);

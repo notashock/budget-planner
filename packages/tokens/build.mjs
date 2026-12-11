@@ -46,8 +46,8 @@ export function buildCss(t) {
   lines.push('  /* Type: caption, body, title, large title and hero number are the scale new code uses */');
   for (const [k, v] of Object.entries(t.fontSize)) lines.push(`  --fs-${k}: ${px(v)};`);
   lines.push('  --fs-display: clamp(32px, 4vw, var(--fs-hero));');
-  lines.push("  --font-family: 'Inter', -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Helvetica, Arial, sans-serif;");
-  lines.push("  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;");
+  lines.push("  --font-family: 'Inter Variable', 'Inter', -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Helvetica, Arial, sans-serif;");
+  lines.push("  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;");
   lines.push('');
   lines.push('  /* Spacing (4px grid) */');
   for (const [k, v] of Object.entries(t.space)) lines.push(`  --space-${k}: ${px(v)};`);
@@ -79,6 +79,7 @@ export function buildCss(t) {
   lines.push('');
   lines.push('  /* Material */');
   lines.push(`  --blur-glass: blur(${t.blur.glass}px) saturate(180%);`);
+  lines.push(`  --blur-scrim: blur(${t.blur.scrim}px);`);
   lines.push('');
   lines.push('  /* App-wide stacking order (root stacking context only) */');
   for (const [k, v] of Object.entries(t.z)) lines.push(`  --z-${k}: ${v};`);
