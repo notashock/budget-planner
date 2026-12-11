@@ -1256,3 +1256,55 @@
   min-height: var(--control-h-sm);
   min-width: 0;
 }
+
+/* ---- Entry sheet cleanup: same calm layout as the Android sheet ---- */
+/* Glass sheet: top bar and footer sit on the glass, not on white strips */
+.ui-sheet-glass .sheet-topbar,
+.ui-sheet-glass .entry-sticky-footer {
+  background: transparent;
+}
+
+/* Stacked rows (narrow sheet): value lines up under its label */
+.sheet-row-stack .sheet-row-value {
+  justify-content: flex-start;
+}
+
+.sheet-row-stack .app-select-trigger {
+  justify-content: space-between;
+  padding-inline: 0;
+}
+
+/* When: Today, Yesterday and the date on one line, no tall gap */
+.entry-when-row {
+  width: 100%;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.entry-when-row .datepicker-container,
+.entry-when-row .datepicker-container.compact {
+  flex: 0 0 auto;
+  height: auto;
+  margin-left: auto;
+}
+
+.entry-when-row .datepicker-trigger.compact {
+  height: 36px;
+  min-height: 36px;
+  min-width: 0;
+  padding: 0 10px;
+}
+
+.ui-sheet-glass .modal-footer-row {
+  background: transparent;
+}
+
+.entry-when-row .entry-pill-strip {
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+}
+
+.entry-box .sheet-row-stack {
+  padding-bottom: 10px;
+}
