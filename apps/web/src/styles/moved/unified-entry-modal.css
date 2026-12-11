@@ -1308,3 +1308,20 @@
 .entry-box .sheet-row-stack {
   padding-bottom: 10px;
 }
+
+/* "Other": name a new category, or pick one of yours from under Other */
+.entry-other-category {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.entry-other-list {
+  max-height: 88px;
+  overflow-y: auto;
+}
+
+.entry-choice-pill.is-quiet:not(.is-selected) {
+  background: transparent;
+}

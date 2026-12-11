@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:budget_mobile/engine/category_book.dart';
 import 'package:budget_mobile/engine/engine.dart';
 import 'package:budget_mobile/modals/unified_entry_modal.dart';
 import 'package:budget_mobile/providers/budget_provider.dart';
@@ -66,7 +67,12 @@ void main() {
 
       // Unselected chips (the bug). The selected one ("Food") is checked by
       // colour below: its pixels measure differently on CI's Linux renderer.
-      for (final label in ['${moneySymbol}100', '${moneySymbol}500', '${moneySymbol}1k', 'Travel', 'Expense Debit']) {
+      // Category pills follow use, so take the second-ranked (unselected) one.
+      final unselectedCategory = CategoryBook.rank(
+        uses: CategoryBook.usesFrom(budget.transactionModels),
+        defaults: const ['Food', 'Travel', 'Utilities', 'Health'],
+      ).top[1];
+      for (final label in ['${moneySymbol}100', '${moneySymbol}500', '${moneySymbol}1k', unselectedCategory, 'Expense Debit']) {
         // Blank labels measure ~0; 50 leaves room for softer anti-aliasing on CI's Linux fonts.
         expect(spread(label), greaterThan(50), reason: '"$label" is not visible');
       }
