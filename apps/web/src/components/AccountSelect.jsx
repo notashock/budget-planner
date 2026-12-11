@@ -187,7 +187,7 @@ export function AccountSelect({
                 width: '6px',
                 height: '6px',
                 borderRadius: '50%',
-                background: 'var(--rose)',
+                background: 'var(--bad)',
                 flexShrink: 0
               }}
             />
@@ -200,7 +200,7 @@ export function AccountSelect({
             style={{
               fontSize: 'var(--fs-xs)',
               fontWeight: 600,
-              color: isFloorBreached ? 'var(--rose)' : 'var(--text)'
+              color: isFloorBreached ? 'var(--bad)' : 'var(--text)'
             }}
           >
             {isCardActive ? `owes ${formatCurrency(activeBalance, currencySymbol)}` : formatCurrency(activeBalance, currencySymbol)}
@@ -246,7 +246,7 @@ export function AccountSelect({
                   fontWeight: 700,
                   textTransform: 'uppercase',
                   letterSpacing: '0.06em',
-                  color: 'var(--text-tertiary)',
+                  color: 'var(--text-muted)',
                   padding: '6px 10px 3px 10px'
                 }}
               >
@@ -302,7 +302,7 @@ export function AccountSelect({
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
                       {breached && (
-                        <span style={{ fontSize: 'var(--fs-2xs)', color: 'var(--rose)', fontWeight: 500 }}>
+                        <span style={{ fontSize: 'var(--fs-2xs)', color: 'var(--bad)', fontWeight: 500 }}>
                           Below floor
                         </span>
                       )}
@@ -311,7 +311,7 @@ export function AccountSelect({
                         style={{
                           fontSize: 'var(--fs-xs)',
                           fontWeight: isSelected ? 600 : 500,
-                          color: breached ? 'var(--rose)' : isSelected ? 'var(--text)' : 'var(--text-secondary)'
+                          color: breached ? 'var(--bad)' : isSelected ? 'var(--text)' : 'var(--text-secondary)'
                         }}
                       >
                         {formatCurrency(bal, currencySymbol)}
@@ -332,7 +332,7 @@ export function AccountSelect({
                   fontWeight: 700,
                   textTransform: 'uppercase',
                   letterSpacing: '0.06em',
-                  color: 'var(--text-tertiary)',
+                  color: 'var(--text-muted)',
                   padding: '6px 10px 3px 10px'
                 }}
               >
@@ -411,7 +411,7 @@ export function AccountSelect({
                   fontWeight: 700,
                   textTransform: 'uppercase',
                   letterSpacing: '0.06em',
-                  color: 'var(--text-tertiary)',
+                  color: 'var(--text-muted)',
                   padding: '6px 10px 3px 10px'
                 }}
               >

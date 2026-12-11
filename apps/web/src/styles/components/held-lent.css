@@ -44,7 +44,7 @@
     padding: var(--space-3);
     border: 1px solid var(--border);
     border-radius: var(--field-radius, 12px);
-    background: color-mix(in srgb, var(--surface-alt, var(--card-bg, transparent)) 65%, transparent);
+    background: color-mix(in srgb, var(--surface-subtle) 65%, transparent);
   }
 }
 
@@ -92,7 +92,7 @@
 }
 
 .hl-action.is-out .hl-action-arrow {
-  color: var(--accent);
+  color: var(--brand);
 }
 
 .hl-action:hover {
@@ -166,9 +166,9 @@
 
 .hl-error {
   padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--danger-border);
+  border: 1px solid var(--bad-border);
   border-radius: var(--radius);
-  background: var(--danger-subtle);
+  background: var(--bad-subtle);
   color: var(--bad-ink);
   font-size: var(--fs-xs);
 }
@@ -517,11 +517,11 @@
 }
 
 .cc-util.mid .cc-util-fill {
-  background: var(--amber);
+  background: var(--warn);
 }
 
 .cc-util.high .cc-util-fill {
-  background: var(--rose);
+  background: var(--bad);
 }
 
 .cc-facts {
@@ -561,8 +561,8 @@
 }
 
 .cc-banner.overdue {
-  border-color: var(--danger-border);
-  background: var(--danger-subtle);
+  border-color: var(--bad-border);
+  background: var(--bad-subtle);
   color: var(--bad-ink);
 }
 
@@ -613,9 +613,9 @@
   stroke-linecap: round;
 }
 
-.cc-score.tone-good .cc-score-arc { stroke: var(--emerald); }
-.cc-score.tone-warn .cc-score-arc { stroke: var(--amber); }
-.cc-score.tone-bad .cc-score-arc { stroke: var(--rose); }
+.cc-score.tone-good .cc-score-arc { stroke: var(--good); }
+.cc-score.tone-warn .cc-score-arc { stroke: var(--warn); }
+.cc-score.tone-bad .cc-score-arc { stroke: var(--bad); }
 
 .cc-score-value {
   position: absolute;
@@ -656,9 +656,9 @@
   flex-direction: column;
   gap: var(--space-2);
   padding: var(--space-3);
-  border: 1px solid var(--warning-border);
+  border: 1px solid var(--warn-border);
   border-radius: var(--field-radius, 8px);
-  background: var(--warning-subtle);
+  background: var(--warn-subtle);
 }
 
 .hl-twin-text {

@@ -51,12 +51,12 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--positive);
+  background: var(--good);
   flex: none;
 }
 
-.mh-dot.verdict-tight { background: var(--amber); }
-.mh-dot.verdict-critical { background: var(--rose); }
+.mh-dot.verdict-tight { background: var(--warn); }
+.mh-dot.verdict-critical { background: var(--bad); }
 
 .mh-spark {
   width: 100%;
@@ -172,11 +172,11 @@
 }
 
 .alloc-committed { background: var(--indigo); }
-.alloc-free { background: var(--positive); }
+.alloc-free { background: var(--good); }
 .alloc-goals { background: var(--goal); }
 /* Owed on cards: a bill already run up; amber with diagonal stripes */
 .alloc-cards {
-  background-color: var(--amber);
+  background-color: var(--warn);
   background-image: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.35) 0 2px, transparent 2px 5px);
 }
 /* Held for others: not yours to spend; indigo with a dotted pattern so it never reads as free cash */
@@ -185,7 +185,7 @@
   background-image: radial-gradient(rgba(255, 255, 255, 0.45) 1px, transparent 1.2px);
   background-size: 4px 4px;
 }
-.alloc-shortfall { background: var(--rose); }
+.alloc-shortfall { background: var(--bad); }
 
 /* Floor reserve is a neutral "held back" amount: grey + 45° hatch as the
    secondary encoding (it sits next to green, which some CVD types confuse) */
@@ -298,11 +298,11 @@
 }
 
 .text-net-positive {
-  color: var(--positive);
+  color: var(--good);
 }
 
 .kpi-card-negative {
-  border-color: var(--rose-border);
+  border-color: var(--bad-border);
 }
 
 /* ---- Screen-reader-only text ---- */
@@ -399,8 +399,8 @@
 .chart-key.key-floor {
   width: 14px;
   height: 8px;
-  border-top: 1.5px dashed var(--rose);
-  background: var(--rose-subtle);
+  border-top: 1.5px dashed var(--bad);
+  background: var(--bad-subtle);
 }
 
 /* ---- Insight cards row ---- */
@@ -448,7 +448,7 @@
   color: var(--text-muted);
 }
 
-.pic-note.status-over { color: var(--amber); }
+.pic-note.status-over { color: var(--warn); }
 
 .pic-status {
   display: inline-flex;
@@ -466,15 +466,15 @@
 
 .pic-status.status-on,
 .pic-status.status-under {
-  background: var(--emerald-subtle);
-  border-color: var(--emerald-border);
-  color: var(--positive);
+  background: var(--good-subtle);
+  border-color: var(--good-border);
+  color: var(--good);
 }
 
 .pic-status.status-over {
-  background: var(--amber-subtle);
-  border-color: var(--amber-border);
-  color: var(--amber);
+  background: var(--warn-subtle);
+  border-color: var(--warn-border);
+  color: var(--warn);
 }
 
 /* ---- Allowance pace meter ---- */
@@ -515,11 +515,11 @@
 }
 
 .pace-meter.status-over {
-  background: var(--amber-subtle);
+  background: var(--warn-subtle);
 }
 
 .pace-meter.status-over .pace-fill {
-  background: var(--amber);
+  background: var(--warn);
 }
 
 /* "Expected by today" marker with a surface ring so it reads over the fill */
@@ -573,7 +573,7 @@
 }
 
 .upcoming-row.is-overdue {
-  background: var(--rose-subtle);
+  background: var(--bad-subtle);
 }
 
 .upcoming-icon {
@@ -582,8 +582,8 @@
   flex-shrink: 0;
 }
 
-.upcoming-row.is-overdue .upcoming-icon { color: var(--rose); }
-.upcoming-row.is-today .upcoming-icon { color: var(--amber); }
+.upcoming-row.is-overdue .upcoming-icon { color: var(--bad); }
+.upcoming-row.is-today .upcoming-icon { color: var(--warn); }
 
 .upcoming-main {
   display: flex;
@@ -606,8 +606,8 @@
   color: var(--text-muted);
 }
 
-.upcoming-row.is-overdue .upcoming-when { color: var(--rose); font-weight: 600; }
-.upcoming-row.is-today .upcoming-when { color: var(--amber); font-weight: 600; }
+.upcoming-row.is-overdue .upcoming-when { color: var(--bad); font-weight: 600; }
+.upcoming-row.is-today .upcoming-when { color: var(--warn); font-weight: 600; }
 
 .upcoming-amount {
   font-size: var(--fs-sm);
@@ -635,9 +635,9 @@
 
 .upcoming-pay:hover,
 .upcoming-pay:focus-visible {
-  color: var(--positive);
-  border-color: var(--emerald-border);
-  background: var(--emerald-subtle);
+  color: var(--good);
+  border-color: var(--good-border);
+  background: var(--good-subtle);
 }
 
 .upcoming-empty {
@@ -646,8 +646,8 @@
   gap: 8px;
   padding: 12px;
   border-radius: var(--radius-md);
-  background: var(--emerald-subtle);
-  color: var(--positive);
+  background: var(--good-subtle);
+  color: var(--good);
   font-size: var(--fs-sm);
   font-weight: 500;
 }
@@ -785,7 +785,7 @@
   color: var(--text-secondary);
 }
 
-.tdh-net.net-in { color: var(--positive); }
+.tdh-net.net-in { color: var(--good); }
 .tdh-net.net-out { color: var(--text); }
 
 /* The header now carries the date, so rows drop their repeated date badge */
@@ -819,12 +819,12 @@
   bottom: 0;
   height: 2px;
   border-radius: 0 2px 2px 0;
-  background: var(--positive);
+  background: var(--good);
   opacity: 0.85;
 }
 
-.pill-headroom.headroom-warning { background: var(--amber); }
-.pill-headroom.headroom-breached { background: var(--rose); width: 100% !important; }
+.pill-headroom.headroom-warning { background: var(--warn); }
+.pill-headroom.headroom-breached { background: var(--bad); width: 100% !important; }
 
 @media (max-width: 599px) {
   .apple-tx-group .timeline-day-header { padding: 7px 14px; }
@@ -936,7 +936,7 @@
   border-radius: 0 4px 4px 0;
 }
 
-.qbar-income { background: var(--positive); }
+.qbar-income { background: var(--good); }
 .qbar-spending { background: var(--indigo); }
 
 .qbar-net {
@@ -945,8 +945,8 @@
   white-space: nowrap;
 }
 
-.qbar-net.net-in { color: var(--positive); }
-.qbar-net.net-out { color: var(--rose); }
+.qbar-net.net-in { color: var(--good); }
+.qbar-net.net-out { color: var(--bad); }
 
 /* Runway gauge */
 .runway-card {
@@ -967,9 +967,9 @@
   border: 1px solid transparent;
 }
 
-.runway-status.band-healthy { background: var(--emerald-subtle); color: var(--positive); border-color: var(--emerald-border); }
-.runway-status.band-building { background: var(--amber-subtle); color: var(--amber); border-color: var(--amber-border); }
-.runway-status.band-low { background: var(--rose-subtle); color: var(--rose); border-color: var(--rose-border); }
+.runway-status.band-healthy { background: var(--good-subtle); color: var(--good); border-color: var(--good-border); }
+.runway-status.band-building { background: var(--warn-subtle); color: var(--warn); border-color: var(--warn-border); }
+.runway-status.band-low { background: var(--bad-subtle); color: var(--bad); border-color: var(--bad-border); }
 
 .runway-figure {
   display: flex;
@@ -1002,9 +1002,9 @@
   bottom: 0;
 }
 
-.runway-band.band-low { background: var(--rose-subtle); border-radius: var(--radius-pill) 0 0 var(--radius-pill); box-shadow: inset 0 0 0 1px var(--rose-border); }
-.runway-band.band-building { background: var(--amber-subtle); box-shadow: inset 0 0 0 1px var(--amber-border); }
-.runway-band.band-healthy { background: var(--emerald-subtle); border-radius: 0 var(--radius-pill) var(--radius-pill) 0; box-shadow: inset 0 0 0 1px var(--emerald-border); }
+.runway-band.band-low { background: var(--bad-subtle); border-radius: var(--radius-pill) 0 0 var(--radius-pill); box-shadow: inset 0 0 0 1px var(--bad-border); }
+.runway-band.band-building { background: var(--warn-subtle); box-shadow: inset 0 0 0 1px var(--warn-border); }
+.runway-band.band-healthy { background: var(--good-subtle); border-radius: 0 var(--radius-pill) var(--radius-pill) 0; box-shadow: inset 0 0 0 1px var(--good-border); }
 
 .runway-marker {
   position: absolute;
@@ -1139,8 +1139,8 @@
   text-overflow: ellipsis;
 }
 
-.di-up { color: var(--positive); }
-.di-down { color: var(--rose); }
+.di-up { color: var(--good); }
+.di-down { color: var(--bad); }
 
 .di-flags {
   list-style: none;
@@ -1161,10 +1161,10 @@
   color: var(--text-secondary);
 }
 
-.di-flag.flag-pay { background: var(--emerald-subtle); border-color: var(--emerald-border); color: var(--positive); }
+.di-flag.flag-pay { background: var(--good-subtle); border-color: var(--good-border); color: var(--good); }
 .di-flag.flag-low,
-.di-flag.flag-pace { background: var(--amber-subtle); border-color: var(--amber-border); color: var(--amber); }
-.di-flag.flag-breach { background: var(--rose-subtle); border-color: var(--rose-border); color: var(--rose); }
+.di-flag.flag-pace { background: var(--warn-subtle); border-color: var(--warn-border); color: var(--warn); }
+.di-flag.flag-breach { background: var(--bad-subtle); border-color: var(--bad-border); color: var(--bad); }
 .di-flag.flag-big { background: var(--indigo-subtle); border-color: var(--indigo-border); color: var(--indigo); }
 
 .di-events {
@@ -1221,7 +1221,7 @@
 
 .page-title {
   margin: 0;
-  font-size: var(--fs-title);
+  font-size: var(--fs-large-title);
   font-weight: 700;
   letter-spacing: -0.025em;
   line-height: 1.15;

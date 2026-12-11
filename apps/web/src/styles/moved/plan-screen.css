@@ -76,7 +76,7 @@
 .plan-text-2 {
   font-size: var(--fs-xl);
   font-weight: 700;
-  color: var(--success);
+  color: var(--good);
   margin: 6px 0;
   font-variant-numeric: tabular-nums;
 }
@@ -126,7 +126,7 @@
 
 .plan-text-6 {
   padding: 10px 14px;
-  color: var(--success);
+  color: var(--good);
 }
 
 .plan-row-5 {

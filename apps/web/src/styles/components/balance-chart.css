@@ -79,7 +79,7 @@
 }
 
 .bc-floor.breached {
-  stroke: var(--rose);
+  stroke: var(--bad);
   opacity: 0.9;
 }
 
@@ -95,12 +95,12 @@
 .bc-floor-label.breached { fill: var(--bad-ink); }
 
 .bc-floor-zone {
-  fill: var(--rose);
+  fill: var(--bad);
   opacity: 0.06;
 }
 
 /* Days below the floor, along the axis */
-.bc-breach-band { fill: var(--rose); }
+.bc-breach-band { fill: var(--bad); }
 
 /* Area and line */
 .bc-area {
@@ -340,5 +340,5 @@
 .bt-in { color: var(--good-ink); }
 .bt-closing { font-weight: 700; }
 .bt-below { color: var(--bad-ink); font-weight: 600; }
-.balance-table tr.is-below { background: var(--rose-subtle); }
+.balance-table tr.is-below { background: var(--bad-subtle); }
 .balance-table tr.is-selected { background: var(--surface-hover); }

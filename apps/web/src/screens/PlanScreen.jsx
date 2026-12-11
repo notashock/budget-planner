@@ -601,7 +601,7 @@ export function PlanScreen({
                         <td className="plan-text-5">{y.year}</td>
                         <td className="plan-text-6">+{formatCurrency(y.income, currencySymbol)}</td>
                         <td className="plan-box-4">-{formatCurrency(y.spending, currencySymbol)}</td>
-                        <td style={{ padding: '10px 14px', fontWeight: 700, color: y.net >= 0 ? 'var(--success)' : 'var(--danger)' }}>
+                        <td style={{ padding: '10px 14px', fontWeight: 700, color: y.net >= 0 ? 'var(--good)' : 'var(--bad)' }}>
                           {y.net >= 0 ? '+' : ''}{formatCurrency(y.net, currencySymbol)}
                         </td>
                       </tr>
@@ -714,7 +714,7 @@ export function PlanScreen({
                     <span className="tabular-nums" style={{ opacity: isSelected ? 1 : 0.8, fontWeight: 700 }}>
                       {formatCurrencyWhole(bal, month.currencySymbol)}
                     </span>
-                    {hasBreach && <AlertTriangleIcon size={10} color="var(--rose)" />}
+                    {hasBreach && <AlertTriangleIcon size={10} color="var(--bad)" />}
                     {headroom && (
                       <span
                         className={`pill-headroom headroom-${headroom.status}`}
@@ -750,7 +750,7 @@ export function PlanScreen({
                     <span className="tabular-nums" style={{ opacity: isSelected ? 1 : 0.8, fontWeight: 700 }}>
                       {formatCurrencyWhole(bal, month.currencySymbol)}
                     </span>
-                    {hasBreach && <AlertTriangleIcon size={10} color="var(--rose)" />}
+                    {hasBreach && <AlertTriangleIcon size={10} color="var(--bad)" />}
                     {headroom && (
                       <span
                         className={`pill-headroom headroom-${headroom.status}`}

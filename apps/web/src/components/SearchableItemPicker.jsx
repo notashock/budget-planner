@@ -120,8 +120,8 @@ export function SearchableItemPicker({
                     fontSize: 'var(--fs-2xs)',
                     padding: '1px 5px',
                     borderRadius: '4px',
-                    background: 'var(--accent-subtle)',
-                    color: 'var(--accent)',
+                    background: 'var(--brand-subtle)',
+                    color: 'var(--brand)',
                     fontWeight: 600,
                     flexShrink: 0
                   }}
@@ -191,7 +191,7 @@ export function SearchableItemPicker({
                 {noneSub}
               </span>
             </div>
-            {!selectedId && <span style={{ fontSize: 'var(--fs-2xs)', color: 'var(--accent)' }}>●</span>}
+            {!selectedId && <span style={{ fontSize: 'var(--fs-2xs)', color: 'var(--brand)' }}>●</span>}
           </button>
 
           {/* Unified continuous list of all matching items */}
@@ -238,8 +238,8 @@ export function SearchableItemPicker({
                         fontSize: 'var(--fs-2xs)',
                         padding: '1px 5px',
                         borderRadius: '3px',
-                        background: 'var(--accent-subtle)',
-                        color: 'var(--accent)',
+                        background: 'var(--brand-subtle)',
+                        color: 'var(--brand)',
                         fontWeight: 600,
                         flexShrink: 0
                       }}
@@ -248,7 +248,7 @@ export function SearchableItemPicker({
                     </span>
                   )}
                 </div>
-                {selectedId === item._id && <span style={{ fontSize: 'var(--fs-2xs)', color: 'var(--accent)', flexShrink: 0, marginLeft: '6px' }}>●</span>}
+                {selectedId === item._id && <span style={{ fontSize: 'var(--fs-2xs)', color: 'var(--brand)', flexShrink: 0, marginLeft: '6px' }}>●</span>}
               </div>
             </button>
           ))}
