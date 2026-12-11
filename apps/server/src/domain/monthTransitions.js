@@ -1,5 +1,5 @@
 import { eq, and, desc, asc } from 'drizzle-orm';
-import { db } from '../db/index.js';
+import { db, transactional, savepoint } from '../db/index.js';
 import * as s from '../db/schema.js';
 import { simulate, getSalaryWindowStatus } from '@budget/engine';
 import { SalaryTemplateService } from '../services/salaryTemplateService.js';
@@ -40,7 +40,7 @@ export const MonthTransitions = {
     // if it is still within its calendar period so edits/backdated entries remain allowed).
     let predSim = null;
     try {
-      const predDetails = await this.getMonthDetails(userId, month.year, month.month);
+      const predDetails = await savepoint(() => this.getMonthDetails(userId, month.year, month.month));
       predSim = predDetails?.simulation || null;
     } catch {
       predSim = null;
@@ -626,3 +626,12 @@ export const MonthTransitions = {
     };
   }
 };
+
+// Each of these writes several rows: run each call as one database transaction
+// (db/index.js withTransaction), so a failure part-way leaves nothing half-done.
+transactional(MonthTransitions, [
+  'bookNextCycleSalary',
+  'creditSalary',
+  'creditNextCycleSalary',
+  'rolloverMonth'
+]);

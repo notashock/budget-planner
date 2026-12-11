@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll } from 'vitest';
+import { describe, it, expect, beforeAll, vi } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
 import { db } from '../src/db/index.js';
@@ -117,8 +117,11 @@ describe('Functional Reconciliation Rules Test Suite', () => {
       accountId: primaryAccountId
     }).returning();
 
-    // Advance cycle via SalaryTemplateService
-    const advanceResult = await SalaryTemplateService.onSalaryCredited(testUser.id, salaryCreditTx, `${month.year}-${pad(month.month)}-20`);
+    // Advance cycle via SalaryTemplateService. A salary logged inside a cycle that is
+    // still running keeps it open (ADR 0066), so ask for the advance explicitly.
+    const advanceResult = await SalaryTemplateService.onSalaryCredited(
+      testUser.id, salaryCreditTx, `${month.year}-${pad(month.month)}-20`, { advance: true }
+    );
     expect(advanceResult?.nextMonthId).toBeDefined();
 
     // Verify old month is closed
@@ -142,21 +145,26 @@ describe('Functional Reconciliation Rules Test Suite', () => {
     });
     expect(activeMonth).toBeDefined();
 
-    const now = new Date();
-    const todayIso = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-
-    // Configure salary date as today so isDateArrived is true
+    // The job closes a cycle only once its period has ended (ADR 0066): run it on
+    // the day after the active cycle ends, with that cycle's salary date arrived.
+    const salaryDate = activeMonth.endDate;
     await db.update(s.months)
       .set({
         salaryAccountId: primaryAccountId,
-        incomeCreditDate: todayIso,
+        incomeCreditDate: salaryDate,
         incomeAmount: 8000000,
         isSalaryCredited: false // NOT credited yet
       })
       .where(eq(s.months.id, activeMonth.id));
 
-    // Run background SalaryCycleJob
-    const advanced = await SalaryCycleJob.processUserSalaryCycles(testUser.id);
+    const [y, m, d] = salaryDate.split('-').map(Number);
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(Date.UTC(y, m - 1, d + 1, 6)), shouldAdvanceTime: true });
+    let advanced;
+    try {
+      advanced = await SalaryCycleJob.processUserSalaryCycles(testUser.id);
+    } finally {
+      vi.useRealTimers();
+    }
     expect(advanced).toBeDefined();
     expect(advanced.id).not.toBe(activeMonth.id);
 
@@ -166,6 +174,9 @@ describe('Functional Reconciliation Rules Test Suite', () => {
     });
     expect(checkClosed.isClosed).toBe(true);
     expect(checkClosed.isSalaryCredited).toBe(true);
+    // Closed once: it ends the day before its salary, not re-closed on the job's day
+    const dayBefore = new Date(Date.UTC(y, m - 1, d - 1)).toISOString().slice(0, 10);
+    expect(checkClosed.endDate).toBe(dayBefore);
   });
 
   it('Rule 5 (TC-GOAL-03): Autonomous Self-Healing Goal Revival restores deferred goals when cashflow improves', async () => {
@@ -179,6 +190,11 @@ describe('Functional Reconciliation Rules Test Suite', () => {
     await db.update(s.months)
       .set({ safetyFloor: 1000000, openingBalance: 5000000, incomeAmount: 0 })
       .where(eq(s.months.id, currentMonth.id));
+    // Earlier rules advanced the cycle and carried closing balances into this one;
+    // pin the account's opening too, so the buffer is the ₹40,000 this rule assumes
+    await db.update(s.monthAccountOpenings)
+      .set({ amount: 5000000 })
+      .where(and(eq(s.monthAccountOpenings.monthId, currentMonth.id), eq(s.monthAccountOpenings.accountId, primaryAccountId)));
 
     const freshMonth = await db.query.months.findFirst({
       where: eq(s.months.id, currentMonth.id)
