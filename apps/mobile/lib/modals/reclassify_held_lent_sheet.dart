@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme/app_menu.dart';
 import 'package:provider/provider.dart';
 import '../engine/engine.dart';
 import '../models/person_fund.dart';
@@ -123,6 +124,9 @@ class _ReclassifyHeldLentSheetState extends State<ReclassifyHeldLentSheet> {
             ),
             const SizedBox(height: 8),
             DropdownButtonFormField<String>(
+              borderRadius: AppMenu.radius,
+              dropdownColor: AppMenu.dropdownColor(context),
+              menuMaxHeight: AppMenu.maxHeight,
               key: ValueKey('rc-person-$_direction'),
               initialValue: fundId,
               decoration: const InputDecoration(labelText: 'Person'),

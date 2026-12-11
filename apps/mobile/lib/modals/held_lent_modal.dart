@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme/app_menu.dart';
 import 'package:provider/provider.dart';
 import '../providers/budget_provider.dart';
 import '../providers/budget_view.dart';
@@ -366,7 +367,9 @@ class _HeldLentFormState extends State<HeldLentForm> {
             label: _current.direction == 'held' ? 'Whose money' : 'Who',
             labelWidth: 112,
             child: DropdownButtonFormField<String>(
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: AppMenu.radius,
+              dropdownColor: AppMenu.dropdownColor(context),
+              menuMaxHeight: AppMenu.maxHeight,
               key: ValueKey('person-$_action-${_matching.length}'),
               initialValue: _fundId,
               isExpanded: true,

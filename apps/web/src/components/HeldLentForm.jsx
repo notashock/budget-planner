@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { CustomSelect } from './CustomSelect.jsx';
 import { formatCurrency, toMinorUnits } from '@budget/engine';
 import { api } from '../api.js';
 import { AccountSelect } from './AccountSelect.jsx';
@@ -296,20 +297,21 @@ export function HeldLentForm({
             <div className="sheet-row">
               <label className="sheet-row-label" htmlFor="hl-person">{current.direction === 'held' ? 'Whose money' : 'Who'}</label>
               <div className="sheet-row-value">
-                <select
+                <CustomSelect
                   id="hl-person"
-                  className="sheet-row-input"
+                  className="sheet-row-select"
                   value={fundId}
                   onChange={(e) => setFundId(e.target.value)}
-                >
-                  {matching.map((f) => (
-                    <option key={f.id} value={f.id}>
-                      {f.personName}{f.outstanding > 0 ? ` (${formatCurrency(f.outstanding, currencySymbol)} ${f.direction === 'held' ? 'held' : 'owed'})` : ''}
-                    </option>
-                  ))}
-                  {startsNew && <option value={NEW_PERSON}>+ New person</option>}
-                  {!startsNew && matching.length === 0 && <option value="">No one yet</option>}
-                </select>
+                  options={[
+                    ...matching.map((f) => ({
+                      value: f.id,
+                      label: f.personName,
+                      sublabel: f.outstanding > 0 ? `${formatCurrency(f.outstanding, currencySymbol)} ${f.direction === 'held' ? 'held' : 'owed'}` : undefined
+                    })),
+                    ...(startsNew ? [{ value: NEW_PERSON, label: '+ New person' }] : []),
+                    ...(!startsNew && matching.length === 0 ? [{ value: '', label: 'No one yet' }] : [])
+                  ]}
+                />
               </div>
             </div>
             {fundId === NEW_PERSON && (

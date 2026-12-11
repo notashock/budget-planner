@@ -154,11 +154,7 @@ export function SearchableItemPicker({
             width: '100%',
             maxHeight: '260px',
             overflowY: 'auto',
-            zIndex: 1000,
-            padding: '6px',
-            background: 'var(--bg)',
-            border: '1px solid var(--border-strong)',
-            boxShadow: '0 -12px 32px rgba(0, 0, 0, 0.55), 0 0 0 1px var(--border)'
+            zIndex: 1000
           }}
           role="listbox"
         >
@@ -191,7 +187,6 @@ export function SearchableItemPicker({
                 {noneSub}
               </span>
             </div>
-            {!selectedId && <span style={{ fontSize: 'var(--fs-2xs)', color: 'var(--brand)' }}>●</span>}
           </button>
 
           {/* Unified continuous list of all matching items */}
@@ -248,7 +243,6 @@ export function SearchableItemPicker({
                     </span>
                   )}
                 </div>
-                {selectedId === item._id && <span style={{ fontSize: 'var(--fs-2xs)', color: 'var(--brand)', flexShrink: 0, marginLeft: '6px' }}>●</span>}
               </div>
             </button>
           ))}

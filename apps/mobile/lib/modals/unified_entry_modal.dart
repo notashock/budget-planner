@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../theme/app_menu.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -347,7 +348,9 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
     }
     final valid = targets.any((t) => t.id == _refundTargetId);
     return DropdownButtonFormField<String?>(
-      borderRadius: BorderRadius.circular(8), // web .app-dropdown-menu
+      borderRadius: AppMenu.radius,
+      dropdownColor: AppMenu.dropdownColor(context),
+      menuMaxHeight: AppMenu.maxHeight,
       key: const ValueKey('refund-for'),
       initialValue: valid ? _refundTargetId : null,
       isExpanded: true,

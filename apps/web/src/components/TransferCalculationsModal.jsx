@@ -1,4 +1,5 @@
 import React, { useState, useRef } from 'react';
+import { AccountSelect } from './AccountSelect.jsx';
 import { BuildingLibraryIcon, ArrowRightLeftIcon, ShieldAlertIcon, XIcon } from './Icons.jsx';
 import { formatCurrency } from '@budget/engine';
 import { AnimatedModal } from './AnimatedModal.jsx';
@@ -216,18 +217,14 @@ export function TransferCalculationsModal({
               <label className="form-label" htmlFor="target-bank-account-select">
                 Target Bank Account to Receive Calculations *
               </label>
-              <select
+              <AccountSelect
                 id="target-bank-account-select"
-                className="input-field"
-                value={selectedAccountId}
-                onChange={(e) => setSelectedAccountId(e.target.value)}
-              >
-                {bankAccounts.map((b) => (
-                  <option key={b._id || b.id} value={b._id || b.id}>
-                    {b.name} ({b.institution || 'Bank'}) {b.isPrimary ? '[Primary]' : ''}
-                  </option>
-                ))}
-              </select>
+                accountType="bank"
+                accountId={selectedAccountId}
+                onChange={({ accountId: newId }) => setSelectedAccountId(newId)}
+                bankAccounts={bankAccounts}
+                currencySymbol={currencySymbol}
+              />
             </div>
           )}
 

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme/app_menu.dart';
 import 'package:provider/provider.dart';
 import '../providers/budget_provider.dart';
 import '../engine/engine.dart';
@@ -204,6 +205,9 @@ class _TransferCalculationsModalState extends State<TransferCalculationsModal> {
         const SizedBox(width: 10),
         Expanded(
           child: DropdownButtonFormField<String>(
+            borderRadius: AppMenu.radius,
+            dropdownColor: AppMenu.dropdownColor(context),
+            menuMaxHeight: AppMenu.maxHeight,
             initialValue: _type,
             isExpanded: true,
             decoration: const InputDecoration(labelText: 'Account Type'),

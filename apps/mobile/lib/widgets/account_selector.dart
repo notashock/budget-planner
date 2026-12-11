@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme/app_menu.dart';
 import '../theme/app_colors.dart';
 import '../engine/engine.dart';
 import '../models/account.dart';
@@ -162,7 +163,9 @@ class AccountSelector extends StatelessWidget {
           )
         else
           DropdownButtonFormField<String>(
-            borderRadius: BorderRadius.circular(8), // web .app-dropdown-menu
+            borderRadius: AppMenu.radius,
+            dropdownColor: AppMenu.dropdownColor(context),
+            menuMaxHeight: AppMenu.maxHeight,
             key: ValueKey('$accountType-$validAccountId'),
             initialValue: validAccountId,
             decoration: InputDecoration(

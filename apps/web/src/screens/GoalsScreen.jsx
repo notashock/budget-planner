@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { AccountSelect } from '../components/AccountSelect.jsx';
 import { formatCurrency, formatDisplayDate, evaluateGoalsWithReservation } from '@budget/engine';
 import { PlusIcon, AlertTriangleIcon, CheckCircleIcon, CalendarIcon, XIcon } from '../components/Icons.jsx';
 import { ScreenHeader } from '../components/ScreenHeader.jsx';
@@ -300,10 +301,14 @@ export function GoalsScreen({
               {allAccounts.length > 0 && (
                 <div className="form-group">
                   <label className="form-label" htmlFor="goal-new-account">Funding Account *</label>
-                  <select id="goal-new-account" value={fundingSourceKey} onChange={(e) => setFundingSourceKey(e.target.value)} required>
-                    {bankAccounts.map((b) => <option key={idOf(b)} value={`bank_${idOf(b)}`}>Bank: {b.name} {b.isPrimary ? '[Primary]' : ''}</option>)}
-                    {wallets.map((w) => <option key={idOf(w)} value={`wallet_${idOf(w)}`}>Wallet: {w.name}</option>)}
-                  </select>
+                  <AccountSelect
+                    id="goal-new-account"
+                    accountType={fundingSourceKey.startsWith('wallet_') ? 'wallet' : 'bank'}
+                    accountId={fundingSourceKey.replace(/^(bank|wallet)_/, '')}
+                    onChange={({ accountType: t, accountId: newId }) => setFundingSourceKey(`${t === 'wallet' ? 'wallet' : 'bank'}_${newId}`)}
+                    bankAccounts={bankAccounts}
+                    wallets={wallets}
+                  />
                 </div>
               )}
               <div className="form-group">

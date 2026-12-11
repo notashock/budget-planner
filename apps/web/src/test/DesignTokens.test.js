@@ -52,7 +52,7 @@ describe('design tokens', () => {
     walk(dir);
     const offenders = css.flatMap(([f, text]) => [...text.matchAll(/backdrop-filter:\s*([^;]+);/g)]
       .map((m) => m[1].trim())
-      .filter((v) => !/^var\(--blur-(glass|scrim)\)$/.test(v))
+      .filter((v) => !/^(var\(--blur-(glass|scrim)\)|none)$/.test(v))
       .map((v) => `${f}: ${v}`));
     expect(offenders).toEqual([]);
   });

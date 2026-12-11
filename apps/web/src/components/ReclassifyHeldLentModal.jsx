@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { CustomSelect } from './CustomSelect.jsx';
 import { formatCurrency } from '@budget/engine';
 import { api } from '../api.js';
 import { AnimatedModal } from './AnimatedModal.jsx';
@@ -87,10 +88,12 @@ export function ReclassifyHeldLentModal({ transaction, currencySymbol = '₹', o
         </div>
         <div className="form-group">
           <label className="form-label" htmlFor="rc-person">Person</label>
-          <select id="rc-person" className="input-field" value={fundId} onChange={(e) => setFundId(e.target.value)}>
-            {matching.map((f) => <option key={f.id} value={f.id}>{f.personName}</option>)}
-            <option value={NEW_PERSON}>+ New person</option>
-          </select>
+          <CustomSelect
+            id="rc-person"
+            value={fundId}
+            onChange={(e) => setFundId(e.target.value)}
+            options={[...matching.map((f) => ({ value: f.id, label: f.personName })), { value: NEW_PERSON, label: '+ New person' }]}
+          />
           {fundId === NEW_PERSON && (
             <input autoComplete="off"
               className="input-field hl-new-person"

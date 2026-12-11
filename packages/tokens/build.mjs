@@ -85,7 +85,10 @@ export function buildCss(t) {
   for (const [k, v] of Object.entries(t.z)) lines.push(`  --z-${k}: ${v};`);
   lines.push('');
   lines.push('  --bottom-nav-height: 56px;');
-  lines.push('  --ease-spring: cubic-bezier(0.16, 1, 0.3, 1);');
+  lines.push('');
+  lines.push('  /* Motion: quick and subtle; reduced-motion users get none (see motion.css) */');
+  for (const [k, v] of Object.entries(t.motion.duration)) lines.push(`  --dur-${k}: ${v}ms;`);
+  for (const [k, v] of Object.entries(t.motion.ease)) lines.push(`  --ease-${k}: cubic-bezier(${v.join(', ')});`);
   lines.push('}');
   lines.push('');
   lines.push('/* Dark: one set of values, applied by the theme switch or by the system setting */');
@@ -150,6 +153,8 @@ export function buildDart(t) {
     out.push(`  static const fontSize${cap(camel(k))} = ${Number(t.fontSize[k]).toFixed(1)};`);
   }
   out.push(`  static const blurGlass = ${Number(t.blur.glass).toFixed(1)};`);
+  for (const [k, v] of Object.entries(t.motion.duration)) out.push(`  static const dur${cap(k)} = Duration(milliseconds: ${v});`);
+  for (const [k, v] of Object.entries(t.motion.ease)) out.push(`  static const ease${cap(camel(k))} = Cubic(${v.map((n) => Number(n).toFixed(2)).join(', ')});`);
   out.push(`  static const touchTarget = ${Number(t.control.touch).toFixed(1)};`);
   out.push('}');
   out.push('');

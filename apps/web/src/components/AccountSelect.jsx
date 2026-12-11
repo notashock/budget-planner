@@ -231,25 +231,13 @@ export function AccountSelect({
             width: '100%',
             maxHeight: '260px',
             overflowY: 'auto',
-            zIndex: 1000,
-            boxShadow: 'var(--shadow-lg, 0 10px 25px -5px rgba(0,0,0,0.3))',
-            borderRadius: '10px',
-            padding: '4px'
+            zIndex: 1000
           }}
         >
           {/* Section: Bank Accounts */}
           {bankAccounts.length > 0 && (
             <div>
-              <div
-                style={{
-                  fontSize: 'var(--fs-2xs)',
-                  fontWeight: 700,
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.06em',
-                  color: 'var(--text-muted)',
-                  padding: '6px 10px 3px 10px'
-                }}
-              >
+              <div className="app-dropdown-heading">
                 Bank Accounts
               </div>
               {bankAccounts.map((b) => {
@@ -266,16 +254,6 @@ export function AccountSelect({
                     aria-selected={isSelected}
                     className={`app-dropdown-item ${isSelected ? 'active' : ''}`}
                     onClick={() => handleSelect('bank', bId)}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: '8px',
-                      padding: '8px 10px',
-                      borderRadius: '6px',
-                      fontSize: 'var(--fs-sm)',
-                      width: '100%'
-                    }}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0, overflow: 'hidden' }}>
                       <span style={{ display: 'inline-flex', color: 'var(--text-secondary)', flexShrink: 0 }}>
@@ -326,16 +304,7 @@ export function AccountSelect({
           {/* Section: Wallets */}
           {wallets.length > 0 && (
             <div style={{ marginTop: bankAccounts.length > 0 ? '4px' : '0' }}>
-              <div
-                style={{
-                  fontSize: 'var(--fs-2xs)',
-                  fontWeight: 700,
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.06em',
-                  color: 'var(--text-muted)',
-                  padding: '6px 10px 3px 10px'
-                }}
-              >
+              <div className="app-dropdown-heading">
                 Wallets & Envelopes
               </div>
               {wallets.map((w) => {
@@ -351,16 +320,6 @@ export function AccountSelect({
                     aria-selected={isSelected}
                     className={`app-dropdown-item ${isSelected ? 'active' : ''}`}
                     onClick={() => handleSelect('wallet', wId)}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: '8px',
-                      padding: '8px 10px',
-                      borderRadius: '6px',
-                      fontSize: 'var(--fs-sm)',
-                      width: '100%'
-                    }}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0, overflow: 'hidden' }}>
                       <span style={{ display: 'inline-flex', color: 'var(--text-secondary)', flexShrink: 0 }}>
@@ -405,16 +364,7 @@ export function AccountSelect({
           {/* Section: Credit cards (spending only; the bill is paid later from a bank) */}
           {creditCards.length > 0 && (
             <div style={{ marginTop: '4px' }}>
-              <div
-                style={{
-                  fontSize: 'var(--fs-2xs)',
-                  fontWeight: 700,
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.06em',
-                  color: 'var(--text-muted)',
-                  padding: '6px 10px 3px 10px'
-                }}
-              >
+              <div className="app-dropdown-heading">
                 Credit Cards
               </div>
               {creditCards.map((c) => {
@@ -428,16 +378,6 @@ export function AccountSelect({
                     aria-selected={isSelected}
                     className={`app-dropdown-item ${isSelected ? 'active' : ''}`}
                     onClick={() => handleSelect('credit_card', cId)}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: '8px',
-                      padding: '8px 10px',
-                      borderRadius: '6px',
-                      fontSize: 'var(--fs-sm)',
-                      width: '100%'
-                    }}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0, overflow: 'hidden' }}>
                       <span style={{ display: 'inline-flex', color: 'var(--text-secondary)', flexShrink: 0 }}>
