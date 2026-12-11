@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
 import { db } from '../src/db/index.js';
@@ -13,9 +13,12 @@ describe('SalaryCycleJob & Expected Salary Spotting Suite', () => {
   let bankAccountId;
 
   beforeAll(async () => {
+    // The scenario is written around November 2026: pin the clock there so it does
+    // not drift into a different salary cycle as real time moves on.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-10T06:00:00Z'), shouldAdvanceTime: true });
     app = createApp();
 
-    const email = `salary_job_test_${Date.now()}@example.com`;
+    const email = `salary_job_test_${Date.now()}_${Math.random().toString(36).slice(2, 8)}@example.com`;
     const regRes = await request(app)
       .post('/api/auth/register')
       .send({ email, password: 'Password123!' });
@@ -37,6 +40,8 @@ describe('SalaryCycleJob & Expected Salary Spotting Suite', () => {
     expect(bankRes.status).toBe(201);
     bankAccountId = bankRes.body.data.id;
   });
+
+  afterAll(() => vi.useRealTimers());
 
   it('spots the predicted salary credit date with zero amount without logging a planned debit', async () => {
     const templateRes = await request(app)
@@ -75,17 +80,16 @@ describe('SalaryCycleJob & Expected Salary Spotting Suite', () => {
     expect(activeMonth.incomeAmount).toBe(8500000);
   });
 
-  it('runs SalaryCycleJob and transitions active month cycle starting on the salary linked date', async () => {
-    // Current active month
+  it('keeps a cycle open when its salary lands mid-cycle, and closes it once the period ends', async () => {
     const monthsRes = await request(app)
       .get('/api/months')
       .set('Authorization', `Bearer ${authToken}`);
     expect(monthsRes.status).toBe(200);
-
-    const activeMonth = monthsRes.body.data.find((m) => !m.isClosed) || monthsRes.body.data[0];
+    const activeMonth = monthsRes.body.data.find((m) => !m.isClosed);
     expect(activeMonth).toBeDefined();
+    expect(activeMonth.startDate <= '2026-11-10' && '2026-11-10' <= activeMonth.endDate).toBe(true);
 
-    // Link salary to Nov 4 (e.g. via updateMonth)
+    // Salary arrives early, on Nov 4, inside the running cycle
     const updateRes = await request(app)
       .put(`/api/months/${activeMonth.year}/${activeMonth.month}`)
       .set('Authorization', `Bearer ${authToken}`)
@@ -97,23 +101,25 @@ describe('SalaryCycleJob & Expected Salary Spotting Suite', () => {
       });
     expect(updateRes.status).toBe(200);
 
-    // Execute SalaryCycleJob
+    // While the period runs, the job leaves it open (ADR 0066: tracking is continuous)
     await SalaryCycleJob.processUserSalaryCycles(testUser.id);
+    const stillOpen = await db.query.months.findFirst({ where: eq(s.months.id, activeMonth.id) });
+    expect(stillOpen.isClosed).toBe(false);
 
-    // Re-fetch months
-    const updatedMonths = await request(app)
-      .get('/api/months')
-      .set('Authorization', `Bearer ${authToken}`);
+    // The day after the period ends, the job closes it and opens the next cycle right after it
+    const [y, m, d] = activeMonth.endDate.split('-').map(Number);
+    vi.setSystemTime(new Date(Date.UTC(y, m - 1, d + 1, 6)));
+    const advanced = await SalaryCycleJob.processUserSalaryCycles(testUser.id);
 
-    // Prior month should be closed with end date on 2026-11-03 (day before salary)
-    const closedMonth = updatedMonths.body.data.find((m) => m.id === activeMonth.id);
+    const closedMonth = await db.query.months.findFirst({ where: eq(s.months.id, activeMonth.id) });
     expect(closedMonth.isClosed).toBe(true);
-    expect(closedMonth.endDate).toBe('2026-11-03');
 
-    // Next month should start strictly on the salary linked date (2026-11-04)
-    const nextMonth = updatedMonths.body.data.find((m) => !m.isClosed && m.id !== activeMonth.id);
+    const nextMonth = await db.query.months.findFirst({
+      where: and(eq(s.months.userId, testUser.id), eq(s.months.isClosed, false))
+    });
     expect(nextMonth).toBeDefined();
-    expect(nextMonth.startDate).toBe('2026-11-04');
-    expect(nextMonth.isClosed).toBe(false);
+    expect(advanced?.id).toBe(nextMonth.id);
+    const dayAfterClose = new Date(Date.parse(`${closedMonth.endDate}T00:00:00Z`) + 864e5).toISOString().slice(0, 10);
+    expect(nextMonth.startDate).toBe(dayAfterClose);
   });
 });
