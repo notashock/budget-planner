@@ -713,7 +713,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
                     children: [
                       if (_isPersonMove)
                         HeldLentForm(
-                          initialAction: _personAction ?? 'lend',
+                          initialAction: _personAction,
                           initialFundId: _personFundId,
                           initialPersonName: _personName,
                           initialAmount: _amountCtrl.text.trim(),
