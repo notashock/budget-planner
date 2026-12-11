@@ -155,9 +155,8 @@ describe('Phase 2: the Move tab', () => {
 
   it('starts from a preset source account (an account\'s own Transfer button)', () => {
     renderEntry({ initialMode: 'transfer', initialPreset: { sourceAccountId: 'w1' } });
-    const triggers = document.body.querySelectorAll('.app-select-trigger');
-    expect(triggers[0]).toHaveTextContent('Cash Wallet');
-    expect(triggers[1]).toHaveTextContent('Main Bank');
+    expect(document.body.querySelector('[data-testid="entry-account-chips"] [aria-checked="true"]')).toHaveTextContent('Cash Wallet');
+    expect(document.body.querySelector('[data-testid="move-to-chips"] [aria-checked="true"]')).toHaveTextContent('Main Bank');
   });
 });
 

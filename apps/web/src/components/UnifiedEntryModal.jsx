@@ -52,7 +52,7 @@ import {
   rememberChoice
 } from '../utils/categoryBook.js';
 import { SearchableItemPicker } from './SearchableItemPicker.jsx';
-import { AccountSelect } from './AccountSelect.jsx';
+import { AccountChips } from './AccountChips.jsx';
 import { api } from '../api.js';
 
 /** Spend and plan categories (the pills; also what suggestions may pick). */
@@ -1819,7 +1819,9 @@ export function UnifiedEntryModal({
                           </button>
                         </div>
                       ) : (
-                        <AccountSelect
+                        <AccountChips
+                          label={accountRowLabel}
+                          dataTestId="entry-account-chips"
                           accountType={accountType}
                           accountId={accountId}
                           onChange={({ accountType: newType, accountId: newId }) => {
@@ -1917,16 +1919,13 @@ export function UnifiedEntryModal({
                         <div className="sheet-row sheet-row-stack">
                           <span className="sheet-row-label">Card to pay</span>
                           <div className="sheet-row-value">
-                            <AccountSelect
+                            <AccountChips
+                              label="Card to pay"
                               accountType="credit_card"
                               accountId={cardId}
                               onChange={({ accountId: newId }) => setCardId(newId)}
-                              bankAccounts={[]}
-                              wallets={[]}
                               creditCards={creditCards}
                               currencySymbol={currencySymbol}
-                              simulation={simulation}
-                              accountSimulations={accountSimulations}
                               dataTestId="move-card-select"
                             />
                           </div>
@@ -1946,7 +1945,9 @@ export function UnifiedEntryModal({
                             </button>
                           </span>
                           <div className="sheet-row-value">
-                            <AccountSelect
+                            <AccountChips
+                              label="To"
+                              dataTestId="move-to-chips"
                               accountType={destAccountType}
                               accountId={destAccountId}
                               onChange={({ accountType: newType, accountId: newId }) => {
@@ -1955,9 +1956,7 @@ export function UnifiedEntryModal({
                               }}
                               bankAccounts={bankAccounts}
                               wallets={wallets}
-                              currencySymbol={currencySymbol}
-                              simulation={simulation}
-                              accountSimulations={accountSimulations}
+                              showBalance={false}
                             />
                           </div>
                         </div>

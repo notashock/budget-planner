@@ -1325,3 +1325,26 @@
 .entry-choice-pill.is-quiet:not(.is-selected) {
   background: transparent;
 }
+
+/* Account chips: the entry sheet's account picker (matches Android's rail) */
+.entry-account-chips {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  max-width: 100%;
+  padding-block: 2px;
+}
+.entry-account-chips::-webkit-scrollbar { display: none; }
+.entry-account-chip {
+  gap: 6px;
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+.entry-account-chip-icon { flex: 0 0 auto; opacity: 0.8; }
+.entry-account-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; width: 100%; }
+.entry-account-balance {
+  font-size: var(--fs-xs, 12px);
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.entry-account-balance.is-low { color: var(--bad-ink); }
