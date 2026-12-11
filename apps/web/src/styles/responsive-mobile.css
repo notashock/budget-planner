@@ -149,19 +149,19 @@
   }
 
   /* Compact Buttons & Form Inputs */
-  button {
+  :where(button) {
     padding: 6px 12px;
     min-height: 34px;
     font-size: var(--fs-xs);
   }
 
   /* 16px text stops iOS Safari zooming the page when a field gets focus */
-  input, select, textarea {
+  :where(input), :where(select), :where(textarea) {
     padding: 10px var(--field-pad-x);
     font-size: var(--fs-input);
   }
 
-  select {
+  :where(select) {
     padding-right: 36px;
   }
 

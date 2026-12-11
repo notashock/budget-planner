@@ -38,4 +38,28 @@ describe('design tokens', () => {
     const missing = [...new Set([...all.matchAll(/var\(--([a-z0-9-]+)/g)].map((m) => m[1]))].filter((n) => !defined.has(n));
     expect(missing).toEqual([]);
   });
+
+  it('blur is used only through the glass and scrim tokens (floating bars and sheet backdrops)', () => {
+    const dir = resolve(__dirname, '../styles');
+    const css = [];
+    const walk = (d) => {
+      for (const f of readdirSync(d)) {
+        const p = join(d, f);
+        if (statSync(p).isDirectory()) walk(p);
+        else if (f.endsWith('.css')) css.push([f, readFileSync(p, 'utf8')]);
+      }
+    };
+    walk(dir);
+    const offenders = css.flatMap(([f, text]) => [...text.matchAll(/backdrop-filter:\s*([^;]+);/g)]
+      .map((m) => m[1].trim())
+      .filter((v) => !/^var\(--blur-(glass|scrim)\)$/.test(v))
+      .map((v) => `${f}: ${v}`));
+    expect(offenders).toEqual([]);
+  });
+
+  it('element styles for buttons and fields have zero specificity, so a component class always wins', () => {
+    const base = readFileSync(resolve(__dirname, '../styles/base.css'), 'utf8');
+    const bare = base.split('\n').filter((l) => /^(button|input|textarea)\b[^{]*\{/.test(l));
+    expect(bare).toEqual([]);
+  });
 });

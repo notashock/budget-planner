@@ -98,22 +98,17 @@
 .safe-velocity-card {
   position: relative;
   background: var(--surface);
-  background: linear-gradient(135deg, var(--surface) 0%, var(--surface-subtle) 100%);
   border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-card);
   padding: 16px;
   display: flex;
   flex-direction: column;
   gap: 10px;
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  box-shadow: 0 4px 18px -2px rgba(0, 0, 0, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.05);
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  transition: border-color 0.2s ease;
 }
 
 .safe-velocity-card:hover {
   border-color: var(--border-strong);
-  box-shadow: 0 6px 24px -2px rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
 .status-micro-dot {

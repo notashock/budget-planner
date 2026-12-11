@@ -49,6 +49,7 @@
   --cat-blue: #3b82f6;
   --glass: rgba(255, 255, 255, 0.72);
   --glass-edge: rgba(0, 0, 0, 0.06);
+  --scrim: rgba(0, 0, 0, 0.6);
   --shadow-raised: 0 4px 14px -2px rgba(0, 0, 0, 0.08), 0 1px 3px rgba(0, 0, 0, 0.04);
   --shadow-floating: 0 10px 30px -4px rgba(0, 0, 0, 0.14), 0 2px 6px rgba(0, 0, 0, 0.05);
   --shadow-subtle: 0 1px 2px 0 rgba(0, 0, 0, 0.04);
@@ -73,8 +74,8 @@
   --fs-xl: 22px;
   --fs-2xl: 26px;
   --fs-display: clamp(32px, 4vw, var(--fs-hero));
-  --font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-family: 'Inter Variable', 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
   /* Spacing (4px grid) */
   --space-1: 4px;
@@ -112,6 +113,7 @@
 
   /* Material */
   --blur-glass: blur(20px) saturate(180%);
+  --blur-scrim: blur(8px);
 
   /* App-wide stacking order (root stacking context only) */
   --z-nav: 100;
@@ -166,6 +168,7 @@
   --cat-blue: #60a5fa;
   --glass: rgba(24, 24, 28, 0.72);
   --glass-edge: rgba(255, 255, 255, 0.08);
+  --scrim: rgba(0, 0, 0, 0.6);
   --shadow-raised: 0 4px 14px -2px rgba(0, 0, 0, 0.6), 0 1px 3px rgba(0, 0, 0, 0.4);
   --shadow-floating: 0 10px 30px -4px rgba(0, 0, 0, 0.7), 0 2px 6px rgba(0, 0, 0, 0.5);
   --shadow-subtle: 0 1px 2px 0 rgba(0, 0, 0, 0.4);
@@ -213,6 +216,7 @@
     --cat-blue: #60a5fa;
     --glass: rgba(24, 24, 28, 0.72);
     --glass-edge: rgba(255, 255, 255, 0.08);
+    --scrim: rgba(0, 0, 0, 0.6);
     --shadow-raised: 0 4px 14px -2px rgba(0, 0, 0, 0.6), 0 1px 3px rgba(0, 0, 0, 0.4);
     --shadow-floating: 0 10px 30px -4px rgba(0, 0, 0, 0.7), 0 2px 6px rgba(0, 0, 0, 0.5);
     --shadow-subtle: 0 1px 2px 0 rgba(0, 0, 0, 0.4);
