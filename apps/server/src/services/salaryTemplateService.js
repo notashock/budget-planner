@@ -72,10 +72,12 @@ export const SalaryTemplateService = {
       throw new ValidationError('Receiving account ID is required');
     }
 
-    // Validate account ownership
-    await validateUserAccount(userId, receivingAccountId);
-    const receiving = await db.query.accounts.findFirst({ where: eq(s.accounts.id, receivingAccountId) });
-    if (receiving && receiving.type === 'credit_card') {
+    // The salary must land in one of the user's own accounts
+    const receiving = await validateUserAccount({ userId, accountId: receivingAccountId });
+    if (!receiving) {
+      throw new ValidationError('Receiving account is invalid or not owned by user');
+    }
+    if (receiving.type === 'credit_card') {
       throw new ValidationError('Salary cannot be paid into a credit card');
     }
 
