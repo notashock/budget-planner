@@ -1,5 +1,5 @@
 import { eq, and, or, desc, asc } from 'drizzle-orm';
-import { db } from '../db/index.js';
+import { db, transactional, savepoint } from '../db/index.js';
 import * as s from '../db/schema.js';
 import { serialize } from '../utils/serializer.js';
 import { NotFoundError, ValidationError } from '../utils/errors.js';
@@ -385,7 +385,7 @@ export const CardService = {
     const difference = amount - stmt.computedAmount;
     let adjustment = null;
     if (body.logChargesDifference && difference !== 0) {
-      const month = await resolveCoveringMonth(userId, stmt.cycleEnd).catch(() => null);
+      const month = await savepoint(() => resolveCoveringMonth(userId, stmt.cycleEnd)).catch(() => null);
       const [tx] = await db.insert(s.transactions).values({
         userId,
         monthId: month ? month.id : null,
@@ -423,7 +423,7 @@ export const CardService = {
     let plannedTransaction = null;
     const payFromId = body.fromAccountId || card.payFromAccountId;
     if (amount > 0 && payFromId && body.schedulePlanned !== false) {
-      const covering = await resolveCoveringMonth(userId, plannedDate).catch(() => null);
+      const covering = await savepoint(() => resolveCoveringMonth(userId, plannedDate)).catch(() => null);
       const marker = `card_statement:${stmt.id}`;
       const existingPlan = await db.query.transactions.findFirst({
         where: and(
@@ -529,60 +529,62 @@ export const CardService = {
     const empty = { creditCards: [], nextIncome: null };
     if (!userId || !month) return empty;
     try {
-      const monthEnd = month.endDate || dateOn(Number(month.year), Number(month.month), 31);
-      const today = todayIso();
-      const cutoff = today < monthEnd ? today : monthEnd;
+      return await savepoint(async () => {
+        const monthEnd = month.endDate || dateOn(Number(month.year), Number(month.month), 31);
+        const today = todayIso();
+        const cutoff = today < monthEnd ? today : monthEnd;
 
-      const [cards, userMonths] = await Promise.all([
-        this.listCards(userId, cutoff),
-        db.query.months.findMany({ where: eq(s.months.userId, userId) })
-      ]);
+        const [cards, userMonths] = await Promise.all([
+          this.listCards(userId, cutoff),
+          db.query.months.findMany({ where: eq(s.months.userId, userId) })
+        ]);
 
-      const monthIdx = Number(month.year) * 12 + Number(month.month);
-      const isSuperseded = userMonths.some((m) => {
-        if (m.id === month.id) return false;
-        const mIdx = Number(m.year) * 12 + Number(m.month);
-        const started = Boolean(
-          (m.startDate && m.startDate <= today)
-          || m.isSalaryCredited
-          || (m.year * 12 + m.month) <= (Number(today.slice(0, 4)) * 12 + Number(today.slice(5, 7)))
-        );
-        if (!started) return false;
-        if (m.startDate && month.startDate) return m.startDate > month.startDate;
-        return mIdx > monthIdx;
-      });
-
-      const monthStart = month.startDate || dateOn(Number(month.year), Number(month.month), 1);
-      const creditCards = [];
-      for (const c of cards) {
-        const txs = await loadCardTransactions(c.id);
-        if (cardStartDate(c) > monthEnd && !txs.some((t) => t.monthId === month.id || t.date <= monthEnd)) {
-          continue;
-        }
-        // The simulation replays this month's own rows; everything else on the card
-        // up to today (earlier months, rows not linked to this month) is the opening.
-        const outside = txs.filter((t) => t.monthId !== month.id);
-        const paidInCycle = txs
-          .filter((t) => isPayment(t, c.id) && (t.monthId === month.id || (!t.monthId && t.date >= monthStart && t.date <= monthEnd)))
-          .reduce((sum, t) => sum + Math.abs(Number(t.amount) || 0), 0);
-        creditCards.push({
-          id: c.id,
-          name: c.name,
-          creditLimit: c.creditLimit,
-          payFromAccountId: c.payFromAccountId,
-          openingOutstanding: isSuperseded ? 0 : Math.max(0, owedAsOf(c, outside, cutoff)),
-          paidInCycle,
-          superseded: isSuperseded,
-          unbilledSoFar: c.unbilledSoFar,
-          cycleStart: c.cycleStart,
-          cycleEnd: c.cycleEnd,
-          cycleDueDate: c.cycleDueDate,
-          openBill: isSuperseded ? null : c.openBill,
-          history: c.history,
-          statements: c.statements || []
+        const monthIdx = Number(month.year) * 12 + Number(month.month);
+        const isSuperseded = userMonths.some((m) => {
+          if (m.id === month.id) return false;
+          const mIdx = Number(m.year) * 12 + Number(m.month);
+          const started = Boolean(
+            (m.startDate && m.startDate <= today)
+            || m.isSalaryCredited
+            || (m.year * 12 + m.month) <= (Number(today.slice(0, 4)) * 12 + Number(today.slice(5, 7)))
+          );
+          if (!started) return false;
+          if (m.startDate && month.startDate) return m.startDate > month.startDate;
+          return mIdx > monthIdx;
         });
-      }
-      return { creditCards, nextIncome: await this.nextIncomeAfter(userId, month) };
+
+        const monthStart = month.startDate || dateOn(Number(month.year), Number(month.month), 1);
+        const creditCards = [];
+        for (const c of cards) {
+          const txs = await loadCardTransactions(c.id);
+          if (cardStartDate(c) > monthEnd && !txs.some((t) => t.monthId === month.id || t.date <= monthEnd)) {
+            continue;
+          }
+          // The simulation replays this month's own rows; everything else on the card
+          // up to today (earlier months, rows not linked to this month) is the opening.
+          const outside = txs.filter((t) => t.monthId !== month.id);
+          const paidInCycle = txs
+            .filter((t) => isPayment(t, c.id) && (t.monthId === month.id || (!t.monthId && t.date >= monthStart && t.date <= monthEnd)))
+            .reduce((sum, t) => sum + Math.abs(Number(t.amount) || 0), 0);
+          creditCards.push({
+            id: c.id,
+            name: c.name,
+            creditLimit: c.creditLimit,
+            payFromAccountId: c.payFromAccountId,
+            openingOutstanding: isSuperseded ? 0 : Math.max(0, owedAsOf(c, outside, cutoff)),
+            paidInCycle,
+            superseded: isSuperseded,
+            unbilledSoFar: c.unbilledSoFar,
+            cycleStart: c.cycleStart,
+            cycleEnd: c.cycleEnd,
+            cycleDueDate: c.cycleDueDate,
+            openBill: isSuperseded ? null : c.openBill,
+            history: c.history,
+            statements: c.statements || []
+          });
+        }
+        return { creditCards, nextIncome: await this.nextIncomeAfter(userId, month) };
+      });
     } catch (err) {
       console.warn('[Simulation] Could not load credit cards:', err.message || err);
       return empty;
@@ -606,3 +608,10 @@ export const CardService = {
     return null;
   }
 };
+
+// Each of these writes several rows: run each call as one database transaction
+// (db/index.js withTransaction), so a failure part-way leaves nothing half-done.
+transactional(CardService, [
+  'confirmStatement',
+  'payStatement'
+]);
