@@ -404,14 +404,14 @@ main {
 }
 
 .account-filter-pill.breached {
-  border-color: var(--rose-border);
-  color: var(--rose);
+  border-color: var(--bad-border);
+  color: var(--bad);
 }
 
 .account-filter-pill.active.breached {
-  background: var(--rose);
+  background: var(--bad);
   color: #ffffff;
-  border-color: var(--rose);
+  border-color: var(--bad);
 }
 
 .account-toolbar-actions {

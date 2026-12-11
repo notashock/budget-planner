@@ -28,7 +28,7 @@
   z-index: 60;
 }
 .action-menu-list .app-dropdown-item { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-.action-menu-list .app-dropdown-item.danger { color: var(--negative); }
+.action-menu-list .app-dropdown-item.danger { color: var(--bad); }
 .action-menu-heading {
   padding: 8px 12px 4px;
   font-size: var(--fs-caption);
@@ -37,7 +37,7 @@
   text-transform: uppercase;
   color: var(--text-muted);
 }
-.tx-filter-menu .action-menu-trigger { background: var(--surface-2, rgba(127, 127, 127, 0.1)); }
+.tx-filter-menu .action-menu-trigger { background: var(--surface-subtle); }
 
 /* Paid / Planned and the active-filter chips */
 .tx-segment-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0 14px; }
@@ -96,7 +96,7 @@
   color: var(--text-muted);
   background: var(--bg);
 }
-.tx-day-header.overdue { color: var(--negative); }
+.tx-day-header.overdue { color: var(--bad); }
 
 .tx-row {
   display: grid;
@@ -126,7 +126,7 @@
 .tx-row .tx-amount-display { font-weight: 600; white-space: nowrap; text-align: right; }
 .tx-row-actions { display: flex; justify-content: flex-end; }
 .tx-row.overdue .tx-amount-display,
-.tx-row.overdue .tx-card-title { color: var(--negative); }
+.tx-row.overdue .tx-card-title { color: var(--bad); }
 
 .tx-mark-paid {
   display: inline-flex;
@@ -142,8 +142,8 @@
   cursor: pointer;
 }
 .tx-mark-paid:hover,
-.tx-mark-paid:focus-visible { border-color: var(--positive, var(--brand)); color: var(--positive, var(--brand)); outline: none; }
-.tx-row.overdue .tx-mark-paid { border-color: var(--negative); }
+.tx-mark-paid:focus-visible { border-color: var(--good, var(--brand)); color: var(--good, var(--brand)); outline: none; }
+.tx-row.overdue .tx-mark-paid { border-color: var(--bad); }
 
 /* Columns only on wide screens */
 .tx-col,

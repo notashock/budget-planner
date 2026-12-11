@@ -1,6 +1,6 @@
 /* Goals, Phase D: Ready to buy shelf, grouped lists and the goal page (rows reuse accounts-list.css). */
 .acct-row.goal-row { grid-template-columns: minmax(0, 1fr) auto 12px; }
-.goal-row.goal-saving .acct-row-caption-text { color: var(--negative); }
+.goal-row.goal-saving .acct-row-caption-text { color: var(--bad); }
 .acct-add-btn { display: inline-flex; align-items: center; justify-content: center; background: var(--brand-subtle); color: var(--brand); }
 .goal-review-tag { display: inline-block; margin-bottom: 12px; }
 
@@ -33,7 +33,7 @@
 .goal-shelf-card:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .goal-shelf-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
 .goal-shelf-amount { font-size: 20px; font-weight: 700; }
-.goal-shelf-caption { font-size: var(--fs-caption); color: var(--positive); }
+.goal-shelf-caption { font-size: var(--fs-caption); color: var(--good); }
 
 .goal-verdict {
   display: flex;
@@ -46,8 +46,8 @@
   font-size: var(--fs-body);
 }
 .goal-verdict svg { flex: none; margin-top: 2px; }
-.goal-verdict-ready svg, .goal-verdict-scheduled svg { color: var(--positive); }
-.goal-verdict-saving svg { color: var(--negative); }
+.goal-verdict-ready svg, .goal-verdict-scheduled svg { color: var(--good); }
+.goal-verdict-saving svg { color: var(--bad); }
 .goal-notes,
 .entry-rec-notes {
   margin: -8px 0 16px;

@@ -87,13 +87,13 @@
 
 .tx-tag.tag-overdue {
   background: rgba(239, 68, 68, 0.1);
-  color: var(--negative);
+  color: var(--bad);
   border: 1px solid rgba(239, 68, 68, 0.2);
 }
 
 .tx-tag.tag-due {
   background: rgba(245, 158, 11, 0.1);
-  color: var(--warning);
+  color: var(--warn);
   border: 1px solid rgba(245, 158, 11, 0.2);
 }
 
@@ -112,7 +112,7 @@
 }
 
 .tx-amount.amount-credit {
-  color: var(--positive);
+  color: var(--good);
 }
 
 .tx-btn-icon-subtle {
