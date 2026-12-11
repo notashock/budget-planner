@@ -13,6 +13,7 @@ import '../models/month_detail.dart';
 import '../models/person_fund.dart';
 import '../models/transaction.dart';
 import '../engine/category_suggest.dart';
+import '../engine/category_book.dart';
 import '../engine/entry_assists.dart';
 import 'mark_paid_modal.dart';
 import 'salary_safeline_modal.dart';
@@ -153,7 +154,38 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
   late DateTime _selectedDate;
 
   // Category Selection
-  final List<String> _quickCategories = const ['Food', 'Travel', 'Utilities', 'Health', 'Other'];
+  /// Built-in categories; learned ones (see CategoryBook) rank above them.
+  final List<String> _quickCategories = const ['Food', 'Travel', 'Utilities', 'Health'];
+
+  /// Categories ranked by use: the top few as pills, the rest under "Other".
+  ({List<String> top, List<String> rest}) _categories(BudgetProvider budget) => CategoryBook.rank(
+        uses: [...CategoryBook.usesFrom(budget.transactionModels), ...?_memory?.categoryUses()],
+        defaults: _quickCategories,
+      );
+
+  List<String> _knownCategories(BudgetProvider budget) {
+    final c = _categories(budget);
+    return [...c.top, ...c.rest];
+  }
+
+  /// The category being entered: a pill, or the name typed under "Other".
+  String _categoryFor(BudgetProvider budget) {
+    if (!_isCustomCategory) return _selectedCategory;
+    final typed = CategoryBook.resolve(_customCategoryCtrl.text, _knownCategories(budget));
+    return typed.isEmpty ? CategoryBook.other : typed;
+  }
+
+  /// Puts [cat] on a pill when it is known, otherwise under "Other".
+  void _pickCategory(BudgetProvider budget, String cat) {
+    final known = CategoryBook.resolve(cat, _knownCategories(budget));
+    if (_knownCategories(budget).contains(known)) {
+      _selectedCategory = known;
+      _isCustomCategory = false;
+    } else {
+      _isCustomCategory = true;
+      _customCategoryCtrl.text = cat;
+    }
+  }
 
   /// Quick amounts (major units). Tapping one sets the amount.
   static const List<int> quickAmounts = [100, 500, 1000, 2000];
@@ -240,7 +272,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
 
     if (widget.initialTransaction != null) _prefillFromTransaction(budget, widget.initialTransaction!);
     if (widget.initialGoal != null) _prefillFromGoal(widget.initialGoal!);
-    if (widget.carry != null) _prefillFromCarry(widget.carry!);
+    if (widget.carry != null) _prefillFromCarry(budget, widget.carry!);
     if (_isEditing) _editSnapshot = _editValues(budget);
 
     // Remembered: the account used last time for this kind of entry
@@ -248,6 +280,19 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
       if (!mounted) return;
       _memory = memory;
       if (_isEditing) return;
+      final fresh = widget.carry == null && widget.initialGoal == null;
+      setState(() {
+        if (!_categoryTouched) _selectedCategory = _categories(budget).top.firstOrNull ?? _selectedCategory;
+        // Tap-to-cycle controls start where this person usually leaves them
+        if (fresh) {
+          _itemType = memory.favouriteChoice('repeat', const ['one-time', 'recurring'], _itemType);
+          _isFixed = memory.favouriteChoice('fixed', const ['true', 'false'], '$_isFixed') == 'true';
+          if (_activeType == EntryType.transfer && _moveTarget == 'account') {
+            final ids = [for (final o in _moveOptions(budget)) o.$1];
+            _setMoveTarget(budget, memory.favouriteChoice('move', ids, 'account'));
+          }
+        }
+      });
       final remembered = memory.accountFor(_activeType.name);
       if (remembered == null) return;
       final type = remembered['accountType']!;
@@ -369,10 +414,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
         final target = targets.firstWhere((t) => t.id == id);
         // Same category and account as the spend being refunded, unless already chosen
         final cat = target.category;
-        if (!_categoryTouched && _quickCategories.contains(cat)) {
-          _selectedCategory = cat;
-          _isCustomCategory = false;
-        }
+        if (!_categoryTouched && cat.isNotEmpty) _pickCategory(budget, cat);
         final accType = _accountTypeOf(budget, target.accountId);
         if (accType != null) {
           _accountType = accType;
@@ -404,12 +446,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
     if (_activeType == EntryType.income) {
       if (cat.isNotEmpty) _incSource = cat;
     } else if (cat.isNotEmpty) {
-      if (_quickCategories.contains(cat)) {
-        _selectedCategory = cat;
-      } else {
-        _isCustomCategory = true;
-        _customCategoryCtrl.text = cat;
-      }
+      _pickCategory(budget, cat);
       _categoryTouched = true;
     }
     if (_activeType == EntryType.transaction && t.amount < 0) _txType = 'income';
@@ -428,7 +465,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
     }
   }
 
-  void _prefillFromCarry(EntryCarry c) {
+  void _prefillFromCarry(BudgetProvider budget, EntryCarry c) {
     _amountCtrl.text = c.amountText;
     _nameCtrl.text = c.note;
     _selectedDate = c.date;
@@ -441,12 +478,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
     if (_activeType == EntryType.income) {
       if (_incomeSources.contains(c.category)) _incSource = c.category;
     } else if (c.category.isNotEmpty) {
-      if (_quickCategories.contains(c.category)) {
-        _selectedCategory = c.category;
-      } else {
-        _isCustomCategory = true;
-        _customCategoryCtrl.text = c.category;
-      }
+      _pickCategory(budget, c.category);
       _categoryTouched = true;
     }
   }
@@ -517,7 +549,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
   void _onDescriptionChanged(String value) {
     if (_categoryTouched) return;
     if (_activeType != EntryType.transaction && _activeType != EntryType.item) return;
-    final suggested = suggestCategory(value, allowed: _quickCategories, remembered: _memory?.categoryFor);
+    final suggested = suggestCategory(value, allowed: _knownCategories(context.read<BudgetProvider>()), remembered: _memory?.categoryFor);
     if (suggested != null && (suggested != _selectedCategory || _isCustomCategory)) {
       setState(() {
         _selectedCategory = suggested;
@@ -1356,25 +1388,48 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
       ]),
       if (hasCategory) ...[
         const SizedBox(height: 14),
-        ChoiceRail<String>(
-          key: const ValueKey('entry-category'),
-          label: _tagSuggested ? 'Category · suggested' : 'Category',
-          value: _isCustomCategory ? 'Custom…' : _selectedCategory,
-          options: [
-            for (final c in [..._quickCategories, 'Custom…']) RailOption(c, c, key: ValueKey('entry-pick-$c')),
-          ],
-          onSelected: (picked) => setState(() {
-            _categoryTouched = true;
-            _tagSuggested = false;
-            _isCustomCategory = picked == 'Custom…';
-            if (!_isCustomCategory) _selectedCategory = picked;
-          }),
-        ),
+        Builder(builder: (context) {
+          final cats = _categories(budget);
+          final pills = [
+            ...cats.top,
+            if (!_isCustomCategory && !cats.top.contains(_selectedCategory)) _selectedCategory,
+            CategoryBook.other,
+          ];
+          return ChoiceRail<String>(
+            key: const ValueKey('entry-category'),
+            label: _tagSuggested ? 'Category · suggested' : 'Category',
+            value: _isCustomCategory ? CategoryBook.other : _selectedCategory,
+            options: [for (final c in pills) RailOption(c, c, key: ValueKey('entry-pick-$c'))],
+            onSelected: (picked) => setState(() {
+              _categoryTouched = true;
+              _tagSuggested = false;
+              _isCustomCategory = picked == CategoryBook.other;
+              if (!_isCustomCategory) _selectedCategory = picked;
+            }),
+          );
+        }),
         if (_isCustomCategory) ...[
           const SizedBox(height: 8),
           SetupGroup(children: [
-            SetupRow(label: 'Custom', child: _rowInput(_customCategoryCtrl, 'Rent, Utilities…', key: const ValueKey('entry-custom-category'))),
+            SetupRow(label: 'Category', child: _rowInput(_customCategoryCtrl, 'Name it, e.g. Gym', key: const ValueKey('entry-custom-category'))),
           ]),
+          if (_categories(budget).rest.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            ChoiceRail<String>(
+              key: const ValueKey('entry-other-categories'),
+              label: 'Your other categories',
+              value: null,
+              options: [
+                for (final c in _categories(budget).rest) RailOption(c, c, key: ValueKey('entry-other-$c')),
+              ],
+              onSelected: (picked) => setState(() {
+                _categoryTouched = true;
+                _isCustomCategory = false;
+                _selectedCategory = picked;
+                _customCategoryCtrl.clear();
+              }),
+            ),
+          ],
         ],
       ],
       if (_activeType == EntryType.income) ...[
@@ -1625,7 +1680,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
       },
       'Name': _nameCtrl.text.trim(),
       if (_activeType == EntryType.transaction || _activeType == EntryType.item)
-        'Category': _isCustomCategory ? _customCategoryCtrl.text.trim() : _selectedCategory,
+        'Category': _categoryFor(budget),
       if (_activeType == EntryType.income) 'Source': _incSource,
       if (_activeType == EntryType.transaction) 'Type': _txType == 'income' ? 'Refund' : 'Spend',
       if (_activeType == EntryType.item) ...{
@@ -1763,7 +1818,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
       accountId: _selectedAccountId,
       category: _activeType == EntryType.income
           ? _incSource
-          : (_isCustomCategory ? _customCategoryCtrl.text.trim() : _selectedCategory),
+          : _categoryFor(budget),
     );
     final navigator = Navigator.of(context);
     navigator.pop();
@@ -1997,7 +2052,8 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
             setState(() {
               if (isMove && budget != null) {
                 if (!isSelected) {
-                  _setMoveTarget(budget, 'account');
+                  final ids = [for (final o in moveOptions) o.$1];
+                  _setMoveTarget(budget, _memory?.favouriteChoice('move', ids, 'account') ?? 'account');
                 } else if (!_isEditing) {
                   _setMoveTarget(budget, nextCycleValue(moveOptions, _moveTarget));
                 }
@@ -2066,7 +2122,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
     final isRecurring = _activeType == EntryType.item && _itemType == 'recurring';
     final day = isRecurring ? (int.tryParse(_dayCtrl.text) ?? 1) : _selectedDate.day;
     final dateStr = _formatDateYmd(_selectedDate);
-    final typedCategory = _isCustomCategory ? _customCategoryCtrl.text.trim() : _selectedCategory;
+    final typedCategory = _categoryFor(budget);
     final name = resolveEntryName(_nameCtrl.text, typedCategory, _titleForType(_activeType));
 
     if (amt <= 0) {
@@ -2083,7 +2139,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
 
     try {
       final isWallet = _accountType == 'wallet';
-      final cat = _isCustomCategory ? _customCategoryCtrl.text.trim() : _selectedCategory;
+      final cat = _categoryFor(budget);
 
       if (_activeType == EntryType.income) {
         if (_selectedAccountId == null) {
@@ -2238,6 +2294,12 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
       if ((_activeType == EntryType.transaction || _activeType == EntryType.item) && _nameCtrl.text.trim().isNotEmpty && cat.isNotEmpty) {
         await memory.rememberCategory(_nameCtrl.text, cat);
       }
+      if (_activeType == EntryType.transaction || _activeType == EntryType.item) await memory.rememberCategoryUse(cat);
+      if (_activeType == EntryType.item) {
+        await memory.rememberChoice('repeat', _itemType);
+        await memory.rememberChoice('fixed', '$_isFixed');
+      }
+      if (_activeType == EntryType.transfer) await memory.rememberChoice('move', _moveTarget);
 
       if (!mounted) return;
       if (again && _canAddAnother) {
@@ -2251,7 +2313,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
           _isCustomCategory = false;
           _categoryTouched = false;
           _tagSuggested = false;
-          _selectedCategory = 'Food';
+          _selectedCategory = _categories(budget).top.firstOrNull ?? 'Food';
         });
         _amountFocus.requestFocus();
       } else {

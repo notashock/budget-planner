@@ -41,6 +41,16 @@ import {
   rememberTransferPair,
   rememberCategory
 } from '../utils/entryMemory.js';
+import {
+  OTHER as OTHER_CATEGORY,
+  rankCategories,
+  resolveCategory,
+  usesFromTransactions,
+  localCategoryUses,
+  rememberCategoryUse,
+  favouriteChoice,
+  rememberChoice
+} from '../utils/categoryBook.js';
 import { SearchableItemPicker } from './SearchableItemPicker.jsx';
 import { AccountSelect } from './AccountSelect.jsx';
 import { api } from '../api.js';
@@ -149,6 +159,9 @@ export function UnifiedEntryModal({
   const [isRefund, setIsRefund] = useState(false);
   const [tag, setTag] = useState('Food');
   const [incomeTag, setIncomeTag] = useState(DEFAULT_INCOME_TAG);
+  // "Other": the person names the category; it is learned once saved
+  const [otherOpen, setOtherOpen] = useState(false);
+  const [customCategory, setCustomCategory] = useState('');
   const [itemType, setItemType] = useState('one-time'); // 'one-time' | 'recurring'
   const [dayOfMonth, setDayOfMonth] = useState(now.getDate() || 1);
   const [priority, setPriority] = useState(0);
@@ -408,7 +421,9 @@ export function UnifiedEntryModal({
         setCardId(initialPreset?.cardId || creditCards[0]?.id || creditCards[0]?._id || '');
         setAmount('');
         setIsRefund(false);
-        setTag('Food');
+        setTag(firstSpendCategory);
+        setOtherOpen(false);
+        setCustomCategory('');
         setIncomeTag(DEFAULT_INCOME_TAG);
         setDescription('');
         setMatchedItemId('');
@@ -498,9 +513,10 @@ export function UnifiedEntryModal({
         }
 
         // Plan defaults
-        setItemType('one-time');
+        // Tap-to-cycle controls start on what this person picks most
+        setItemType(favouriteChoice('repeat', ['one-time', 'recurring'], 'one-time'));
         setPriority(0);
-        setIsFixed(true);
+        setIsFixed(favouriteChoice('rollover', [true, false], true));
         setIsPaid(false);
         setDayOfMonth(now.getDate() || 1);
         setShowVariableInfo(false);
@@ -815,6 +831,14 @@ export function UnifiedEntryModal({
   ], [creditCards.length]);
   const currentMoveOption = moveOptions.find((o) => o.value === moveTarget) || moveOptions[0];
 
+  // Learned categories: most used first (recent uses count more), the rest under Other
+  const spendCategories = useMemo(() => rankCategories({
+    uses: [...usesFromTransactions(transactions, 'expense'), ...localCategoryUses('spend')],
+    defaults: SPEND_CATEGORIES
+  }), [transactions, isOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+  const knownSpendCategories = useMemo(() => [...spendCategories.top, ...spendCategories.rest], [spendCategories]);
+  const firstSpendCategory = spendCategories.top[0] || 'Food';
+
   const handleSwitchMode = contextSafe((newMode) => {
     if (newMode === mode) return;
     setMode(newMode);
@@ -840,7 +864,7 @@ export function UnifiedEntryModal({
   const handleMoveTab = () => {
     if (mode !== 'transfer') {
       handleSwitchMode('transfer');
-      setMoveTarget('account');
+      setMoveTarget(favouriteChoice('move', moveOptions.map((o) => o.value), 'account'));
       return;
     }
     if (initialItem || settleItem) return; // an edit keeps its kind
@@ -858,7 +882,7 @@ export function UnifiedEntryModal({
   const handleDescriptionChange = (value) => {
     setDescription(value);
     if ((mode === 'log' || mode === 'plan') && !categoryTouched) {
-      const suggested = suggestCategory(value, { allowed: SPEND_CATEGORIES });
+      const suggested = suggestCategory(value, { allowed: [...knownSpendCategories, ...SPEND_CATEGORIES] });
       if (suggested) {
         setTag(suggested);
         setTagSuggested(true);
@@ -872,11 +896,17 @@ export function UnifiedEntryModal({
       if (moveTarget === 'account') {
         rememberTransferPair({ accountType, accountId }, { accountType: destAccountType, accountId: destAccountId });
       }
+      rememberChoice('move', moveTarget);
       return;
     }
     rememberAccount(entryMode, accountType, accountId);
-    if ((entryMode === 'log' || entryMode === 'plan') && description.trim()) {
-      rememberCategory(description, tag);
+    if (entryMode === 'log' || entryMode === 'plan') {
+      rememberCategoryUse('spend', tag);
+      if (description.trim()) rememberCategory(description, tag);
+    }
+    if (entryMode === 'plan') {
+      rememberChoice('repeat', itemType);
+      rememberChoice('rollover', isFixed);
     }
   };
 
@@ -889,7 +919,9 @@ export function UnifiedEntryModal({
     setIsRefund(false);
     setCategoryTouched(false);
     setTagSuggested(false);
-    setTag('Food');
+    setTag(firstSpendCategory);
+    setOtherOpen(false);
+    setCustomCategory('');
     setFormError('');
     requestAnimationFrame?.(() => amountInputRef.current?.focus?.());
   };
@@ -1660,8 +1692,17 @@ export function UnifiedEntryModal({
                       </span>
                     </div>
                     <div className="entry-pill-strip" role="listbox" aria-label={categoryRowLabel}>
-                      {(mode === 'income' ? INCOME_CATEGORIES : SPEND_CATEGORIES).map((t) => {
-                        const selected = (mode === 'income' ? incomeTag : tag) === t;
+                      {(mode === 'income'
+                        ? INCOME_CATEGORIES
+                        : [
+                            ...spendCategories.top,
+                            // A chosen category from under Other stays visible beside the top ones
+                            ...(tag && !otherOpen && !spendCategories.top.includes(tag) && tag !== OTHER_CATEGORY ? [tag] : []),
+                            OTHER_CATEGORY
+                          ]
+                      ).map((t) => {
+                        const isOtherPill = mode !== 'income' && t === OTHER_CATEGORY;
+                        const selected = mode === 'income' ? incomeTag === t : (isOtherPill ? otherOpen || tag === OTHER_CATEGORY : !otherOpen && tag === t);
                         return (
                           <button
                             key={t}
@@ -1672,10 +1713,16 @@ export function UnifiedEntryModal({
                             onClick={() => {
                               if (mode === 'income') {
                                 setIncomeTag(t);
+                                return;
+                              }
+                              setCategoryTouched(true);
+                              setTagSuggested(false);
+                              if (isOtherPill) {
+                                setOtherOpen(true);
+                                setTag(customCategory.trim() ? resolveCategory(customCategory, knownSpendCategories) : OTHER_CATEGORY);
                               } else {
+                                setOtherOpen(false);
                                 setTag(t);
-                                setCategoryTouched(true);
-                                setTagSuggested(false);
                               }
                             }}
                           >
@@ -1684,6 +1731,44 @@ export function UnifiedEntryModal({
                         );
                       })}
                     </div>
+                    {mode !== 'income' && otherOpen && (
+                      <div className="entry-other-category" data-testid="other-category">
+                        <input
+                          autoComplete="off"
+                          type="text"
+                          className="input-field"
+                          aria-label="Category name"
+                          placeholder="Name it: Rent, Pets, Gifts…"
+                          maxLength={40}
+                          value={customCategory}
+                          autoFocus
+                          onChange={(e) => {
+                            setCustomCategory(e.target.value);
+                            setTag(e.target.value.trim() ? resolveCategory(e.target.value, knownSpendCategories) : OTHER_CATEGORY);
+                          }}
+                        />
+                        {spendCategories.rest.length > 0 && (
+                          <div className="entry-pill-strip entry-other-list" role="listbox" aria-label="Your other categories">
+                            {spendCategories.rest.map((c) => (
+                              <button
+                                key={c}
+                                type="button"
+                                role="option"
+                                aria-selected={tag === c}
+                                className={`entry-choice-pill is-quiet ${tag === c ? 'is-selected' : ''}`}
+                                onClick={() => {
+                                  setTag(c);
+                                  setCustomCategory('');
+                                  setOtherOpen(false);
+                                }}
+                              >
+                                {c}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
                 )}
 
