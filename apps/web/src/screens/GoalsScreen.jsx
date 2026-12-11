@@ -4,6 +4,7 @@ import { PlusIcon, AlertTriangleIcon, CheckCircleIcon, CalendarIcon, XIcon } fro
 import { ScreenHeader } from '../components/ScreenHeader.jsx';
 import { AnimatedModal } from '../components/AnimatedModal.jsx';
 import { IconButton } from '../components/ui/IconButton.jsx';
+import { CycleButton } from '../components/ui/CycleButton.jsx';
 import { GoalEditForm } from '../components/GoalEditForm.jsx';
 import { ActionMenu } from '../components/ActionMenu.jsx';
 import { recommendationNotes } from '../utils/recommendationNotes.js';
@@ -307,13 +308,12 @@ export function GoalsScreen({
               )}
               <div className="form-group">
                 <span className="form-label">Priority</span>
-                <div className="goals-grid-2" role="group" aria-label="Priority">
-                  {[0, 1, 2].map((p) => (
-                    <button key={p} type="button" aria-pressed={priority === p} className={`timeline-filter-btn ${priority === p ? 'active' : ''} goals-btn`} onClick={() => setPriority(p)}>
-                      {priorityLabel(p)}
-                    </button>
-                  ))}
-                </div>
+                <CycleButton
+                  label="Priority"
+                  options={[0, 1, 2].map((p) => ({ value: p, label: priorityLabel(p) }))}
+                  value={priority}
+                  onChange={setPriority}
+                />
               </div>
               {goalError && <div className="hl-error" role="alert">{goalError}</div>}
               <button type="submit" className="btn-primary goals-btn-2" disabled={goalSubmitting || !goalName || !goalAmount}>

@@ -101,21 +101,38 @@ describe('Phase 2: the Move tab', () => {
     api.getPersonFunds.mockResolvedValue({ funds: [], totals: { held: 0, lent: 0 } });
   });
 
-  it('offers My accounts / Pay a card / A person, and Pay a card only when there are cards', () => {
+  it('Move cycles Transfer -> Pay card -> Person on each tap, and skips Pay card with no cards', () => {
     const { unmount } = renderEntry({ initialMode: 'transfer' });
-    expect(screen.getByRole('button', { name: 'My accounts' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'A person' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Pay a card' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Move: Transfer' })).toHaveAttribute('data-active', 'true');
+    fireEvent.click(screen.getByRole('button', { name: /^Move/ }));
+    expect(screen.getByRole('button', { name: 'Move: Person' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^Move/ }));
+    expect(screen.getByRole('button', { name: 'Move: Transfer' })).toBeInTheDocument();
     unmount();
     renderEntry({ initialMode: 'transfer', creditCards: [visa] });
-    expect(screen.getByRole('button', { name: 'Pay a card' })).toBeInTheDocument();
+    const move = () => screen.getByRole('button', { name: /^Move/ });
+    expect(move()).toHaveAccessibleName('Move: Transfer');
+    fireEvent.click(move());
+    expect(move()).toHaveAccessibleName('Move: Pay card');
+    fireEvent.click(move());
+    expect(move()).toHaveAccessibleName('Move: Person');
+    fireEvent.click(move());
+    expect(move()).toHaveAccessibleName('Move: Transfer');
+    // No separate subsection of target buttons any more
+    expect(screen.queryByRole('button', { name: 'My accounts' })).not.toBeInTheDocument();
+  });
+
+  it('tapping Move from another tab opens Transfer first', () => {
+    renderEntry({ initialMode: 'log', creditCards: [visa] });
+    fireEvent.click(screen.getByRole('button', { name: 'Move' }));
+    expect(screen.getByRole('button', { name: 'Move: Transfer' })).toHaveAttribute('data-active', 'true');
   });
 
   it('pays a card bill as a transfer into the card', async () => {
     const onCreateTransfer = vi.fn().mockResolvedValue({});
     renderEntry({ initialMode: 'transfer', creditCards: [visa], onCreateTransfer });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Pay a card' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Move/ }));
     fireEvent.click(screen.getByRole('button', { name: /Bill ₹3,000/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Pay Visa' }));
 
@@ -132,7 +149,7 @@ describe('Phase 2: the Move tab', () => {
   it('opening "held" goes to Move > A person', async () => {
     renderEntry({ initialMode: 'held' });
     expect(await screen.findByTestId('held-lent-form')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Move' })).toHaveAttribute('data-active', 'true');
+    expect(screen.getByRole('button', { name: 'Move: Person' })).toHaveAttribute('data-active', 'true');
     expect(screen.queryByRole('button', { name: 'Held or Lent' })).not.toBeInTheDocument();
   });
 

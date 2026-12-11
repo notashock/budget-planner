@@ -28,8 +28,9 @@ import '../widgets/floor_breach_notice.dart';
 import '../widgets/app_date_picker.dart';
 import '../widgets/entry_summary_chips.dart';
 import '../widgets/web_icons.dart';
+import '../widgets/cycle_button.dart';
 import '../theme/app_typography.dart';
-import '../screens/onboarding_screen.dart' show SetupGroup, SetupRow, SetupSegmented;
+import '../screens/onboarding_screen.dart' show SetupGroup, SetupRow;
 import 'edit_account_modal.dart' show showAccountForm;
 
 enum EntryType { transaction, income, item, goal, transfer }
@@ -666,22 +667,6 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
                   ),
                 ),
 
-              // Move: where the money goes
-              if (_activeType == EntryType.transfer && !_isEditing) ...[
-                const SizedBox(height: 12),
-                SetupSegmented(
-                  value: _moveTarget,
-                  options: [
-                    ('account', 'My accounts', null),
-                    if (budget.simulatedCards.isNotEmpty) ('card', 'Pay a card', null),
-                    ('person', 'A person', null),
-                  ],
-                  onChanged: (v) => setState(() {
-                    _moveTarget = v;
-                    if (v == 'card') _cardId ??= budget.simulatedCards.first.account.id;
-                  }),
-                ),
-              ],
               const SizedBox(height: 12),
 
               // Scrollable body
@@ -806,12 +791,16 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
 
         if (_activeType == EntryType.item) ...[
           const SizedBox(height: 12),
-          SetupSegmented(
-            key: const ValueKey('entry-variable'),
-            value: _isFixed ? 'fixed' : 'variable',
-            options: const [('fixed', 'Fixed', null), ('variable', 'Variable', null)],
-            onChanged: (v) => setState(() => _isFixed = v == 'fixed'),
-          ),
+          Row(children: [
+            Expanded(child: Text('Rollover', style: AppTypography.inter(fontSize: 13, fontWeight: FontWeight.w600, color: context.palette.textSecondary))),
+            CycleButton<bool>(
+              key: const ValueKey('entry-variable'),
+              label: 'Rollover',
+              value: _isFixed,
+              options: const [(true, 'Fixed'), (false, 'Variable')],
+              onChanged: (v) => setState(() => _isFixed = v),
+            ),
+          ]),
           const SizedBox(height: 6),
           Text(
             _isFixed
@@ -825,41 +814,19 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
           _buildMoveRows(budget),
           const SizedBox(height: 12),
           if (_moveTarget == 'card') ...[
-            Text('Card to pay *', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary)),
-            const SizedBox(height: AppForm.fieldGap),
-            ...budget.simulatedCards.map((card) {
-              final id = card.account.id;
+            // Same rail as Spending's "Paid from", listing the cards
+            _accountRail('Card to pay', [for (final c in budget.simulatedCards) c.account], _cardId, (a) => _cardId = a.id,
+                railKey: const ValueKey('move-card'), keyPrefix: 'move-card'),
+            Builder(builder: (_) {
+              final card = _selectedCard(budget);
+              if (card == null) return const SizedBox.shrink();
               final remaining = card.openBill?.remaining ?? 0;
               final owed = card.account.owed ?? 0;
-              final selected = id == _cardId;
               return Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: InkWell(
-                  borderRadius: AppForm.radius,
-                  onTap: () => setState(() => _cardId = id),
-                  child: Container(
-                    width: double.infinity,
-                    constraints: const BoxConstraints(minHeight: AppForm.controlHeight),
-                    padding: AppForm.fieldPadding,
-                    decoration: BoxDecoration(
-                      color: isDark ? AppColors.darkSurfaceSubtle : AppColors.lightSurfaceSubtle,
-                      borderRadius: AppForm.radius,
-                      border: Border.all(
-                        color: selected ? (isDark ? AppColors.darkText : AppColors.lightText) : (isDark ? AppColors.darkBorder : AppColors.lightBorder),
-                        width: selected ? 1.5 : 1,
-                      ),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(card.account.name.isEmpty ? 'Card' : card.account.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-                        Text(
-                          'Owes ${formatCurrency(owed)}${remaining > 0 ? ' · bill ${formatCurrency(remaining)}' : ''}',
-                          style: TextStyle(fontSize: 12, color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary),
-                        ),
-                      ],
-                    ),
-                  ),
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  'Owes ${formatCurrency(owed)}${remaining > 0 ? ' · bill ${formatCurrency(remaining)}' : ''}',
+                  style: TextStyle(fontSize: 12, color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary),
                 ),
               );
             }),
@@ -1271,13 +1238,12 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
             ),
           ),
         if (_activeType == EntryType.item)
-          SizedBox(
-            width: 190,
-            child: SetupSegmented(
-              value: _itemType,
-              options: const [('one-time', 'One-Time', null), ('recurring', 'Recurring', null)],
-              onChanged: (v) => setState(() => _itemType = v),
-            ),
+          CycleButton<String>(
+            key: const ValueKey('entry-repeat'),
+            label: 'Repeat',
+            value: _itemType,
+            options: const [('one-time', 'One-Time'), ('recurring', 'Recurring')],
+            onChanged: (v) => setState(() => _itemType = v),
           ),
       ],
     );
@@ -2048,9 +2014,29 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
     return null;
   }
 
+  /// Move's targets, in tap order: between my accounts, pay a card (only with
+  /// cards), to a person. Tapping the active Move tab moves to the next one.
+  List<(String, String)> _moveOptions(BudgetProvider budget) => [
+        ('account', 'Transfer'),
+        if (budget.simulatedCards.isNotEmpty) ('card', 'Pay card'),
+        ('person', 'Person'),
+      ];
+
+  void _setMoveTarget(BudgetProvider budget, String v) {
+    _moveTarget = v;
+    if (v == 'card') _cardId ??= budget.simulatedCards.first.account.id;
+  }
+
   Widget _buildTab(EntryType type, String title, WebIconData icon, bool isDark) {
     final isSelected = _activeType == type;
     final p = context.palette;
+    final isMove = type == EntryType.transfer;
+    final budget = isMove ? context.read<BudgetProvider>() : null;
+    final moveOptions = budget != null ? _moveOptions(budget) : const <(String, String)>[];
+    final moveIndex = moveOptions.indexWhere((o) => o.$1 == _moveTarget);
+    if (isMove && isSelected && moveOptions.isNotEmpty) {
+      title = moveOptions[moveIndex < 0 ? 0 : moveIndex].$2;
+    }
     final fg = isSelected ? (type == EntryType.income ? p.goodInk : p.text) : p.textSecondary;
     return Expanded(
       child: Semantics(
@@ -2060,7 +2046,16 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
           key: ValueKey('entry-tab-${type.name}'),
           onTap: () {
             HapticFeedback.selectionClick();
-            setState(() => _activeType = type);
+            setState(() {
+              if (isMove && budget != null) {
+                if (!isSelected) {
+                  _setMoveTarget(budget, 'account');
+                } else if (!_isEditing) {
+                  _setMoveTarget(budget, nextCycleValue(moveOptions, _moveTarget));
+                }
+              }
+              _activeType = type;
+            });
             if (type == EntryType.goal) _fetchGoalRecommendation();
           },
           borderRadius: BorderRadius.circular(11),
@@ -2077,15 +2072,21 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
                   ? [BoxShadow(color: Colors.black.withAlpha(24), blurRadius: 8, offset: const Offset(0, 2))]
                   : null,
             ),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              WebIcon(icon, size: 13, color: fg),
-              const SizedBox(width: 4),
-              Flexible(
-                child: Text(title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: fg)),
-              ),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Row(mainAxisSize: MainAxisSize.min, children: [
+                WebIcon(icon, size: 13, color: fg),
+                const SizedBox(width: 4),
+                Flexible(
+                  child: Text(title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: fg)),
+                ),
+              ]),
+              if (isMove && isSelected && moveOptions.length > 1) ...[
+                const SizedBox(height: 3),
+                CycleDots(count: moveOptions.length, index: moveIndex < 0 ? 0 : moveIndex),
+              ],
             ]),
           ),
         ),

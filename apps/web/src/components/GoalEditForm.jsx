@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { CycleButton } from './ui/CycleButton.jsx';
 import { AccountSelect } from './AccountSelect.jsx';
 
 const PRIORITIES = [
@@ -97,19 +98,7 @@ export function GoalEditForm({ goal, bankAccounts = [], wallets = [], currencySy
       </div>
       <div className="form-group">
         <span className="form-label">Priority</span>
-        <div className="entry-segment" role="group" aria-label="Priority">
-          {PRIORITIES.map((p) => (
-            <button
-              key={p.value}
-              type="button"
-              className={`entry-segment-btn ${priority === p.value ? 'active' : ''}`}
-              aria-pressed={priority === p.value}
-              onClick={() => setPriority(p.value)}
-            >
-              {p.label}
-            </button>
-          ))}
-        </div>
+        <CycleButton label="Priority" options={PRIORITIES} value={priority} onChange={setPriority} />
       </div>
       {error && <div className="form-error" role="alert">{error}</div>}
       <div className="form-footer">

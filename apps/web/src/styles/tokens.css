@@ -48,8 +48,10 @@
   --cat-pink: #ec4899;
   --cat-blue: #3b82f6;
   --glass: rgba(255, 255, 255, 0.72);
+  --glass-sheet: rgba(255, 255, 255, 0.8);
   --glass-edge: rgba(0, 0, 0, 0.06);
   --scrim: rgba(0, 0, 0, 0.6);
+  --scrim-light: rgba(0, 0, 0, 0.28);
   --shadow-raised: 0 4px 14px -2px rgba(0, 0, 0, 0.08), 0 1px 3px rgba(0, 0, 0, 0.04);
   --shadow-floating: 0 10px 30px -4px rgba(0, 0, 0, 0.14), 0 2px 6px rgba(0, 0, 0, 0.05);
   --shadow-subtle: 0 1px 2px 0 rgba(0, 0, 0, 0.04);
@@ -167,8 +169,10 @@
   --cat-pink: #f472b6;
   --cat-blue: #60a5fa;
   --glass: rgba(24, 24, 28, 0.72);
+  --glass-sheet: rgba(24, 24, 28, 0.8);
   --glass-edge: rgba(255, 255, 255, 0.08);
   --scrim: rgba(0, 0, 0, 0.6);
+  --scrim-light: rgba(0, 0, 0, 0.45);
   --shadow-raised: 0 4px 14px -2px rgba(0, 0, 0, 0.6), 0 1px 3px rgba(0, 0, 0, 0.4);
   --shadow-floating: 0 10px 30px -4px rgba(0, 0, 0, 0.7), 0 2px 6px rgba(0, 0, 0, 0.5);
   --shadow-subtle: 0 1px 2px 0 rgba(0, 0, 0, 0.4);
@@ -215,8 +219,10 @@
     --cat-pink: #f472b6;
     --cat-blue: #60a5fa;
     --glass: rgba(24, 24, 28, 0.72);
+    --glass-sheet: rgba(24, 24, 28, 0.8);
     --glass-edge: rgba(255, 255, 255, 0.08);
     --scrim: rgba(0, 0, 0, 0.6);
+    --scrim-light: rgba(0, 0, 0, 0.45);
     --shadow-raised: 0 4px 14px -2px rgba(0, 0, 0, 0.6), 0 1px 3px rgba(0, 0, 0, 0.4);
     --shadow-floating: 0 10px 30px -4px rgba(0, 0, 0, 0.7), 0 2px 6px rgba(0, 0, 0, 0.5);
     --shadow-subtle: 0 1px 2px 0 rgba(0, 0, 0, 0.4);

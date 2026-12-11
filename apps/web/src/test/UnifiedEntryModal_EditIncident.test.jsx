@@ -134,7 +134,7 @@ describe('UnifiedEntryModal - Plan Mode Recurring switch & Variable Info Popover
     );
 
     // Click "Recurring" switch
-    const recurringBtn = screen.getByRole('button', { name: /Recurring/i });
+    const recurringBtn = screen.getByRole('button', { name: 'Repeat: One-Time' });
     fireEvent.click(recurringBtn);
 
     // Verify day-of-month stepper dock is visible and contains day input
@@ -160,13 +160,11 @@ describe('UnifiedEntryModal - Plan Mode Recurring switch & Variable Info Popover
       />
     );
 
-    const fixedBtn = screen.getByRole('button', { name: 'Fixed' });
-    const variableBtn = screen.getByRole('button', { name: 'Variable' });
-    expect(fixedBtn).toHaveAttribute('aria-pressed', 'true');
+    const rollover = screen.getByRole('button', { name: 'Rollover: Fixed' });
     expect(screen.getByText(/Carries into next month/i)).toBeTruthy();
 
-    fireEvent.click(variableBtn);
-    expect(variableBtn).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(rollover);
+    expect(screen.getByRole('button', { name: 'Rollover: Variable' })).toBeTruthy();
     expect(screen.getByText(/drops automatically on rollover/i)).toBeTruthy();
   });
 });
