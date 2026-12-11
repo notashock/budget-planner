@@ -45,6 +45,32 @@ export function clearApiCache(pattern = null) {
   }
 }
 
+// How long one request may take before it fails with code TIMEOUT. AI calls
+// pass a longer timeoutMs.
+const REQUEST_TIMEOUT_MS = 30000;
+
+function timeoutSignal(ms) {
+  return typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+    ? AbortSignal.timeout(ms)
+    : undefined;
+}
+
+function isTimeout(err) {
+  return err?.name === 'TimeoutError' || err?.name === 'AbortError';
+}
+
+/** fetch failed before any answer: no connection, or no answer in time. */
+function networkError(cause) {
+  const timedOut = isTimeout(cause);
+  const err = new Error(timedOut
+    ? 'The server did not answer in time. Check your connection and try again.'
+    : 'Could not reach the server. Check your connection and try again.');
+  err.code = timedOut ? 'TIMEOUT' : 'NETWORK_ERROR';
+  err.status = 0;
+  err.cause = cause;
+  return err;
+}
+
 // Bumped on login/logout so cached GET responses never leak across users.
 let authEpoch = 0;
 
@@ -82,13 +108,33 @@ async function request(url, options = {}) {
       ...options.headers
     };
 
-    const res = await fetch(fullUrl, {
+    const send = () => fetch(fullUrl, {
       ...options,
       headers,
       credentials: 'include',
-      signal: options.signal,
+      // A caller's own signal wins; otherwise a request that never answers
+      // fails after a while instead of leaving a spinner up for good.
+      signal: options.signal ?? timeoutSignal(options.timeoutMs ?? REQUEST_TIMEOUT_MS),
       keepalive: options.keepalive ?? isGet
     });
+
+    let res;
+    try {
+      res = await send();
+    } catch (err) {
+      if (options.signal?.aborted) throw err; // the caller cancelled
+      // A dropped connection on a read is safe to try once more; writes are
+      // not resent (the web app sends no idempotency key).
+      if (isGet && !isTimeout(err)) {
+        try {
+          res = await send();
+        } catch (retryErr) {
+          throw networkError(retryErr);
+        }
+      } else {
+        throw networkError(err);
+      }
+    }
 
     const payload = await res.json().catch(() => ({}));
     if (!res.ok) {
@@ -276,6 +322,6 @@ export const api = {
   payCardStatement: (statementId, data) => request(`${V1}/cards/statements/${statementId}/pay`, { method: 'POST', body: JSON.stringify(data) }),
 
   // AI Assistant (Gated by settings toggle)
-  parseText: (text) => request('/api/ai/parse-text', { method: 'POST', body: JSON.stringify({ text }) }),
-  explainTimeline: (timelineSummary, safetyFloor) => request('/api/ai/explain-timeline', { method: 'POST', body: JSON.stringify({ timelineSummary, safetyFloor }) })
+  parseText: (text) => request('/api/ai/parse-text', { method: 'POST', body: JSON.stringify({ text }), timeoutMs: 60000 }),
+  explainTimeline: (timelineSummary, safetyFloor) => request('/api/ai/explain-timeline', { method: 'POST', body: JSON.stringify({ timelineSummary, safetyFloor }), timeoutMs: 60000 })
 };
