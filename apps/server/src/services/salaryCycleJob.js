@@ -100,7 +100,14 @@ export const SalaryCycleJob = {
         }
 
         if (salaryTx) {
-          await SalaryTemplateService.onSalaryCredited(userId, salaryTx, salaryLinkedDate);
+          const creditRes = await SalaryTemplateService.onSalaryCredited(userId, salaryTx, salaryLinkedDate);
+          if (creditRes?.nextMonth) {
+            // The period had already ended, so crediting the salary closed it and opened
+            // the next one. Step 2 must not run on it again: a second pass moved the end
+            // date to the day before today and carried its plans forward twice.
+            advancedAny = creditRes.nextMonth;
+            continue;
+          }
         }
       }
 
@@ -120,8 +127,9 @@ export const SalaryCycleJob = {
           salaryTx || { amount: month.incomeAmount || 0 },
           todayIso
         );
-        if (advanceRes?.month) {
-          advancedAny = advanceRes.month;
+        // An elapsed period returns the newly opened one as nextMonth
+        if (advanceRes?.nextMonth || advanceRes?.month) {
+          advancedAny = advanceRes.nextMonth || advanceRes.month;
         }
       }
     }

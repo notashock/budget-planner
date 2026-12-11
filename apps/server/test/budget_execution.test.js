@@ -202,7 +202,7 @@ describe('BudgetExecution & Goal Evaluation Seam Suite', () => {
     expect(listRes.body.data[0].name).toBe('Emergency Fund Topup');
   });
 
-  it('automatically defers goals to next month when a heavy expense breaks cashflow per ADR 0061', async () => {
+  it('automatically defers goals when a heavy expense breaks cashflow per ADR 0061', async () => {
     // Log a massive expense that depletes available cashflow
     const heavyTxRes = await request(app)
       .post('/api/months/2026/11/transactions')
@@ -216,16 +216,14 @@ describe('BudgetExecution & Goal Evaluation Seam Suite', () => {
       });
     expect(heavyTxRes.status).toBe(201);
 
-    // Check goals for next month (December 2026)
-    const nextMonth = await db.query.months.findFirst({
-      where: and(eq(s.months.userId, testUserId), eq(s.months.year, 2026), eq(s.months.month, 12))
+    // Months are no longer created ahead of time (ADR 0066): a deferred goal stays
+    // in its own month and moves to the next cycle when that cycle opens
+    // (SalaryTemplateService.onSalaryCredited carries deferred goals forward).
+    const november = await db.query.months.findFirst({
+      where: and(eq(s.months.userId, testUserId), eq(s.months.year, 2026), eq(s.months.month, 11))
     });
-
-    expect(nextMonth).toBeDefined();
-
-    // Check deferred goals migrated to December
     const deferredGoals = await db.query.goals.findMany({
-      where: and(eq(s.goals.userId, testUserId), eq(s.goals.monthId, nextMonth.id))
+      where: and(eq(s.goals.userId, testUserId), eq(s.goals.monthId, november.id), eq(s.goals.status, 'deferred'))
     });
 
     expect(deferredGoals.length).toBeGreaterThan(0);
