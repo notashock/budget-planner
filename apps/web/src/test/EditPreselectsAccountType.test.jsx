@@ -34,8 +34,8 @@ describe('Editing an entry preselects its account', () => {
     ['credit_card', 'card-1', 'Regalia Card']
   ])('%s spend opens with that account selected', (accountType, accountId, name) => {
     openEdit(accountId, accountType);
-    expect(screen.getAllByText(name).length).toBeGreaterThan(0);
+    expect(screen.getByRole('radio', { name: new RegExp(name) })).toHaveAttribute('aria-checked', 'true');
     const others = ['HDFC Salary', 'Paytm Cash', 'Regalia Card'].filter((n) => n !== name);
-    for (const other of others) expect(screen.queryByText(other)).toBeNull();
+    for (const other of others) expect(screen.getByRole('radio', { name: new RegExp(other) })).toHaveAttribute('aria-checked', 'false');
   });
 });
