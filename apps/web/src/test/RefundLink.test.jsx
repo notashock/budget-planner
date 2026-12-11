@@ -33,7 +33,7 @@ function renderEntry(props = {}) {
   );
 }
 
-const openRefund = () => fireEvent.click(screen.getByRole('button', { name: 'Expense Debit' }));
+const openRefund = () => fireEvent.click(screen.getByRole('button', { name: 'Type: Expense Debit' }));
 
 beforeEach(() => {
   vi.clearAllMocks();

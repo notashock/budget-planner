@@ -189,3 +189,33 @@ button.ui-row-main:active { transform: none; }
 .ui-confirm-title { margin: 0; font-size: var(--fs-title); font-weight: 600; color: var(--text); }
 .ui-confirm-message { margin: 0; font-size: var(--fs-body); color: var(--text-secondary); line-height: 1.45; }
 .ui-confirm-actions { display: flex; justify-content: flex-end; gap: var(--space-2); margin-top: var(--space-2); }
+
+/* ---------- CycleButton: tap to move to the next option ---------- */
+.ui-cycle {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: var(--control-h);
+  min-width: 96px;
+  padding: 4px var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+.ui-cycle:hover { background: var(--surface-hover); border-color: var(--border-strong); }
+.ui-cycle:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.ui-cycle-main { display: inline-flex; align-items: center; gap: var(--space-1); }
+.ui-cycle-dots { display: inline-flex; gap: 3px; }
+.ui-cycle-dots > span {
+  width: 4px;
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--border-strong);
+}
+.ui-cycle-dots > span.is-on { background: var(--brand); }
+

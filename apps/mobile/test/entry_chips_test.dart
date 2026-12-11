@@ -113,7 +113,7 @@ void main() {
   testWidgets('a recurring plan has no date chip (it has a day of the month)', (tester) async {
     await openSheet(tester, type: EntryType.item);
     expect(find.byKey(const ValueKey('entry-date-chip')), findsOneWidget);
-    await tester.tap(find.text('Recurring'));
+    await tester.tap(find.text('One-Time'));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('entry-date-chip')), findsNothing);
     expect(find.byKey(const ValueKey('entry-account-chip')), findsOneWidget);

@@ -117,11 +117,13 @@ void main() {
     await pumpSheet(tester, const UnifiedEntryModal(initialType: EntryType.item));
     expect(find.text('New plan'), findsOneWidget);
 
+    // Rollover starts on Variable; a tap cycles it to Fixed
+    expect(find.textContaining('drops automatically on rollover'), findsOneWidget);
     await tester.tap(find.text('Variable'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('drops automatically on rollover'), findsOneWidget);
+    expect(find.textContaining('Carries into next month'), findsOneWidget);
 
-    await tester.tap(find.text('Recurring'));
+    await tester.tap(find.text('One-Time'));
     await tester.pumpAndSettle();
     expect(find.text('New recurring bill'), findsOneWidget);
     final day = tester.widget<Text>(find.byKey(const ValueKey('entry-day'))).data!;

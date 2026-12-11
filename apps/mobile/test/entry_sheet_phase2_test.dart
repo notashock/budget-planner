@@ -50,23 +50,39 @@ void main() {
     expect(find.text('Held / Lent'), findsNothing);
   });
 
-  testWidgets('Move offers My accounts and A person; Pay a card only with cards', (tester) async {
+  testWidgets('Move cycles Transfer > Pay card > Person on each tap; no card step without cards', (tester) async {
     await pumpSheet(tester, FakeBudget(), type: EntryType.transfer);
-    expect(find.text('My accounts'), findsOneWidget);
-    expect(find.text('A person'), findsOneWidget);
-    expect(find.text('Pay a card'), findsNothing);
+    expect(find.text('Transfer'), findsOneWidget);
+    expect(find.text('My accounts'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('entry-tab-transfer')));
+    await tester.pumpAndSettle();
+    expect(find.text('Person'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('entry-tab-transfer')));
+    await tester.pumpAndSettle();
+    expect(find.text('Transfer'), findsOneWidget);
 
     await pumpSheet(tester, FakeBudget(cards: [
       // openBill as the server sends it (test/fixtures/api/month_detail.json, simulation.cards)
       {'id': 'c1', 'name': 'Visa', 'outstanding': 500000, 'openBill': {'statementId': 's1', 'amount': 300000, 'remaining': 300000, 'minimumDue': 50000, 'dueDate': '2026-11-28'}},
     ]), type: EntryType.transfer);
-    expect(find.text('Pay a card'), findsOneWidget);
+    for (final label in ['Pay card', 'Person', 'Transfer']) {
+      await tester.tap(find.byKey(const ValueKey('entry-tab-transfer')));
+      await tester.pumpAndSettle();
+      expect(find.text(label), findsOneWidget, reason: label);
+    }
+  });
+
+  testWidgets('tapping Move from Spending opens Transfer first', (tester) async {
+    await pumpSheet(tester, FakeBudget());
+    await tester.tap(find.text('Move'));
+    await tester.pumpAndSettle();
+    expect(find.text('Transfer'), findsOneWidget);
   });
 
   testWidgets('Move > A person shows Held & Lent inside the same sheet, keeping the amount', (tester) async {
     await pumpSheet(tester, FakeBudget(), type: EntryType.transfer);
     await tester.enterText(find.byType(TextField).first, '750');
-    await tester.tap(find.text('A person'));
+    await tester.tap(find.byKey(const ValueKey('entry-tab-transfer')));
     await tester.pumpAndSettle();
     expect(find.byType(HeldLentForm), findsOneWidget);
     expect(find.text('750'), findsOneWidget);
@@ -77,9 +93,10 @@ void main() {
       // openBill as the server sends it (test/fixtures/api/month_detail.json, simulation.cards)
       {'id': 'c1', 'name': 'Visa', 'outstanding': 500000, 'openBill': {'statementId': 's1', 'amount': 300000, 'remaining': 300000, 'minimumDue': 50000, 'dueDate': '2026-11-28'}},
     ]), type: EntryType.transfer);
-    await tester.tap(find.text('Pay a card'));
+    await tester.tap(find.byKey(const ValueKey('entry-tab-transfer')));
     await tester.pumpAndSettle();
-    expect(find.text('Visa'), findsOneWidget);
+    expect(find.byKey(const ValueKey('move-card-c1')), findsOneWidget);
+    expect(find.text('Visa'), findsWidgets);
     expect(find.textContaining('Bill ₹3,000'), findsWidgets);
     expect(find.text('Pay Visa'), findsOneWidget);
   });
