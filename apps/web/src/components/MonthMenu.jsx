@@ -89,7 +89,7 @@ export function MonthMenu({
       {open && (
         <div className="app-dropdown-menu" style={{ minWidth: '240px' }}>
           {/* Active Cycles Section */}
-          <div style={{ padding: '6px 12px', fontSize: 'var(--fs-2xs)', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+          <div className="app-dropdown-heading">
             Active Planning Cycle
           </div>
           {activePlanningMonths.length === 0 ? (
@@ -165,7 +165,6 @@ export function MonthMenu({
                         Current
                       </span>
                     </span>
-                    {isSelected && <span style={{ fontSize: 'var(--fs-2xs)', color: 'var(--text)' }}>●</span>}
                   </button>
                 </div>
               );
@@ -176,7 +175,7 @@ export function MonthMenu({
           {previousPreviewMonths.length > 0 && (
             <>
               <div className="app-dropdown-divider" />
-              <div style={{ padding: '6px 12px', fontSize: 'var(--fs-2xs)', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', display: 'flex', alignItems: 'center', gap: '4px' }}>
+              <div className="app-dropdown-heading">
                 <span>Previous</span>
               </div>
               {previousPreviewMonths.map((m) => {
@@ -217,7 +216,6 @@ export function MonthMenu({
                           Preview
                         </span>
                       </span>
-                      {isSelected && <span style={{ fontSize: 'var(--fs-2xs)', color: 'var(--text)' }}>●</span>}
                     </button>
                   </div>
                 );

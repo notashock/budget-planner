@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'app_menu.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../widgets/glass.dart';
@@ -105,31 +106,10 @@ class AppTheme {
           textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
         ),
       ),
-      // Web's .app-dropdown-menu: page background, border-strong, 8px radius, deep shadow.
-      canvasColor: p.bg,
-      popupMenuTheme: PopupMenuThemeData(
-        color: p.bg,
-        surfaceTintColor: Colors.transparent,
-        elevation: 12,
-        shadowColor: Colors.black.withAlpha(isDark ? 153 : 60),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: BorderSide(color: p.glassEdge),
-        ),
-        menuPadding: const EdgeInsets.all(4),
-        labelTextStyle: WidgetStatePropertyAll(TextStyle(fontSize: 13, color: p.text)),
-      ),
-      menuTheme: MenuThemeData(
-        style: MenuStyle(
-          backgroundColor: WidgetStatePropertyAll(p.bg),
-          surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
-          padding: const WidgetStatePropertyAll(EdgeInsets.all(4)),
-          shape: WidgetStatePropertyAll(RoundedRectangleBorder(
-            borderRadius: AppForm.radius,
-            side: BorderSide(color: p.borderStrong),
-          )),
-        ),
-      ),
+      // One menu look (AppMenu): surface panel, 12px corners, hairline edge, opens under its trigger.
+      canvasColor: p.surface,
+      popupMenuTheme: AppMenu.popupTheme(p, isDark: isDark),
+      menuTheme: AppMenu.menuTheme(p),
       // Web's .modal-content on phones: surface, 18px top corners, 1px top border.
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: p.surface,

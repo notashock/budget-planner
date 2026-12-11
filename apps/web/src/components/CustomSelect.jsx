@@ -139,14 +139,6 @@ export function CustomSelect({
                 aria-selected={isSelected}
                 className={`app-dropdown-item ${isSelected ? 'active' : ''}`}
                 onClick={() => handleSelect(opt.value)}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: '8px',
-                  padding: '7px 10px',
-                  fontSize: 'var(--fs-xs)'
-                }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0, overflow: 'hidden' }}>
                   {opt.icon && (
@@ -176,9 +168,6 @@ export function CustomSelect({
                   <span className="tabular-nums" style={{ fontSize: 'var(--fs-2xs)', color: isSelected ? 'var(--text)' : 'var(--text-secondary)', flexShrink: 0, fontWeight: isSelected ? 600 : 500 }}>
                     {opt.sublabel}
                   </span>
-                )}
-                {isSelected && !opt.sublabel && (
-                  <span style={{ fontSize: 'var(--fs-2xs)', color: 'var(--text)', flexShrink: 0 }}>●</span>
                 )}
               </button>
             );

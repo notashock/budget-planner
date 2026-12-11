@@ -46,7 +46,7 @@ describe('HeldLentForm', () => {
     api.addPersonFundEntry.mockResolvedValue({ id: 't1' });
     render(<HeldLentForm bankAccounts={[bank]} initialAction="return" onSaved={() => {}} />);
 
-    await screen.findByRole('option', { name: /Ravi/ });
+    await screen.findByText('Ravi');
     fireEvent.change(screen.getByLabelText(/Amount/), { target: { value: '3000' } });
     fireEvent.submit(screen.getByTestId('held-lent-form'));
     expect(await screen.findByRole('alert')).toHaveTextContent(/more than/);
@@ -63,7 +63,7 @@ describe('HeldLentForm', () => {
     api.addPersonFundEntry.mockResolvedValue({ id: 't1' });
     render(<HeldLentForm bankAccounts={[bank]} wallets={[cash]} initialAction="return" onSaved={() => {}} />);
 
-    await screen.findByRole('option', { name: /Ravi/ });
+    await screen.findByText('Ravi');
     await waitFor(() => expect(screen.queryByTestId('hl-account-mismatch')).not.toBeInTheDocument());
     fireEvent.change(screen.getByLabelText(/Amount/), { target: { value: '2000' } });
     fireEvent.submit(screen.getByTestId('held-lent-form'));
@@ -74,7 +74,7 @@ describe('HeldLentForm', () => {
     const cash = { id: 'w1', _id: 'w1', name: 'Cash', type: 'wallet' };
     api.getPersonFunds.mockResolvedValue({ funds: [{ ...ravi, settleAccountId: 'w1' }], totals: { held: 200000, lent: 0 } });
     render(<HeldLentForm bankAccounts={[bank]} wallets={[cash]} initialAction="return" onSaved={() => {}} />);
-    await screen.findByRole('option', { name: /Ravi/ });
+    await screen.findByText('Ravi');
     fireEvent.click(await screen.findByRole('button', { name: /Cash/ }));
     fireEvent.click(await screen.findByRole('option', { name: /Main/ }));
     expect(await screen.findByTestId('hl-account-mismatch')).toHaveTextContent("Ravi's money went into Cash. Returning it from Main lowers Main.");
@@ -101,7 +101,7 @@ describe('HeldLentForm: money already logged (incident 2026-11-18)', () => {
 
   it('warns that a return was already logged as a spend and will not save it twice', async () => {
     renderReturn();
-    await screen.findByRole('option', { name: /Vamsi/ });
+    await screen.findByText('Vamsi');
     fireEvent.change(screen.getByLabelText(/Amount/), { target: { value: '7000' } });
     expect(screen.getByTestId('hl-already-logged')).toHaveTextContent(/Vamsi rent/);
     expect(screen.getByTestId('hl-already-logged')).toHaveTextContent(/took this money out/);
@@ -114,7 +114,7 @@ describe('HeldLentForm: money already logged (incident 2026-11-18)', () => {
     api.reclassifyTransaction.mockResolvedValue({ transaction: { id: 't9' } });
     const onSaved = vi.fn();
     renderReturn({ onSaved });
-    await screen.findByRole('option', { name: /Vamsi/ });
+    await screen.findByText('Vamsi');
     fireEvent.change(screen.getByLabelText(/Amount/), { target: { value: '7000' } });
     fireEvent.click(screen.getByRole('button', { name: 'Use that entry' }));
     await waitFor(() => expect(api.reclassifyTransaction).toHaveBeenCalledWith('t9', { personFundId: 'f2' }));
@@ -126,7 +126,7 @@ describe('HeldLentForm: money already logged (incident 2026-11-18)', () => {
     let resolve;
     api.addPersonFundEntry.mockReturnValue(new Promise((r) => { resolve = r; }));
     renderReturn();
-    await screen.findByRole('option', { name: /Vamsi/ });
+    await screen.findByText('Vamsi');
     fireEvent.change(screen.getByLabelText(/Amount/), { target: { value: '7000' } });
     fireEvent.click(screen.getByRole('button', { name: /different payment/ }));
     expect(screen.queryByTestId('hl-already-logged')).not.toBeInTheDocument();
@@ -139,7 +139,7 @@ describe('HeldLentForm: money already logged (incident 2026-11-18)', () => {
 
   it('ignores entries that are already held/lent money or a different amount', async () => {
     renderReturn({ transactions: [{ ...rentSpend, origin: 'held_return', personFundId: 'f2' }, { ...rentSpend, id: 't8', amount: 650000 }] });
-    await screen.findByRole('option', { name: /Vamsi/ });
+    await screen.findByText('Vamsi');
     fireEvent.change(screen.getByLabelText(/Amount/), { target: { value: '7000' } });
     expect(screen.queryByTestId('hl-already-logged')).not.toBeInTheDocument();
   });

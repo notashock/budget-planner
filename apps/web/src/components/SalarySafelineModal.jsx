@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { AccountSelect } from './AccountSelect.jsx';
 import { BuildingLibraryIcon, ShieldAlertIcon, LockIcon, XIcon } from './Icons.jsx';
 import { formatCurrency, getSalaryWindowStatus } from '@budget/engine';
 import { AnimatedModal } from './AnimatedModal.jsx';
@@ -199,20 +200,15 @@ export function SalarySafelineModal({
                 No bank accounts registered yet. Please create a bank account first.
               </div>
             ) : (
-              <select
+              <AccountSelect
                 id="salary-credited-bank-select"
-                className="input-field"
-                value={salaryBankAccountId}
-                onChange={(e) => setSalaryBankAccountId(e.target.value)}
+                accountType="bank"
+                accountId={salaryBankAccountId}
+                onChange={({ accountId: newId }) => setSalaryBankAccountId(newId)}
+                bankAccounts={bankAccounts}
+                currencySymbol={currencySymbol}
                 disabled={salaryLockStatus.isLocked}
-                required
-              >
-                {bankAccounts.map((b) => (
-                  <option key={b._id || b.id} value={b._id || b.id}>
-                    {b.name} ({b.institution || 'Bank'}) {b.isPrimary ? '[Primary]' : ''}
-                  </option>
-                ))}
-              </select>
+              />
             )}
           </div>
 

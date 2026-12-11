@@ -279,7 +279,7 @@ describe('Salary Linking and Income Logging Integration', () => {
 
     // Verify the select has selected mockBank._id ('bank-1'), not the ghost bank ID
     const bankSelect = screen.getByLabelText(/salary credited account/i);
-    expect(bankSelect.value).toBe('bank-1');
+    expect(bankSelect).toHaveTextContent('HDFC Bank');
 
     // Submit the form
     const saveBtn = screen.getByRole('button', { name: /save salary schedule|update safety floor/i });

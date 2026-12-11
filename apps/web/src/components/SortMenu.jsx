@@ -98,17 +98,17 @@ export function SortMenu({ value, options, onChange, label = 'Sort' }) {
           tabIndex={-1}
           aria-label={label}
           aria-activedescendant={`${listId}-opt-${activeIdx}`}
-          className="sort-menu-list"
+          className="sort-menu-list app-dropdown-menu"
           onKeyDown={onListKey}
         >
-          <li className="sort-menu-heading" role="presentation">Sort by</li>
+          <li className="sort-menu-heading app-dropdown-heading" role="presentation">Sort by</li>
           {options.map((opt, idx) => (
             <li
               key={opt.value}
               id={`${listId}-opt-${idx}`}
               role="option"
               aria-selected={opt.value === value}
-              className={`sort-menu-option ${idx === activeIdx ? 'is-active' : ''} ${opt.value === value ? 'is-selected' : ''}`}
+              className={`sort-menu-option app-dropdown-item ${idx === activeIdx ? 'is-active' : ''} ${opt.value === value ? 'is-selected active' : ''}`}
               onMouseEnter={() => setActiveIdx(idx)}
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => choose(idx)}

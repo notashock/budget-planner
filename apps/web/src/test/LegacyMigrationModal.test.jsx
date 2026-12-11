@@ -178,7 +178,7 @@ describe('Single Unified Migration Flow & Header Salary/Safeline Linking', () =>
       );
 
       expect(screen.getByText('Salary schedule')).toBeInTheDocument();
-      expect(screen.getByLabelText(/salary credited account/i)).toHaveValue('bank-1');
+      expect(screen.getByLabelText(/salary credited account/i)).toHaveTextContent('HDFC Salary Account');
       expect(screen.getByLabelText(/monthly salary amount/i)).toHaveValue(19799);
       expect(screen.getByLabelText(/safety floor/i)).toHaveValue(10000);
 
