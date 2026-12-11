@@ -33,7 +33,7 @@ export function CycleButton({ options, value, onChange, label, className = '', d
     >
       <span className="ui-cycle-main">
         {Icon && <Icon size={14} aria-hidden="true" />}
-        <span className="ui-cycle-label">{current?.label}</span>
+        <span key={String(current?.value)} className="ui-cycle-label">{current?.label}</span>
       </span>
       {options.length > 1 && (
         <span className="ui-cycle-dots" aria-hidden="true">

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../theme/app_palette.dart';
+import 'motion.dart';
 import '../theme/app_typography.dart';
 
 /// The option after [value] in [options], wrapping round.
@@ -65,7 +66,9 @@ class CycleButton<T> extends StatelessWidget {
       label: '$label: ${current.$2}',
       hint: 'Tap for ${next.$2}',
       excludeSemantics: true,
-      child: Material(
+      child: PressScale(
+        enabled: enabled,
+        child: Material(
         color: p.surface,
         borderRadius: BorderRadius.circular(8),
         child: InkWell(
@@ -84,10 +87,13 @@ class CycleButton<T> extends StatelessWidget {
               border: Border.all(color: p.border, width: 0.8),
             ),
             child: Column(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
-              Text(current.$2,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTypography.inter(fontSize: 13, fontWeight: FontWeight.w600, color: p.text)),
+              SwapLabel(
+                child: Text(current.$2,
+                    key: ValueKey(current.$2),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.inter(fontSize: 13, fontWeight: FontWeight.w600, color: p.text)),
+              ),
               if (options.length > 1) ...[
                 const SizedBox(height: 4),
                 CycleDots(count: options.length, index: index),
@@ -95,6 +101,7 @@ class CycleButton<T> extends StatelessWidget {
             ]),
           ),
         ),
+      ),
       ),
     );
   }

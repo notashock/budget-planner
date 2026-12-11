@@ -14,6 +14,7 @@ import '../widgets/min_tap.dart';
 import '../widgets/web_icons.dart';
 import '../services/outbox.dart' show WriteResult;
 import '../widgets/swipe_row.dart';
+import '../widgets/motion.dart';
 import '../widgets/glass.dart';
 
 /// Web's sort options (TransactionsScreen.jsx SORT_OPTIONS).
@@ -722,13 +723,15 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   Widget _rowShell(AppPalette p, {required bool first, required bool last, required Widget child}) {
     const r = Radius.circular(14);
     final radius = BorderRadius.vertical(top: first ? r : Radius.zero, bottom: last ? r : Radius.zero);
-    return Material(
+    return FadeSlideIn(
+      child: Material(
       color: p.glassFill,
       borderRadius: radius,
       clipBehavior: Clip.antiAlias,
       child: DecoratedBox(
         decoration: BoxDecoration(border: last ? null : Border(bottom: BorderSide(color: p.border))),
         child: child,
+      ),
       ),
     );
   }

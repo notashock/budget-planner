@@ -1476,7 +1476,7 @@ export function UnifiedEntryModal({
                 >
                   <span className="move-cycle-main">
                     <ArrowRightLeftIcon size={14} />
-                    <span>{mode === 'transfer' ? currentMoveOption.label : 'Move'}</span>
+                    <span key={mode === 'transfer' ? moveTarget : 'move'}>{mode === 'transfer' ? currentMoveOption.label : 'Move'}</span>
                   </span>
                   {mode === 'transfer' && moveOptions.length > 1 && (
                     <span className="ui-cycle-dots" aria-hidden="true">

@@ -32,6 +32,7 @@ import '../widgets/web_icons.dart';
 import '../widgets/cycle_button.dart';
 import '../theme/app_typography.dart';
 import '../screens/onboarding_screen.dart' show SetupGroup, SetupRow;
+import '../widgets/motion.dart';
 import 'edit_account_modal.dart' show showAccountForm;
 
 enum EntryType { transaction, income, item, goal, transfer }
@@ -2024,10 +2025,13 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
                 WebIcon(icon, size: 13, color: fg),
                 const SizedBox(width: 4),
                 Flexible(
-                  child: Text(title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: fg)),
+                  child: SwapLabel(
+                    child: Text(title,
+                        key: ValueKey(title),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: fg)),
+                  ),
                 ),
               ]),
               if (isMove && isSelected && moveOptions.length > 1) ...[

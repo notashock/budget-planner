@@ -62,4 +62,14 @@ describe('design tokens', () => {
     const bare = base.split('\n').filter((l) => /^(button|input|textarea)\b[^{]*\{/.test(l));
     expect(bare).toEqual([]);
   });
+
+  it('motion uses the motion tokens and turns off for reduced motion', () => {
+    const motion = readFileSync(resolve(__dirname, '../styles/motion.css'), 'utf8');
+    expect(motion).toMatch(/@media \(prefers-reduced-motion: reduce\)/);
+    const body = motion.replace(/\/\*[\s\S]*?\*\//g, '').split('@media (prefers-reduced-motion')[0];
+    const raw = [...body.matchAll(/(?:animation|transition):([^;]+);/g)].filter((m) => /\d+m?s\b/.test(m[1]));
+    expect(raw).toEqual([]);
+    const tokens = readFileSync(resolve(__dirname, '../styles/tokens.css'), 'utf8');
+    for (const k of ['instant', 'fast', 'base', 'slow']) expect(tokens).toMatch(new RegExp(`--dur-${k}: \\d+ms;`));
+  });
 });

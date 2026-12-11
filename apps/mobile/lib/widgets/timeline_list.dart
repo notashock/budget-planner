@@ -7,6 +7,7 @@ import '../theme/app_palette.dart';
 import '../theme/app_typography.dart';
 import 'min_tap.dart';
 import 'web_icons.dart';
+import 'motion.dart';
 import 'glass.dart';
 
 class TimelineListWidget extends StatefulWidget {
@@ -340,7 +341,7 @@ class _TimelineListWidgetState extends State<TimelineListWidget> {
           child: Divider(height: 1, thickness: 1, color: p.border),
         ));
       }
-      children.add(_row(p, r));
+      children.add(FadeSlideIn(index: children.length, child: _row(p, r)));
     }
     return Container(
       clipBehavior: Clip.antiAlias,
