@@ -262,7 +262,7 @@ export function DatePicker({
       if (relDay < 0) {
         return (
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-            <span style={{ fontSize: 'var(--fs-2xs)', fontWeight: 600, color: 'var(--accent)' }}>Day {relDay}</span>
+            <span style={{ fontSize: 'var(--fs-2xs)', fontWeight: 600, color: 'var(--brand)' }}>Day {relDay}</span>
             <span>·</span>
             <span>{monthStr} {dayStr}, {yearStr}</span>
           </span>

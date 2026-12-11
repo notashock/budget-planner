@@ -68,7 +68,7 @@ export function DashboardSkeleton() {
                 <line x1="60" y1="30" x2="580" y2="30" stroke="var(--border)" strokeWidth="1" strokeDasharray="3 3" />
                 <line x1="60" y1="110" x2="580" y2="110" stroke="var(--border)" strokeWidth="1" strokeDasharray="3 3" />
                 <line x1="60" y1="190" x2="580" y2="190" stroke="var(--border)" strokeWidth="1" />
-                <path d="M 60 140 Q 180 50 300 90 T 580 120" fill="none" stroke="var(--primary)" strokeWidth="3" opacity="0.4" />
+                <path d="M 60 140 Q 180 50 300 90 T 580 120" fill="none" stroke="var(--brand)" strokeWidth="3" opacity="0.4" />
               </svg>
               <div className="skeleton-shimmer-sweep" />
             </div>

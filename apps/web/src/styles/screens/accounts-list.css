@@ -73,7 +73,7 @@
   text-transform: none;
 }
 .acct-row-caption-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.acct-row.breached .acct-row-caption-text { color: var(--negative); }
+.acct-row.breached .acct-row-caption-text { color: var(--bad); }
 .acct-row-balance { font-weight: 600; white-space: nowrap; }
 .acct-row-chev { color: var(--text-muted); font-size: 18px; line-height: 1; }
 .acct-tag {
@@ -106,7 +106,7 @@
 .acct-page .accounts-grid { margin-bottom: 16px; }
 .acct-kv { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; font-size: var(--fs-body); }
 .acct-amount { font-weight: 600; white-space: nowrap; }
-.acct-amount.positive { color: var(--positive); }
+.acct-amount.positive { color: var(--good); }
 
 @media (min-width: 1024px) {
   .acct-hero, .acct-section, .acct-inset, .acct-page { max-width: 760px; }
@@ -119,7 +119,7 @@
 .acct-row-icon.person { background: var(--surface-subtle, rgba(127, 127, 127, 0.12)); color: var(--text-secondary, var(--text-muted)); }
 .acct-row-chev { transition: transform 0.2s ease; }
 .acct-row-chev.open { transform: rotate(90deg); }
-.acct-row-caption-text.tone-bad { color: var(--negative); }
+.acct-row-caption-text.tone-bad { color: var(--bad); }
 .acct-row-caption-text.tone-warn { color: var(--warn-ink, #b45309); }
 .acct-row-body { display: flex; flex-direction: column; gap: 12px; padding: 0 14px 14px 58px; }
 .acct-row-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }

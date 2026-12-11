@@ -273,7 +273,7 @@
   width: 6px;
   height: 6px;
   border-radius: 999px;
-  background: var(--accent, var(--text));
+  background: var(--brand, var(--text));
   animation: topActivityPulse 1s ease-in-out infinite;
 }
 
@@ -427,7 +427,7 @@
   font-weight: 600;
   padding: 6px 14px;
   border-radius: var(--radius, 6px);
-  background: var(--primary);
+  background: var(--brand);
   color: #ffffff;
   border: 1px solid rgba(255, 255, 255, 0.15);
   cursor: pointer;
