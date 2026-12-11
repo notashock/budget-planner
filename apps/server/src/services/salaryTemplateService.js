@@ -1,5 +1,5 @@
 import { eq, and, desc, asc, or, lt } from 'drizzle-orm';
-import { db } from '../db/index.js';
+import { db, transactional, savepoint } from '../db/index.js';
 import * as s from '../db/schema.js';
 import {
   calculatePeriodBoundaries,
@@ -533,10 +533,10 @@ export const SalaryTemplateService = {
     if (!effectiveNextMonth || !effectiveNextMonth.id) {
       try {
         const { MonthLifecycle } = await import('../domain/monthLifecycle.js');
-        const rolloverRes = await MonthLifecycle.rolloverMonth(userId, month.year, month.month, {
+        const rolloverRes = await savepoint(() => MonthLifecycle.rolloverMonth(userId, month.year, month.month, {
           carryBalance: true,
           rolloverUnpaidOneTimeItems: true
-        });
+        }));
         if (rolloverRes?.month) {
           effectiveNextMonth = rolloverRes.month;
         }
@@ -594,3 +594,11 @@ export const SalaryTemplateService = {
     };
   }
 };
+
+// Each of these writes several rows: run each call as one database transaction
+// (db/index.js withTransaction), so a failure part-way leaves nothing half-done.
+transactional(SalaryTemplateService, [
+  'saveTemplate',
+  'deactivateTemplate',
+  'onSalaryCredited'
+]);

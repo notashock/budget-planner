@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import pg from 'pg';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
@@ -37,7 +38,119 @@ export const pool = new Pool({
   ...poolSizing({ serverless: isServerless, production: config.isProduction })
 });
 
-export const db = drizzle(pool, { schema });
+const rootDb = drizzle(pool, { schema });
+
+/**
+ * Database transactions for multi-step money updates.
+ *
+ * withTransaction(fn) runs fn on one connection inside BEGIN/COMMIT, and rolls
+ * everything back if fn throws. While it runs, `db` and `query` below use that
+ * connection, so the services' existing code joins the transaction without
+ * passing a handle around. A nested withTransaction (or db.transaction) joins
+ * the outer one.
+ *
+ * Inside a transaction a failed statement aborts the whole transaction, so code
+ * that catches a database error and carries on must run the risky part through
+ * savepoint(fn), which undoes just that part.
+ */
+const txContext = new AsyncLocalStorage();
+const savepointLevel = new AsyncLocalStorage();
+
+export function inTransaction() {
+  return Boolean(txContext.getStore());
+}
+
+export async function withTransaction(fn) {
+  if (txContext.getStore()) return fn();
+  const client = await pool.connect();
+  let broken = false;
+  try {
+    await client.query('BEGIN');
+    const ctx = { db: drizzle(client, { schema }), client, savepoints: 0, savepointRoot: { queue: Promise.resolve() } };
+    const result = await txContext.run(ctx, fn);
+    // Postgres answers COMMIT with ROLLBACK when a statement inside failed and the
+    // error was caught: report that instead of returning as if it were saved.
+    const commit = await client.query('COMMIT');
+    if (commit.command === 'ROLLBACK') {
+      throw new Error('Transaction was rolled back: a database error inside it was caught but not run through savepoint()');
+    }
+    return result;
+  } catch (err) {
+    try {
+      await client.query('ROLLBACK');
+    } catch {
+      broken = true;
+    }
+    throw err;
+  } finally {
+    // A connection that could not roll back is dropped rather than reused
+    client.release(broken);
+  }
+}
+
+/**
+ * Runs fn so that a database error inside it undoes only its own statements.
+ *
+ * Savepoints form a stack on the one connection, so two started side by side
+ * (Promise.all) would release each other. Calls at the same level therefore
+ * take turns; a savepoint opened inside fn nests under this one.
+ */
+export async function savepoint(fn) {
+  const ctx = txContext.getStore();
+  if (!ctx) return fn();
+  const level = savepointLevel.getStore() || ctx.savepointRoot;
+  const previous = level.queue;
+  let done;
+  level.queue = new Promise((resolve) => { done = resolve; });
+  await previous;
+  const name = `sp_${++ctx.savepoints}`;
+  try {
+    await ctx.client.query(`SAVEPOINT ${name}`);
+    try {
+      const result = await savepointLevel.run({ queue: Promise.resolve() }, fn);
+      await ctx.client.query(`RELEASE SAVEPOINT ${name}`);
+      return result;
+    } catch (err) {
+      await ctx.client.query(`ROLLBACK TO SAVEPOINT ${name}`);
+      await ctx.client.query(`RELEASE SAVEPOINT ${name}`);
+      throw err;
+    }
+  } finally {
+    done();
+  }
+}
+
+/** pool.query, or the open transaction's connection when there is one. */
+export function query(text, params) {
+  const ctx = txContext.getStore();
+  return (ctx ? ctx.client : pool).query(text, params);
+}
+
+/**
+ * Wraps the named methods of a service object so each call is one transaction.
+ * @param {object} service
+ * @param {string[]} methodNames
+ */
+export function transactional(service, methodNames) {
+  for (const name of methodNames) {
+    const original = service[name];
+    if (typeof original !== 'function') throw new Error(`transactional: ${name} is not a method`);
+    service[name] = function transactionalMethod(...args) {
+      return withTransaction(() => original.apply(this, args));
+    };
+  }
+  return service;
+}
+
+export const db = new Proxy(rootDb, {
+  get(target, prop) {
+    // db.transaction(fn) joins the ambient transaction (or opens one) and hands fn the same db
+    if (prop === 'transaction') return (fn) => withTransaction(() => fn(db));
+    const source = txContext.getStore()?.db || target;
+    const value = Reflect.get(source, prop, source);
+    return typeof value === 'function' ? value.bind(source) : value;
+  }
+});
 
 export async function healPrematurelyClosedMonths() {
   try {
