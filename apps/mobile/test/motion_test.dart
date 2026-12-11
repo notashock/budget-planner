@@ -30,4 +30,23 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.widget<AnimatedScale>(find.byType(AnimatedScale)).scale, 1);
   });
+
+  // Found on the phone (1.1.2-pre.2): fading the whole tab with Opacity put the
+  // glass headers' BackdropFilter inside a faded layer, which drew a pattern
+  // over the background while switching tabs.
+  testWidgets('TabFade never wraps the screen (and its glass) in Opacity', (tester) async {
+    Widget app(int i) => MaterialApp(
+          home: TabFade(
+            index: i,
+            child: BackdropFilter(filter: ColorFilter.mode(Colors.transparent, BlendMode.srcOver), child: Text('tab $i')),
+          ),
+        );
+    await tester.pumpWidget(app(0));
+    await tester.pumpWidget(app(1));
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(find.ancestor(of: find.byType(BackdropFilter), matching: find.byType(Opacity)), findsNothing);
+    expect(find.byKey(const ValueKey('tab-fade-scrim')), findsOneWidget, reason: 'the switch still fades in');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('tab-fade-scrim')), findsNothing);
+  });
 }

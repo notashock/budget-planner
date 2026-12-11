@@ -119,15 +119,28 @@ class _TabFadeState extends State<TabFade> with SingleTickerProviderStateMixin {
     super.dispose();
   }
 
+  // No Opacity here: the screens hold glass headers (BackdropFilter), and a
+  // backdrop blur inside a faded layer samples an empty offscreen buffer, which
+  // showed as a pattern over the background on Android. A scrim in the page's
+  // own background colour fades out over the new screen instead.
   @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-        animation: _t,
-        builder: (context, child) => Opacity(
-          opacity: 0.4 + 0.6 * _t.value,
-          child: Transform.translate(offset: Offset(0, 6 * (1 - _t.value)), child: child),
-        ),
-        child: widget.child,
-      );
+  Widget build(BuildContext context) {
+    final bg = Theme.of(context).scaffoldBackgroundColor;
+    return AnimatedBuilder(
+      animation: _t,
+      builder: (context, child) {
+        final t = _t.value;
+        return Stack(fit: StackFit.passthrough, children: [
+          Transform.translate(offset: Offset(0, 6 * (1 - t)), child: child),
+          if (t < 1)
+            Positioned.fill(
+              child: IgnorePointer(child: ColoredBox(key: const ValueKey('tab-fade-scrim'), color: bg.withValues(alpha: 0.6 * (1 - t)))),
+            ),
+        ]);
+      },
+      child: widget.child,
+    );
+  }
 }
 
 /// Swaps text (or any small child) with a quick fade and a 4 px slide, for
