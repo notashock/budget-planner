@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { formatCurrency, formatDisplayDate } from '@budget/engine';
 import { AnimatedModal } from '../components/AnimatedModal.jsx';
+import { formatAmount } from '../components/ui/Amount.jsx';
 import { CustomSelect } from '../components/CustomSelect.jsx';
 import { ScreenHeader } from '../components/ScreenHeader.jsx';
 import {
@@ -461,6 +462,7 @@ export function AccountsScreen({
               <ActionMenu
                 label="Add"
                 className="acct-add-menu"
+                tone="tinted"
                 triggerContent={<PlusIcon size={16} />}
                 items={[
                   { label: 'Bank account', onClick: handleOpenAddBank },
@@ -475,7 +477,7 @@ export function AccountsScreen({
           <section className="acct-hero" aria-label="Net worth">
             <div className="acct-hero-label">{netWorth ? 'Net worth' : (isReviewMode ? 'Total across accounts' : 'Bank & wallets')}</div>
             <div className="acct-hero-value tabular-nums" data-testid="net-worth">
-              {formatCurrency(netWorth ? netWorth.total : totalPortfolioBalance, currencySymbol)}
+              {formatAmount(netWorth ? netWorth.total : totalPortfolioBalance, { mode: 'summary', symbol: currencySymbol })}
             </div>
             {netWorthParts.length > 1 && (
               <p className="acct-hero-caption tabular-nums">{netWorthParts.map(([l, v]) => `${l} ${signed(v)}`).join(' · ')}</p>
