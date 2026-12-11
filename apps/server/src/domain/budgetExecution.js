@@ -1,5 +1,5 @@
 import { eq, and, or, asc, inArray, desc, gte, lte } from 'drizzle-orm';
-import { db } from '../db/index.js';
+import { db, transactional, savepoint } from '../db/index.js';
 import * as s from '../db/schema.js';
 import { recommendPurchaseDate, deriveTransactionState, isPassThrough, getRefundableRemaining } from '@budget/engine';
 import { validateUserAccount } from '../services/accountValidation.js';
@@ -278,7 +278,7 @@ export const BudgetExecution = {
       if (resolvedStatus === 'planned') {
         // Automatic algorithm recommendation for undated planned transaction
         try {
-          const rec = await this.recommendGoalDate(userId, year, monthNum, Math.abs(numAmount));
+          const rec = await savepoint(() => this.recommendGoalDate(userId, year, monthNum, Math.abs(numAmount)));
           if (rec?.recommendedDate) {
             txDate = rec.recommendedDate;
           }
@@ -945,45 +945,47 @@ export const BudgetExecution = {
    */
   async _reEvaluateAndDeferGoals(userId, month) {
     try {
-      const activeGoals = await db.query.goals.findMany({
-        where: and(
-          eq(s.goals.userId, userId),
-          eq(s.goals.monthId, month.id),
-          // Open goals: `logged` is how a goal is created (ADR 0064), `active`
-          // is what reactivation sets, `evaluating` is a legacy name.
-          inArray(s.goals.status, ['logged', 'active', 'evaluating'])
-        )
-      });
+      await savepoint(async () => {
+        const activeGoals = await db.query.goals.findMany({
+          where: and(
+            eq(s.goals.userId, userId),
+            eq(s.goals.monthId, month.id),
+            // Open goals: `logged` is how a goal is created (ADR 0064), `active`
+            // is what reactivation sets, `evaluating` is a legacy name.
+            inArray(s.goals.status, ['logged', 'active', 'evaluating'])
+          )
+        });
 
-      if (activeGoals.length === 0) return;
+        if (activeGoals.length === 0) return;
 
-      const ctx = await loadRecommenderInputs(userId, month);
-      const ordered = byPriority(activeGoals);
+        const ctx = await loadRecommenderInputs(userId, month);
+        const ordered = byPriority(activeGoals);
 
-      for (const [index, goal] of ordered.entries()) {
-        const rec = recommendPurchaseDate(
-          { ...ctx.settings, provisionGoals: goalsAhead(ctx.settings.provisionGoals, ordered, index) },
-          ctx.items,
-          ctx.period,
-          goal.targetAmount,
-          ctx.transactions,
-          [],
-          ctx.transfers
-        );
+        for (const [index, goal] of ordered.entries()) {
+          const rec = recommendPurchaseDate(
+            { ...ctx.settings, provisionGoals: goalsAhead(ctx.settings.provisionGoals, ordered, index) },
+            ctx.items,
+            ctx.period,
+            goal.targetAmount,
+            ctx.transactions,
+            [],
+            ctx.transfers
+          );
 
-        if (!rec.feasible) {
-          // Keep the goal in the current month marked as deferred; rolled over when the next cycle is actually created
-          await db.update(s.goals)
-            .set({
-              status: 'deferred',
-              deferredReason: rec.nextCycle?.recommendedDate
-                ? `Auto-deferred: recent purchase compromised safety buffer. Earliest safe date next cycle: ${rec.nextCycle.recommendedDate}`
-                : 'Auto-deferred: recent purchase compromised safety buffer',
-              updatedAt: new Date()
-            })
-            .where(eq(s.goals.id, goal.id));
+          if (!rec.feasible) {
+            // Keep the goal in the current month marked as deferred; rolled over when the next cycle is actually created
+            await db.update(s.goals)
+              .set({
+                status: 'deferred',
+                deferredReason: rec.nextCycle?.recommendedDate
+                  ? `Auto-deferred: recent purchase compromised safety buffer. Earliest safe date next cycle: ${rec.nextCycle.recommendedDate}`
+                  : 'Auto-deferred: recent purchase compromised safety buffer',
+                updatedAt: new Date()
+              })
+              .where(eq(s.goals.id, goal.id));
+          }
         }
-      }
+      });
     } catch (goalEvalErr) {
       console.error('Goal auto-deferral evaluation error:', goalEvalErr);
     }
@@ -995,40 +997,42 @@ export const BudgetExecution = {
    */
   async _reEvaluateAndReviveGoals(userId, month) {
     try {
-      const deferredGoals = await db.query.goals.findMany({
-        where: and(
-          eq(s.goals.userId, userId),
-          eq(s.goals.monthId, month.id),
-          eq(s.goals.status, 'deferred')
-        ),
-        orderBy: [asc(s.goals.priority), asc(s.goals.createdAt)]
-      });
+      await savepoint(async () => {
+        const deferredGoals = await db.query.goals.findMany({
+          where: and(
+            eq(s.goals.userId, userId),
+            eq(s.goals.monthId, month.id),
+            eq(s.goals.status, 'deferred')
+          ),
+          orderBy: [asc(s.goals.priority), asc(s.goals.createdAt)]
+        });
 
-      if (deferredGoals.length === 0) return;
+        if (deferredGoals.length === 0) return;
 
-      const ctx = await loadRecommenderInputs(userId, month);
+        const ctx = await loadRecommenderInputs(userId, month);
 
-      for (const [index, goal] of deferredGoals.entries()) {
-        const rec = recommendPurchaseDate(
-          { ...ctx.settings, provisionGoals: goalsAhead(ctx.settings.provisionGoals, deferredGoals, index) },
-          ctx.items,
-          ctx.period,
-          goal.targetAmount,
-          ctx.transactions,
-          [],
-          ctx.transfers
-        );
+        for (const [index, goal] of deferredGoals.entries()) {
+          const rec = recommendPurchaseDate(
+            { ...ctx.settings, provisionGoals: goalsAhead(ctx.settings.provisionGoals, deferredGoals, index) },
+            ctx.items,
+            ctx.period,
+            goal.targetAmount,
+            ctx.transactions,
+            [],
+            ctx.transfers
+          );
 
-        if (rec.feasible) {
-          await db.update(s.goals)
-            .set({
-              status: 'active',
-              deferredReason: null,
-              updatedAt: new Date()
-            })
-            .where(eq(s.goals.id, goal.id));
+          if (rec.feasible) {
+            await db.update(s.goals)
+              .set({
+                status: 'active',
+                deferredReason: null,
+                updatedAt: new Date()
+              })
+              .where(eq(s.goals.id, goal.id));
+          }
         }
-      }
+      });
     } catch (goalReviveErr) {
       console.error('Goal self-healing revival error:', goalReviveErr);
     }
@@ -1398,3 +1402,14 @@ export const BudgetExecution = {
   ...GoalExecution,
   ...ReportsExecution
 };
+
+// Each of these writes several rows: run each call as one database transaction
+// (db/index.js withTransaction), so a failure part-way leaves nothing half-done.
+transactional(BudgetExecution, [
+  'recordTransaction',
+  'markTransactionPaid',
+  'cancelTransaction',
+  'updateTransaction',
+  'deleteTransaction',
+  'recordGlobalTransaction'
+]);

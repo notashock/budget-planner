@@ -1,6 +1,6 @@
 import { eq, and, or, desc } from 'drizzle-orm';
 import pg from 'pg';
-import { db, connectionOptions } from '../db/index.js';
+import { db, connectionOptions, withTransaction } from '../db/index.js';
 import * as s from '../db/schema.js';
 import { SalaryTemplateService } from './salaryTemplateService.js';
 import { isHistoricalPastMonth } from '../domain/monthLifecycle.js';
@@ -159,7 +159,8 @@ export const SalaryCycleJob = {
       const users = await db.query.users.findMany();
       for (const user of users) {
         try {
-          await this.processUserSalaryCycles(user.id);
+          // One transaction per user: a failure rolls back that user's changes only
+          await withTransaction(() => this.processUserSalaryCycles(user.id));
         } catch (err) {
           console.error(`[SalaryCycleJob] Error processing user ${user.id}:`, err);
         }

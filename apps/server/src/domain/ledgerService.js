@@ -1,4 +1,4 @@
-import { pool } from '../db/index.js';
+import { query as dbQuery } from '../db/index.js';
 
 
 /**
@@ -19,7 +19,7 @@ export const LedgerService = {
    */
   async recomputeAccountBalance(accountId) {
     if (!accountId) return;
-    await pool.query(
+    await dbQuery(
       `UPDATE "accounts" a
        SET "current_balance" = a."opening_balance" + COALESCE((
          SELECT SUM(
@@ -49,7 +49,7 @@ export const LedgerService = {
    */
   async balancesAtMonthStart(userId, accountIds, startDate, monthId) {
     if (!accountIds || accountIds.length === 0) return {};
-    const { rows } = await pool.query(
+    const { rows } = await dbQuery(
       `SELECT a."id", a."opening_balance" + COALESCE((
          SELECT SUM(
            CASE
@@ -116,6 +116,6 @@ export const LedgerService = {
          ), 0),
          "updated_at" = NOW()`;
     const params = userId ? [userId] : [];
-    return pool.query(query, params);
+    return dbQuery(query, params);
   }
 };
