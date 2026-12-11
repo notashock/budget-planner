@@ -108,7 +108,7 @@ export function MonthMenu({
                   }}
                   style={{
                     width: '100%',
-                    color: 'var(--primary)',
+                    color: 'var(--brand)',
                     fontWeight: 600,
                     fontSize: 'var(--fs-xs)',
                     display: 'flex',

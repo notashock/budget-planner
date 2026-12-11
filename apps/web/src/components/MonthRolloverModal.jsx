@@ -83,7 +83,7 @@ export function MonthRolloverModal({
                   height: '28px',
                   borderRadius: 'var(--radius-pill)',
                   background: 'rgba(16, 185, 129, 0.12)',
-                  color: 'var(--emerald)',
+                  color: 'var(--good)',
                   display: 'inline-flex',
                   alignItems: 'center',
                   justifyContent: 'center'
@@ -245,7 +245,7 @@ export function MonthRolloverModal({
                 borderRadius: 'var(--radius)',
                 background: 'rgba(239, 68, 68, 0.1)',
                 border: '1px solid rgba(239, 68, 68, 0.25)',
-                color: 'var(--negative)',
+                color: 'var(--bad)',
                 fontSize: 'var(--fs-xs)',
                 marginBottom: '16px'
               }}

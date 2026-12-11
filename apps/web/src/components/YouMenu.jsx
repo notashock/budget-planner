@@ -141,7 +141,7 @@ export function YouMenu({
             <button
               type="button"
               className="app-dropdown-item"
-              style={{ fontSize: 'var(--fs-xs)', color: 'var(--negative)' }}
+              style={{ fontSize: 'var(--fs-xs)', color: 'var(--bad)' }}
               onClick={onLogout}
             >
               <LogOutIcon size={13} color="currentColor" />

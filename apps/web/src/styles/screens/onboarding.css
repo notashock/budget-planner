@@ -67,7 +67,7 @@
 
 .ob-title {
   margin: 0 0 8px;
-  font-size: var(--fs-title);
+  font-size: var(--fs-large-title);
   font-weight: 700;
   letter-spacing: -0.02em;
   line-height: 1.15;
@@ -90,7 +90,7 @@
   color: var(--brand-contrast);
   box-shadow: 0 8px 24px var(--brand-subtle);
 }
-.ob-appmark-done { background: var(--positive); }
+.ob-appmark-done { background: var(--good); }
 
 .ob-features { display: flex; flex-direction: column; gap: 22px; width: 100%; margin: 0; padding: 0; list-style: none; text-align: left; }
 .ob-feature { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 14px; align-items: start; }
@@ -194,7 +194,7 @@
 .ob-segment:disabled { opacity: 0.55; }
 
 .ob-footnote { margin: 8px 16px 20px; font-size: var(--fs-sm); line-height: 1.4; color: var(--text-muted); }
-.ob-error { margin: 0 0 12px; padding: 10px 14px; border-radius: 10px; background: var(--danger-subtle, rgba(239, 68, 68, 0.1)); color: var(--danger); font-size: var(--fs-sm); }
+.ob-error { margin: 0 0 12px; padding: 10px 14px; border-radius: 10px; background: var(--bad-subtle, rgba(239, 68, 68, 0.1)); color: var(--bad); font-size: var(--fs-sm); }
 
 .ob-footer { margin-top: auto; padding-top: 24px; width: 100%; display: flex; flex-direction: column; gap: 8px; }
 .ob-primary {
