@@ -176,7 +176,7 @@
 }
 
 .apple-tx-group .tx-amount-display.amount-credit {
-  color: var(--positive);
+  color: var(--good);
 }
 
 .apple-tx-group .tx-amount-display.amount-debit {
@@ -184,7 +184,7 @@
 }
 
 .apple-tx-group .tx-amount-display.amount-neutral {
-  color: var(--accent);
+  color: var(--brand);
 }
 
 .apple-tx-group .tx-card-actions {
@@ -217,7 +217,7 @@
 .apple-tx-btn-action.delete:hover {
   background: rgba(239, 68, 68, 0.1);
   border-color: rgba(239, 68, 68, 0.2);
-  color: var(--danger);
+  color: var(--bad);
 }
 
 /* Apple Segmented Control Bar */

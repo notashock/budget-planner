@@ -150,13 +150,13 @@ button:disabled {
 .btn-danger {
   background: var(--surface);
   color: var(--bad-ink);
-  border-color: var(--rose-border);
+  border-color: var(--bad-border);
 }
 
 .btn-danger:hover {
-  background: var(--rose-subtle);
+  background: var(--bad-subtle);
   color: var(--bad-ink);
-  border-color: var(--rose);
+  border-color: var(--bad);
 }
 
 .btn-subtle {
@@ -317,9 +317,9 @@ input[type="number"] {
 }
 
 .priority-option-btn.selected {
-  border-color: var(--accent);
-  background: var(--accent-subtle);
-  color: var(--accent);
+  border-color: var(--brand);
+  background: var(--brand-subtle);
+  color: var(--brand);
   font-weight: 600;
 }
 

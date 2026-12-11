@@ -188,7 +188,7 @@
 /* Tag tone for credited salary (replaces the old inline style) */
 .tx-tag.tag-credited {
   background: rgba(16, 185, 129, 0.12);
-  color: var(--positive);
+  color: var(--good);
   border-color: rgba(16, 185, 129, 0.25);
 }
 
@@ -210,7 +210,7 @@
 
 /* Floor breach: faint rose wash so it reads at a glance without a heavy border */
 .apple-tx-group .apple-tx-row.tx-card.timeline-event-row.row-breached {
-  background: var(--rose-subtle, rgba(244, 63, 94, 0.06));
+  background: var(--bad-subtle, rgba(244, 63, 94, 0.06));
 }
 
 .apple-tx-group .apple-tx-row.tx-card.timeline-event-row.row-breached:hover {

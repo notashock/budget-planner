@@ -318,7 +318,7 @@
 }
 
 .apple-inset-row:hover {
-  background: var(--card-hover);
+  background: var(--surface-hover);
 }
 
 .apple-empty-card {

@@ -109,8 +109,8 @@
   font-weight: 600;
   padding: 3px 8px;
   border-radius: 4px;
-  background: var(--success-subtle, rgba(34, 197, 94, 0.12));
-  color: var(--success);
+  background: var(--good-subtle, rgba(34, 197, 94, 0.12));
+  color: var(--good);
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -264,7 +264,7 @@
 .entry-text-3 {
   font-size: var(--fs-sm);
   font-weight: 700;
-  color: var(--success);
+  color: var(--good);
   font-family: var(--font-mono);
 }
 
@@ -348,8 +348,8 @@
 
 .entry-btn-7 {
   padding: 10px 20px;
-  background: var(--success);
-  border-color: var(--success);
+  background: var(--good);
+  border-color: var(--good);
 }
 
 .entry-btn-8 {
@@ -372,7 +372,7 @@
   max-width: 440px;
   width: 100%;
   background: var(--surface);
-  border: 1px solid var(--rose-border);
+  border: 1px solid var(--bad-border);
   border-radius: 12px;
   padding: 20px;
   box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5);
@@ -400,7 +400,7 @@
 }
 
 .entry-text-6 {
-  color: var(--rose);
+  color: var(--bad);
 }
 
 .entry-row-16 {
@@ -417,8 +417,8 @@
 .entry-btn-10 {
   padding: 8px 16px;
   font-size: var(--fs-sm);
-  background: var(--rose);
-  border-color: var(--rose);
+  background: var(--bad);
+  border-color: var(--bad);
 }
 
 .entry-box-10 {
@@ -456,7 +456,7 @@
 }
 
 .entry-text-8 {
-  color: var(--success);
+  color: var(--good);
 }
 
 .entry-stack-4 {
@@ -471,8 +471,8 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  background: var(--success);
-  border-color: var(--success);
+  background: var(--good);
+  border-color: var(--good);
 }
 
 .entry-text-9 {
@@ -536,7 +536,7 @@
 }
 
 .entry-edit-type.is-income {
-  background: var(--success-subtle);
+  background: var(--good-subtle);
   color: var(--good-ink);
 }
 
@@ -546,8 +546,8 @@
 
 /* Refund submit reads as money coming in */
 .entry-submit.is-positive {
-  background: var(--success);
-  border-color: var(--success);
+  background: var(--good);
+  border-color: var(--good);
 }
 
 /* Scope choice: stack on narrow sheets */
@@ -656,7 +656,7 @@
   border: none;
   font: inherit;
   font-size: var(--fs-base, 15px);
-  color: var(--brand, var(--primary));
+  color: var(--brand, var(--brand));
   cursor: pointer;
   justify-self: start;
   white-space: nowrap;
@@ -668,16 +668,16 @@
 }
 
 .sheet-topbar-btn.is-positive {
-  color: var(--success, var(--brand));
+  color: var(--good, var(--brand));
 }
 
 .sheet-topbar-btn:disabled {
-  color: var(--text-tertiary, var(--text-secondary));
+  color: var(--text-muted);
   cursor: default;
 }
 
 .sheet-topbar-btn:focus-visible {
-  outline: 2px solid var(--brand, var(--primary));
+  outline: 2px solid var(--brand, var(--brand));
   outline-offset: 2px;
   border-radius: var(--radius-sm, 6px);
 }
@@ -828,7 +828,7 @@
 }
 
 .sheet-row-button:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--brand);
   outline-offset: -2px;
 }
 
@@ -861,7 +861,7 @@
 
 .sheet-choice.is-selected {
   font-weight: 600;
-  color: var(--accent);
+  color: var(--brand);
 }
 
 /* =========================================================================
@@ -908,7 +908,7 @@
   padding: var(--space-3);
   border: 1px solid var(--border);
   border-radius: var(--field-radius, 12px);
-  background: color-mix(in srgb, var(--surface-alt, var(--card-bg, transparent)) 65%, transparent);
+  background: color-mix(in srgb, var(--surface-subtle) 65%, transparent);
 }
 
 .entry-secondary-toggle {
@@ -999,7 +999,7 @@
     position: sticky;
     top: 0;
     z-index: 3;
-    background: var(--surface, var(--card-bg, #fff));
+    background: var(--surface);
   }
 
   .entry-box .sheet-topbar-btn {
@@ -1032,7 +1032,7 @@
     position: sticky;
     bottom: 0;
     z-index: 3;
-    background: var(--surface, var(--card-bg, #fff));
+    background: var(--surface);
     border-top: 1px solid var(--border);
     padding-top: var(--space-2);
     padding-bottom: calc(var(--space-2) + env(safe-area-inset-bottom, 0px));
@@ -1049,7 +1049,7 @@
 }
 
 .modal-amount-dock.is-transfer .modal-amount-prefix {
-  color: var(--accent);
+  color: var(--brand);
 }
 
 .quick-amt-chip {
@@ -1074,7 +1074,7 @@
   padding: 1px 5px;
   border-radius: 4px;
   border: 1px solid var(--border);
-  background: color-mix(in srgb, var(--surface-alt, transparent) 80%, transparent);
+  background: color-mix(in srgb, var(--surface-subtle) 80%, transparent);
   color: var(--text-muted, var(--text-secondary));
 }
 

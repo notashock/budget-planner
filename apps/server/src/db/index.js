@@ -521,6 +521,53 @@ export const CORE_APP_TABLES = [
   'idempotency_keys'
 ];
 
+// Supabase serves the public schema over its REST API to the anon and authenticated roles.
+// This app never uses that API: the server connects as the table owner, which RLS does not
+// restrict (no FORCE). So every table gets RLS on with no policies, and those two roles lose
+// their grants, including on tables created later. Tables added after the first bootstrap
+// (person_funds, card_statements, idempotency_keys) were missed before, so this runs on every
+// cold start too; it only issues statements when something needs fixing.
+export async function ensureRowLevelSecurity() {
+  const { rows: openTables } = await pool.query(`
+    SELECT c.relname
+    FROM pg_class c
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND NOT c.relrowsecurity;
+  `);
+  for (const { relname } of openTables) {
+    try {
+      await pool.query(`ALTER TABLE public."${relname.replace(/"/g, '""')}" ENABLE ROW LEVEL SECURITY;`);
+      console.log(`[Security] Enabled row level security on public.${relname}`);
+    } catch (err) {
+      console.warn(`[Security] Could not enable row level security on public.${relname}:`, err.message);
+    }
+  }
+
+  const { rows: apiRoles } = await pool.query(
+    `SELECT rolname FROM pg_roles WHERE rolname IN ('anon', 'authenticated');`
+  );
+  for (const { rolname } of apiRoles) {
+    try {
+      const { rows } = await pool.query(`
+        SELECT EXISTS (
+          SELECT 1 FROM information_schema.role_table_grants
+          WHERE table_schema = 'public' AND grantee = $1
+        ) AS has_grants;
+      `, [rolname]);
+      if (!rows[0]?.has_grants) continue;
+      await pool.query(`
+        REVOKE ALL ON ALL TABLES IN SCHEMA public FROM ${rolname};
+        REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM ${rolname};
+        ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES FROM ${rolname};
+        ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON SEQUENCES FROM ${rolname};
+      `);
+      console.log(`[Security] Revoked ${rolname} access to public tables`);
+    } catch (err) {
+      console.warn(`[Security] Could not revoke ${rolname} access:`, err.message);
+    }
+  }
+}
+
 export async function runMigrations() {
   const migrationsFolder = path.resolve(__dirname, '../../drizzle');
   try {
@@ -561,25 +608,8 @@ export async function runMigrations() {
     // Last, so the one-off data syncs above don't shift later months' openings
     await installOpeningCarryTrigger(pool);
 
-    // 4. Supabase Defense-in-Depth: Enable Row-Level Security on core tables
-    for (const table of CORE_APP_TABLES) {
-      try {
-        await pool.query(`ALTER TABLE public."${table}" ENABLE ROW LEVEL SECURITY;`);
-      } catch (rlsErr) {
-        // Non-blocking
-      }
-    }
-
-    // Revoke public/anon access if connecting to Supabase
-    try {
-      await pool.query(`
-        REVOKE ALL ON ALL TABLES IN SCHEMA public FROM anon;
-        REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM anon;
-        REVOKE ALL ON ALL ROUTINES IN SCHEMA public FROM anon;
-      `);
-    } catch (e) {
-      // Non-blocking if role anon does not exist
-    }
+    // 4. Supabase defense in depth: RLS on every table, no direct access for anon/authenticated
+    await ensureRowLevelSecurity();
   } catch (err) {
     console.error('Failed to apply PostgreSQL migrations:', err);
     throw err;
@@ -681,6 +711,11 @@ export async function ensureDatabaseInitialized() {
         }
         await ensureBalanceTrigger();
         await ensureOpeningCarryTrigger(pool);
+        try {
+          await ensureRowLevelSecurity();
+        } catch (rlsErr) {
+          console.warn('[Security] Row level security check deferred:', rlsErr.message);
+        }
       }
 
       isInitialized = true;

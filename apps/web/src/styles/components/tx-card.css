@@ -218,14 +218,14 @@
 .tx-date-badge.date-due {
   border-color: rgba(245, 158, 11, 0.2);
   background: rgba(245, 158, 11, 0.1);
-  color: var(--warning);
+  color: var(--warn);
   font-weight: 600;
 }
 
 .tx-date-badge.date-overdue {
   border-color: rgba(239, 68, 68, 0.2);
   background: rgba(239, 68, 68, 0.1);
-  color: var(--danger);
+  color: var(--bad);
   font-weight: 700;
 }
 
@@ -260,7 +260,7 @@
 }
 
 .tx-amount-display.amount-neutral {
-  color: var(--accent);
+  color: var(--brand);
 }
 
 /* Status-Colored Micro-Banner / Chip under transaction description */
@@ -286,19 +286,19 @@
 
 .tx-balance-chip.balance-healthy {
   background: rgba(16, 185, 129, 0.1);
-  color: var(--emerald);
+  color: var(--good);
   border: 1px solid rgba(16, 185, 129, 0.25);
 }
 
 .tx-balance-chip.balance-warning {
   background: rgba(245, 158, 11, 0.12);
-  color: var(--amber);
+  color: var(--warn);
   border: 1px solid rgba(245, 158, 11, 0.3);
 }
 
 .tx-balance-chip.balance-breached {
   background: rgba(244, 63, 94, 0.12);
-  color: var(--rose);
+  color: var(--bad);
   border: 1px solid rgba(244, 63, 94, 0.35);
   font-weight: 700;
 }
@@ -397,11 +397,11 @@
 }
 
 .tx-card.planned.overdue {
-  border-color: var(--rose-border);
+  border-color: var(--bad-border);
 }
 
 .tx-card.planned.due {
-  border-color: var(--amber-border);
+  border-color: var(--warn-border);
 }
 
 .tx-account-name.muted {
@@ -423,18 +423,18 @@
 }
 
 .tx-amount-display.amount-credit {
-  color: var(--positive);
+  color: var(--good);
 }
 
 .tx-btn-action.delete:hover {
   background: rgba(239, 68, 68, 0.1);
   border-color: rgba(239, 68, 68, 0.2);
-  color: var(--danger);
+  color: var(--bad);
 }
 
 .tx-tag.tag-transfer {
   background: rgba(99, 102, 241, 0.12);
-  color: var(--accent);
+  color: var(--brand);
   border: 1px solid rgba(99, 102, 241, 0.25);
 }
 

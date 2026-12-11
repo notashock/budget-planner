@@ -205,12 +205,12 @@
 }
 
 .kpi-card-breached {
-  border-color: var(--rose-border);
-  background: var(--rose-subtle);
+  border-color: var(--bad-border);
+  background: var(--bad-subtle);
 }
 
 .text-breached {
-  color: var(--rose);
+  color: var(--bad);
   font-weight: 700;
 }
 
