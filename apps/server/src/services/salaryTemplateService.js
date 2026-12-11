@@ -1,5 +1,5 @@
 import { eq, and, desc, asc, or, lt } from 'drizzle-orm';
-import { db } from '../db/index.js';
+import { db, transactional, savepoint } from '../db/index.js';
 import * as s from '../db/schema.js';
 import {
   calculatePeriodBoundaries,
@@ -72,10 +72,12 @@ export const SalaryTemplateService = {
       throw new ValidationError('Receiving account ID is required');
     }
 
-    // Validate account ownership
-    await validateUserAccount(userId, receivingAccountId);
-    const receiving = await db.query.accounts.findFirst({ where: eq(s.accounts.id, receivingAccountId) });
-    if (receiving && receiving.type === 'credit_card') {
+    // The salary must land in one of the user's own accounts
+    const receiving = await validateUserAccount({ userId, accountId: receivingAccountId });
+    if (!receiving) {
+      throw new ValidationError('Receiving account is invalid or not owned by user');
+    }
+    if (receiving.type === 'credit_card') {
       throw new ValidationError('Salary cannot be paid into a credit card');
     }
 
@@ -533,10 +535,10 @@ export const SalaryTemplateService = {
     if (!effectiveNextMonth || !effectiveNextMonth.id) {
       try {
         const { MonthLifecycle } = await import('../domain/monthLifecycle.js');
-        const rolloverRes = await MonthLifecycle.rolloverMonth(userId, month.year, month.month, {
+        const rolloverRes = await savepoint(() => MonthLifecycle.rolloverMonth(userId, month.year, month.month, {
           carryBalance: true,
           rolloverUnpaidOneTimeItems: true
-        });
+        }));
         if (rolloverRes?.month) {
           effectiveNextMonth = rolloverRes.month;
         }
@@ -594,3 +596,11 @@ export const SalaryTemplateService = {
     };
   }
 };
+
+// Each of these writes several rows: run each call as one database transaction
+// (db/index.js withTransaction), so a failure part-way leaves nothing half-done.
+transactional(SalaryTemplateService, [
+  'saveTemplate',
+  'deactivateTemplate',
+  'onSalaryCredited'
+]);
