@@ -114,7 +114,6 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
   // When the next salary can be logged; null until loaded, or before any salary was credited
   SalaryWindow? _salaryWindow;
   int _goalPriority = 1; // 0 = High, 1 = Med, 2 = Low
-  bool _showSecondary = true;
 
   // Account State (Explicit Bank & Wallet Selection)
   String _accountType = 'bank'; // 'bank' | 'wallet'
@@ -1016,7 +1015,6 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
 
     if (items.isEmpty) return null;
 
-    final p = context.palette;
     final body = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1028,63 +1026,9 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
       ],
     );
 
-    if (twoColumn) {
-      return Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: (isDark ? AppColors.darkSurfaceSubtle : AppColors.lightSurfaceSubtle).withAlpha(140),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: isDark ? AppColors.darkBorder : AppColors.lightBorder),
-        ),
-        child: body,
-      );
-    }
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: (isDark ? AppColors.darkSurfaceSubtle : AppColors.lightSurfaceSubtle).withAlpha(110),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: isDark ? AppColors.darkBorder : AppColors.lightBorder),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          InkWell(
-            key: const ValueKey('entry-secondary-toggle'),
-            borderRadius: BorderRadius.circular(8),
-            onTap: () => setState(() => _showSecondary = !_showSecondary),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Row(
-                children: [
-                  Text(
-                    'OPTIONS & IMPACT',
-                    style: AppTypography.inter(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.4,
-                      color: p.textSecondary,
-                    ),
-                  ),
-                  const Spacer(),
-                  Icon(
-                    _showSecondary ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded,
-                    size: 18,
-                    color: p.textSecondary,
-                  ),
-                ],
-              ),
-            ),
-          ),
-          if (_showSecondary) ...[
-            const SizedBox(height: 8),
-            body,
-          ],
-        ],
-      ),
-    );
+    // Notes, assists and impact sit inline under the fields, as on web: no
+    // separate "Options & impact" box to open.
+    return body;
   }
 
   // ---- Web layout pieces ------------------------------------------------
