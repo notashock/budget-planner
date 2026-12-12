@@ -4,6 +4,7 @@ import { db } from '../db/index.js';
 import * as s from '../db/schema.js';
 import { requireAuth } from '../middleware/auth.js';
 import { serialize } from '../utils/serializer.js';
+import { validateUserAccount } from '../services/accountValidation.js';
 
 export const settingsRouter = express.Router();
 settingsRouter.use(requireAuth);
@@ -64,7 +65,14 @@ settingsRouter.put('/', async (req, res) => {
     
     const targetSalaryAccId = defaultSalaryAccountId || defaultSalaryBankAccountId;
     if (targetSalaryAccId !== undefined) {
-      update.defaultSalaryAccountId = targetSalaryAccId || null;
+      if (targetSalaryAccId) {
+        // Only one of this user's own accounts can receive the salary
+        const owned = await validateUserAccount({ userId, accountId: targetSalaryAccId });
+        if (!owned) return res.status(400).json({ error: 'Choose one of your own accounts for the salary' });
+        update.defaultSalaryAccountId = owned.id;
+      } else {
+        update.defaultSalaryAccountId = null;
+      }
     }
     if (typeof aiAssistantEnabled === 'boolean') update.aiAssistantEnabled = aiAssistantEnabled;
     if (typeof theme === 'string') update.theme = theme;

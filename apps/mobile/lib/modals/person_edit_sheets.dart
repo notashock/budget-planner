@@ -4,7 +4,7 @@ import '../providers/budget_provider.dart';
 import '../engine/engine.dart';
 import '../models/person_fund.dart';
 import '../theme/app_palette.dart';
-import '../widgets/app_date_picker.dart';
+import '../widgets/form_rows.dart';
 import 'card_modals.dart' show AppSheet;
 
 /// Web's People-panel names for an entry's direction.
@@ -84,41 +84,34 @@ class _PersonEditSheetState extends State<PersonEditSheet> {
   @override
   Widget build(BuildContext context) {
     final held = widget.fund.direction == FundDirection.held;
-    final p = context.palette;
     return AppSheet(title: 'Edit ${widget.fund.personName}', children: [
-      TextField(
-        key: const ValueKey('hl-edit-name'),
-        controller: _name,
-        maxLength: 80,
-        onChanged: (_) => setState(() {}),
-        decoration: const InputDecoration(labelText: 'Name', counterText: ''),
-      ),
-      const SizedBox(height: 10),
-      TextField(
-        key: const ValueKey('hl-edit-note'),
-        controller: _note,
-        decoration: const InputDecoration(labelText: 'Note', hintText: 'Optional'),
-      ),
-      const SizedBox(height: 10),
-      Text(held ? 'Give back by' : 'Back by', style: TextStyle(fontSize: 12, color: p.textSecondary)),
-      Row(children: [
-        Expanded(
-          child: TextButton(
-            key: const ValueKey('hl-edit-date'),
-            style: TextButton.styleFrom(alignment: Alignment.centerLeft),
-            onPressed: () async {
-              final picked = await showAppDatePicker(context, DateTime.tryParse(_expected ?? '') ?? DateTime.now());
-              if (picked != null) setState(() => _expected = _ymd(picked));
-            },
-            child: Text(_expected == null ? 'No date' : formatDisplayDate(_expected!, includeWeekday: false)),
+      FormGroup(children: [
+        FormRow(
+          label: 'Name',
+          child: RowInput(
+            key: const ValueKey('hl-edit-name'),
+            controller: _name,
+            hint: 'Who is it?',
+            maxLength: 80,
+            words: true,
+            onChanged: (_) => setState(() {}),
           ),
         ),
-        if (_expected != null)
-          IconButton(
-            tooltip: 'Clear date',
-            icon: const Icon(Icons.close, size: 18),
-            onPressed: () => setState(() => _expected = null),
+        FormRow(
+          label: held ? 'Give back by' : 'Back by',
+          labelWidth: 132,
+          child: RowDate(
+            key: const ValueKey('hl-edit-date'),
+            label: held ? 'Give back by' : 'Back by',
+            value: DateTime.tryParse(_expected ?? ''),
+            empty: 'No date',
+            onChanged: (d) => setState(() => _expected = d == null ? null : _ymd(d)),
           ),
+        ),
+        FormRow(
+          label: 'Note',
+          child: RowInput(key: const ValueKey('hl-edit-note'), controller: _note, hint: 'Optional', maxLength: 200),
+        ),
       ]),
       _errorLine(context, _error),
       _actions(context, saving: _saving, onSave: _name.text.trim().isEmpty ? null : _save),
@@ -174,14 +167,22 @@ class _HeldLentEntryEditSheetState extends State<HeldLentEntryEditSheet> {
   Widget build(BuildContext context) {
     final verb = heldLentVerb[widget.entry['origin']] ?? '${widget.entry['name'] ?? ''}';
     return AppSheet(title: 'Edit “$verb”', children: [
-      TextField(
-        key: const ValueKey('hl-entry-amount'),
-        controller: _amount,
-        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        decoration: InputDecoration(labelText: 'Amount ($moneySymbol)'),
-      ),
-      const SizedBox(height: 10),
-      AppDatePickerField(label: 'Date', selectedDate: _date, onDateSelected: (d) => setState(() => _date = d)),
+      FormGroup(children: [
+        FormRow(
+          label: 'Amount',
+          child: RowInput(
+            key: const ValueKey('hl-entry-amount'),
+            controller: _amount,
+            hint: '0',
+            prefix: moneySymbol,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          ),
+        ),
+        FormRow(
+          label: 'Date',
+          child: RowDate(key: const ValueKey('hl-entry-date'), label: 'Date', value: _date, onChanged: (d) => setState(() => _date = d ?? _date)),
+        ),
+      ]),
       _errorLine(context, _error),
       _actions(context, saving: _saving, onSave: _save),
     ]);

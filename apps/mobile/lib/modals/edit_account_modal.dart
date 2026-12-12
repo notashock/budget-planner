@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
-import '../theme/app_menu.dart';
+import '../theme/app_tokens.dart';
+import '../widgets/cycle_button.dart';
+import '../widgets/form_rows.dart';
+import '../widgets/motion.dart';
 import 'package:provider/provider.dart';
 import '../providers/budget_provider.dart';
 import '../engine/engine.dart';
@@ -129,102 +132,121 @@ class _EditAccountModalState extends State<EditAccountModal> {
     }
   }
 
-  Widget _pair(Widget a, Widget b) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Expanded(child: a),
-        const SizedBox(width: 10),
-        Expanded(child: b),
-      ]);
-
-  Widget _money(TextEditingController c, String label, {Key? key, bool signed = false}) => TextField(
-        key: key,
-        controller: c,
-        keyboardType: TextInputType.numberWithOptions(decimal: true, signed: signed),
-        onChanged: (_) => setState(() {}),
-        decoration: InputDecoration(labelText: '$label ($moneySymbol)', hintText: '0.00'),
-      );
-
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
     final bank = widget.isBank;
     final types = bank ? bankAccountTypes : walletTypes;
-    final typeField = DropdownButtonFormField<String>(
-      borderRadius: AppMenu.radius,
-      dropdownColor: AppMenu.dropdownColor(context),
-      menuMaxHeight: AppMenu.maxHeight,
-      key: const ValueKey('account-type-select'),
-      initialValue: _type,
-      isExpanded: true,
-      decoration: InputDecoration(labelText: bank ? 'Account Type' : 'Wallet Type'),
-      items: [for (final (v, l) in types) DropdownMenuItem(value: v, child: Text(l))],
-      onChanged: (v) => setState(() => _type = v ?? _type),
-    );
+    final money = const TextInputType.numberWithOptions(decimal: true);
     final shift = _isEdit ? _minor(_openingCtrl) - _originalOpening : 0;
-    final opening = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      _money(_openingCtrl, 'Opening Balance', key: const ValueKey('account-opening'), signed: true),
-      if (shift != 0)
-        Padding(
-          key: const ValueKey('opening-balance-warning'),
-          padding: const EdgeInsets.only(top: 6),
-          child: Text(
-            'Changing this shifts every balance since ${widget.account!.name.isEmpty ? 'this account' : widget.account!.name} was added by '
-            '${shift > 0 ? '+' : '−'}${formatCurrency(shift.abs())}.',
-            style: TextStyle(fontSize: 12, color: p.warnInk),
-          ),
-        ),
-    ]);
 
     final title = bank ? (_isEdit ? 'Edit Bank Account' : 'Add Bank Account') : (_isEdit ? 'Edit Wallet' : 'Add Wallet');
     final submitLabel = _submitting ? 'Saving...' : (_isEdit ? 'Save Changes' : (bank ? 'Create Account' : 'Create Wallet'));
 
     return AppSheet(title: title, children: [
-      const SizedBox(height: 4),
-      TextField(
-        key: const ValueKey('add-account-name'),
-        controller: _nameCtrl,
-        decoration: InputDecoration(
-          labelText: bank ? 'Account Name *' : 'Wallet Name *',
-          hintText: bank ? 'e.g. HDFC Salary, Chase Checking' : 'e.g. Physical Cash, Paytm Wallet',
-          errorText: _nameError,
-        ),
-      ),
-      const SizedBox(height: 12),
-      if (bank) ...[
-        TextField(
-          key: const ValueKey('account-institution'),
-          controller: _institutionCtrl,
-          decoration: const InputDecoration(labelText: 'Financial Institution', hintText: 'e.g. HDFC Bank, Chase, SBI'),
-        ),
-        const SizedBox(height: 12),
-        _pair(
-          typeField,
-          TextField(
-            key: const ValueKey('add-account-mask'),
-            controller: _maskCtrl,
-            decoration: const InputDecoration(labelText: 'Masked Number', hintText: 'e.g. •••• 4021'),
+      FormGroup(children: [
+        FormRow(
+          label: 'Name',
+          child: RowInput(
+            key: const ValueKey('add-account-name'),
+            controller: _nameCtrl,
+            hint: bank ? 'e.g. HDFC Salary' : 'e.g. Cash, Paytm',
+            maxLength: 60,
+            words: true,
+            onChanged: (_) => _nameError == null ? null : setState(() => _nameError = null),
           ),
         ),
-      ] else
-        typeField,
-      const SizedBox(height: 12),
-      _pair(opening, _money(_minBalCtrl, 'Min Balance', key: const ValueKey('account-min-balance'))),
-      CheckboxListTile(
-        key: const ValueKey('account-primary'),
-        contentPadding: EdgeInsets.zero,
-        controlAffinity: ListTileControlAffinity.leading,
-        value: _isPrimary,
-        onChanged: (v) => setState(() => _isPrimary = v ?? false),
-        title: Text(
-          bank ? 'Set as primary bank account (pre-selected in entries)' : 'Set as primary wallet (pre-selected in entries)',
-          style: TextStyle(fontSize: 13, color: p.text),
+        if (bank)
+          FormRow(
+            label: 'Bank',
+            child: RowInput(key: const ValueKey('account-institution'), controller: _institutionCtrl, hint: 'e.g. HDFC Bank', words: true),
+          ),
+        FormRow(
+          label: 'Type',
+          child: CycleButton<String>(
+            key: const ValueKey('account-type-select'),
+            label: bank ? 'Account type' : 'Wallet type',
+            value: _type,
+            options: types,
+            onChanged: (v) => setState(() => _type = v),
+          ),
         ),
+        if (bank)
+          FormRow(
+            label: 'Last digits',
+            child: RowInput(key: const ValueKey('add-account-mask'), controller: _maskCtrl, hint: '•••• 4021', maxLength: 20),
+          ),
+      ]),
+      if (_nameError != null)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+          child: Text(_nameError!, style: TextStyle(fontSize: 12, color: p.badInk)),
+        ),
+      const SizedBox(height: 16),
+      FormGroup(
+        footer: 'Min balance is the floor this ${bank ? 'account' : 'wallet'} should not drop below; the plan warns before it does.',
+        children: [
+          FormRow(
+            label: 'Opening balance',
+            labelWidth: 150,
+            child: RowInput(
+              key: const ValueKey('account-opening'),
+              controller: _openingCtrl,
+              hint: '0',
+              prefix: moneySymbol,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
+              onChanged: (_) => setState(() {}),
+            ),
+          ),
+          FormRow(
+            label: 'Min balance',
+            labelWidth: 150,
+            child: RowInput(
+              key: const ValueKey('account-min-balance'),
+              controller: _minBalCtrl,
+              hint: '0',
+              prefix: moneySymbol,
+              keyboardType: money,
+            ),
+          ),
+        ],
+      ),
+      AnimatedSize(
+        duration: AppMotion.of(context, AppTokens.durBase),
+        curve: AppTokens.easeOut,
+        child: shift == 0
+            ? const SizedBox(width: double.infinity)
+            : Padding(
+                key: const ValueKey('opening-balance-warning'),
+                padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+                child: Text(
+                  'Changing this shifts every balance since ${widget.account!.name.isEmpty ? 'this account' : widget.account!.name} was added by '
+                  '${shift > 0 ? '+' : '−'}${formatCurrency(shift.abs())}.',
+                  style: TextStyle(fontSize: 12, color: p.warnInk),
+                ),
+              ),
+      ),
+      const SizedBox(height: 16),
+      FormGroup(
+        footer: 'Pre-selected when you add an entry.',
+        children: [
+          FormRow(
+            label: bank ? 'Primary account' : 'Primary wallet',
+            labelWidth: 170,
+            child: Switch(
+              key: const ValueKey('account-primary'),
+              value: _isPrimary,
+              onChanged: (v) => setState(() => _isPrimary = v),
+            ),
+          ),
+        ],
       ),
       if (_error != null)
         Padding(
-          padding: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.only(top: 12),
           child: Text(_error!, style: TextStyle(color: p.badInk, fontSize: 13)),
         ),
-      const SizedBox(height: 8),
+      const SizedBox(height: 20),
       Row(children: [
         Expanded(child: OutlinedButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel'))),
         const SizedBox(width: 12),

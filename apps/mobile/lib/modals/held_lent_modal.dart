@@ -14,6 +14,7 @@ import '../widgets/floor_breach_notice.dart';
 import '../widgets/app_date_picker.dart';
 import '../services/entry_memory.dart';
 import '../widgets/choice_rail.dart';
+import '../widgets/form_rows.dart';
 import '../widgets/cycle_button.dart';
 
 /// One of the four Held & Lent cash movements (ADR 0069). None is income or spending.
@@ -433,7 +434,7 @@ class _HeldLentFormState extends State<HeldLentForm> {
           if (_current.startsNew)
             SetupRow(
               label: _current.key == 'lend' ? 'Pay back by' : 'Give back by',
-              child: _DateBox(
+              child: RowDate(
                 key: const ValueKey('expected-date'),
                 label: '',
                 value: _expectedDate,
@@ -512,60 +513,6 @@ class _HeldLentFormState extends State<HeldLentForm> {
   }
 }
 
-/// A compact date field (web's DatePicker compact): label, the date or [empty],
-/// a clear button when [empty] is set, and the app's calendar on tap.
-class _DateBox extends StatelessWidget {
-  const _DateBox({super.key, required this.label, required this.value, required this.onChanged, this.empty, this.notBefore});
-  final String label;
-  final DateTime? value;
-  final ValueChanged<DateTime?> onChanged;
-  final String? empty;
-  final DateTime? notBefore;
-
-  String _ymd(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
-
-  @override
-  Widget build(BuildContext context) {
-    final v = value;
-    final p = context.palette;
-    final text = v == null ? empty ?? '' : formatDisplayDate(_ymd(v), includeWeekday: false);
-    return InkWell(
-      borderRadius: BorderRadius.circular(8),
-      onTap: () async {
-        final floor = notBefore;
-        final start = v ?? (floor == null ? DateTime.now() : floor.add(const Duration(days: 7)));
-        final picked = await showAppDatePicker(context, start);
-        if (picked == null) return;
-        if (floor != null && picked.isBefore(DateTime(floor.year, floor.month, floor.day))) return;
-        onChanged(picked);
-      },
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 44),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Flexible(
-            child: Text(text,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppTypography.inter(fontSize: 16, color: v == null ? p.textMuted : p.text)),
-          ),
-          const SizedBox(width: 8),
-          if (v != null && empty != null)
-            Semantics(
-              button: true,
-              label: 'Remove date',
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => onChanged(null),
-                child: Padding(padding: const EdgeInsets.all(4), child: Icon(Icons.close, size: 16, color: p.textSecondary)),
-              ),
-            )
-          else
-            Icon(Icons.calendar_today_outlined, size: 16, color: p.textSecondary),
-        ]),
-      ),
-    );
-  }
-}
 
 /// Held & Lent in its own bottom sheet (People section, card actions).
 class HeldLentModal extends StatelessWidget {

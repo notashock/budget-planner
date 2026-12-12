@@ -128,9 +128,13 @@ function paymentsBetween(card, txs, afterExclusive, toInclusive) {
     .reduce((sum, t) => sum + Math.abs(Number(t.amount) || 0), 0);
 }
 
-async function loadCardTransactions(cardId) {
+// Only the card owner's rows: a row of someone else's that names this card's id
+// must never count towards (or show in) this card's balance and bills.
+async function loadCardTransactions(card) {
+  const cardId = card.id;
   return db.query.transactions.findMany({
     where: and(
+      eq(s.transactions.userId, card.userId),
       eq(s.transactions.status, 'successful'),
       or(eq(s.transactions.accountId, cardId), eq(s.transactions.destinationAccountId, cardId))
     ),
@@ -226,7 +230,7 @@ export const CardService = {
 
   /** Everything about one card: what is owed, this cycle, bills and the open bill. */
   async describeCard(card, today = todayIso()) {
-    const txs = await loadCardTransactions(card.id);
+    const txs = await loadCardTransactions(card);
     await this.ensureStatements(card, txs, today);
     const statements = await db.query.cardStatements.findMany({
       where: eq(s.cardStatements.accountId, card.id),
@@ -307,7 +311,7 @@ export const CardService = {
     const out = [];
     for (const card of cards) {
       if (monthEnd && cardStartDate(card) > monthEnd) {
-        const txs = await loadCardTransactions(card.id);
+        const txs = await loadCardTransactions(card);
         const touched = txs.some((t) => (targetMonth && t.monthId === targetMonth.id) || t.date <= monthEnd);
         if (!touched) continue;
       }
@@ -421,7 +425,19 @@ export const CardService = {
     }
 
     let plannedTransaction = null;
-    const payFromId = body.fromAccountId || card.payFromAccountId;
+    let payFromId = body.fromAccountId || card.payFromAccountId;
+    if (payFromId) {
+      // Plan the bill only from one of this user's own bank accounts or wallets
+      const payer = isValidUuid(String(payFromId))
+        ? await db.query.accounts.findFirst({
+          where: and(eq(s.accounts.id, String(payFromId)), eq(s.accounts.userId, userId))
+        })
+        : null;
+      if (!payer || payer.type === 'credit_card') {
+        if (body.fromAccountId) throw new ValidationError('Pay the bill from one of your bank accounts or wallets');
+        payFromId = null;
+      }
+    }
     if (amount > 0 && payFromId && body.schedulePlanned !== false) {
       const covering = await savepoint(() => resolveCoveringMonth(userId, plannedDate)).catch(() => null);
       const marker = `card_statement:${stmt.id}`;
@@ -556,7 +572,7 @@ export const CardService = {
         const monthStart = month.startDate || dateOn(Number(month.year), Number(month.month), 1);
         const creditCards = [];
         for (const c of cards) {
-          const txs = await loadCardTransactions(c.id);
+          const txs = await loadCardTransactions(c);
           if (cardStartDate(c) > monthEnd && !txs.some((t) => t.monthId === month.id || t.date <= monthEnd)) {
             continue;
           }

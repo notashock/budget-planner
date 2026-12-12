@@ -1,11 +1,12 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { api } from '../api.js';
+import { api, setUnauthorizedHandler } from '../api.js';
 
 const ok = (data) => ({ ok: true, status: 200, json: async () => ({ status: 'success', data }) });
 
 describe('api client', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+    setUnauthorizedHandler(null);
     api.clearCache();
   });
 
@@ -42,5 +43,23 @@ describe('api client', () => {
 
     await api.getSettings();
     expect(fetchMock.mock.calls[0][1].signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it('reports a 401 on a signed-in call so the app can go back to sign-in', async () => {
+    const handler = vi.fn();
+    setUnauthorizedHandler(handler);
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 401, json: async () => ({ error: 'Authentication required' }) }));
+
+    await expect(api.getMonths()).rejects.toMatchObject({ status: 401 });
+    expect(handler).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves a wrong password on the sign-in form to the form', async () => {
+    const handler = vi.fn();
+    setUnauthorizedHandler(handler);
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 401, json: async () => ({ error: { message: 'Invalid email or password' } }) }));
+
+    await expect(api.login('a@test', 'nope')).rejects.toThrow('Invalid email or password');
+    expect(handler).not.toHaveBeenCalled();
   });
 });

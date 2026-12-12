@@ -1230,6 +1230,13 @@
   border: 1px solid var(--glass-edge);
   box-shadow: var(--shadow-floating);
 }
+/* Phones: the sheet meets the screen's edges, so only its top keeps an edge
+   line (a hairline down the sides and along the bottom reads as a frame). */
+@media (max-width: 767px) {
+  .modal-content.ui-sheet-glass {
+    border-width: 1px 0 0;
+  }
+}
 /* Content inside stays solid so text is always readable */
 .ui-sheet-glass .sheet-group,
 .ui-sheet-glass .modal-amount-dock {

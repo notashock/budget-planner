@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef, lazy, Suspense } from 'react';
-import { api } from './api.js';
+import { api, setUnauthorizedHandler } from './api.js';
 import { simulate, formatCurrency, isFuturePeriod } from '@budget/engine';
 import { MonthMenu } from './components/MonthMenu.jsx';
 import { YouMenu } from './components/YouMenu.jsx';
@@ -18,6 +18,13 @@ import { AnimatedLogo } from './components/AnimatedLogo.jsx';
 import { EyeIcon, ZapIcon, BanknoteIcon } from './components/Icons.jsx';
 import { useThemeMode } from './hooks/useThemeMode.js';
 import { useConfirm } from './components/ui/ConfirmDialog.jsx';
+import {
+  clearUserScopedStorage,
+  readCachedSimulation,
+  readCachedAccountSimulations,
+  writeCachedSimulation,
+  writeCachedAccountSimulations
+} from './utils/userScope.js';
 
 // Code that the first screen does not need loads in its own chunk: the entry
 // sheet, the other sheets, first-run setup and the assistant tab. Each is
@@ -285,7 +292,7 @@ export default function App() {
         if (!target) {
           target = newestFirst.find((m) => !isFutureCycle(m)) || newestFirst[0];
         }
-        await loadMonthDetails(target.year, target.month);
+        return await loadMonthDetails(target.year, target.month);
       } else {
         setCurrentMonth(null);
         setItems([]);
@@ -302,6 +309,7 @@ export default function App() {
     } finally {
       setDataLoading(false);
     }
+    return false;
   };
 
   const loadGoals = async (year, monthNum) => {
@@ -314,22 +322,22 @@ export default function App() {
   };
 
   // Verdict reported by the Plan page for the scope being viewed (header mirrors it)
-  const [serverSimulation, setServerSimulation] = useState(() => {
-    try {
-      const cached = localStorage.getItem('budget_cached_simulation');
-      return cached ? JSON.parse(cached) : null;
-    } catch (_) {
-      return null;
-    }
-  });
-  const [serverAccountSimulations, setServerAccountSimulations] = useState(() => {
-    try {
-      const cached = localStorage.getItem('budget_cached_acc_simulations');
-      return cached ? JSON.parse(cached) : {};
-    } catch (_) {
-      return {};
-    }
-  });
+  // Filled from the user's own saved copy once we know who is signed in (utils/userScope.js)
+  const [serverSimulation, setServerSimulation] = useState(null);
+  const [serverAccountSimulations, setServerAccountSimulations] = useState({});
+
+  // Who the loaded data and the saved simulation belong to. A different user on
+  // this browser (or nobody) never sees the last user's saved copy.
+  const userIdRef = useRef(null);
+  const previousUserIdRef = useRef(null);
+  useEffect(() => {
+    const id = user?.id || null;
+    userIdRef.current = id;
+    if (previousUserIdRef.current && previousUserIdRef.current !== id) resetUserData();
+    previousUserIdRef.current = id;
+    setServerSimulation(id ? readCachedSimulation(id) : null);
+    setServerAccountSimulations((id && readCachedAccountSimulations(id)) || {});
+  }, [user?.id]);
 
   const loadMonthDetails = async (year, monthNum) => {
     setDataLoading(true);
@@ -351,18 +359,16 @@ export default function App() {
 
       if (res.simulation) {
         setServerSimulation(res.simulation);
-        try {
-          localStorage.setItem('budget_cached_simulation', JSON.stringify(res.simulation));
-        } catch (_) {}
+        writeCachedSimulation(userIdRef.current, res.simulation);
       }
       if (res.accountSimulations) {
         setServerAccountSimulations(res.accountSimulations);
-        try {
-          localStorage.setItem('budget_cached_acc_simulations', JSON.stringify(res.accountSimulations));
-        } catch (_) {}
+        writeCachedAccountSimulations(userIdRef.current, res.accountSimulations);
       }
+      return true;
     } catch (err) {
       console.error('Failed to load month details:', err);
+      return false;
     } finally {
       setDataLoading(false);
     }
@@ -430,13 +436,33 @@ export default function App() {
   };
 
   useEffect(() => {
-    if (user) {
-      loadAccounts();
-      loadMonths();
-      checkMigrationEligibility();
-      prefetchDeferredChunks();
-    }
+    if (!user) return;
+    const startedFor = userIdRef.current;
+    (async () => {
+      // Month detail already carries the bank accounts and wallets, so the
+      // separate accounts call is only needed when no month could be loaded.
+      const monthLoaded = await loadMonths();
+      if (userIdRef.current !== startedFor) return; // signed out meanwhile
+      if (monthLoaded) setAccountsLoaded(true);
+      else await loadAccounts();
+    })();
+    prefetchDeferredChunks();
   }, [user]);
+
+  // An expired or revoked session (any 401 on a signed-in call) goes back to
+  // the sign-in screen instead of leaving every load failing quietly.
+  const [sessionNotice, setSessionNotice] = useState('');
+  useEffect(() => {
+    setUnauthorizedHandler(() => {
+      if (!userIdRef.current) return;
+      clearUserScopedStorage();
+      userIdRef.current = null;
+      setUser(null);
+      resetUserData();
+      setSessionNotice('Your session expired. Please sign in again.');
+    });
+    return () => setUnauthorizedHandler(null);
+  }, []);
 
   // Server-Authoritative simulation calculation with offline fallback
   const activeSimulation = useMemo(() => {
@@ -492,6 +518,7 @@ export default function App() {
 
   // Auth actions
   const handleLogin = async (email, password) => {
+    setSessionNotice('');
     const res = await api.login(email, password);
     setUser(res.user);
     const s = await api.getSettings();
@@ -499,15 +526,16 @@ export default function App() {
   };
 
   const handleRegister = async (email, password) => {
+    setSessionNotice('');
     const res = await api.register(email, password);
     setUser(res.user);
     const s = await api.getSettings();
     setSettings(s);
   };
 
-  const handleLogout = async () => {
-    await api.logout();
-    setUser(null);
+  // Clears everything loaded for the signed-in user (sign-out, or another user signing in)
+  const resetUserData = () => {
+    setSettings(null);
     setCurrentMonth(null);
     setMonths([]);
     setItems([]);
@@ -517,10 +545,23 @@ export default function App() {
     setAccountsLoaded(false);
     setGoals([]);
     setTransfers([]);
+    setCreditCards([]);
+    setServerSimulation(null);
+    setServerAccountSimulations({});
+    setPlanAccountId('all');
+    setReviewAccountId('all');
     setMigrationEligible(false);
     setMigrationStats(null);
     setMigrationModalOpen(false);
-    sessionStorage.removeItem('budget_migration_dismissed');
+  };
+
+  const handleLogout = async () => {
+    await api.logout();
+    // Nothing of this user's stays in memory or in this browser for the next one
+    clearUserScopedStorage();
+    userIdRef.current = null;
+    setUser(null);
+    resetUserData();
   };
 
 
@@ -1147,6 +1188,12 @@ export default function App() {
   };
 
   const hasAccounts = (bankAccounts && bankAccounts.length > 0) || (wallets && wallets.length > 0);
+
+  // Only a user with no accounts can have legacy data to move (the server's
+  // migration-status gate), so the check is skipped for everyone else.
+  useEffect(() => {
+    if (user && accountsLoaded && !hasAccounts) checkMigrationEligibility();
+  }, [user, accountsLoaded, hasAccounts]); // eslint-disable-line react-hooks/exhaustive-deps
   const showOnboarding = user && accountsLoaded && !hasAccounts;
 
   const isInitialApiWaiting = user && (!accountsLoaded || (dataLoading && !currentMonth && months.length > 0));
@@ -1166,7 +1213,7 @@ export default function App() {
   }
 
   if (!user) {
-    return <AuthScreen onLogin={handleLogin} onRegister={handleRegister} />;
+    return <AuthScreen onLogin={handleLogin} onRegister={handleRegister} notice={sessionNotice} />;
   }
 
   if (showOnboarding) {

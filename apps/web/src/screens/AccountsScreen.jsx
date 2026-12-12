@@ -2,7 +2,8 @@ import React, { useState, useEffect, useRef } from 'react';
 import { formatCurrency, formatDisplayDate } from '@budget/engine';
 import { AnimatedModal } from '../components/AnimatedModal.jsx';
 import { formatAmount } from '../components/ui/Amount.jsx';
-import { CustomSelect } from '../components/CustomSelect.jsx';
+import { CycleButton } from '../components/ui/CycleButton.jsx';
+import { Switch } from '../components/ui/Switch.jsx';
 import { ScreenHeader } from '../components/ScreenHeader.jsx';
 import {
   BuildingLibraryIcon,
@@ -546,113 +547,115 @@ export function AccountsScreen({
         onClose={() => setBankModalOpen(false)}
         maxWidth="440px"
         dataTestId="bank-account-modal"
-        style={{ borderRadius: 'var(--radius-lg)' }}
+        className="ui-sheet-glass acct-sheet"
       >
         {({ requestClose }) => (
           <>
             <div className="accounts-row-10">
-              <h3 className="accounts-heading">{editingBank ? 'Edit Bank Account' : 'Add Bank Account'}</h3>
+              <h3 className="accounts-heading acct-sheet-title">{editingBank ? 'Edit Bank Account' : 'Add Bank Account'}</h3>
               <button type="button" className="btn-icon" onClick={() => requestClose()} title="Close" aria-label="Close">
                 <XIcon size={14} />
               </button>
             </div>
 
-            <form autoComplete="off" className="accounts-stack" onSubmit={(e) => handleSaveBank(e, requestClose)}>
-              <div>
-                <label className="form-label" htmlFor="bank-name-input">Account Name *</label>
-                <input autoComplete="off"
-                  id="bank-name-input"
-                  type="text"
-                  className="input-field"
-                  placeholder="e.g. HDFC Salary, Chase Checking"
-                  value={bankName}
-                  onChange={(e) => setBankName(e.target.value)}
-                  required
-                />
-              </div>
-
-              <div>
-                <label className="form-label" htmlFor="bank-inst-input">Financial Institution</label>
-                <input autoComplete="off"
-                  id="bank-inst-input"
-                  type="text"
-                  className="input-field"
-                  placeholder="e.g. HDFC Bank, Chase, SBI"
-                  value={bankInstitution}
-                  onChange={(e) => setBankInstitution(e.target.value)}
-                />
-              </div>
-
-              <div className="accounts-grid-2">
-                <div>
-                  <label className="form-label" htmlFor="bank-type-select">Account Type</label>
-                  <CustomSelect
-                    id="bank-type-select"
-                    value={bankAccountType}
-                    onChange={(e) => setBankAccountType(e.target.value)}
-                    options={[
-                      { value: 'checking', label: 'Checking' },
-                      { value: 'savings', label: 'Savings' },
-                      { value: 'salary', label: 'Salary' },
-                      { value: 'other', label: 'Other' }
-                    ]}
+            <form autoComplete="off" className="accounts-stack acct-form" onSubmit={(e) => handleSaveBank(e, requestClose)}>
+              <div className="sheet-group" role="group" aria-label="Account">
+                <div className="sheet-row">
+                  <label className="sheet-row-label" htmlFor="bank-name-input">Name</label>
+                  <input autoComplete="off" data-lpignore="true" data-1p-ignore="true"
+                    id="bank-name-input"
+                    type="text"
+                    className="sheet-row-input"
+                    placeholder="e.g. HDFC Salary"
+                    value={bankName}
+                    maxLength={60}
+                    onChange={(e) => setBankName(e.target.value)}
+                    required
                   />
                 </div>
-
-                <div>
-                  <label className="form-label" htmlFor="bank-number-input">Masked Number</label>
-                  <input autoComplete="off"
+                <div className="sheet-row">
+                  <label className="sheet-row-label" htmlFor="bank-inst-input">Bank</label>
+                  <input autoComplete="off" data-lpignore="true" data-1p-ignore="true"
+                    id="bank-inst-input"
+                    type="text"
+                    className="sheet-row-input"
+                    placeholder="e.g. HDFC Bank"
+                    value={bankInstitution}
+                    onChange={(e) => setBankInstitution(e.target.value)}
+                  />
+                </div>
+                <div className="sheet-row">
+                  <span className="sheet-row-label">Type</span>
+                  <div className="sheet-row-value">
+                    <CycleButton
+                      id="bank-type-select"
+                      label="Account type"
+                      value={bankAccountType}
+                      onChange={setBankAccountType}
+                      options={[
+                        { value: 'checking', label: 'Checking' },
+                        { value: 'savings', label: 'Savings' },
+                        { value: 'salary', label: 'Salary' },
+                        { value: 'other', label: 'Other' }
+                      ]}
+                    />
+                  </div>
+                </div>
+                <div className="sheet-row">
+                  <label className="sheet-row-label" htmlFor="bank-number-input">Last digits</label>
+                  <input autoComplete="off" data-lpignore="true" data-1p-ignore="true"
                     id="bank-number-input"
                     type="text"
-                    className="input-field"
-                    placeholder="e.g. •••• 4021"
+                    className="sheet-row-input"
+                    placeholder="•••• 4021"
+                    maxLength={20}
                     value={bankNumberMasked}
                     onChange={(e) => setBankNumberMasked(e.target.value)}
                   />
                 </div>
               </div>
 
-              <div className="accounts-grid-2">
-                <div>
-                  <label className="form-label" htmlFor="bankOpeningBalance">
-                    Opening Balance ({currencySymbol})
-                  </label>
-                  <input autoComplete="off"
-                    id="bankOpeningBalance"
-                    type="number"
-                    step="0.01"
-                    className="input-field tabular-nums"
-                    placeholder="0.00"
-                    value={bankOpeningBalance}
-                    onChange={(e) => setBankOpeningBalance(e.target.value)}
-                  />
-                  {historyWarning(editingBank, bankOpeningBalance)}
+              <div>
+                <div className="sheet-group" role="group" aria-label="Balances">
+                  <div className="sheet-row">
+                    <label className="sheet-row-label" htmlFor="bankOpeningBalance">Opening balance ({currencySymbol})</label>
+                    <input autoComplete="off"
+                      id="bankOpeningBalance"
+                      type="number"
+                      step="0.01"
+                      className="sheet-row-input tabular-nums"
+                      placeholder="0.00"
+                      value={bankOpeningBalance}
+                      onChange={(e) => setBankOpeningBalance(e.target.value)}
+                    />
+                  </div>
+                  <div className="sheet-row">
+                    <label className="sheet-row-label" htmlFor="bank-min-balance-input">Min balance ({currencySymbol})</label>
+                    <input autoComplete="off"
+                      id="bank-min-balance-input"
+                      type="number"
+                      step="0.01"
+                      className="sheet-row-input tabular-nums"
+                      placeholder="0.00"
+                      value={bankMinimumBalance}
+                      onChange={(e) => setBankMinimumBalance(e.target.value)}
+                    />
+                  </div>
                 </div>
-
-                <div>
-                  <label className="form-label" htmlFor="bank-min-balance-input">Min Balance ({currencySymbol})</label>
-                  <input autoComplete="off"
-                    id="bank-min-balance-input"
-                    type="number"
-                    step="0.01"
-                    className="input-field tabular-nums"
-                    placeholder="0.00"
-                    value={bankMinimumBalance}
-                    onChange={(e) => setBankMinimumBalance(e.target.value)}
-                  />
-                </div>
+                {historyWarning(editingBank, bankOpeningBalance)}
+                <p className="acct-form-note">Min balance is the floor this account should stay above; the plan warns before it drops below.</p>
               </div>
 
-              <div className="accounts-row-11">
-                <input autoComplete="off"
-                  type="checkbox"
-                  id="bankIsPrimary"
-                  checked={bankIsPrimary}
-                  onChange={(e) => setBankIsPrimary(e.target.checked)}
-                />
-                <label className="accounts-label" htmlFor="bankIsPrimary">
-                  Set as primary bank account (pre-selected in entries)
-                </label>
+              <div>
+                <div className="sheet-group" role="group" aria-label="Primary">
+                  <div className="sheet-row">
+                    <label className="sheet-row-label" htmlFor="bankIsPrimary">Primary account</label>
+                    <div className="sheet-row-value">
+                      <Switch id="bankIsPrimary" label="Primary account" checked={bankIsPrimary} onChange={setBankIsPrimary} />
+                    </div>
+                  </div>
+                </div>
+                <p className="acct-form-note">Pre-selected when you add an entry.</p>
               </div>
 
               {bankError && <div className="form-error" role="alert">{bankError}</div>}
@@ -676,82 +679,90 @@ export function AccountsScreen({
         onClose={() => setWalletModalOpen(false)}
         maxWidth="400px"
         dataTestId="wallet-modal"
-        style={{ borderRadius: 'var(--radius-lg)' }}
+        className="ui-sheet-glass acct-sheet"
       >
         {({ requestClose }) => (
           <>
             <div className="accounts-row-10">
-              <h3 className="accounts-heading">{editingWallet ? 'Edit Wallet' : 'Add Wallet'}</h3>
+              <h3 className="accounts-heading acct-sheet-title">{editingWallet ? 'Edit Wallet' : 'Add Wallet'}</h3>
               <button type="button" className="btn-icon" onClick={() => requestClose()} title="Close" aria-label="Close">
                 <XIcon size={14} />
               </button>
             </div>
 
-            <form autoComplete="off" className="accounts-stack" onSubmit={(e) => handleSaveWallet(e, requestClose)}>
-              <div>
-                <label className="form-label">Wallet Name *</label>
-                <input autoComplete="off"
-                  type="text"
-                  className="input-field"
-                  placeholder="e.g. Physical Cash, Paytm Wallet"
-                  value={walletName}
-                  onChange={(e) => setWalletName(e.target.value)}
-                  required
-                />
-              </div>
-
-              <div>
-                <label className="form-label">Wallet Type</label>
-                <CustomSelect
-                  value={walletType}
-                  onChange={(e) => setWalletType(e.target.value)}
-                  options={[
-                    { value: 'cash', label: 'Cash Envelope' },
-                    { value: 'digital', label: 'Digital Wallet' },
-                    { value: 'other', label: 'Other' }
-                  ]}
-                />
-              </div>
-
-              <div className="accounts-grid-2">
-                <div>
-                  <label className="form-label" htmlFor="walletOpeningBalance">Opening Balance ({currencySymbol})</label>
-                  <input autoComplete="off"
-                    id="walletOpeningBalance"
-                    type="number"
-                    step="0.01"
-                    className="input-field tabular-nums"
-                    placeholder="0.00"
-                    value={walletOpeningBalance}
-                    onChange={(e) => setWalletOpeningBalance(e.target.value)}
+            <form autoComplete="off" className="accounts-stack acct-form" onSubmit={(e) => handleSaveWallet(e, requestClose)}>
+              <div className="sheet-group" role="group" aria-label="Wallet">
+                <div className="sheet-row">
+                  <label className="sheet-row-label" htmlFor="wallet-name-input">Name</label>
+                  <input autoComplete="off" data-lpignore="true" data-1p-ignore="true"
+                    id="wallet-name-input"
+                    type="text"
+                    className="sheet-row-input"
+                    placeholder="e.g. Cash, Paytm"
+                    value={walletName}
+                    maxLength={60}
+                    onChange={(e) => setWalletName(e.target.value)}
+                    required
                   />
-                  {historyWarning(editingWallet, walletOpeningBalance)}
                 </div>
-
-                <div>
-                  <label className="form-label" htmlFor="wallet-min-balance-input">Min Balance ({currencySymbol})</label>
-                  <input autoComplete="off"
-                    id="wallet-min-balance-input"
-                    type="number"
-                    step="0.01"
-                    className="input-field tabular-nums"
-                    placeholder="0.00"
-                    value={walletMinimumBalance}
-                    onChange={(e) => setWalletMinimumBalance(e.target.value)}
-                  />
+                <div className="sheet-row">
+                  <span className="sheet-row-label">Type</span>
+                  <div className="sheet-row-value">
+                    <CycleButton
+                      id="wallet-type-select"
+                      label="Wallet type"
+                      value={walletType}
+                      onChange={setWalletType}
+                      options={[
+                        { value: 'cash', label: 'Cash Envelope' },
+                        { value: 'digital', label: 'Digital Wallet' },
+                        { value: 'other', label: 'Other' }
+                      ]}
+                    />
+                  </div>
                 </div>
               </div>
 
-              <div className="accounts-row-11">
-                <input autoComplete="off"
-                  type="checkbox"
-                  id="walletIsPrimary"
-                  checked={walletIsPrimary}
-                  onChange={(e) => setWalletIsPrimary(e.target.checked)}
-                />
-                <label className="accounts-label" htmlFor="walletIsPrimary">
-                  Set as primary wallet (pre-selected in entries)
-                </label>
+              <div>
+                <div className="sheet-group" role="group" aria-label="Balances">
+                  <div className="sheet-row">
+                    <label className="sheet-row-label" htmlFor="walletOpeningBalance">Opening balance ({currencySymbol})</label>
+                    <input autoComplete="off"
+                      id="walletOpeningBalance"
+                      type="number"
+                      step="0.01"
+                      className="sheet-row-input tabular-nums"
+                      placeholder="0.00"
+                      value={walletOpeningBalance}
+                      onChange={(e) => setWalletOpeningBalance(e.target.value)}
+                    />
+                  </div>
+                  <div className="sheet-row">
+                    <label className="sheet-row-label" htmlFor="wallet-min-balance-input">Min balance ({currencySymbol})</label>
+                    <input autoComplete="off"
+                      id="wallet-min-balance-input"
+                      type="number"
+                      step="0.01"
+                      className="sheet-row-input tabular-nums"
+                      placeholder="0.00"
+                      value={walletMinimumBalance}
+                      onChange={(e) => setWalletMinimumBalance(e.target.value)}
+                    />
+                  </div>
+                </div>
+                {historyWarning(editingWallet, walletOpeningBalance)}
+              </div>
+
+              <div>
+                <div className="sheet-group" role="group" aria-label="Primary">
+                  <div className="sheet-row">
+                    <label className="sheet-row-label" htmlFor="walletIsPrimary">Primary wallet</label>
+                    <div className="sheet-row-value">
+                      <Switch id="walletIsPrimary" label="Primary wallet" checked={walletIsPrimary} onChange={setWalletIsPrimary} />
+                    </div>
+                  </div>
+                </div>
+                <p className="acct-form-note">Pre-selected when you add an entry.</p>
               </div>
 
               {walletError && <div className="form-error" role="alert">{walletError}</div>}

@@ -133,12 +133,12 @@ void main() {
       await pump(tester, budget, const EditAccountModal(isBank: false));
 
       expect(find.text('Add Wallet'), findsOneWidget);
-      expect(find.text('Set as primary wallet (pre-selected in entries)'), findsOneWidget);
+      expect(find.text('Primary wallet'), findsOneWidget);
+      // Wallet type is a tap-to-cycle button: Cash Envelope → Digital Wallet.
+      expect(find.text('Cash Envelope'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('account-type-select')));
       await tester.pumpAndSettle();
-      expect(find.text('Digital Wallet'), findsWidgets);
-      await tester.tap(find.text('Digital Wallet').last);
-      await tester.pumpAndSettle();
+      expect(find.text('Digital Wallet'), findsOneWidget);
       await tester.enterText(find.byKey(const ValueKey('add-account-name')), 'Paytm');
       await tester.tap(find.text('Create Wallet'));
       await settle(tester);
@@ -154,7 +154,7 @@ void main() {
       final budget = (await tester.runAsync(FixtureBudget().load))!;
       await pump(tester, budget, const EditAccountModal(isBank: true));
       final labels = [
-        'Account Name *', 'Financial Institution', 'Account Type', 'Masked Number', 'Opening Balance (₹)', 'Min Balance (₹)',
+        'Name', 'Bank', 'Type', 'Last digits', 'Opening balance', 'Min balance',
       ];
       final ys = [for (final l in labels) tester.getTopLeft(find.text(l)).dy];
       for (var i = 1; i < ys.length; i++) {
