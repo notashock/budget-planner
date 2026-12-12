@@ -363,6 +363,62 @@ export const settings = pgTable('settings', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull()
 });
 
+// Detected Transactions (ADR 0078): bank SMS / email suggestions, not ledger rows until confirmed
+export const detections = pgTable(
+  'detections',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }).notNull(),
+    source: text('source').notNull(), // 'sms' | 'gmail' | 'notification'
+    fingerprint: text('fingerprint').notNull(),
+    direction: text('direction').notNull(), // 'debit' | 'credit'
+    amount: bigint('amount', { mode: 'number' }).notNull(), // minor units, positive
+    currency: text('currency').default('INR').notNull(),
+    txnDate: text('txn_date').notNull(),
+    receivedAt: timestamp('received_at', { withTimezone: true }).notNull(),
+    accountId: uuid('account_id').references(() => accounts.id, { onDelete: 'set null' }),
+    bankCode: text('bank_code'),
+    last4: text('last4'),
+    instrument: text('instrument'), // 'account' | 'card'
+    counterparty: text('counterparty').default('').notNull(),
+    reference: text('reference'),
+    balanceAfter: bigint('balance_after', { mode: 'number' }),
+    status: text('status').default('pending').notNull(), // pending | confirmed | ignored | merged
+    mergedIntoId: uuid('merged_into_id'),
+    transactionId: uuid('transaction_id').references(() => transactions.id, { onDelete: 'set null' }),
+    snippet: text('snippet').default('').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull()
+  },
+  (table) => [
+    uniqueIndex('uq_detections_user_fingerprint').on(table.userId, table.fingerprint),
+    index('idx_detections_user_status').on(table.userId, table.status, table.receivedAt)
+  ]
+);
+
+// Banks the user confirmed after the phone scanned their SMS inbox (ADR 0078)
+export const userBanks = pgTable(
+  'user_banks',
+  {
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }).notNull(),
+    bankCode: text('bank_code').notNull(),
+    senderHeaders: text('sender_headers').array().default([]).notNull(),
+    status: text('status').default('tracked').notNull(), // 'tracked' | 'ignored'
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull()
+  },
+  (table) => [uniqueIndex('uq_user_banks').on(table.userId, table.bankCode)]
+);
+
+// Revocable device tokens that may only post and answer detections (ADR 0078)
+export const captureTokens = pgTable('capture_tokens', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }).notNull(),
+  deviceName: text('device_name').default('').notNull(),
+  revokedAt: timestamp('revoked_at', { withTimezone: true }),
+  lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull()
+});
+
 // Relations Definitions
 export const usersRelations = relations(users, ({ many, one }) => ({
   accounts: many(accounts),

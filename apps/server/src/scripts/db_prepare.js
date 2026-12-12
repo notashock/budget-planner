@@ -11,6 +11,7 @@ import {
   syncPersonFundsSchema,
   syncCreditCardSchema,
   syncIdempotencySchema,
+  syncCaptureSchema,
   syncDatabaseNormalFormsAndConstraints,
   healPrematurelyClosedMonths,
   pruneEmptyFutureMonths
@@ -49,7 +50,10 @@ const CORE_APP_TABLES = [
   'settings',
   'person_funds',
   'card_statements',
-  'idempotency_keys'
+  'idempotency_keys',
+  'detections',
+  'user_banks',
+  'capture_tokens'
 ];
 
 async function runPrepare() {
@@ -142,6 +146,7 @@ async function runPrepare() {
     await syncPersonFundsSchema();
     await syncCreditCardSchema();
     await syncIdempotencySchema();
+    await syncCaptureSchema();
     console.log('  ✔ Transfer schema synchronized.');
 
     // 3. Normal Forms, BCNF & 2NF Constraints
