@@ -1,12 +1,15 @@
 import React, { useState } from 'react';
 import { SparklesIcon } from './Icons.jsx';
 
-/** Sign in / create account, in the same grouped style as first-run setup. */
-export function AuthScreen({ onLogin, onRegister }) {
+/**
+ * Sign in / create account, in the same grouped style as first-run setup.
+ * `notice` is shown in the error line on arrival (e.g. an expired session).
+ */
+export function AuthScreen({ onLogin, onRegister, notice = '' }) {
   const [isRegister, setIsRegister] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError] = useState(notice);
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e) => {

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef, lazy, Suspense } from 'react';
-import { api } from './api.js';
+import { api, setUnauthorizedHandler } from './api.js';
 import { simulate, formatCurrency, isFuturePeriod } from '@budget/engine';
 import { MonthMenu } from './components/MonthMenu.jsx';
 import { YouMenu } from './components/YouMenu.jsx';
@@ -292,7 +292,7 @@ export default function App() {
         if (!target) {
           target = newestFirst.find((m) => !isFutureCycle(m)) || newestFirst[0];
         }
-        await loadMonthDetails(target.year, target.month);
+        return await loadMonthDetails(target.year, target.month);
       } else {
         setCurrentMonth(null);
         setItems([]);
@@ -309,6 +309,7 @@ export default function App() {
     } finally {
       setDataLoading(false);
     }
+    return false;
   };
 
   const loadGoals = async (year, monthNum) => {
@@ -364,8 +365,10 @@ export default function App() {
         setServerAccountSimulations(res.accountSimulations);
         writeCachedAccountSimulations(userIdRef.current, res.accountSimulations);
       }
+      return true;
     } catch (err) {
       console.error('Failed to load month details:', err);
+      return false;
     } finally {
       setDataLoading(false);
     }
@@ -433,13 +436,33 @@ export default function App() {
   };
 
   useEffect(() => {
-    if (user) {
-      loadAccounts();
-      loadMonths();
-      checkMigrationEligibility();
-      prefetchDeferredChunks();
-    }
+    if (!user) return;
+    const startedFor = userIdRef.current;
+    (async () => {
+      // Month detail already carries the bank accounts and wallets, so the
+      // separate accounts call is only needed when no month could be loaded.
+      const monthLoaded = await loadMonths();
+      if (userIdRef.current !== startedFor) return; // signed out meanwhile
+      if (monthLoaded) setAccountsLoaded(true);
+      else await loadAccounts();
+    })();
+    prefetchDeferredChunks();
   }, [user]);
+
+  // An expired or revoked session (any 401 on a signed-in call) goes back to
+  // the sign-in screen instead of leaving every load failing quietly.
+  const [sessionNotice, setSessionNotice] = useState('');
+  useEffect(() => {
+    setUnauthorizedHandler(() => {
+      if (!userIdRef.current) return;
+      clearUserScopedStorage();
+      userIdRef.current = null;
+      setUser(null);
+      resetUserData();
+      setSessionNotice('Your session expired. Please sign in again.');
+    });
+    return () => setUnauthorizedHandler(null);
+  }, []);
 
   // Server-Authoritative simulation calculation with offline fallback
   const activeSimulation = useMemo(() => {
@@ -495,6 +518,7 @@ export default function App() {
 
   // Auth actions
   const handleLogin = async (email, password) => {
+    setSessionNotice('');
     const res = await api.login(email, password);
     setUser(res.user);
     const s = await api.getSettings();
@@ -502,6 +526,7 @@ export default function App() {
   };
 
   const handleRegister = async (email, password) => {
+    setSessionNotice('');
     const res = await api.register(email, password);
     setUser(res.user);
     const s = await api.getSettings();
@@ -1163,6 +1188,12 @@ export default function App() {
   };
 
   const hasAccounts = (bankAccounts && bankAccounts.length > 0) || (wallets && wallets.length > 0);
+
+  // Only a user with no accounts can have legacy data to move (the server's
+  // migration-status gate), so the check is skipped for everyone else.
+  useEffect(() => {
+    if (user && accountsLoaded && !hasAccounts) checkMigrationEligibility();
+  }, [user, accountsLoaded, hasAccounts]); // eslint-disable-line react-hooks/exhaustive-deps
   const showOnboarding = user && accountsLoaded && !hasAccounts;
 
   const isInitialApiWaiting = user && (!accountsLoaded || (dataLoading && !currentMonth && months.length > 0));
@@ -1182,7 +1213,7 @@ export default function App() {
   }
 
   if (!user) {
-    return <AuthScreen onLogin={handleLogin} onRegister={handleRegister} />;
+    return <AuthScreen onLogin={handleLogin} onRegister={handleRegister} notice={sessionNotice} />;
   }
 
   if (showOnboarding) {
