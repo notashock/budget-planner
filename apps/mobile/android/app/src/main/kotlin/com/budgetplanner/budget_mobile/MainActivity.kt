@@ -29,5 +29,8 @@ class MainActivity : FlutterFragmentActivity() {
                     else -> result.notImplemented()
                 }
             }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "budget_planner/app_update")
+            .setMethodCallHandler(AppUpdater(applicationContext))
     }
 }
