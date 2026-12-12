@@ -6,6 +6,7 @@ import 'providers/theme_provider.dart';
 import 'providers/auth_provider.dart';
 import 'providers/budget_provider.dart';
 import 'providers/app_lock_provider.dart';
+import 'providers/update_provider.dart';
 import 'providers/user_scope.dart';
 import 'theme/app_theme.dart';
 import 'theme/app_typography.dart';
@@ -40,7 +41,8 @@ void main() async {
   final themeProvider = ThemeProvider();
   final authProvider = AuthProvider();
   final appLock = AppLockProvider();
-  await Future.wait([orientation, themeProvider.init(), authProvider.init(), appLock.init()]);
+  final updates = UpdateProvider();
+  await Future.wait([orientation, themeProvider.init(), authProvider.init(), appLock.init(), updates.init()]);
 
   // One user's data never stays on screen for the next (user_scope.dart).
   final budgetProvider = BudgetProvider();
@@ -52,6 +54,7 @@ void main() async {
         ChangeNotifierProvider.value(value: themeProvider),
         ChangeNotifierProvider.value(value: authProvider),
         ChangeNotifierProvider.value(value: appLock),
+        ChangeNotifierProvider.value(value: updates),
         ChangeNotifierProvider.value(value: budgetProvider),
       ],
       child: const BudgetMobileApp(),
@@ -83,6 +86,7 @@ class _BudgetMobileAppState extends State<BudgetMobileApp>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     context.read<AppLockProvider>().handleLifecycle(state);
+    if (state == AppLifecycleState.resumed) context.read<UpdateProvider?>()?.autoCheck();
   }
 
   @override
@@ -160,6 +164,8 @@ class _AppShellState extends State<AppShell> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<BudgetProvider>().loadInitialData();
+      // Auto update (off unless turned on in You > App updates).
+      context.read<UpdateProvider?>()?.autoCheck();
     });
   }
 
