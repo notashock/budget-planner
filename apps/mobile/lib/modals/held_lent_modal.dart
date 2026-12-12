@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../providers/budget_provider.dart';
 import '../providers/budget_view.dart';
@@ -294,7 +295,7 @@ class _HeldLentFormState extends State<HeldLentForm> {
                   decoration: InputDecoration.collapsed(
                     hintText: '0.00',
                     hintStyle: AppTypography.inter(fontSize: 32, fontWeight: FontWeight.w700, color: p.textMuted),
-                  ),
+                  ).copyWith(filled: false, focusedBorder: InputBorder.none, enabledBorder: InputBorder.none),
                 ),
               ),
               if (!_current.startsNew && selected != null)
@@ -309,7 +310,7 @@ class _HeldLentFormState extends State<HeldLentForm> {
         SetupGroup(children: [
           SetupRow(
             label: 'What happened',
-            labelWidth: 112,
+            labelWidth: 132,
             child: Align(
               alignment: Alignment.centerRight,
               child: CycleButton<String>(
@@ -366,18 +367,10 @@ class _HeldLentFormState extends State<HeldLentForm> {
           SetupGroup(children: [
             SetupRow(
               label: 'Name',
-              labelWidth: 112,
               child: Semantics(
                 label: 'Person name',
-                child: TextField(
-                  key: const ValueKey('hl-person-name'),
-                  controller: _nameCtrl,
-                  maxLength: 80,
-                  autofocus: true,
-                  autofillHints: const <String>[],
-                  textAlign: TextAlign.end,
-                  decoration: const InputDecoration.collapsed(hintText: 'Name'),
-                ),
+                child: _rowInput(context, _nameCtrl, 'Who is it?',
+                    key: const ValueKey('hl-person-name'), maxLength: 80, autofocus: true, words: true),
               ),
             ),
           ]),
@@ -439,8 +432,7 @@ class _HeldLentFormState extends State<HeldLentForm> {
         SetupGroup(children: [
           if (_current.startsNew)
             SetupRow(
-              label: _current.key == 'lend' ? "They'll pay back by (optional)" : 'Give back by (optional)',
-              labelWidth: 165,
+              label: _current.key == 'lend' ? 'Pay back by' : 'Give back by',
               child: _DateBox(
                 key: const ValueKey('expected-date'),
                 label: '',
@@ -451,16 +443,8 @@ class _HeldLentFormState extends State<HeldLentForm> {
               ),
             ),
           SetupRow(
-            label: 'Note (optional)',
-            labelWidth: 112,
-            child: TextField(
-              key: const ValueKey('hl-note'),
-              controller: _noteCtrl,
-              maxLength: 200,
-              autofillHints: const <String>[],
-              textAlign: TextAlign.end,
-              decoration: const InputDecoration.collapsed(hintText: 'Optional note'),
-            ),
+            label: 'Note',
+            child: _rowInput(context, _noteCtrl, 'Optional', key: const ValueKey('hl-note'), maxLength: 200),
           ),
         ]),
         // Lending spends your own money; returning held money doesn't (it was never yours)
@@ -484,6 +468,33 @@ class _HeldLentFormState extends State<HeldLentForm> {
           child: Text(_submitting ? 'Saving…' : _current.label),
         ),
       ],
+    );
+  }
+
+  /// A borderless input that fills the row, like the entry sheet's rows (no
+  /// boxed field, no character counter).
+  Widget _rowInput(BuildContext context, TextEditingController ctrl, String hint,
+      {Key? key, int? maxLength, bool autofocus = false, bool words = false}) {
+    final p = context.palette;
+    return TextField(
+      key: key,
+      controller: ctrl,
+      autofocus: autofocus,
+      autofillHints: const <String>[],
+      textAlign: TextAlign.end,
+      textCapitalization: words ? TextCapitalization.words : TextCapitalization.sentences,
+      inputFormatters: [if (maxLength != null) LengthLimitingTextInputFormatter(maxLength)],
+      style: AppTypography.inter(fontSize: 16, color: p.text),
+      decoration: InputDecoration.collapsed(
+        hintText: hint,
+        hintStyle: AppTypography.inter(fontSize: 16, color: p.textMuted),
+      ).copyWith(
+        constraints: const BoxConstraints(minHeight: 44),
+        contentPadding: const EdgeInsets.symmetric(vertical: 12),
+        filled: false,
+        focusedBorder: InputBorder.none,
+        enabledBorder: InputBorder.none,
+      ),
     );
   }
 
@@ -516,6 +527,8 @@ class _DateBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final v = value;
+    final p = context.palette;
+    final text = v == null ? empty ?? '' : formatDisplayDate(_ymd(v), includeWeekday: false);
     return InkWell(
       borderRadius: BorderRadius.circular(8),
       onTap: () async {
@@ -526,22 +539,29 @@ class _DateBox extends StatelessWidget {
         if (floor != null && picked.isBefore(DateTime(floor.year, floor.month, floor.day))) return;
         onChanged(picked);
       },
-      child: InputDecorator(
-        decoration: InputDecoration(
-          labelText: label.isEmpty ? null : label,
-          border: label.isEmpty ? InputBorder.none : null,
-          isDense: label.isEmpty,
-          contentPadding: label.isEmpty ? const EdgeInsets.symmetric(vertical: 8) : null,
-          suffixIcon: v != null && empty != null
-              ? IconButton(tooltip: 'Remove date', icon: const Icon(Icons.close, size: 16), onPressed: () => onChanged(null))
-              : const Icon(Icons.calendar_today_outlined, size: 16),
-        ),
-        child: Text(
-          v == null ? empty ?? '' : formatDisplayDate(_ymd(v), includeWeekday: false),
-          textAlign: label.isEmpty ? TextAlign.end : TextAlign.start,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 44),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Flexible(
+            child: Text(text,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.inter(fontSize: 16, color: v == null ? p.textMuted : p.text)),
+          ),
+          const SizedBox(width: 8),
+          if (v != null && empty != null)
+            Semantics(
+              button: true,
+              label: 'Remove date',
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => onChanged(null),
+                child: Padding(padding: const EdgeInsets.all(4), child: Icon(Icons.close, size: 16, color: p.textSecondary)),
+              ),
+            )
+          else
+            Icon(Icons.calendar_today_outlined, size: 16, color: p.textSecondary),
+        ]),
       ),
     );
   }
@@ -576,8 +596,7 @@ class HeldLentModal extends StatelessWidget {
         padding: AppForm.sheetPadding,
         decoration: BoxDecoration(
           color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
-          border: Border.all(color: isDark ? AppColors.darkBorder : AppColors.lightBorder),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
         ),
         child: SingleChildScrollView(
           child: Column(

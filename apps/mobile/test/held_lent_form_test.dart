@@ -54,7 +54,7 @@ void main() {
     expect(find.text('Today'), findsOneWidget);
     expect(tester.getRect(find.byKey(const ValueKey('hl-amount'))).bottom,
         lessThan(tester.getRect(find.byKey(const ValueKey('hl-date'))).top));
-    expect(find.text("They'll pay back by (optional)"), findsOneWidget);
+    expect(find.text('Pay back by'), findsOneWidget);
     expect(find.text('No date'), findsOneWidget);
     expect(find.text('Lend'), findsOneWidget, reason: 'the save button names the action');
   });
@@ -74,5 +74,21 @@ void main() {
     expect(find.textContaining('Asha'), findsWidgets);
     expect(selectedAccount(tester), upi, reason: "Asha's loan left UPI");
     expect(find.byKey(const ValueKey('hl-account-mismatch')), findsNothing);
+  });
+
+  // Found on the phone (1.1.2-pre.2): under New person the Name, pay-back
+  // date and note fields were squeezed into a sliver with counters under them.
+  testWidgets('New person: name, pay-back date and note fill their rows, no counters', (tester) async {
+    final budget = (await tester.runAsync(FixtureBudget().load))!;
+    await pumpForm(tester, budget);
+    await tester.tap(find.byKey(const ValueKey('hl-person-new')));
+    await tester.pump();
+    final rowWidth = tester.getRect(find.byKey(const ValueKey('hl-amount'))).width;
+    for (final k in ['hl-person-name', 'hl-note']) {
+      expect(tester.getSize(find.byKey(ValueKey(k))).width, greaterThan(rowWidth * 0.45), reason: '$k is too narrow');
+    }
+    expect(find.textContaining('/80'), findsNothing);
+    expect(find.textContaining('/200'), findsNothing);
+    expect(find.text('No date'), findsOneWidget);
   });
 }
