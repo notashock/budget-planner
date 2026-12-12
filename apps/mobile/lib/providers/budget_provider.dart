@@ -323,6 +323,43 @@ class BudgetProvider with ChangeNotifier {
     if (_hasSendable) scheduleMicrotask(syncNow);
   }
 
+  /// Forgets everything loaded for the signed-in user: called when they sign
+  /// out, their session expires, or another user signs in on this phone.
+  /// Without it the next user saw the last one's month, cards and accounts
+  /// until (or, for a user with no month yet, even after) their own load.
+  /// Captured entries stay on the phone: they are kept per user (see [_owner]).
+  void clearForSignOut() {
+    _loadGeneration++; // a load still in flight must not apply its answer
+    _error = null;
+    _loadError = null;
+    _lastLoadedAt = null;
+    _monthMissing = false;
+    _currentYear = DateTime.now().year;
+    _currentMonth = DateTime.now().month;
+    _months = [];
+    _activeMonthDetail = null;
+    _items = [];
+    _transactions = [];
+    _monthInfo = null;
+    _goals = [];
+    _evaluatedGoals = [];
+    _bankAccounts = [];
+    _accountsKnown = false;
+    _wallets = [];
+    _transfers = [];
+    _creditCards = const [];
+    _userSettings = {};
+    _simulation = null;
+    _accountSimulations = {};
+    _typedCache.clear();
+    _cachedAt = null;
+    _homeMonth = null;
+    _owner = null;
+    moneySymbol = kDefaultCurrencySymbol;
+    _dataVersion++;
+    notifyListeners();
+  }
+
   Future<void> loadInitialData() async {
     final generation = ++_loadGeneration;
     _loadingOps++;
@@ -476,6 +513,8 @@ class BudgetProvider with ChangeNotifier {
       _monthInfo = null;
       _simulation = null;
       _accountSimulations = {};
+      _creditCards = const [];
+      _seed('cards', _creditCards, const <SimulatedCard>[]);
     } else {
       _monthMissing = false;
       _applyMonthDetail(detail);
@@ -601,10 +640,10 @@ class BudgetProvider with ChangeNotifier {
     _items = detail['items'] is List ? detail['items'] as List : [];
     _transactions = rawTransactions;
     _seed('transactions', rawTransactions, transactionModels);
-    if (rawCards != null) {
-      _creditCards = rawCards;
-      _seed('cards', rawCards, cardModels!);
-    }
+    // No card list in the answer means no cards: never keep the last list,
+    // which may belong to someone who signed out on this phone.
+    _creditCards = rawCards ?? const [];
+    _seed('cards', _creditCards, cardModels ?? const <SimulatedCard>[]);
     // Centralized Backend Simulation Deserialization (ADR 0052)
     _simulation = simulation;
     _accountSimulations = accountSims;
