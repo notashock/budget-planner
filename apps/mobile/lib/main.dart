@@ -6,6 +6,7 @@ import 'providers/theme_provider.dart';
 import 'providers/auth_provider.dart';
 import 'providers/budget_provider.dart';
 import 'providers/app_lock_provider.dart';
+import 'providers/user_scope.dart';
 import 'theme/app_theme.dart';
 import 'theme/app_typography.dart';
 import 'screens/auth_screen.dart';
@@ -41,13 +42,17 @@ void main() async {
   final appLock = AppLockProvider();
   await Future.wait([orientation, themeProvider.init(), authProvider.init(), appLock.init()]);
 
+  // One user's data never stays on screen for the next (user_scope.dart).
+  final budgetProvider = BudgetProvider();
+  bindUserScope(authProvider, budgetProvider);
+
   runApp(
     MultiProvider(
       providers: [
         ChangeNotifierProvider.value(value: themeProvider),
         ChangeNotifierProvider.value(value: authProvider),
         ChangeNotifierProvider.value(value: appLock),
-        ChangeNotifierProvider(create: (_) => BudgetProvider()),
+        ChangeNotifierProvider.value(value: budgetProvider),
       ],
       child: const BudgetMobileApp(),
     ),

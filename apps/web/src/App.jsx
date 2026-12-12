@@ -18,6 +18,13 @@ import { AnimatedLogo } from './components/AnimatedLogo.jsx';
 import { EyeIcon, ZapIcon, BanknoteIcon } from './components/Icons.jsx';
 import { useThemeMode } from './hooks/useThemeMode.js';
 import { useConfirm } from './components/ui/ConfirmDialog.jsx';
+import {
+  clearUserScopedStorage,
+  readCachedSimulation,
+  readCachedAccountSimulations,
+  writeCachedSimulation,
+  writeCachedAccountSimulations
+} from './utils/userScope.js';
 
 // Code that the first screen does not need loads in its own chunk: the entry
 // sheet, the other sheets, first-run setup and the assistant tab. Each is
@@ -314,22 +321,22 @@ export default function App() {
   };
 
   // Verdict reported by the Plan page for the scope being viewed (header mirrors it)
-  const [serverSimulation, setServerSimulation] = useState(() => {
-    try {
-      const cached = localStorage.getItem('budget_cached_simulation');
-      return cached ? JSON.parse(cached) : null;
-    } catch (_) {
-      return null;
-    }
-  });
-  const [serverAccountSimulations, setServerAccountSimulations] = useState(() => {
-    try {
-      const cached = localStorage.getItem('budget_cached_acc_simulations');
-      return cached ? JSON.parse(cached) : {};
-    } catch (_) {
-      return {};
-    }
-  });
+  // Filled from the user's own saved copy once we know who is signed in (utils/userScope.js)
+  const [serverSimulation, setServerSimulation] = useState(null);
+  const [serverAccountSimulations, setServerAccountSimulations] = useState({});
+
+  // Who the loaded data and the saved simulation belong to. A different user on
+  // this browser (or nobody) never sees the last user's saved copy.
+  const userIdRef = useRef(null);
+  const previousUserIdRef = useRef(null);
+  useEffect(() => {
+    const id = user?.id || null;
+    userIdRef.current = id;
+    if (previousUserIdRef.current && previousUserIdRef.current !== id) resetUserData();
+    previousUserIdRef.current = id;
+    setServerSimulation(id ? readCachedSimulation(id) : null);
+    setServerAccountSimulations((id && readCachedAccountSimulations(id)) || {});
+  }, [user?.id]);
 
   const loadMonthDetails = async (year, monthNum) => {
     setDataLoading(true);
@@ -351,15 +358,11 @@ export default function App() {
 
       if (res.simulation) {
         setServerSimulation(res.simulation);
-        try {
-          localStorage.setItem('budget_cached_simulation', JSON.stringify(res.simulation));
-        } catch (_) {}
+        writeCachedSimulation(userIdRef.current, res.simulation);
       }
       if (res.accountSimulations) {
         setServerAccountSimulations(res.accountSimulations);
-        try {
-          localStorage.setItem('budget_cached_acc_simulations', JSON.stringify(res.accountSimulations));
-        } catch (_) {}
+        writeCachedAccountSimulations(userIdRef.current, res.accountSimulations);
       }
     } catch (err) {
       console.error('Failed to load month details:', err);
@@ -505,9 +508,9 @@ export default function App() {
     setSettings(s);
   };
 
-  const handleLogout = async () => {
-    await api.logout();
-    setUser(null);
+  // Clears everything loaded for the signed-in user (sign-out, or another user signing in)
+  const resetUserData = () => {
+    setSettings(null);
     setCurrentMonth(null);
     setMonths([]);
     setItems([]);
@@ -517,10 +520,23 @@ export default function App() {
     setAccountsLoaded(false);
     setGoals([]);
     setTransfers([]);
+    setCreditCards([]);
+    setServerSimulation(null);
+    setServerAccountSimulations({});
+    setPlanAccountId('all');
+    setReviewAccountId('all');
     setMigrationEligible(false);
     setMigrationStats(null);
     setMigrationModalOpen(false);
-    sessionStorage.removeItem('budget_migration_dismissed');
+  };
+
+  const handleLogout = async () => {
+    await api.logout();
+    // Nothing of this user's stays in memory or in this browser for the next one
+    clearUserScopedStorage();
+    userIdRef.current = null;
+    setUser(null);
+    resetUserData();
   };
 
 

@@ -79,6 +79,12 @@ export const GoalExecution = {
     }
 
     let fundingAccountId = payload.fundingAccountId || payload.fundingBankAccountId || payload.fundingWalletId;
+    if (fundingAccountId) {
+      // Only one of this user's own accounts can fund the goal
+      const owned = await validateUserAccount({ userId, accountId: fundingAccountId });
+      if (!owned) throw new ValidationError('Choose one of your own accounts to fund this goal');
+      fundingAccountId = owned.id;
+    }
 
     if (!fundingAccountId) {
       const primaryAccount = await db.query.accounts.findFirst({
@@ -207,7 +213,15 @@ export const GoalExecution = {
     if (payload.targetAmount !== undefined) updates.targetAmount = Math.round(Number(payload.targetAmount));
     if (payload.priority !== undefined) updates.priority = Number(payload.priority);
     if (payload.status) updates.status = payload.status;
-    if (payload.fundingAccountId !== undefined) updates.fundingAccountId = payload.fundingAccountId || null;
+    if (payload.fundingAccountId !== undefined) {
+      if (payload.fundingAccountId) {
+        const owned = await validateUserAccount({ userId, accountId: payload.fundingAccountId });
+        if (!owned) throw new ValidationError('Choose one of your own accounts to fund this goal');
+        updates.fundingAccountId = owned.id;
+      } else {
+        updates.fundingAccountId = null;
+      }
+    }
 
     const [updated] = await db.update(s.goals)
       .set(updates)

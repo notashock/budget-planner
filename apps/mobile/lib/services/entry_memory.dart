@@ -27,6 +27,18 @@ class EntryMemory {
     return _cache!;
   }
 
+  /// Forgets everything remembered (on sign-out): account ids and the
+  /// descriptions typed belong to the user who typed them.
+  static Future<void> clear() async {
+    _cache = EntryMemory._({});
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_key);
+    } catch (_) {
+      // Storage unavailable: nothing was remembered there either
+    }
+  }
+
   @visibleForTesting
   static void resetForTest([Map<String, dynamic>? data]) {
     _cache = data == null ? null : EntryMemory._(data);
