@@ -8,7 +8,7 @@ import * as schema from './schema.js';
 import { config } from '../config.js';
 import { poolSizing } from './poolSizing.js';
 import { migrateLedgerAndMaterializedBalances } from '../scripts/migrate_ledger_and_materialized_balances.js';
-import { installOpeningCarryTrigger, ensureOpeningCarryTrigger } from './openingCarry.js';
+import { installOpeningCarryTrigger, ensureOpeningCarryTrigger, OPENING_CARRY_TRIGGER } from './openingCarry.js';
 
 const { Pool } = pg;
 
@@ -637,6 +637,34 @@ export async function ensureBalanceTrigger() {
   }
 }
 
+/**
+ * Everything ensureDatabaseInitialized checks on an existing database, read in
+ * one query. Each flag is true when that part is already in place, except the
+ * last two, which are true when ensureRowLevelSecurity has work to do.
+ */
+export async function readSchemaState() {
+  const { rows } = await pool.query(`
+    SELECT
+      EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'users') AS has_users,
+      EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'accounts') AS has_accounts,
+      EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'transactions' AND column_name = 'person_fund_id') AS has_person_fund_column,
+      EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'accounts' AND column_name = 'statement_day') AS has_card_columns,
+      EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'idempotency_keys') AS has_idempotency_keys,
+      EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'transactions' AND column_name = 'series_id') AS has_series_column,
+      EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'trg_transactions_sync_balance') AS has_balance_trigger,
+      EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = $1) AS has_opening_trigger,
+      EXISTS (
+        SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND NOT c.relrowsecurity
+      ) AS has_table_without_rls,
+      EXISTS (
+        SELECT 1 FROM information_schema.role_table_grants
+        WHERE table_schema = 'public' AND grantee IN ('anon', 'authenticated')
+      ) AS api_roles_have_grants;
+  `, [OPENING_CARRY_TRIGGER]);
+  return rows[0] || {};
+}
+
 export async function ensureDatabaseInitialized() {
   if (isInitialized) {
     return;
@@ -655,66 +683,43 @@ export async function ensureDatabaseInitialized() {
   initPromise = (async () => {
     try {
       lastInitAttemptTime = Date.now();
-      const checkRes = await pool.query(`
-        SELECT 
-          EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'users') AS has_users,
-          EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'accounts') AS has_accounts;
-      `);
-      const { has_users, has_accounts } = checkRes.rows[0] || {};
+      // One round trip tells which start-up repairs are needed. On a serverless
+      // cold start every query here waits on the single pooled connection, and
+      // the first API request waits on all of them, so ask once and only run
+      // the repairs that something is missing for.
+      const state = await readSchemaState();
 
-      if (!has_users || !has_accounts) {
+      if (!state.has_users || !state.has_accounts) {
         console.log('[DevOps Auto-Init] Core tables not found in public schema. Auto-bootstrapping schema in production...');
         await runMigrations();
         console.log('[DevOps Auto-Init] Database schema bootstrap completed successfully.');
       } else {
         // Existing databases (e.g. serverless deploys that never run runMigrations):
-        // add the Held & Lent schema the ORM now selects, before any query uses it.
-        const ptRes = await pool.query(`
-          SELECT EXISTS (
-            SELECT 1 FROM information_schema.columns
-            WHERE table_schema = 'public' AND table_name = 'transactions' AND column_name = 'person_fund_id'
-          ) AS has_person_fund_column;
-        `);
-        if (!ptRes.rows[0]?.has_person_fund_column) {
+        // add the schema the ORM now selects, before any query uses it.
+        if (!state.has_person_fund_column) {
           console.log('[DevOps Auto-Init] Adding Held & Lent schema (person_funds)...');
           await syncPersonFundsSchema();
         }
-        const ccRes = await pool.query(`
-          SELECT EXISTS (
-            SELECT 1 FROM information_schema.columns
-            WHERE table_schema = 'public' AND table_name = 'accounts' AND column_name = 'statement_day'
-          ) AS has_card_columns;
-        `);
-        if (!ccRes.rows[0]?.has_card_columns) {
+        if (!state.has_card_columns) {
           console.log('[DevOps Auto-Init] Adding credit card schema (card_statements)...');
           await syncCreditCardSchema();
         }
-        const ikRes = await pool.query(`
-          SELECT EXISTS (
-            SELECT 1 FROM information_schema.tables
-            WHERE table_schema = 'public' AND table_name = 'idempotency_keys'
-          ) AS has_idempotency_keys;
-        `);
-        if (!ikRes.rows[0]?.has_idempotency_keys) {
+        if (!state.has_idempotency_keys) {
           console.log('[DevOps Auto-Init] Adding idempotency_keys table...');
           await syncIdempotencySchema();
         }
-        const rpRes = await pool.query(`
-          SELECT EXISTS (
-            SELECT 1 FROM information_schema.columns
-            WHERE table_schema = 'public' AND table_name = 'transactions' AND column_name = 'series_id'
-          ) AS has_series_column;
-        `);
-        if (!rpRes.rows[0]?.has_series_column) {
+        if (!state.has_series_column) {
           console.log('[DevOps Auto-Init] Adding recurring plan columns...');
           await syncRecurringPlanSchema();
         }
-        await ensureBalanceTrigger();
-        await ensureOpeningCarryTrigger(pool);
-        try {
-          await ensureRowLevelSecurity();
-        } catch (rlsErr) {
-          console.warn('[Security] Row level security check deferred:', rlsErr.message);
+        if (!state.has_balance_trigger) await ensureBalanceTrigger();
+        if (!state.has_opening_trigger) await ensureOpeningCarryTrigger(pool);
+        if (state.has_table_without_rls || state.api_roles_have_grants) {
+          try {
+            await ensureRowLevelSecurity();
+          } catch (rlsErr) {
+            console.warn('[Security] Row level security check deferred:', rlsErr.message);
+          }
         }
       }
 

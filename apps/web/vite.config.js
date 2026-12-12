@@ -8,6 +8,21 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [react()],
+    build: {
+      rollupOptions: {
+        output: {
+          // Libraries change far less often than the app: in their own files
+          // they stay cached across deploys (assets are served immutable, see
+          // vercel.json), so a returning visitor downloads only the app chunk.
+          manualChunks(id) {
+            if (/node_modules\/(react|react-dom|scheduler)\//.test(id)) return 'react';
+            if (/node_modules\/(gsap|@gsap)\//.test(id)) return 'gsap';
+            if (id.includes('/packages/engine/')) return 'engine';
+            return undefined;
+          }
+        }
+      }
+    },
     server: {
       port,
       proxy: {

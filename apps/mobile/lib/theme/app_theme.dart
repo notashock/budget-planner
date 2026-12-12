@@ -53,6 +53,28 @@ class AppTheme {
         outlineVariant: p.borderSubtle,
       ),
       dividerColor: p.border,
+      // Presses read as a soft highlight, not Material's spreading ripple
+      // (the ripple left a grey blotch round pills and tabs).
+      splashFactory: NoSplash.splashFactory,
+      splashColor: Colors.transparent,
+      highlightColor: p.text.withValues(alpha: isDark ? 0.06 : 0.04),
+      hoverColor: p.text.withValues(alpha: 0.03),
+      // Dialogs: the same panel as menus and sheets, no tint, no heavy shadow.
+      dialogTheme: DialogThemeData(
+        backgroundColor: isDark ? p.surfaceSubtle : p.surface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(20))),
+        titleTextStyle: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: p.text),
+        contentTextStyle: TextStyle(fontSize: 14, height: 1.4, color: p.textSecondary),
+      ),
+      // Apple-style switch: white thumb, accent track when on, no outline.
+      switchTheme: SwitchThemeData(
+        thumbColor: const WidgetStatePropertyAll(Colors.white),
+        trackColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? p.accent : p.surfaceHover),
+        trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
+        thumbIcon: const WidgetStatePropertyAll(null),
+      ),
       // Android 14+ predictive back: the page follows the back gesture
       pageTransitionsTheme: const PageTransitionsTheme(builders: {
         TargetPlatform.android: GlassPageTransitions(PredictiveBackPageTransitionsBuilder()),
@@ -86,6 +108,8 @@ class AppTheme {
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
+        elevation: 0,
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(14))),
         backgroundColor: isDark ? p.surfaceHover : p.text,
         contentTextStyle: TextStyle(color: isDark ? p.text : p.bg),
         actionTextColor: accent ?? (isDark ? p.goodInk : const Color(0xFF6EE7B7)),
@@ -115,10 +139,9 @@ class AppTheme {
         backgroundColor: p.surface,
         surfaceTintColor: Colors.transparent,
         modalBackgroundColor: p.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-          side: BorderSide(color: p.glassEdge),
-        ),
+        // No edge line: a hairline round a sheet shows down its sides and
+        // bottom on phones and looks like a frame. The scrim separates it.
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
       ),
       inputDecorationTheme: AppForm.inputTheme(isDark: isDark, accent: p.accent),
       chipTheme: AppForm.chipTheme(isDark: isDark, onSelected: onAccent),

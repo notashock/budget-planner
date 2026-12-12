@@ -25,9 +25,37 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: Center(child: PressScale(child: SizedBox(width: 80, height: 40, child: ColoredBox(color: Colors.blue))))));
     final gesture = await tester.startGesture(tester.getCenter(find.byType(PressScale)));
     await tester.pumpAndSettle();
-    expect(tester.widget<AnimatedScale>(find.byType(AnimatedScale)).scale, 0.97);
+    expect(tester.widget<AnimatedScale>(find.byType(AnimatedScale)).scale, 0.96);
     await gesture.up();
     await tester.pumpAndSettle();
     expect(tester.widget<AnimatedScale>(find.byType(AnimatedScale)).scale, 1);
+  });
+
+  // Found on the phone (1.1.2-pre.2): fading the whole tab with Opacity put the
+  // glass headers' BackdropFilter inside a faded layer, which drew a pattern
+  // over the background while switching tabs.
+  testWidgets('TabFade never wraps the screen (and its glass) in Opacity', (tester) async {
+    Widget app(int i) => MaterialApp(
+          home: TabFade(
+            index: i,
+            child: BackdropFilter(filter: ColorFilter.mode(Colors.transparent, BlendMode.srcOver), child: Text('tab $i')),
+          ),
+        );
+    await tester.pumpWidget(app(0));
+    await tester.pumpWidget(app(1));
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(find.ancestor(of: find.byType(BackdropFilter), matching: find.byType(Opacity)), findsNothing);
+    expect(find.byKey(const ValueKey('tab-fade-scrim')), findsOneWidget, reason: 'the switch still fades in');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('tab-fade-scrim')), findsNothing);
+  });
+
+  test('the spring curve starts at 0, overshoots a touch, and lands on 1', () {
+    expect(AppMotion.spring.transform(0), 0);
+    expect(AppMotion.spring.transform(1), 1);
+    final peak = [for (var i = 1; i < 100; i++) AppMotion.spring.transform(i / 100)].reduce((a, b) => a > b ? a : b);
+    expect(peak, greaterThan(1.0));
+    expect(peak, lessThan(1.06));
+    expect((AppMotion.spring.transform(0.99) - 1).abs(), lessThan(0.01));
   });
 }

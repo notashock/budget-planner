@@ -25,7 +25,7 @@ void showMonthReviewModal(
     context: context,
     isScrollControlled: true,
     backgroundColor: context.palette.surface,
-    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
     builder: (ctx) => DraggableScrollableSheet(
       initialChildSize: 0.85,
       maxChildSize: 0.95,

@@ -370,8 +370,14 @@ class BudgetProvider with ChangeNotifier {
       await _restoreOutbox();
       final restored = await _restoreCache();
       if (restored) notifyListeners();
-      final settings = await _api.getSettings();
-      final monthsList = await _api.getMonths();
+      // The cached month is almost always the one this start opens, so its
+      // reload starts now, alongside settings and the month list, instead of
+      // a round trip later. It is used only if the pick below lands on it.
+      final prefetch = restored ? _startMonthLoad(_currentYear, _currentMonth) : null;
+      // Independent reads: one round trip instead of two before the month loads.
+      final startup = await Future.wait([_api.getSettings(), _api.getMonths()]);
+      final settings = startup[0] as Map<String, dynamic>;
+      final monthsList = startup[1] as List<dynamic>;
       if (generation != _loadGeneration) return;
       _userSettings = settings;
       _months = monthsList;
@@ -392,7 +398,8 @@ class BudgetProvider with ChangeNotifier {
       }
       _homeMonth = (year: _currentYear, month: _currentMonth);
 
-      await _loadMonth(generation);
+      final samePick = prefetch != null && prefetch.year == _currentYear && prefetch.month == _currentMonth;
+      await _loadMonth(generation, prefetched: samePick ? prefetch : null);
     } catch (e) {
       if (generation == _loadGeneration) _recordLoadFailure(e);
     } finally {
@@ -431,6 +438,18 @@ class BudgetProvider with ChangeNotifier {
     }
   }
 
+  /// Starts the two requests of one month's load (see [_loadMonth]).
+  _MonthLoad _startMonthLoad(int year, int month) {
+    final detail = _api.getMonthDetail(year, month);
+    // Month detail carries no goals: they have their own (evaluated) list.
+    final goals = _api.getGoals(year, month);
+    // Either may end up not awaited (a missing month, or a prefetch the start
+    // did not use); keep their errors from going uncaught.
+    detail.then((_) {}, onError: (Object _) {});
+    goals.then((_) {}, onError: (Object _) {});
+    return (year: year, month: month, detail: detail, goals: goals);
+  }
+
   /// Loads month detail and goals, and applies them only if no newer load
   /// started meanwhile. A 404 on the month means it does not exist; any other
   /// failure is rethrown and leaves the current data in place.
@@ -438,14 +457,12 @@ class BudgetProvider with ChangeNotifier {
   /// Two requests, in parallel (upgrade plan 2.1): month detail already carries
   /// the active banks, wallets and the month's transfers. Only a missing month
   /// needs the accounts fetched on their own.
-  Future<void> _loadMonth(int generation) async {
-    final year = _currentYear, month = _currentMonth;
+  Future<void> _loadMonth(int generation, {_MonthLoad? prefetched}) async {
+    final load = prefetched ?? _startMonthLoad(_currentYear, _currentMonth);
+    final year = load.year, month = load.month;
     final owner = await StorageService.getToken();
-    final detailFuture = _api.getMonthDetail(year, month);
-    // Month detail carries no goals: they have their own (evaluated) list.
-    final goalsFuture = _api.getGoals(year, month);
-    // Not awaited when the month is missing; keep its 404 from going uncaught.
-    goalsFuture.then((_) {}, onError: (Object _) {});
+    final detailFuture = load.detail;
+    final goalsFuture = load.goals;
 
     Map<String, dynamic>? detail;
     try {
@@ -1153,3 +1170,6 @@ class BudgetProvider with ChangeNotifier {
     super.dispose();
   }
 }
+
+/// One month's load in flight: month detail and its goals.
+typedef _MonthLoad = ({int year, int month, Future<Map<String, dynamic>> detail, Future<List<dynamic>> goals});

@@ -4,6 +4,7 @@ import '../providers/budget_provider.dart';
 import '../engine/engine.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_typography.dart';
+import '../theme/app_tokens.dart';
 import '../modals/mark_paid_modal.dart';
 import '../modals/reclassify_held_lent_sheet.dart';
 import '../modals/transaction_detail_modal.dart';
@@ -11,6 +12,7 @@ import '../models/transaction.dart';
 import '../models/transaction_lists.dart';
 import '../widgets/confirm_dialog.dart';
 import '../widgets/min_tap.dart';
+import '../widgets/segmented_pill.dart';
 import '../widgets/web_icons.dart';
 import '../services/outbox.dart' show WriteResult;
 import '../widgets/swipe_row.dart';
@@ -124,6 +126,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   final Set<String> _paying = {};
 
   final _search = TextEditingController();
+  final _searchFocus = FocusNode();
   TxSort _sort = TxSort.recent;
   bool _showBreakdown = false;
 
@@ -132,6 +135,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     super.initState();
     _filters.addListener(_changed);
     _search.addListener(_changed);
+    _searchFocus.addListener(_changed);
   }
 
   void _changed() => setState(() {});
@@ -141,6 +145,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     _filters.removeListener(_changed);
     if (widget.filters == null) _filters.dispose();
     _search.dispose();
+    _searchFocus.dispose();
     super.dispose();
   }
 
@@ -351,7 +356,9 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
           else
             SliverPadding(
               padding: EdgeInsets.fromLTRB(10, 0, 10, bottom),
-              sliver: SliverList.list(children: [
+              // Keyed by tab, so switching Paid / Planned rebuilds the rows and
+              // they settle in again instead of swapping in place.
+              sliver: SliverList.list(key: ValueKey(planned ? 'planned-rows' : 'paid-rows'), children: [
                 for (final (i, g) in _groups(list, planned: planned, grouped: grouped).indexed) ...[
                   if (i > 0) const SizedBox(height: 6),
                   if (g.label != null) _dayHeader(p, g.label!, g.overdue),
@@ -375,15 +382,20 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     return SizedBox(
       height: MinTap.size,
       child: Stack(alignment: Alignment.center, children: [
+        // Focused: the capsule lifts to the surface with an accent edge,
+        // easing in rather than snapping.
         Positioned(
           left: 0,
           right: 0,
-          height: 34,
-          child: DecoratedBox(
+          height: 36,
+          child: AnimatedContainer(
+            duration: AppMotion.of(context, AppTokens.durBase),
+            curve: AppTokens.easeOut,
             decoration: BoxDecoration(
-              color: p.surfaceSubtle,
-              border: Border.all(color: p.border),
-              borderRadius: BorderRadius.circular(10),
+              color: _searchFocus.hasFocus ? p.surface : p.surfaceSubtle,
+              border: Border.all(
+                  color: _searchFocus.hasFocus ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.55) : p.border),
+              borderRadius: BorderRadius.circular(12),
             ),
           ),
         ),
@@ -396,6 +408,9 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
             child: TextField(
               key: const ValueKey('tx-search'),
               controller: _search,
+              focusNode: _searchFocus,
+              textInputAction: TextInputAction.search,
+              onTapOutside: (_) => _searchFocus.unfocus(),
               style: AppTypography.inter(fontSize: 16, color: p.text),
               decoration: InputDecoration(
                 isCollapsed: true,
@@ -471,67 +486,31 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                 color: urgent ? p.bad : (active ? p.bg : p.textMuted),
               )),
         );
-    Widget tab(String key, String label, bool active, Widget count, VoidCallback onTap) => Expanded(child: Semantics(
-          selected: active,
-          button: true,
-          child: GestureDetector(
-            key: ValueKey(key),
-            behavior: HitTestBehavior.opaque,
-            onTap: onTap,
-            // 48 dp tall to tap; the visible tab is 34 inside the 42 bar.
-            child: Container(
-              height: MinTap.size,
-              padding: const EdgeInsets.symmetric(vertical: 7),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: active ? p.surface : Colors.transparent,
-                  borderRadius: BorderRadius.circular(8),
-                  boxShadow: active ? const [BoxShadow(color: Color(0x14000000), blurRadius: 3, offset: Offset(0, 1))] : null,
-                ),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Text(label,
-                      style: AppTypography.inter(
-                        fontSize: 13,
-                        fontWeight: active ? FontWeight.w600 : FontWeight.w500,
-                        letterSpacing: 0.52,
-                        color: active ? p.text : p.textSecondary,
-                      )),
-                  const SizedBox(width: 7),
-                  count,
-                ]),
-              ),
-            ),
-          ),
-        ));
     final planned = _filters.planned;
     final urgent = overdue > 0 ? '$overdue Overdue' : (due > 0 ? '$due Due' : null);
-    return Stack(children: [
-      Positioned(
-        left: 0,
-        right: 0,
-        top: 3,
-        bottom: 3,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: p.surfaceSubtle,
-            border: Border.all(color: p.border),
-            borderRadius: BorderRadius.circular(10),
-          ),
+    return SegmentedPill<bool>(
+      height: 36,
+      semanticsLabel: 'Paid or planned',
+      value: planned,
+      onChanged: (v) => _filters.update(planned: v),
+      segments: [
+        PillSegment(
+          value: false,
+          key: const ValueKey('tab-paid'),
+          label: 'Paid',
+          semanticsLabel: 'Paid, $paidCount',
+          trailing: (active) => pill('$paidCount', active: active),
         ),
-      ),
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 3),
-        child: Row(children: [
-          tab('tab-paid', 'Paid', !planned, pill('$paidCount', active: !planned), () => _filters.update(planned: false)),
-          const SizedBox(width: 3),
-          tab('tab-planned', 'Planned', planned,
-              urgent != null ? pill(urgent, active: planned, urgent: true) : pill('$plannedCount', active: planned),
-              () => _filters.update(planned: true)),
-        ]),
-      ),
-    ]);
+        PillSegment(
+          value: true,
+          key: const ValueKey('tab-planned'),
+          label: 'Planned',
+          semanticsLabel: 'Planned, ${urgent ?? plannedCount}',
+          trailing: (active) =>
+              urgent != null ? pill(urgent, active: active, urgent: true) : pill('$plannedCount', active: active),
+        ),
+      ],
+    );
   }
 
   Widget _filterChip(AppPalette p, String label, VoidCallback clear) => Semantics(

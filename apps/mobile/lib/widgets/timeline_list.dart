@@ -8,6 +8,7 @@ import '../theme/app_typography.dart';
 import 'min_tap.dart';
 import 'web_icons.dart';
 import 'motion.dart';
+import 'segmented_pill.dart';
 import 'glass.dart';
 
 class TimelineListWidget extends StatefulWidget {
@@ -221,76 +222,23 @@ class _TimelineListWidgetState extends State<TimelineListWidget> {
       ('actuals', 'Paid'),
       ('breaches', 'Below minimum'),
     ];
-    return SizedBox(
-      height: 48,
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Stack(children: [
-          Positioned.fill(
-            top: 6,
-            bottom: 6,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: p.surfaceSubtle,
-                border: Border.all(color: p.border),
-                borderRadius: BorderRadius.circular(10),
-              ),
-            ),
+    return SegmentedPill<String>(
+      expand: false,
+      height: 32,
+      fontSize: 12,
+      value: _filter,
+      onChanged: (id) => setState(() => _filter = id),
+      segments: [
+        for (final (id, label) in tabs)
+          PillSegment(
+            value: id,
+            key: Key('timeline-filter-$id'),
+            label: label,
+            semanticsLabel: '$label, ${counts[id]}',
+            trailing: (_) => Text('${counts[id]}',
+                style: AppTypography.inter(fontSize: 11, fontWeight: FontWeight.w600, color: p.textMuted)),
           ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 3),
-            child: Row(children: [
-              for (final (i, (id, label)) in tabs.indexed) ...[
-                if (i > 0) const SizedBox(width: 2),
-                _tab(p, id, label, counts[id]!),
-              ],
-            ]),
-          ),
-        ]),
-      ),
-    );
-  }
-
-  Widget _tab(AppPalette p, String id, String label, int count) {
-    final active = _filter == id;
-    return Semantics(
-      selected: active,
-      button: true,
-      label: '$label, $count',
-      excludeSemantics: true,
-      onTap: () => setState(() => _filter = id),
-      child: InkWell(
-        key: Key('timeline-filter-$id'),
-        onTap: () => setState(() => _filter = id),
-        child: SizedBox(
-          height: 48,
-          child: Center(
-            child: Container(
-              height: 28,
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              decoration: active
-                  ? BoxDecoration(
-                      color: p.surface,
-                      borderRadius: BorderRadius.circular(7),
-                      boxShadow: const [
-                        BoxShadow(color: Color(0x14000000), blurRadius: 3, offset: Offset(0, 1)),
-                        BoxShadow(color: Color(0x0A000000), blurRadius: 1, offset: Offset(0, 0.5)),
-                      ],
-                    )
-                  : null,
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Text(label,
-                    style: AppTypography.inter(
-                        fontSize: 12,
-                        fontWeight: active ? FontWeight.w600 : FontWeight.w500,
-                        color: active ? p.text : p.textSecondary)),
-                const SizedBox(width: 6),
-                Text('$count', style: AppTypography.inter(fontSize: 11, fontWeight: FontWeight.w600, color: p.textMuted)),
-              ]),
-            ),
-          ),
-        ),
-      ),
+      ],
     );
   }
 
@@ -319,140 +267,69 @@ class _TimelineListWidgetState extends State<TimelineListWidget> {
     );
   }
 
+  /// Drawn like the Transactions list: a small caps day header over each
+  /// day's own rounded group, rows with a hairline between them.
   Widget _list(AppPalette p, List<_Row> rows, String today, {bool todayOnly = false}) {
-    final groups = <String, ({int net, int count})>{};
+    final days = <String, List<_Row>>{};
     for (final r in rows) {
-      final g = groups[r.e.date] ?? (net: 0, count: 0);
-      groups[r.e.date] = (net: g.net + r.e.amount, count: g.count + 1);
+      (days[r.e.date] ??= []).add(r);
     }
-    final cd = widget.currentDay;
     final children = <Widget>[];
-    for (final (i, r) in rows.indexed) {
-      final prev = i == 0 ? null : rows[i - 1];
-      // Only today listed: the day header already says Today, so no divider
-      if (!todayOnly && cd != null && widget.selectedDay == null && r.e.day >= cd && (prev == null || prev.e.day < cd)) {
-        children.add(_todayDivider(p, today, first: i == 0));
+    var n = 0;
+    for (final MapEntry(key: date, value: items) in days.entries) {
+      final net = items.fold<int>(0, (a, r) => a + r.e.amount);
+      children.add(_dayHeader(p, date, (net: net, count: items.length), today));
+      for (final (j, r) in items.indexed) {
+        children.add(FadeSlideIn(index: n++, child: _rowShell(p, first: j == 0, last: j == items.length - 1, child: _row(p, r))));
       }
-      if (prev == null || prev.e.date != r.e.date) {
-        children.add(_dayHeader(p, r.e.date, groups[r.e.date]!, today));
-      } else {
-        children.add(Padding(
-          padding: const EdgeInsets.only(left: 60, right: 14),
-          child: Divider(height: 1, thickness: 1, color: p.border),
-        ));
-      }
-      children.add(FadeSlideIn(index: children.length, child: _row(p, r)));
+      children.add(const SizedBox(height: 10));
     }
-    return Container(
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: p.glassFill,
-        border: Border.all(color: p.glassEdge),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
-    );
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children);
   }
 
-  Widget _todayDivider(AppPalette p, String today, {required bool first}) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
-      decoration: BoxDecoration(
-        color: p.surfaceSubtle,
-        border: Border(
-          top: first ? BorderSide.none : BorderSide(color: p.border),
-          bottom: BorderSide(color: p.border),
-        ),
+  /// One row of a day's group: rounded at the group's ends, hairline between (Transactions' _rowShell).
+  Widget _rowShell(AppPalette p, {required bool first, required bool last, required Widget child}) {
+    const r = Radius.circular(14);
+    final radius = BorderRadius.vertical(top: first ? r : Radius.zero, bottom: last ? r : Radius.zero);
+    return Material(
+      color: p.glassFill,
+      borderRadius: radius,
+      clipBehavior: Clip.antiAlias,
+      child: DecoratedBox(
+        decoration: BoxDecoration(border: last ? null : Border(bottom: BorderSide(color: p.border))),
+        child: child,
       ),
-      child: Row(children: [
-        Expanded(child: Container(height: 1, color: p.border)),
-        const SizedBox(width: 10),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-          decoration: BoxDecoration(
-            color: p.glassFill,
-            border: Border.all(color: p.glassEdge),
-            borderRadius: BorderRadius.circular(999),
-          ),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            WebIcon(WebIcons.mapPin, size: 12, color: p.text),
-            const SizedBox(width: 5),
-            Text('TODAY (${formatDisplayDate(today).toUpperCase()})',
-                style: AppTypography.inter(fontSize: 11, fontWeight: FontWeight.w700, color: p.text, letterSpacing: 0.44)),
-          ]),
-        ),
-        const SizedBox(width: 10),
-        Expanded(child: Container(height: 1, color: p.border)),
-      ]),
     );
   }
 
   Widget _dayHeader(AppPalette p, String date, ({int net, int count}) g, String today) {
-    final netColour = g.net > 0 ? p.good : (g.net < 0 ? p.bad : p.textSecondary);
+    final netColour = g.net > 0 ? p.goodInk : (g.net < 0 ? p.textSecondary : p.textMuted);
+    final badge = relativeDateBadge(date, today);
+    final label = [if (badge != null) badge, formatDisplayDate(date)].join(' · ').toUpperCase();
     return Semantics(
       header: true,
-      child: Container(
-        color: p.surfaceSubtle,
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(4, 8, 4, 6),
         child: Row(children: [
           Expanded(
-            child: Row(children: [
-              Flexible(
-                child: Text(formatDisplayDate(date),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTypography.inter(fontSize: 12, fontWeight: FontWeight.w600, color: p.text)),
-              ),
-              if (relativeDateBadge(date, today) case final badge?) ...[
-                const SizedBox(width: 8),
-                Flexible(
-                  child: Text(badge,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTypography.inter(
-                          fontSize: 11, fontWeight: FontWeight.w700, color: date == today ? p.accent : p.textMuted)),
-                ),
-              ],
-            ]),
+            child: Text(label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.inter(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.6,
+                    color: date == today ? p.accent : p.textMuted)),
           ),
           const SizedBox(width: 10),
           Text('${g.count} ${g.count == 1 ? 'entry' : 'entries'}',
               style: AppTypography.inter(fontSize: 12, color: p.textMuted)),
           const SizedBox(width: 10),
           Text('${g.net > 0 ? '+' : ''}${formatCurrency(g.net, symbol: widget.currencySymbol)}',
-              style: AppTypography.inter(fontSize: 12, fontWeight: FontWeight.w700, color: netColour)),
+              style: AppTypography.inter(fontSize: 12, fontWeight: FontWeight.w600, color: netColour)),
         ]),
       ),
     );
-  }
-
-  // web's glyph tones (transactions-inset-list.css), the same in both themes.
-  static const _glyph = {
-    'transfer': Color(0xFF6366F1),
-    'goal': Color(0xFF8B5CF6),
-    'credit': Color(0xFF10B981),
-    'overdue': Color(0xFFEF4444),
-    'due': Color(0xFFF59E0B),
-    'wallet': Color(0xFFF59E0B),
-    'upcoming': Color(0xFF6366F1),
-    'debit': Color(0xFF3B82F6),
-  };
-
-  /// web's getCategoryInfo(): which icon the glyph box draws.
-  WebIconData _categoryIcon(_Row r) {
-    final cat = (r.e.raw['category'] ?? r.e.raw['tag'] ?? '').toString().toLowerCase();
-    final label = r.label.toLowerCase();
-    bool any(String s, List<String> words) => words.any(s.contains);
-    if (r.isTransfer) return WebIcons.arrowRightLeft;
-    if (r.isSalary || cat.contains('salary') || label.contains('salary')) return WebIcons.trendingUp;
-    if (r.isGoal || cat.contains('goal')) return WebIcons.target;
-    if (cat.contains('travel') ||
-        any(label, ['travel', 'uber', 'ola', 'fuel', 'petrol', 'flight', 'metro'])) {
-      return WebIcons.mapPin;
-    }
-    if (cat.contains('util') || any(label, ['bill', 'electric', 'wifi', 'rent', 'water'])) return WebIcons.zap;
-    if (r.e.amount > 0 || r.itemType.contains('income')) return WebIcons.banknote;
-    return WebIcons.tag;
   }
 
   String _accountLine(_Row r) {
@@ -477,17 +354,12 @@ class _TimelineListWidgetState extends State<TimelineListWidget> {
 
   Widget _tag(String text, Color fg, Color bg, Color border, {WebIconData? icon, FontWeight weight = FontWeight.w600}) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      decoration: BoxDecoration(color: bg, border: Border.all(color: border), borderRadius: BorderRadius.circular(6)),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        if (icon != null) ...[WebIcon(icon, size: 10, color: fg, strokeWidth: 2.6), const SizedBox(width: 3)],
-        Flexible(
-          child: Text(text,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppTypography.inter(fontSize: 11, fontWeight: weight, color: fg, letterSpacing: 0.22)),
-        ),
-      ]),
+      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(4)),
+      child: Text(text,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: AppTypography.inter(fontSize: 11, fontWeight: weight, height: 1.3, color: fg)),
     );
   }
 
@@ -509,126 +381,90 @@ class _TimelineListWidgetState extends State<TimelineListWidget> {
       if (r.isPlanned && !r.isOverdue && !r.isDue) _tag('Upcoming', p.textMuted, p.surfaceSubtle, p.border, weight: FontWeight.w500),
       if (!r.isPlanned && !r.isTransfer && !r.isSalary && (r.isActual || r.isPaid || r.e.status == 'successful'))
         _tag('Settled', p.textMuted, p.surfaceSubtle, p.border),
-    ].map((t) => Padding(padding: const EdgeInsets.only(left: 7), child: t)).toList();
+    ].map((t) => Padding(padding: const EdgeInsets.only(left: 6), child: t)).toList();
   }
 
+  /// A row laid out like the Transactions list: title and tags, one muted
+  /// caption line (account · balance), amount on the right.
   Widget _row(AppPalette p, _Row r) {
-    final glyph = _glyph[r.isTransfer
-        ? 'transfer'
-        : r.isGoal
-            ? 'goal'
-            : r.isCredit
-                ? 'credit'
-                : r.isOverdue
-                    ? 'overdue'
-                    : r.isDue
-                        ? 'due'
-                        : r.isWallet
-                            ? 'wallet'
-                            : r.isPlanned
-                                ? 'upcoming'
-                                : 'debit']!;
     final selected = widget.selectedDay == r.e.day;
     final transferAmount = (num.tryParse('${r.e.raw['transferAmount']}') ?? 0).round();
     final (amount, amountColour) = r.isTransfer && widget.accountName == null
-        ? ('⇄ ${formatCurrency(transferAmount, symbol: widget.currencySymbol)}', p.accent)
+        ? (formatCurrency(transferAmount, symbol: widget.currencySymbol), p.accent)
         : r.e.amount > 0
-            ? ('+${formatCurrency(r.e.amount, symbol: widget.currencySymbol)}', p.good)
+            ? ('+${formatCurrency(r.e.amount, symbol: widget.currencySymbol)}', p.goodInk)
             : (formatCurrency(r.e.amount, symbol: widget.currencySymbol), p.text);
-    final (chipFg, chipBg, chipBorder) = r.isBreach
-        ? (p.bad, const Color(0x1FF43F5E), const Color(0x59F43F5E))
-        : r.isNearFloor
-            ? (p.warn, const Color(0x1FF59E0B), const Color(0x4DF59E0B))
-            : (p.good, p.good.withValues(alpha: 0.1), p.good.withValues(alpha: 0.25));
-    final edge = r.isOverdue ? const Color(0xFFEF4444) : (r.isDue ? const Color(0xFFF59E0B) : null);
+    final balance = '${r.isBreach ? 'below floor · ' : ''}bal ${formatCurrency(r.e.runningBalance, symbol: widget.currencySymbol)}';
+    final balanceColour = r.isBreach ? p.bad : (r.isNearFloor ? p.warn : p.textMuted);
     final rowBg = selected ? p.surfaceHover : (r.isBreach ? p.badSubtle : null);
 
     return Material(
       color: rowBg ?? Colors.transparent,
       child: InkWell(
         onTap: () => widget.onSelectDay?.call(selected ? null : r.e.day),
-        child: Container(
-          decoration: edge == null ? null : BoxDecoration(border: Border(left: BorderSide(color: edge, width: 3))),
-          padding: EdgeInsets.fromLTRB(edge == null ? 14 : 11, 11, 14, 11),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 58),
           child: Row(children: [
-            Container(
-              width: 34,
-              height: 34,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(color: glyph.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(9)),
-              child: WebIcon(_categoryIcon(r), color: glyph),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                // Tags drop under the title when large text leaves no room.
-                Wrap(crossAxisAlignment: WrapCrossAlignment.center, runSpacing: 3, children: [
-                  Text(r.label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTypography.inter(fontSize: 14, fontWeight: FontWeight.w600, color: p.text, height: 1.3)),
-                  ..._tags(p, r),
-                ]),
-                const SizedBox(height: 3),
-                Row(children: [
-                  WebIcon(
-                      r.isTransfer ? WebIcons.arrowRightLeft : (r.isWallet ? WebIcons.wallet : WebIcons.buildingLibrary),
-                      size: 11,
-                      color: p.textSecondary),
-                  const SizedBox(width: 5),
-                  Expanded(
-                    child: Text(_accountLine(r),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTypography.inter(fontSize: 12, color: p.textSecondary)),
-                  ),
-                ]),
-                const SizedBox(height: 4),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6.5, vertical: 1.5),
-                  decoration: BoxDecoration(
-                      color: chipBg, border: Border.all(color: chipBorder), borderRadius: BorderRadius.circular(4)),
-                  child: Text('${r.isBreach ? '▲ ' : ''}bal: ${formatCurrency(r.e.runningBalance, symbol: widget.currencySymbol)}',
-                      style: AppTypography.mono(
-                          fontSize: 11, fontWeight: r.isBreach ? FontWeight.w700 : FontWeight.w600, color: chipFg)),
-                ),
-              ]),
-            ),
-            const SizedBox(width: 12),
-            Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              Text(amount,
-                  style: AppTypography.mono(fontSize: 15, fontWeight: FontWeight.w700, color: amountColour, letterSpacing: -0.15)),
-              if (r.isPlanned && widget.onPay != null)
-                MinTap(
-                  child: Semantics(
-                    button: true,
-                    label: 'Mark as Paid (Settle)',
-                    excludeSemantics: true,
+            if (r.isPlanned && widget.onPay != null)
+              MinTap(
+                child: Semantics(
+                  button: true,
+                  label: 'Mark as Paid (Settle)',
+                  excludeSemantics: true,
+                  onTap: () => widget.onPay!(r.e),
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
                     onTap: () => widget.onPay!(r.e),
-                    child: InkWell(
-                      onTap: () => widget.onPay!(r.e),
-                      borderRadius: BorderRadius.circular(5),
-                      child: Container(
-                        height: 24,
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        decoration: BoxDecoration(color: p.text, borderRadius: BorderRadius.circular(5)),
-                        child: Row(mainAxisSize: MainAxisSize.min, children: [
-                          WebIcon(WebIcons.checkCircle, size: 12, color: p.bg, strokeWidth: 2.4),
-                          const SizedBox(width: 4),
-                          Text('Mark as Paid', style: AppTypography.inter(fontSize: 11, fontWeight: FontWeight.w600, color: p.bg)),
-                        ]),
+                    child: Container(
+                      width: 22,
+                      height: 22,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(color: r.isOverdue ? p.bad : (r.isDue ? p.warn : p.borderStrong), width: 1.5),
                       ),
                     ),
                   ),
                 ),
-              if (widget.onEdit != null && r.e.transactionId != null)
-                IconButton(
-                  tooltip: 'Edit entry',
-                  constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                  onPressed: () => widget.onEdit!(r.e),
-                  icon: WebIcon(WebIcons.edit, size: 13, color: p.textMuted),
-                ),
-            ]),
+              )
+            else
+              const SizedBox(width: 14),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    Flexible(
+                      child: Text(r.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.inter(fontSize: 15, fontWeight: FontWeight.w500, color: p.text)),
+                    ),
+                    for (final t in _tags(p, r)) Flexible(child: t),
+                  ]),
+                  const SizedBox(height: 2),
+                  Text.rich(
+                    TextSpan(children: [
+                      TextSpan(text: '${_accountLine(r)} · '),
+                      TextSpan(text: balance, style: TextStyle(color: balanceColour, fontWeight: r.isBreach ? FontWeight.w600 : null)),
+                    ]),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.inter(fontSize: 12, color: p.textMuted),
+                  ),
+                ]),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Text(amount, style: AppTypography.inter(fontSize: 14, fontWeight: FontWeight.w600, color: amountColour)),
+            if (widget.onEdit != null && r.e.transactionId != null)
+              IconButton(
+                tooltip: 'Edit entry',
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                onPressed: () => widget.onEdit!(r.e),
+                icon: WebIcon(WebIcons.edit, size: 13, color: p.textMuted),
+              )
+            else
+              const SizedBox(width: 14),
           ]),
         ),
       ),

@@ -47,6 +47,7 @@ class Glass extends StatelessWidget {
     this.blur = AppTokens.blurGlass,
     this.color,
     this.shadow = true,
+    this.rim = true,
   });
 
   final Widget child;
@@ -54,6 +55,10 @@ class Glass extends StatelessWidget {
   final double blur;
   final Color? color;
   final bool shadow;
+
+  /// The hairline edge. Off for sheets: on a phone it would run down the
+  /// screen's sides and along the bottom like a frame.
+  final bool rim;
 
   @override
   Widget build(BuildContext context) {
@@ -71,7 +76,7 @@ class Glass extends StatelessWidget {
             decoration: BoxDecoration(
               color: color ?? p.glassStrong,
               borderRadius: radius,
-              border: Border.all(color: p.glassRim, width: 0.8),
+              border: rim ? Border.all(color: p.glassRim, width: 0.8) : null,
             ),
             child: child,
           ),
