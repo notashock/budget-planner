@@ -224,7 +224,7 @@ describe('Single Unified Migration Flow & Header Salary/Safeline Linking', () =>
       expect(screen.queryByTestId('salary-depository-consent-field')).not.toBeInTheDocument();
 
       // Clean Add Bank modal is present
-      expect(screen.getByLabelText(/account name/i)).toBeInTheDocument();
+      expect(screen.getByLabelText(/^name$/i)).toBeInTheDocument();
       expect(screen.getByLabelText(/opening balance/i)).toBeEnabled();
     });
   });

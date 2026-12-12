@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:budget_mobile/modals/card_modals.dart' show AppSheet;
 import 'package:budget_mobile/theme/app_theme.dart';
 import 'package:budget_mobile/widgets/glass.dart';
 import 'package:budget_mobile/widgets/segmented_pill.dart';
@@ -77,5 +78,14 @@ void main() {
 
   test('presses use no ripple', () {
     expect(AppTheme.lightTheme.splashFactory, NoSplash.splashFactory);
+  });
+
+  testWidgets('the shared form sheet (accounts, cards, people) is frosted with no edge line', (tester) async {
+    await tester.pumpWidget(_app(const AppSheet(title: 'Add Wallet', children: [Text('field')])));
+    await tester.pumpAndSettle();
+    final glass = tester.widget<Glass>(find.byType(Glass));
+    expect(glass.rim, isFalse);
+    expect(find.text('Add Wallet'), findsOneWidget);
+    expect(find.byTooltip('Close'), findsOneWidget);
   });
 }

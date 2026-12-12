@@ -244,6 +244,32 @@
   gap: 12px;
 }
 
+/* Account and wallet sheets: the entry sheet's grouped rows */
+.acct-form {
+  gap: var(--space-4);
+}
+
+.acct-sheet-title {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.acct-form .sheet-row-label {
+  white-space: normal;
+}
+
+.acct-form-note {
+  margin: 6px 14px 0;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--text-muted);
+}
+
+.acct-form .history-warning {
+  margin: 6px 14px 0;
+}
+
 .accounts-grid-2 {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);

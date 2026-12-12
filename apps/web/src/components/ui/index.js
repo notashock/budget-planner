@@ -9,3 +9,4 @@ export { CycleButton, nextOption } from './CycleButton.jsx';
 export { ConfirmDialog, ConfirmProvider, useConfirm } from './ConfirmDialog.jsx';
 export { Chip } from './Chip.jsx';
 export { StatTile } from './StatTile.jsx';
+export { Switch } from './Switch.jsx';

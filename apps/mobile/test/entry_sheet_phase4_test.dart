@@ -141,7 +141,7 @@ void main() {
       tester,
       EditAccountModal(account: Account.fromJson({'_id': 'b1', 'name': 'Main Bank', 'type': 'bank', 'openingBalance': 1000000}), isBank: true),
     );
-    final opening = find.widgetWithText(TextField, 'Opening Balance (₹)');
+    final opening = find.byKey(const ValueKey('account-opening'));
     expect(find.byKey(const ValueKey('opening-balance-warning')), findsNothing);
     await tester.enterText(opening, '10500');
     await tester.pump();
