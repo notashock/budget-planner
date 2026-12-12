@@ -11,10 +11,12 @@ abstract final class AppMenu {
 
   static PopupMenuThemeData popupTheme(AppPalette p, {required bool isDark}) =>
       PopupMenuThemeData(
-        color: p.surface,
+        // Dark: one step lighter than the page so the panel lifts without a
+        // black halo round it.
+        color: isDark ? p.surfaceSubtle : p.surface,
         surfaceTintColor: Colors.transparent,
-        elevation: 8,
-        shadowColor: Colors.black.withAlpha(isDark ? 140 : 40),
+        elevation: isDark ? 2 : 8,
+        shadowColor: Colors.black.withAlpha(isDark ? 60 : 40),
         position: PopupMenuPosition.under,
         shape: RoundedRectangleBorder(
           borderRadius: radius,
@@ -42,5 +44,8 @@ abstract final class AppMenu {
   );
 
   /// For DropdownButtonFormField's own list: pass as dropdownColor and borderRadius.
-  static Color dropdownColor(BuildContext context) => context.palette.surface;
+  static Color dropdownColor(BuildContext context) {
+    final p = context.palette;
+    return p.bg.computeLuminance() < 0.2 ? p.surfaceSubtle : p.surface;
+  }
 }

@@ -2,15 +2,15 @@ import 'package:flutter/material.dart';
 
 import '../modals/unified_entry_modal.dart';
 import '../theme/app_palette.dart';
-import '../theme/app_typography.dart';
+import '../theme/app_tokens.dart';
 import 'glass.dart';
-import 'min_tap.dart';
+import 'motion.dart';
 import 'web_icons.dart';
 import 'you_sheet.dart';
 
-/// The floating, blurred dock (Apple-style plan §2.1): the Today bar that
-/// opens the entry sheet (it replaces the floating +), the You button, and
-/// four equal tabs.
+/// The floating, blurred dock: one slim rounded rectangle with six equal
+/// slots (Plan, Transactions, +, Goals, Accounts, You). The selected tab sits
+/// on a tinted pill that slides between tabs on a spring.
 class AppDock extends StatelessWidget {
   const AppDock({super.key, required this.index, required this.onTab});
 
@@ -32,78 +32,130 @@ class AppDock extends StatelessWidget {
         builder: (_) => const UnifiedEntryModal(),
       );
 
+  /// The dock's slots, left to right: tab, tab, +, tab, tab, You.
+  static const _tabSlots = [0, 1, 3, 4];
+  static const double _height = 58;
+
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
     final brand = Theme.of(context).colorScheme.primary;
+    final dark = p.bg.computeLuminance() < 0.2;
     return Semantics(
       container: true,
       label: 'Main Navigation',
       child: SafeArea(
-      top: false,
-      minimum: const EdgeInsets.only(bottom: 8),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        child: Glass(
-              radius: BorderRadius.circular(30),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(8, 8, 8, 2),
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  Row(children: [
-                    Expanded(
-                      child: Semantics(
-                        button: true,
-                        label: 'Quick Add Entry',
-                        excludeSemantics: true,
-                        onTap: () => _openEntry(context), // excludeSemantics drops the InkWell's own action
-                        child: Material(
-                          color: p.glassFill,
-                          shape: const StadiumBorder(),
-                          child: InkWell(
-                            key: const ValueKey('today-bar'),
-                            customBorder: const StadiumBorder(),
-                            onTap: () => _openEntry(context),
-                            child: MinTap(
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 14),
-                                child: Row(children: [
-                                  Icon(Icons.add, size: 20, color: brand),
-                                  const SizedBox(width: 8),
-                                  Flexible(
-                                    child: Text('Add spend…',
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: AppTypography.inter(fontSize: AppTypography.bodySize, color: p.textSecondary)),
+        top: false,
+        minimum: const EdgeInsets.only(bottom: 10),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Glass(
+            radius: BorderRadius.circular(24),
+            child: SizedBox(
+              height: _height,
+              child: LayoutBuilder(builder: (context, box) {
+                const pad = 6.0;
+                final slot = (box.maxWidth - pad * 2) / 6;
+                final selectedSlot = _tabSlots[index.clamp(0, tabs.length - 1)];
+                return Stack(children: [
+                  // The selection pill slides between tabs on a spring.
+                  AnimatedPositioned(
+                    key: const ValueKey('dock-indicator'),
+                    duration: AppMotion.of(context, AppTokens.durSlow),
+                    curve: AppMotion.spring,
+                    left: pad + selectedSlot * slot + 4,
+                    width: slot - 8,
+                    top: 7,
+                    bottom: 7,
+                    child: IgnorePointer(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: brand.withValues(alpha: dark ? 0.16 : 0.10),
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: pad),
+                    child: Row(children: [
+                      for (final i in [0, 1]) Expanded(child: _Tab(tab: tabs[i], selected: i == index, onTap: () => onTab(i))),
+                      Expanded(child: _AddButton(onTap: () => _openEntry(context))),
+                      for (final i in [2, 3]) Expanded(child: _Tab(tab: tabs[i], selected: i == index, onTap: () => onTab(i))),
+                      Expanded(
+                        child: Semantics(
+                          button: true,
+                          label: 'Account Settings',
+                          excludeSemantics: true,
+                          onTap: () => YouSheet.show(context),
+                          child: GestureDetector(
+                            key: const ValueKey('dock-you'),
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () => YouSheet.show(context),
+                            child: PressScale(
+                              child: SizedBox(
+                                height: _height,
+                                child: Center(
+                                  child: CircleAvatar(
+                                    radius: 14,
+                                    backgroundColor: brand.withValues(alpha: 0.14),
+                                    child: Icon(Icons.person_outline, size: 17, color: brand),
                                   ),
-                                ]),
+                                ),
                               ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 4),
-                    IconButton(
-                      key: const ValueKey('dock-you'),
-                      tooltip: 'Account Settings',
-                      icon: CircleAvatar(
-                        radius: 15,
-                        backgroundColor: brand.withValues(alpha: 0.14),
-                        child: Icon(Icons.person_outline, size: 18, color: brand),
-                      ),
-                      onPressed: () => YouSheet.show(context),
-                    ),
-                  ]),
-                  const SizedBox(height: 2),
-                  Row(children: [
-                    for (var i = 0; i < tabs.length; i++)
-                      Expanded(child: _Tab(tab: tabs[i], selected: i == index, onTap: () => onTab(i))),
-                  ]),
-                ]),
-              ),
+                    ]),
+                  ),
+                ]);
+              }),
+            ),
+          ),
         ),
       ),
-    ));
+    );
+  }
+}
+
+/// The + in the middle of the dock: a round brand button that opens the
+/// entry sheet (it replaces the long "Add spend…" bar).
+class _AddButton extends StatelessWidget {
+  const _AddButton({required this.onTap});
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Semantics(
+      button: true,
+      label: 'Quick Add Entry',
+      excludeSemantics: true,
+      onTap: onTap,
+      child: GestureDetector(
+        key: const ValueKey('today-bar'),
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: PressScale(
+          child: SizedBox(
+            height: AppDock._height,
+            child: Center(
+              child: Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: scheme.primary,
+                  shape: BoxShape.circle,
+                  boxShadow: [BoxShadow(color: scheme.primary.withValues(alpha: 0.28), blurRadius: 12, offset: const Offset(0, 4))],
+                ),
+                child: Icon(Icons.add_rounded, size: 24, color: scheme.onPrimary),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -124,20 +176,25 @@ class _Tab extends StatelessWidget {
       label: label,
       excludeSemantics: true,
       onTap: onTap,
-      child: InkResponse(
-        key: ValueKey('dock-tab-$label'),
-        onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 52),
-          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-            WebIcon(icon, size: 22, color: color, strokeWidth: selected ? 2.4 : 2),
-            const SizedBox(height: 2),
-            Text(label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppTypography.inter(
-                    fontSize: AppTypography.captionSize, fontWeight: selected ? FontWeight.w600 : FontWeight.w500, color: color)),
-          ]),
+      child: Tooltip(
+        message: label,
+        child: GestureDetector(
+          key: ValueKey('dock-tab-$label'),
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: PressScale(
+            child: SizedBox(
+              height: AppDock._height,
+              child: Center(
+                child: TweenAnimationBuilder<Color?>(
+                  tween: ColorTween(end: color),
+                  duration: AppMotion.of(context, AppTokens.durBase),
+                  curve: AppTokens.easeOut,
+                  builder: (context, c, _) => WebIcon(icon, size: 22, color: c ?? color, strokeWidth: selected ? 2.3 : 1.9),
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );

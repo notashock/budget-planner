@@ -649,6 +649,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
           radius: const BorderRadius.vertical(top: Radius.circular(32)),
           blur: 40,
           shadow: false,
+          rim: false,
           child: Padding(
           padding: EdgeInsets.fromLTRB(
             AppForm.sheetPadding.left,
@@ -802,20 +803,17 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
         ],
         if (_activeType == EntryType.goal) ...[
           const SizedBox(height: 12),
-          Row(
-            children: [
-              for (final (rank, label) in const [(0, 'High'), (1, 'Medium'), (2, 'Low')]) ...[
-                if (rank > 0) const SizedBox(width: 6),
-                Expanded(
-                  child: ChoiceChip(
-                    label: Center(child: Text(label)),
-                    selected: _goalPriority == rank,
-                    onSelected: (_) => setState(() => _goalPriority = rank),
-                  ),
-                ),
-              ],
-            ],
-          ),
+          // Three options: one tap-to-cycle button, like Rollover.
+          Row(children: [
+            Expanded(child: Text('Priority', style: AppTypography.inter(fontSize: 13, fontWeight: FontWeight.w600, color: context.palette.textSecondary))),
+            CycleButton<int>(
+              key: const ValueKey('entry-goal-priority'),
+              label: 'Priority',
+              value: _goalPriority,
+              options: const [(0, 'High'), (1, 'Medium'), (2, 'Low')],
+              onChanged: (v) => setState(() => _goalPriority = v),
+            ),
+          ]),
         ],
         const SizedBox(height: 14),
 
