@@ -1,6 +1,6 @@
 import crypto from 'crypto';
 import { and, eq, ne, desc, inArray, gte, lte } from 'drizzle-orm';
-import { db } from '../db/index.js';
+import { db, transactional } from '../db/index.js';
 import * as s from '../db/schema.js';
 import { isValidUuid } from '../middleware/auth.js';
 import { ValidationError, NotFoundError, AppError } from '../utils/errors.js';
@@ -66,18 +66,22 @@ export function fingerprintOf(d) {
 }
 
 /** The user's account with these last digits, told apart by bank name when two share them. */
-async function resolveAccount(userId, d) {
-  if (!d.last4) return null;
-  const rows = await db
+function loadAccounts(userId) {
+  return db
     .select({ id: s.accounts.id, institution: s.accounts.institution, masked: s.accounts.accountNumberMasked, type: s.accounts.type })
     .from(s.accounts)
     .where(and(eq(s.accounts.userId, userId), eq(s.accounts.isArchived, false)));
-  let hits = rows.filter((a) => a.masked.replace(/\D/g, '').endsWith(d.last4));
+}
+
+/** Pure: picks the one account in `rows` these digits point at, or null. */
+function resolveAccount(rows, d) {
+  if (!d.last4 || !rows?.length) return null;
+  let hits = rows.filter((a) => (a.masked || '').replace(/\D/g, '').endsWith(d.last4));
   if (d.instrument === 'card' && hits.some((a) => a.type === 'credit_card')) hits = hits.filter((a) => a.type === 'credit_card');
   if (hits.length > 1 && d.bankCode) {
     const bank = SENDERS.banks.find((b) => b.code === d.bankCode);
     const names = [d.bankCode, bank?.name].filter(Boolean).map((n) => n.toLowerCase());
-    const byBank = hits.filter((a) => names.some((n) => a.institution.toLowerCase().includes(n.split(' ')[0])));
+    const byBank = hits.filter((a) => names.some((n) => (a.institution || '').toLowerCase().includes(n.split(' ')[0])));
     if (byBank.length) hits = byBank;
   }
   return hits.length === 1 ? hits[0].id : null;
@@ -104,15 +108,15 @@ async function findCrossSourceTwin(userId, d, accountId) {
   )) || null;
 }
 
-async function insertOne(userId, raw) {
-  const d = readDetection(raw);
+// `d` is already validated; `getAccounts` loads the user's accounts once per batch, only if needed
+async function insertOne(userId, d, getAccounts) {
   const fingerprint = fingerprintOf(d);
   const existing = await db.query.detections.findFirst({
     where: and(eq(s.detections.userId, userId), eq(s.detections.fingerprint, fingerprint))
   });
   if (existing) return { detection: existing, duplicate: true };
 
-  const accountId = await resolveAccount(userId, d);
+  const accountId = d.last4 ? resolveAccount(await getAccounts(), d) : null;
   const twin = await findCrossSourceTwin(userId, d, accountId);
   const [row] = await db
     .insert(s.detections)
@@ -166,6 +170,8 @@ function ledgerPayload(det, body) {
   const date = body.date || det.txnDate;
   if (!ISO_DAY.test(date)) throw new ValidationError('date must be YYYY-MM-DD');
   const accountId = body.accountId || det.accountId || undefined;
+  // The detection's own account (for a transfer, the side the message was about)
+  const ownAccountId = accountId || null;
   const base = {
     name: str(body.name, 80) || det.counterparty || (det.direction === 'debit' ? 'Bank debit' : 'Bank credit'),
     note: str(body.note, 500) || '',
@@ -175,19 +181,19 @@ function ledgerPayload(det, body) {
 
   switch (as) {
     case 'spend':
-      return { kind: 'record', payload: { ...base, amount, category: str(body.category, 40) || 'Other', isIncome: false } };
+      return { kind: 'record', ownAccountId, payload: { ...base, amount, category: str(body.category, 40) || 'Other', isIncome: false } };
     case 'income':
-      return { kind: 'record', payload: { ...base, amount, category: str(body.category, 40) || 'Income', isIncome: true } };
+      return { kind: 'record', ownAccountId, payload: { ...base, amount, category: str(body.category, 40) || 'Income', isIncome: true } };
     case 'refund':
-      return { kind: 'record', payload: { ...base, amount: -amount, category: str(body.category, 40) || 'Refund', isIncome: false } };
+      return { kind: 'record', ownAccountId, payload: { ...base, amount: -amount, category: str(body.category, 40) || 'Refund', isIncome: false } };
     case 'transfer': {
       if (!body.otherAccountId) throw new ValidationError('otherAccountId is required for a transfer');
       const [from, to] = det.direction === 'debit' ? [accountId, body.otherAccountId] : [body.otherAccountId, accountId];
-      return { kind: 'record', payload: { ...base, amount, origin: 'transfer', accountId: from, destinationAccountId: to } };
+      return { kind: 'record', ownAccountId, payload: { ...base, amount, origin: 'transfer', accountId: from, destinationAccountId: to } };
     }
     case 'mark_paid':
       if (!body.transactionId) throw new ValidationError('transactionId of the planned transaction is required');
-      return { kind: 'pay', transactionId: body.transactionId, payload: { amount, date, accountId } };
+      return { kind: 'pay', ownAccountId, transactionId: body.transactionId, payload: { amount, date, accountId } };
     default:
       throw new ValidationError("as must be one of spend, income, refund, transfer, mark_paid");
   }
@@ -200,8 +206,12 @@ export const DetectionService = {
     if (!items.length) throw new ValidationError('detections is empty');
     if (items.length > MAX_BATCH) throw new ValidationError(`At most ${MAX_BATCH} detections per request`);
     const results = [];
-    for (const item of items) {
-      const { detection, duplicate } = await insertOne(userId, item);
+    // Validate the whole batch first, so one bad item stores nothing instead of half the batch
+    const parsed = items.map(readDetection);
+    let accounts;
+    const getAccounts = async () => (accounts ??= await loadAccounts(userId));
+    for (const d of parsed) {
+      const { detection, duplicate } = await insertOne(userId, d, getAccounts);
       results.push({ ...serialize(detection), duplicate });
     }
     return { detections: results };
@@ -228,20 +238,15 @@ export const DetectionService = {
 
     const claimed = await claim(userId, det, 'confirmed');
     if (!claimed) throw conflict(await getOwned(userId, id));
-    let tx;
-    try {
-      tx = plan.kind === 'pay'
-        ? await BudgetExecution.markTransactionPaid(userId, plan.transactionId, plan.payload)
-        : await BudgetExecution.recordGlobalTransaction(userId, plan.payload);
-    } catch (err) {
-      // Nothing was logged: give the detection back so the user can answer again
-      await db.update(s.detections).set({ status: 'pending', updatedAt: new Date() }).where(eq(s.detections.id, det.id));
-      throw err;
-    }
+    // confirm() runs in one DB transaction (see bottom): if the ledger write fails,
+    // the claim rolls back with it and the detection stays pending.
+    const tx = plan.kind === 'pay'
+      ? await BudgetExecution.markTransactionPaid(userId, plan.transactionId, plan.payload)
+      : await BudgetExecution.recordGlobalTransaction(userId, plan.payload);
     const txId = tx?.id || tx?.transaction?.id || null;
     const [done] = await db
       .update(s.detections)
-      .set({ transactionId: txId, accountId: plan.payload.accountId || det.accountId, updatedAt: new Date() })
+      .set({ transactionId: txId, accountId: plan.ownAccountId || det.accountId, updatedAt: new Date() })
       .where(eq(s.detections.id, det.id))
       .returning();
     return { detection: serialize(done), transaction: tx };
@@ -299,3 +304,6 @@ export const DetectionService = {
     return this.listBanks(userId);
   }
 };
+
+// Claim + ledger write + link commit together or not at all (db/index.js withTransaction).
+transactional(DetectionService, ['confirm', 'link', 'saveBanks']);

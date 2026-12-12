@@ -144,6 +144,34 @@ describe('Detected Transactions API', () => {
     expect(await balance(sbiId)).toBe(b + 100000);
   });
 
+  it('keeps the detection on its own account when a credit is confirmed as a transfer', async () => {
+    const d = (await post(sms({ direction: 'credit', amount: 70000, counterparty: 'SELF' }))).body.data.detections[0];
+    expect(d.accountId).toBe(hdfcId);
+    const [h, b] = [await balance(hdfcId), await balance(sbiId)];
+    const res = await request(app).post(`/api/v1/detections/${d.id}/confirm`).set(auth).send({ as: 'transfer', otherAccountId: sbiId });
+    expect(res.status).toBe(200);
+    expect(res.body.data.detection.accountId).toBe(hdfcId);
+    expect(await balance(hdfcId)).toBe(h + 70000);
+    expect(await balance(sbiId)).toBe(b - 70000);
+  });
+
+  it('stores nothing from a batch that has one bad item', async () => {
+    const good = sms({ amount: 31337 });
+    expect((await post({ detections: [good, sms({ amount: -1 })] })).status).toBe(400);
+    const rows = await db.query.detections.findMany({ where: eq(s.detections.userId, userId) });
+    expect(rows.some((r) => r.amount === 31337)).toBe(false);
+  });
+
+  it('leaves the detection pending when the ledger refuses the entry', async () => {
+    const d = (await post(sms({ amount: 1500 }))).body.data.detections[0];
+    const bad = await request(app).post(`/api/v1/detections/${d.id}/confirm`).set(auth)
+      .send({ as: 'transfer', otherAccountId: hdfcId });
+    expect(bad.status).toBe(400);
+    const row = await db.query.detections.findFirst({ where: eq(s.detections.id, d.id) });
+    expect(row.status).toBe('pending');
+    expect((await request(app).post(`/api/v1/detections/${d.id}/ignore`).set(auth)).status).toBe(200);
+  });
+
   it('asks for the rupee amount of a foreign-currency spend', async () => {
     const d = (await post(sms({ amount: 2000, currency: 'USD', counterparty: 'NETFLIX.COM' }))).body.data.detections[0];
     const missing = await request(app).post(`/api/v1/detections/${d.id}/confirm`).set(auth).send({ as: 'spend' });
