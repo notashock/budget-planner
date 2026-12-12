@@ -71,6 +71,15 @@ function networkError(cause) {
   return err;
 }
 
+// Called when the server answers 401 to a signed-in request: the auth cookie
+// expired or was revoked. The app sets it to go back to the sign-in screen.
+// Sign-in, sign-up, sign-out and the session check report 401 themselves.
+let onUnauthorized = null;
+export function setUnauthorizedHandler(handler) {
+  onUnauthorized = typeof handler === 'function' ? handler : null;
+}
+const AUTH_PATHS = ['/api/auth/login', '/api/auth/register', '/api/auth/logout', '/api/auth/me'];
+
 // Bumped on login/logout so cached GET responses never leak across users.
 let authEpoch = 0;
 
@@ -138,6 +147,11 @@ async function request(url, options = {}) {
 
     const payload = await res.json().catch(() => ({}));
     if (!res.ok) {
+      if (res.status === 401 && onUnauthorized && !AUTH_PATHS.some((p) => url.startsWith(p))) {
+        authEpoch += 1;
+        clearApiCache();
+        onUnauthorized();
+      }
       const errorMsg = (payload.error && payload.error.message) || payload.error || `Request failed with status ${res.status}`;
       const err = new Error(errorMsg);
       err.code = payload.error?.code || 'REQUEST_FAILED';
