@@ -103,7 +103,7 @@ void main() {
     await pumpAt(tester, const AppShell(), budget, width: 393);
     await tester.pumpAndSettle();
     final dock = tester.getSize(find.byType(AppDock)).height;
-    expect(dock, greaterThan(100));
+    expect(dock, greaterThan(56)); // the slim one-row dock plus its bottom margin
     final screen = tester.element(find.byType(TransactionsScreen, skipOffstage: false));
     expect(MediaQuery.paddingOf(screen).bottom, greaterThanOrEqualTo(dock));
   });

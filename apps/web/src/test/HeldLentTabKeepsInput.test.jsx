@@ -70,7 +70,7 @@ describe('Held/Lent keeps what the user already typed', () => {
     fireEvent.change(screen.getByPlaceholderText(/Grocery/), { target: { value: 'Ravi cash' } });
 
     fireEvent.click(screen.getByRole('button', { name: 'Move' }));
-    fireEvent.click(screen.getByRole('button', { name: 'A person' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Move/ }));
     expect(await screen.findByTestId('held-lent-form')).toBeInTheDocument();
     expect(screen.getByLabelText(/Amount/)).toHaveValue(1250);
     expect(screen.getByLabelText(/Note/)).toHaveValue('Ravi cash');

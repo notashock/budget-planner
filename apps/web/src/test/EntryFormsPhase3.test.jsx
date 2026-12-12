@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { UnifiedEntryModal } from '../components/UnifiedEntryModal.jsx';
 import { AppToast } from '../components/AppToast.jsx';
 import { describeConsequence } from '../components/ConsequenceLine.jsx';
@@ -27,7 +27,8 @@ const card = { id: 'c1', name: 'Visa', outstanding: 100000, creditLimit: 1000000
 
 const amountInput = () => screen.getByPlaceholderText('0.00');
 const descriptionInput = () => screen.getByPlaceholderText(/Grocery/);
-const accountTrigger = () => document.body.querySelector('.app-select-trigger');
+// The selected account chip (accounts are one-tap pills in the entry sheet)
+const accountTrigger = () => document.body.querySelector('[data-testid="entry-account-chips"] [aria-checked="true"]');
 
 function renderEntry(props = {}) {
   return render(
@@ -239,12 +240,11 @@ describe('Phase E: sheet top bar', () => {
 });
 
 describe('Phase E: inline pickers without pushed sub-pages', () => {
-  it('the account selector opens inline dropdown and keeps the entered amount', () => {
+  it('the account chips pick an account in one tap and keep the entered amount', () => {
     renderEntry();
     fireEvent.change(amountInput(), { target: { value: '120' } });
-    fireEvent.click(accountTrigger());
+    fireEvent.click(screen.getByRole('radio', { name: /Cash Wallet/ }));
     expect(screen.queryByTestId('sheet-picker')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('option', { name: /Cash Wallet/ }));
     expect(accountTrigger()).toHaveTextContent('Cash Wallet');
     expect(amountInput()).toHaveValue(120);
   });
@@ -258,14 +258,12 @@ describe('Phase E: inline pickers without pushed sub-pages', () => {
 });
 
 describe('Phase E: Move and inline category pills', () => {
-  it('the Move tab opens its To account dropdown inline', () => {
+  it('the Move tab picks its To account from chips in one tap', () => {
     renderEntry({ initialMode: 'transfer' });
-    const triggers = document.body.querySelectorAll('.app-select-trigger');
-    fireEvent.click(triggers[triggers.length - 1]);
+    const to = screen.getByTestId('move-to-chips');
+    fireEvent.click(within(to).getByRole('radio', { name: /Cash Wallet/ }));
     expect(screen.queryByTestId('sheet-picker')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('option', { name: /Cash Wallet/ }));
-    const after = document.body.querySelectorAll('.app-select-trigger');
-    expect(after[after.length - 1]).toHaveTextContent('Cash Wallet');
+    expect(document.body.querySelector('[data-testid="move-to-chips"] [aria-checked="true"]')).toHaveTextContent('Cash Wallet');
   });
 
   it('Category is an inline pill strip; clicking a pill selects it in 1 tap', () => {

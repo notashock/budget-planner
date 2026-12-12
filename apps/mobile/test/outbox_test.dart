@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -258,12 +259,27 @@ void main() {
 
     test('stays signed in as the last known user when the server is unreachable', () async {
       final auth = await start({}, MockClient((_) async => throw const SocketException('offline')));
+      await auth.sessionChecked;
       expect(auth.isAuthenticated, isTrue);
       expect(auth.user?['id'], 'user-a');
     });
 
+    test('opens at once as the saved user, without waiting for the server', () async {
+      final reply = Completer<http.Response>();
+      final auth = await start({}, MockClient((_) => reply.future));
+      // init returned while /api/auth/me is still unanswered.
+      expect(auth.isLoading, isFalse);
+      expect(auth.isAuthenticated, isTrue);
+      expect(auth.user?['id'], 'user-a');
+      reply.complete(http.Response('{"status":"success","data":{"user":{"id":"user-a","email":"a@new.test"}}}', 200));
+      await auth.sessionChecked;
+      expect(auth.isAuthenticated, isTrue);
+      expect(auth.user?['email'], 'a@new.test');
+    });
+
     test('a rejected token still signs out', () async {
       final auth = await start({}, MockClient((_) async => http.Response('{"error":"expired"}', 401)));
+      await auth.sessionChecked;
       expect(auth.isAuthenticated, isFalse);
       expect(await StorageService.getToken(), isNull);
       expect(await StorageService.getUser(), isNull);

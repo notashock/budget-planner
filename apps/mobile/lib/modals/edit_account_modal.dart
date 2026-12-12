@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme/app_menu.dart';
 import 'package:provider/provider.dart';
 import '../providers/budget_provider.dart';
 import '../engine/engine.dart';
@@ -148,6 +149,9 @@ class _EditAccountModalState extends State<EditAccountModal> {
     final bank = widget.isBank;
     final types = bank ? bankAccountTypes : walletTypes;
     final typeField = DropdownButtonFormField<String>(
+      borderRadius: AppMenu.radius,
+      dropdownColor: AppMenu.dropdownColor(context),
+      menuMaxHeight: AppMenu.maxHeight,
       key: const ValueKey('account-type-select'),
       initialValue: _type,
       isExpanded: true,

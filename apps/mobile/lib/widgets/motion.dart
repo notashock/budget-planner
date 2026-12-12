@@ -1,0 +1,196 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
+import '../theme/app_tokens.dart';
+
+/// The app's motion, as on web's motion.css: quick (100–320 ms), a few
+/// pixels at most, and none at all when the system asks for less motion.
+/// Things that move ride a spring (a touch of overshoot, then settle), so
+/// they feel fluid rather than stiff; fades stay on a plain ease-out.
+abstract final class AppMotion {
+  /// A gentle spring as a curve: fast start, slight overshoot, soft settle.
+  static const Curve spring = _SpringCurve();
+
+  /// [d], or zero when the user turned animations off (Remove animations /
+  /// reduce motion).
+  static Duration of(BuildContext context, Duration d) =>
+      MediaQuery.maybeDisableAnimationsOf(context) ?? false ? Duration.zero : d;
+}
+
+class _SpringCurve extends Curve {
+  const _SpringCurve();
+
+  // Slightly under-damped (ratio ~0.72): about 3% overshoot.
+  static final _sim = SpringSimulation(const SpringDescription(mass: 1, stiffness: 170, damping: 19), 0, 1, 0);
+
+  @override
+  double transformInternal(double t) {
+    if (t >= 1) return 1;
+    // 0.9 s of the simulation, by which point it has settled.
+    return _sim.x(t * 0.9);
+  }
+}
+
+/// Sinks its child a touch while pressed (scale 0.97), like web's :active.
+class PressScale extends StatefulWidget {
+  const PressScale({super.key, required this.child, this.enabled = true});
+  final Widget child;
+  final bool enabled;
+
+  @override
+  State<PressScale> createState() => _PressScaleState();
+}
+
+class _PressScaleState extends State<PressScale> {
+  bool _down = false;
+
+  void _set(bool v) {
+    if (widget.enabled && _down != v) setState(() => _down = v);
+  }
+
+  @override
+  Widget build(BuildContext context) => Listener(
+        onPointerDown: (_) => _set(true),
+        onPointerUp: (_) => _set(false),
+        onPointerCancel: (_) => _set(false),
+        // Down quickly, back up on a spring
+        child: AnimatedScale(
+          scale: _down ? 0.96 : 1,
+          duration: AppMotion.of(context, _down ? AppTokens.durInstant : AppTokens.durSlow),
+          curve: _down ? AppTokens.easeOut : AppMotion.spring,
+          child: widget.child,
+        ),
+      );
+}
+
+/// Fades its child up 6 px when it first appears; [index] staggers a list by
+/// 20 ms a row (up to 100 ms).
+///
+/// [staggerIn] wraps a page's sections so they settle in one after another.
+List<Widget> staggerIn(List<Widget> children) =>
+    [for (final (i, c) in children.indexed) FadeSlideIn(index: i, child: c)];
+
+class FadeSlideIn extends StatefulWidget {
+  const FadeSlideIn({super.key, required this.child, this.index = 0});
+  final Widget child;
+  final int index;
+
+  @override
+  State<FadeSlideIn> createState() => _FadeSlideInState();
+}
+
+class _FadeSlideInState extends State<FadeSlideIn> with SingleTickerProviderStateMixin {
+  // The stagger is part of the animation (an Interval), not a timer.
+  late final int _delayMs = 30 * widget.index.clamp(0, 6);
+  late final AnimationController _c =
+      AnimationController(vsync: this, duration: AppTokens.durSlow + Duration(milliseconds: _delayMs));
+  late final double _start = _delayMs / (_delayMs + AppTokens.durSlow.inMilliseconds);
+  late final Animation<double> _t = CurvedAnimation(parent: _c, curve: Interval(_start, 1, curve: AppTokens.easeOut));
+  late final Animation<double> _move = CurvedAnimation(parent: _c, curve: Interval(_start, 1, curve: AppMotion.spring));
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_c.status != AnimationStatus.dismissed) return;
+    if (AppMotion.of(context, AppTokens.durBase) == Duration.zero) {
+      _c.value = 1;
+    } else {
+      _c.forward();
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: _c,
+        builder: (context, child) => Opacity(
+          opacity: _t.value,
+          child: Transform.translate(offset: Offset(0, 10 * (1 - _move.value)), child: child),
+        ),
+        child: widget.child,
+      );
+}
+
+/// Plays a short fade-up each time [index] changes (tab switches), keeping
+/// the child (an IndexedStack) and its state as it is.
+class TabFade extends StatefulWidget {
+  const TabFade({super.key, required this.index, required this.child});
+  final int index;
+  final Widget child;
+
+  @override
+  State<TabFade> createState() => _TabFadeState();
+}
+
+class _TabFadeState extends State<TabFade> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: AppTokens.durSlow, value: 1);
+  late final Animation<double> _t = CurvedAnimation(parent: _c, curve: AppTokens.easeOut);
+  late final Animation<double> _move = CurvedAnimation(parent: _c, curve: AppMotion.spring);
+  // The new screen comes in from the side of the tab that was tapped
+  double _dir = 1;
+
+  @override
+  void didUpdateWidget(TabFade old) {
+    super.didUpdateWidget(old);
+    if (old.index != widget.index && AppMotion.of(context, AppTokens.durSlow) != Duration.zero) {
+      _dir = widget.index > old.index ? 1 : -1;
+      _c.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  // No Opacity here: the screens hold glass headers (BackdropFilter), and a
+  // backdrop blur inside a faded layer samples an empty offscreen buffer, which
+  // showed as a pattern over the background on Android. A scrim in the page's
+  // own background colour fades out over the new screen instead.
+  @override
+  Widget build(BuildContext context) {
+    final bg = Theme.of(context).scaffoldBackgroundColor;
+    return AnimatedBuilder(
+      animation: _c,
+      builder: (context, child) {
+        final t = _t.value;
+        return Stack(fit: StackFit.passthrough, children: [
+          Transform.translate(offset: Offset(_dir * 18 * (1 - _move.value), 0), child: child),
+          if (t < 1)
+            Positioned.fill(
+              child: IgnorePointer(child: ColoredBox(key: const ValueKey('tab-fade-scrim'), color: bg.withValues(alpha: 0.6 * (1 - t)))),
+            ),
+        ]);
+      },
+      child: widget.child,
+    );
+  }
+}
+
+/// Swaps text (or any small child) with a quick fade and a 4 px slide, for
+/// tap-to-cycle labels.
+class SwapLabel extends StatelessWidget {
+  const SwapLabel({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => AnimatedSwitcher(
+        duration: AppMotion.of(context, AppTokens.durFast),
+        switchInCurve: AppMotion.spring,
+        switchOutCurve: AppTokens.easeOut,
+        layoutBuilder: (current, previous) => Stack(alignment: Alignment.center, children: [...previous, ?current]),
+        transitionBuilder: (child, a) => FadeTransition(
+          opacity: a,
+          child: SlideTransition(
+            position: Tween(begin: const Offset(0, 0.25), end: Offset.zero).animate(a),
+            child: child,
+          ),
+        ),
+        child: child,
+      );
+}

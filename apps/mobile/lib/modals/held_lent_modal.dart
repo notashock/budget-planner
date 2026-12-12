@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../providers/budget_provider.dart';
 import '../providers/budget_view.dart';
@@ -11,7 +12,9 @@ import '../theme/app_typography.dart';
 import '../screens/onboarding_screen.dart' show SetupGroup, SetupRow;
 import '../widgets/floor_breach_notice.dart';
 import '../widgets/app_date_picker.dart';
-import '../widgets/account_selector.dart';
+import '../services/entry_memory.dart';
+import '../widgets/choice_rail.dart';
+import '../widgets/cycle_button.dart';
 
 /// One of the four Held & Lent cash movements (ADR 0069). None is income or spending.
 class HeldLentAction {
@@ -19,19 +22,23 @@ class HeldLentAction {
   final String direction; // 'held' | 'lent'
   final String flow; // 'in' | 'out'
   final String label;
+
+  /// What the tap-to-cycle button shows ("Lent", "Kept for them").
+  final String cycleLabel;
   final String hint;
-  const HeldLentAction(this.key, this.direction, this.flow, this.label, this.hint);
+  const HeldLentAction(this.key, this.direction, this.flow, this.label, this.cycleLabel, this.hint);
 
   bool get startsNew => key == 'hold' || key == 'lend';
 
   FundDirection get fundDirection => direction == 'held' ? FundDirection.held : FundDirection.lent;
 }
 
+/// In tap order: lent, got back, kept for someone, returned.
 const heldLentActions = <HeldLentAction>[
-  HeldLentAction('hold', 'held', 'in', 'Receive to hold', "Someone's money is coming to you. You'll give it back."),
-  HeldLentAction('return', 'held', 'out', 'Return', 'You are giving back money you were holding.'),
-  HeldLentAction('lend', 'lent', 'out', 'Lend', 'Your money is going to someone. They will pay it back.'),
-  HeldLentAction('repaid', 'lent', 'in', 'Got back', 'Someone is paying back money you lent.'),
+  HeldLentAction('lend', 'lent', 'out', 'Lend', 'Lent', 'Your money is going to someone. They will pay it back.'),
+  HeldLentAction('repaid', 'lent', 'in', 'Got back', 'Got back', 'Someone is paying back money you lent.'),
+  HeldLentAction('hold', 'held', 'in', 'Receive to hold', 'Kept for them', "Someone's money is coming to you. You'll give it back."),
+  HeldLentAction('return', 'held', 'out', 'Return', 'Returned', 'You are giving back money you were holding.'),
 ];
 
 const _newPerson = '__new__';
@@ -39,7 +46,8 @@ const _newPerson = '__new__';
 /// The Held & Lent form on its own (no sheet chrome), so it can sit in its own
 /// sheet or inside the entry sheet's Move tab ("A person").
 class HeldLentForm extends StatefulWidget {
-  final String initialAction;
+  /// Null: start on the action this person picks most (Receive to hold at first).
+  final String? initialAction;
   final String? initialFundId;
 
   /// Values carried over from the entry sheet, so switching to Held/Lent keeps what was typed.
@@ -56,7 +64,7 @@ class HeldLentForm extends StatefulWidget {
 
   const HeldLentForm({
     super.key,
-    this.initialAction = 'hold',
+    this.initialAction,
     this.initialFundId,
     this.initialAmount = '',
     this.initialNote = '',
@@ -78,20 +86,29 @@ class _HeldLentFormState extends State<HeldLentForm> {
   String? _fundId;
   List<PersonFund> _funds = [];
   DateTime _date = DateTime.now();
-  String _accountType = 'bank';
   String? _accountId;
   bool _submitting = false;
   String? _error;
   // Lend / hold: when the money should come back or be given back (optional)
   DateTime? _expectedDate;
-  bool _showOptional = true;
 
   HeldLentAction get _current => heldLentActions.firstWhere((a) => a.key == _action, orElse: () => heldLentActions.first);
 
   @override
   void initState() {
     super.initState();
-    _action = widget.initialAction;
+    _action = widget.initialAction ?? 'hold';
+    if (widget.initialAction == null) {
+      EntryMemory.load().then((m) {
+        final fav = m.favouriteChoice('person', [for (final a in heldLentActions) a.key], _action);
+        if (!mounted || fav == _action) return;
+        setState(() {
+          _action = fav;
+          _syncFund();
+          _applySettleAccount();
+        });
+      });
+    }
     _fundId = widget.initialFundId;
     _nameCtrl.text = widget.initialPersonName;
     _amountCtrl.text = widget.initialAmount;
@@ -105,12 +122,10 @@ class _HeldLentFormState extends State<HeldLentForm> {
     if (carried != null && banks.any((b) => b.id == carried)) {
       _accountId = carried;
     } else if (carried != null && wallets.any((w) => w.id == carried)) {
-      _accountType = 'wallet';
       _accountId = carried;
     } else if (banks.isNotEmpty) {
       _accountId = banks.firstWhere((b) => b.isPrimary, orElse: () => banks.first).id;
     } else if (wallets.isNotEmpty) {
-      _accountType = 'wallet';
       _accountId = wallets.first.id;
     }
     budget.getPersonFundsTyped().then((res) {
@@ -207,6 +222,8 @@ class _HeldLentFormState extends State<HeldLentForm> {
           ...monthRef,
         });
       }
+      final memory = await EntryMemory.load();
+      await memory.rememberChoice('person', _action);
       widget.onSaved?.call();
     } catch (e) {
       if (mounted) setState(() => _error = e.toString());
@@ -235,90 +252,19 @@ class _HeldLentFormState extends State<HeldLentForm> {
     final mismatch = heldIn != null && settleId != _accountId;
     final noAccounts = budget.bankAccountModels.isEmpty && budget.walletModels.isEmpty;
 
-    Widget buildActionPill(HeldLentAction a) {
-      final isSelected = _action == a.key;
-      final isIn = a.flow == 'in';
-      return Expanded(
-        child: Semantics(
-          button: true,
-          inMutuallyExclusiveGroup: true,
-          selected: isSelected,
-          child: GestureDetector(
-            key: ValueKey('hl-action-${a.key}'),
-            behavior: HitTestBehavior.opaque,
-            onTap: () => setState(() {
-              _action = a.key;
-              _syncFund();
-              _applySettleAccount();
-            }),
-            child: Container(
-              constraints: const BoxConstraints(minHeight: 44),
-              alignment: Alignment.center,
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-              decoration: BoxDecoration(
-                color: isSelected ? p.surface : p.surfaceSubtle,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: isSelected ? p.borderStrong : p.border),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    isIn ? '↙' : '↗',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: isIn ? p.goodInk : p.accent,
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Flexible(
-                    child: Text(
-                      a.label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: isSelected ? p.text : p.textSecondary,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      );
-    }
+    final today = DateTime.now();
+    final day0 = DateTime(today.year, today.month, today.day);
+    final day1 = DateTime(today.year, today.month, today.day - 1);
+    final picked0 = DateTime(_date.year, _date.month, _date.day);
+    final otherDay = picked0 != day0 && picked0 != day1;
+    final accounts = [...budget.bankAccountModels, ...budget.walletModels];
 
-    final primaryColumn = Column(
+    // Same order and look as the other entry forms: amount, one group of
+    // rows, one-tap rails for who / account / when, then the optional bits.
+    return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // 2x2 directional pill grid (avoids a cramped 4-tab bar under Move > A person)
-        Semantics(
-          label: 'What happened',
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(children: [
-                buildActionPill(heldLentActions[0]),
-                const SizedBox(width: 8),
-                buildActionPill(heldLentActions[1]),
-              ]),
-              const SizedBox(height: 8),
-              Row(children: [
-                buildActionPill(heldLentActions[2]),
-                const SizedBox(width: 8),
-                buildActionPill(heldLentActions[3]),
-              ]),
-            ],
-          ),
-        ),
-        const SizedBox(height: 14),
         // Hero amount (matches UnifiedEntryModal)
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -349,7 +295,7 @@ class _HeldLentFormState extends State<HeldLentForm> {
                   decoration: InputDecoration.collapsed(
                     hintText: '0.00',
                     hintStyle: AppTypography.inter(fontSize: 32, fontWeight: FontWeight.w700, color: p.textMuted),
-                  ),
+                  ).copyWith(filled: false, focusedBorder: InputBorder.none, enabledBorder: InputBorder.none),
                 ),
               ),
               if (!_current.startsNew && selected != null)
@@ -363,77 +309,93 @@ class _HeldLentFormState extends State<HeldLentForm> {
         const SizedBox(height: 14),
         SetupGroup(children: [
           SetupRow(
-            label: _current.direction == 'held' ? 'Whose money' : 'Who',
-            labelWidth: 112,
-            child: DropdownButtonFormField<String>(
-              borderRadius: BorderRadius.circular(8),
-              key: ValueKey('person-$_action-${_matching.length}'),
-              initialValue: _fundId,
-              isExpanded: true,
-              decoration: const InputDecoration.collapsed(hintText: ''),
-              items: [
-                ..._matching.map((f) {
-                  final out = f.outstanding;
-                  final suffix = out > 0 ? ' (${formatCurrency(out)} ${f.direction == FundDirection.held ? 'held' : 'owed'})' : '';
-                  return DropdownMenuItem(value: f.id, child: Text('${f.personName}$suffix'));
+            label: 'What happened',
+            labelWidth: 132,
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: CycleButton<String>(
+                key: const ValueKey('hl-action'),
+                label: 'What happened',
+                value: _action,
+                options: [for (final a in heldLentActions) (a.key, a.cycleLabel)],
+                onChanged: (v) => setState(() {
+                  _action = v;
+                  _syncFund();
+                  _applySettleAccount();
                 }),
-                if (_current.startsNew) const DropdownMenuItem(value: _newPerson, child: Text('+ New person')),
-                if (!_current.startsNew && _matching.isEmpty) const DropdownMenuItem<String>(value: null, child: Text('No one yet')),
-              ],
-              onChanged: (v) => setState(() {
-                _fundId = v;
-                _applySettleAccount();
-              }),
-            ),
-          ),
-          if (_fundId == _newPerson)
-            SetupRow(
-              label: 'Name',
-              labelWidth: 112,
-              child: Semantics(
-                label: 'Person name',
-                child: TextField(
-                  key: const ValueKey('hl-person-name'),
-                  controller: _nameCtrl,
-                  maxLength: 80,
-                  autofocus: true,
-                  autofillHints: const <String>[],
-                  textAlign: TextAlign.end,
-                  decoration: const InputDecoration.collapsed(hintText: 'Name'),
-                ),
               ),
-            ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            child: noAccounts
-                ? Text('Add a bank account or wallet first.', style: TextStyle(fontSize: 12, color: p.textMuted))
-                : AccountSelector(
-                    label: _current.flow == 'in' ? 'Into account' : 'From account',
-                    accountType: _accountType,
-                    selectedAccountId: _accountId,
-                    bankAccounts: budget.bankAccountModels,
-                    wallets: budget.walletModels,
-                    isRequired: true,
-                    onChanged: (t, id) => setState(() {
-                      _accountType = t;
-                      _accountId = id;
-                    }),
-                  ),
-          ),
-          SetupRow(
-            label: 'Date',
-            labelWidth: 112,
-            child: _DateBox(
-              key: const ValueKey('hl-date'),
-              label: '',
-              value: _date,
-              onChanged: (d) => setState(() => _date = d ?? _date),
             ),
           ),
         ]),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 6, 4, 0),
+          child: Text("${_current.hint} It won't count as income or spending.",
+              key: const ValueKey('hl-hint'), style: TextStyle(fontSize: 12, color: p.textMuted, height: 1.45)),
+        ),
+        const SizedBox(height: 14),
+        if (_matching.isEmpty && !_current.startsNew)
+          Padding(
+            padding: const EdgeInsets.only(left: 4),
+            child: Text(_current.direction == 'held' ? 'No one has money held with you yet.' : 'No one owes you money yet.',
+                style: TextStyle(fontSize: 12, color: p.textMuted)),
+          )
+        else
+          ChoiceRail<String>(
+            key: const ValueKey('hl-person'),
+            label: _current.direction == 'held' ? 'Whose money' : 'Who',
+            value: _fundId,
+            options: [
+              for (final f in _matching) RailOption(f.id, f.personName, key: ValueKey('hl-person-${f.id}')),
+              if (_current.startsNew)
+                const RailOption(_newPerson, 'New person', icon: Icons.add, key: ValueKey('hl-person-new')),
+            ],
+            onSelected: (v) => setState(() {
+              _fundId = v;
+              _applySettleAccount();
+            }),
+          ),
+        if (selected != null && selected.outstanding > 0)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
+            child: Text(
+              '${formatCurrency(selected.outstanding)} ${selected.direction == FundDirection.held ? 'held for them' : 'they owe you'}',
+              style: TextStyle(fontSize: 12, color: p.textSecondary),
+            ),
+          ),
+        if (_fundId == _newPerson) ...[
+          const SizedBox(height: 8),
+          SetupGroup(children: [
+            SetupRow(
+              label: 'Name',
+              child: Semantics(
+                label: 'Person name',
+                child: _rowInput(context, _nameCtrl, 'Who is it?',
+                    key: const ValueKey('hl-person-name'), maxLength: 80, autofocus: true, words: true),
+              ),
+            ),
+          ]),
+        ],
+        const SizedBox(height: 14),
+        if (noAccounts)
+          Text('Add a bank account or wallet first.', style: TextStyle(fontSize: 12, color: p.textMuted))
+        else
+          ChoiceRail<String>(
+            key: const ValueKey('hl-account'),
+            label: _current.flow == 'in' ? 'Into account' : 'From account',
+            value: _accountId,
+            options: [
+              for (final a in accounts)
+                RailOption(a.id, a.name.isEmpty ? 'Account' : a.name,
+                    key: ValueKey('hl-account-${a.id}'),
+                    icon: budget.walletModels.contains(a) ? Icons.account_balance_wallet_outlined : Icons.account_balance_outlined),
+            ],
+            onSelected: (id) => setState(() {
+              _accountId = id;
+            }),
+          ),
         if (mismatch && selected != null)
           Padding(
-            padding: const EdgeInsets.only(top: 8),
+            padding: const EdgeInsets.fromLTRB(4, 6, 4, 0),
             child: Text(
               _current.key == 'return'
                   ? "${selected.personName}'s money went into $heldIn. Returning it from $picked lowers $picked."
@@ -442,137 +404,54 @@ class _HeldLentFormState extends State<HeldLentForm> {
               style: TextStyle(fontSize: 12, color: p.warnInk, height: 1.45),
             ),
           ),
-      ],
-    );
-
-    Widget buildSecondaryPanel({required bool isWide}) {
-      final body = Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text("${_current.hint} It won't count as income or spending.",
-              style: TextStyle(fontSize: 12, color: p.textMuted, height: 1.45)),
-          const SizedBox(height: 10),
-          SetupGroup(children: [
-            if (_current.startsNew)
-              SetupRow(
-                label: _current.key == 'lend' ? "They'll pay back by (optional)" : 'Give back by (optional)',
-                labelWidth: 165,
-                child: _DateBox(
-                  key: const ValueKey('expected-date'),
-                  label: '',
-                  value: _expectedDate,
-                  empty: 'No date',
-                  notBefore: DateTime.now(),
-                  onChanged: (d) => setState(() => _expectedDate = d),
-                ),
-              ),
+        const SizedBox(height: 14),
+        ChoiceRail<DateTime>(
+          key: const ValueKey('hl-date'),
+          label: 'When',
+          value: otherDay ? null : picked0,
+          options: [
+            RailOption(day0, 'Today', key: const ValueKey('hl-date-0')),
+            RailOption(day1, 'Yesterday', key: const ValueKey('hl-date-1')),
+          ],
+          onSelected: (d) => setState(() => _date = d),
+          trailing: [
+            RailChip(
+              key: const ValueKey('hl-date-chip'),
+              icon: Icons.event_outlined,
+              label: otherDay ? formatDisplayDate(_ymd(_date), includeWeekday: false) : 'Other…',
+              semanticsLabel: 'When: ${otherDay ? formatDisplayDate(_ymd(_date), includeWeekday: false) : 'pick another date'}',
+              selected: otherDay,
+              onTap: () async {
+                final d = await showAppDatePicker(context, _date);
+                if (d != null && mounted) setState(() => _date = d);
+              },
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        SetupGroup(children: [
+          if (_current.startsNew)
             SetupRow(
-              label: 'Note (optional)',
-              labelWidth: 112,
-              child: TextField(
-                controller: _noteCtrl,
-                maxLength: 200,
-                autofillHints: const <String>[],
-                textAlign: TextAlign.end,
-                decoration: const InputDecoration.collapsed(hintText: 'Optional note'),
+              label: _current.key == 'lend' ? 'Pay back by' : 'Give back by',
+              child: _DateBox(
+                key: const ValueKey('expected-date'),
+                label: '',
+                value: _expectedDate,
+                empty: 'No date',
+                notBefore: DateTime.now(),
+                onChanged: (d) => setState(() => _expectedDate = d),
               ),
             ),
-          ]),
-          // Lending spends your own money; returning held money doesn't (it was never yours)
-          if (_current.key == 'lend') ...[
-            const SizedBox(height: 8),
-            FloorBreachNotice(amountController: _amountCtrl, accountId: _accountId),
-          ],
-        ],
-      );
-
-      if (isWide) {
-        return Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: p.surfaceSubtle.withAlpha(140),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: p.border),
+          SetupRow(
+            label: 'Note',
+            child: _rowInput(context, _noteCtrl, 'Optional', key: const ValueKey('hl-note'), maxLength: 200),
           ),
-          child: body,
-        );
-      }
-
-      return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: BoxDecoration(
-          color: p.surfaceSubtle.withAlpha(110),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: p.border),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            InkWell(
-              borderRadius: BorderRadius.circular(8),
-              onTap: () => setState(() => _showOptional = !_showOptional),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Row(
-                  children: [
-                    Text(
-                      'OPTIONAL DETAILS',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.4,
-                        color: p.textSecondary,
-                      ),
-                    ),
-                    const Spacer(),
-                    Icon(
-                      _showOptional ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded,
-                      size: 18,
-                      color: p.textSecondary,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            if (_showOptional) ...[
-              const SizedBox(height: 8),
-              body,
-            ],
-          ],
-        ),
-      );
-    }
-
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final isWide = constraints.maxWidth >= 660;
-            if (isWide) {
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(flex: 11, child: primaryColumn),
-                  const SizedBox(width: 20),
-                  Expanded(flex: 9, child: buildSecondaryPanel(isWide: true)),
-                ],
-              );
-            }
-            return Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                primaryColumn,
-                const SizedBox(height: 12),
-                buildSecondaryPanel(isWide: false),
-              ],
-            );
-          },
-        ),
+        ]),
+        // Lending spends your own money; returning held money doesn't (it was never yours)
+        if (_current.key == 'lend') ...[
+          const SizedBox(height: 8),
+          FloorBreachNotice(amountController: _amountCtrl, accountId: _accountId),
+        ],
         if (_error != null) ...[
           const SizedBox(height: 12),
           Text(_error!, style: TextStyle(color: p.badInk, fontSize: 13)),
@@ -592,6 +471,33 @@ class _HeldLentFormState extends State<HeldLentForm> {
     );
   }
 
+  /// A borderless input that fills the row, like the entry sheet's rows (no
+  /// boxed field, no character counter).
+  Widget _rowInput(BuildContext context, TextEditingController ctrl, String hint,
+      {Key? key, int? maxLength, bool autofocus = false, bool words = false}) {
+    final p = context.palette;
+    return TextField(
+      key: key,
+      controller: ctrl,
+      autofocus: autofocus,
+      autofillHints: const <String>[],
+      textAlign: TextAlign.end,
+      textCapitalization: words ? TextCapitalization.words : TextCapitalization.sentences,
+      inputFormatters: [if (maxLength != null) LengthLimitingTextInputFormatter(maxLength)],
+      style: AppTypography.inter(fontSize: 16, color: p.text),
+      decoration: InputDecoration.collapsed(
+        hintText: hint,
+        hintStyle: AppTypography.inter(fontSize: 16, color: p.textMuted),
+      ).copyWith(
+        constraints: const BoxConstraints(minHeight: 44),
+        contentPadding: const EdgeInsets.symmetric(vertical: 12),
+        filled: false,
+        focusedBorder: InputBorder.none,
+        enabledBorder: InputBorder.none,
+      ),
+    );
+  }
+
   /// Return / Got back: move to the account the person's money sits in.
   void _applySettleAccount() {
     if (_current.startsNew) return;
@@ -599,10 +505,8 @@ class _HeldLentFormState extends State<HeldLentForm> {
     if (id == null) return;
     final budget = Provider.of<BudgetProvider>(context, listen: false);
     if (budget.bankAccountModels.any((b) => b.id == id)) {
-      _accountType = 'bank';
       _accountId = id;
     } else if (budget.walletModels.any((w) => w.id == id)) {
-      _accountType = 'wallet';
       _accountId = id;
     }
   }
@@ -623,6 +527,8 @@ class _DateBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final v = value;
+    final p = context.palette;
+    final text = v == null ? empty ?? '' : formatDisplayDate(_ymd(v), includeWeekday: false);
     return InkWell(
       borderRadius: BorderRadius.circular(8),
       onTap: () async {
@@ -633,22 +539,29 @@ class _DateBox extends StatelessWidget {
         if (floor != null && picked.isBefore(DateTime(floor.year, floor.month, floor.day))) return;
         onChanged(picked);
       },
-      child: InputDecorator(
-        decoration: InputDecoration(
-          labelText: label.isEmpty ? null : label,
-          border: label.isEmpty ? InputBorder.none : null,
-          isDense: label.isEmpty,
-          contentPadding: label.isEmpty ? const EdgeInsets.symmetric(vertical: 8) : null,
-          suffixIcon: v != null && empty != null
-              ? IconButton(tooltip: 'Remove date', icon: const Icon(Icons.close, size: 16), onPressed: () => onChanged(null))
-              : const Icon(Icons.calendar_today_outlined, size: 16),
-        ),
-        child: Text(
-          v == null ? empty ?? '' : formatDisplayDate(_ymd(v), includeWeekday: false),
-          textAlign: label.isEmpty ? TextAlign.end : TextAlign.start,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 44),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Flexible(
+            child: Text(text,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.inter(fontSize: 16, color: v == null ? p.textMuted : p.text)),
+          ),
+          const SizedBox(width: 8),
+          if (v != null && empty != null)
+            Semantics(
+              button: true,
+              label: 'Remove date',
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => onChanged(null),
+                child: Padding(padding: const EdgeInsets.all(4), child: Icon(Icons.close, size: 16, color: p.textSecondary)),
+              ),
+            )
+          else
+            Icon(Icons.calendar_today_outlined, size: 16, color: p.textSecondary),
+        ]),
       ),
     );
   }
@@ -683,8 +596,7 @@ class HeldLentModal extends StatelessWidget {
         padding: AppForm.sheetPadding,
         decoration: BoxDecoration(
           color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
-          border: Border.all(color: isDark ? AppColors.darkBorder : AppColors.lightBorder),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
         ),
         child: SingleChildScrollView(
           child: Column(

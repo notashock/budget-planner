@@ -115,7 +115,7 @@ describe('Phase 5: someone else\'s money?', () => {
     fireEvent.change(screen.getByPlaceholderText(/Salary payout/i), { target: { value: 'Cash from Meera to keep' } });
     fireEvent.click(within(screen.getByTestId('assist-person')).getByRole('button', { name: 'Track as held' }));
     expect(await screen.findByTestId('held-lent-form')).toBeInTheDocument();
-    expect(screen.getByRole('radio', { name: 'Receive to hold' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByTestId('hl-action')).toHaveAttribute('data-value', 'hold');
     expect(screen.getByLabelText(/Amount/)).toHaveValue(2000);
     expect(await screen.findByLabelText('Person name')).toHaveValue('Meera');
   });
@@ -151,7 +151,7 @@ describe('Phase 5: change type', () => {
     renderEntry({ initialMode: 'income', initialPreset: { carry: { amount: 300000, date: '2026-11-10', note: 'Refund', accountId: 'w1' }, replaces: { id: 't1' } } });
     expect(screen.getByPlaceholderText('0.00')).toHaveValue(3000);
     expect(screen.getByPlaceholderText(/Salary payout/i)).toHaveValue('Refund');
-    expect(document.body.querySelector('.app-select-trigger')).toHaveTextContent('Cash Wallet');
+    expect(document.body.querySelector('[data-testid="entry-account-chips"] [aria-checked="true"]')).toHaveTextContent('Cash Wallet');
   });
 });
 

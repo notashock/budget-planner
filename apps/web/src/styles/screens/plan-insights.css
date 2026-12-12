@@ -1254,10 +1254,10 @@
   font-weight: 600;
   text-align: center;
   color: var(--text);
-  background: color-mix(in srgb, var(--surface) 80%, transparent);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border-bottom: 1px solid var(--border);
+  background: var(--glass);
+  backdrop-filter: var(--blur-glass);
+  -webkit-backdrop-filter: var(--blur-glass);
+  border-bottom: 1px solid var(--glass-edge);
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.18s ease;

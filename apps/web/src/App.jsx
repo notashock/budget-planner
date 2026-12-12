@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef, lazy, Suspense } from 'react';
 import { api } from './api.js';
 import { simulate, formatCurrency, isFuturePeriod } from '@budget/engine';
 import { MonthMenu } from './components/MonthMenu.jsx';
@@ -9,21 +9,60 @@ import { PlanScreen } from './screens/PlanScreen.jsx';
 import { TransactionsScreen } from './screens/TransactionsScreen.jsx';
 import { GoalsScreen } from './screens/GoalsScreen.jsx';
 import { AccountsScreen } from './screens/AccountsScreen.jsx';
-import { AssistantScreen } from './screens/AssistantScreen.jsx';
-import { UnifiedEntryModal } from './components/UnifiedEntryModal.jsx';
 import { AppToast } from './components/AppToast.jsx';
-import { MonthEndReviewModal } from './components/MonthEndReviewModal.jsx';
-import { SalarySafelineModal } from './components/SalarySafelineModal.jsx';
-import { TransferCalculationsModal } from './components/TransferCalculationsModal.jsx';
-import { MonthRolloverModal } from './components/MonthRolloverModal.jsx';
 import { AuthScreen } from './components/AuthScreen.jsx';
-import { OnboardingModal } from './components/OnboardingModal.jsx';
 import { ErrorBoundary } from './components/ErrorBoundary.jsx';
 import { DashboardSkeleton } from './components/DashboardSkeleton.jsx';
 
 import { AnimatedLogo } from './components/AnimatedLogo.jsx';
 import { EyeIcon, ZapIcon, BanknoteIcon } from './components/Icons.jsx';
 import { useThemeMode } from './hooks/useThemeMode.js';
+import { useConfirm } from './components/ui/ConfirmDialog.jsx';
+
+// Code that the first screen does not need loads in its own chunk: the entry
+// sheet, the other sheets, first-run setup and the assistant tab. Each is
+// fetched while the browser is idle after start-up (prefetchDeferredChunks),
+// so opening one later rarely waits on the network.
+const deferredChunks = {
+  AssistantScreen: () => import('./screens/AssistantScreen.jsx'),
+  UnifiedEntryModal: () => import('./components/UnifiedEntryModal.jsx'),
+  MonthEndReviewModal: () => import('./components/MonthEndReviewModal.jsx'),
+  SalarySafelineModal: () => import('./components/SalarySafelineModal.jsx'),
+  TransferCalculationsModal: () => import('./components/TransferCalculationsModal.jsx'),
+  MonthRolloverModal: () => import('./components/MonthRolloverModal.jsx'),
+  OnboardingModal: () => import('./components/OnboardingModal.jsx'),
+};
+const lazyNamed = (name) => lazy(() => deferredChunks[name]().then((m) => ({ default: m[name] })));
+const AssistantScreen = lazyNamed('AssistantScreen');
+const UnifiedEntryModal = lazyNamed('UnifiedEntryModal');
+const MonthEndReviewModal = lazyNamed('MonthEndReviewModal');
+const SalarySafelineModal = lazyNamed('SalarySafelineModal');
+const TransferCalculationsModal = lazyNamed('TransferCalculationsModal');
+const MonthRolloverModal = lazyNamed('MonthRolloverModal');
+const OnboardingModal = lazyNamed('OnboardingModal');
+
+let deferredChunksRequested = false;
+function prefetchDeferredChunks() {
+  if (deferredChunksRequested) return;
+  deferredChunksRequested = true;
+  const load = () => Object.values(deferredChunks).forEach((importChunk) => importChunk().catch(() => {}));
+  if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
+    window.requestIdleCallback(load, { timeout: 4000 });
+  } else {
+    setTimeout(load, 1500);
+  }
+}
+
+/**
+ * Renders a deferred sheet only once it has been opened, then keeps it mounted
+ * so its closing animation and state behave as before.
+ */
+function OnceOpened({ open, children }) {
+  const opened = useRef(false);
+  if (open) opened.current = true;
+  if (!opened.current) return null;
+  return <Suspense fallback={null}>{children}</Suspense>;
+}
 
 /**
  * Planned-bill payload for the part of a bill still owed after a partial
@@ -69,6 +108,7 @@ export function resolveEntryModeFromItem(item) {
 }
 
 export default function App() {
+  const confirm = useConfirm();
   const { themeMode, cycleTheme, accentMode, cycleAccent } = useThemeMode();
 
   // Auth & Settings state
@@ -394,6 +434,7 @@ export default function App() {
       loadAccounts();
       loadMonths();
       checkMigrationEligibility();
+      prefetchDeferredChunks();
     }
   }, [user]);
 
@@ -570,7 +611,7 @@ export default function App() {
   };
 
   const handleDeleteTransaction = async (id) => {
-    if (!window.confirm('Delete this transaction?')) return;
+    if (!(await confirm({ title: 'Delete this transaction?', confirmLabel: 'Delete', danger: true }))) return;
     try {
       // Optimistically evict from both transactions and items states
       setTransactions((prev) => prev.filter((t) => (t.id || t._id) !== id && t.plannedItemId !== id && t.legacyItemId !== id));
@@ -710,7 +751,7 @@ export default function App() {
   };
 
   const handleDeleteItem = async (id) => {
-    if (!window.confirm('Delete this item from the month?')) return;
+    if (!(await confirm({ title: 'Delete this item from the month?', confirmLabel: 'Delete', danger: true }))) return;
     try {
       // Optimistically evict from both items and transactions states
       setItems((prev) => prev.filter((i) => (i.id || i._id) !== id));
@@ -869,7 +910,7 @@ export default function App() {
   };
 
   const handleArchiveBankAccount = async (id) => {
-    if (!window.confirm('Are you sure you want to archive this bank account? Historical records will be preserved.')) return;
+    if (!(await confirm({ title: 'Archive this bank account?', message: 'Its past transactions are kept.', confirmLabel: 'Archive', danger: true }))) return;
     try {
       await api.deleteBankAccount(id);
       await loadAccounts();
@@ -901,7 +942,7 @@ export default function App() {
   };
 
   const handleArchiveWallet = async (id) => {
-    if (!window.confirm('Are you sure you want to archive this wallet? Historical records will be preserved.')) return;
+    if (!(await confirm({ title: 'Archive this wallet?', message: 'Its past transactions are kept.', confirmLabel: 'Archive', danger: true }))) return;
     try {
       await api.deleteWallet(id);
       await loadAccounts();
@@ -955,7 +996,7 @@ export default function App() {
     }
   };
 
-  // Delete from inside the edit form (the form asks to confirm inline, so no window.confirm here)
+  // Delete from inside the edit form (the form asks to confirm inline, so no confirm sheet here)
   // Change an entry's type (spend <-> income <-> move): reopen the sheet on the new
   // tab with the same values; the original is deleted only after the new entry saves.
   const handleConvertEntry = (item, targetMode, carry) => {
@@ -1005,7 +1046,7 @@ export default function App() {
   };
 
   const handleDeleteTransfer = async (id) => {
-    if (!window.confirm('Are you sure you want to delete this transfer?')) return;
+    if (!(await confirm({ title: 'Delete this transfer?', confirmLabel: 'Delete', danger: true }))) return;
     try {
       await api.deleteTransfer(id);
       await loadAccounts();
@@ -1131,15 +1172,17 @@ export default function App() {
   if (showOnboarding) {
     return (
       <div className="app-shell app-row">
-        <OnboardingModal
-          currencySymbol={settings?.currencySymbol || '₹'}
-          onCompleted={async () => {
-            await loadAccounts();
-            const updatedSettings = await api.getSettings();
-            setSettings(updatedSettings);
-            await loadMonths();
-          }}
-        />
+        <Suspense fallback={null}>
+          <OnboardingModal
+            currencySymbol={settings?.currencySymbol || '₹'}
+            onCompleted={async () => {
+              await loadAccounts();
+              const updatedSettings = await api.getSettings();
+              setSettings(updatedSettings);
+              await loadMonths();
+            }}
+          />
+        </Suspense>
       </div>
     );
   }
@@ -1371,14 +1414,16 @@ export default function App() {
           )}
 
           {activeTab === 'assistant' && (
-            <AssistantScreen
-              settings={settings}
-              onToggleAi={handleToggleAi}
-              simulation={activeSimulation}
-              month={currentMonth}
-              onSaveParsedItem={handleSaveItem}
-              currencySymbol={currentMonth?.currencySymbol || '₹'}
-            />
+            <Suspense fallback={<DashboardSkeleton />}>
+              <AssistantScreen
+                settings={settings}
+                onToggleAi={handleToggleAi}
+                simulation={activeSimulation}
+                month={currentMonth}
+                onSaveParsedItem={handleSaveItem}
+                currencySymbol={currentMonth?.currencySymbol || '₹'}
+              />
+            </Suspense>
           )}
         </ErrorBoundary>
       </main>
@@ -1396,86 +1441,96 @@ export default function App() {
       />
 
       {/* Unified Entry Modal: Single Component & Button for Logging & Planning */}
-      <UnifiedEntryModal
-        isOpen={unifiedEntryOpen}
-        initialMode={unifiedEntryMode}
-        initialItem={editingItem}
-        initialPreset={unifiedEntryPreset}
-        onDeleteEntry={handleDeleteFromEditor}
-        onConvertEntry={handleConvertEntry}
-        onOpenSalarySchedule={() => {
-          setUnifiedEntryOpen(false);
-          setIsSalarySafelineOpen(true);
-        }}
-        onSettleTransaction={handlePayTransaction}
-        plannedItems={items}
-        transactions={transactions}
-        bankAccounts={bankAccounts}
-        wallets={wallets}
-        currencySymbol={currentMonth?.currencySymbol || settings?.currencySymbol || '₹'}
-        month={currentMonth}
-        simulation={activeSimulation}
-        accountSimulations={serverAccountSimulations}
-        onClose={() => {
-          setUnifiedEntryOpen(false);
-      setEditingItem(null);
-          setEditingItem(null);
-        }}
-        onLogTransaction={handleLogTransaction}
-        onSaveItem={handleSaveItem}
-        onCreateTransfer={handleCreateTransfer}
-        onHeldLentSaved={handleHeldLentChanged}
-        creditCards={creditCards}
-        onOpenAddBank={() => {
-          setActiveTab('accounts');
-          setAutoOpenAddBank(true);
-        }}
-      />
+      <OnceOpened open={unifiedEntryOpen}>
+        <UnifiedEntryModal
+          isOpen={unifiedEntryOpen}
+          initialMode={unifiedEntryMode}
+          initialItem={editingItem}
+          initialPreset={unifiedEntryPreset}
+          onDeleteEntry={handleDeleteFromEditor}
+          onConvertEntry={handleConvertEntry}
+          onOpenSalarySchedule={() => {
+            setUnifiedEntryOpen(false);
+            setIsSalarySafelineOpen(true);
+          }}
+          onSettleTransaction={handlePayTransaction}
+          plannedItems={items}
+          transactions={transactions}
+          bankAccounts={bankAccounts}
+          wallets={wallets}
+          currencySymbol={currentMonth?.currencySymbol || settings?.currencySymbol || '₹'}
+          month={currentMonth}
+          simulation={activeSimulation}
+          accountSimulations={serverAccountSimulations}
+          onClose={() => {
+            setUnifiedEntryOpen(false);
+        setEditingItem(null);
+            setEditingItem(null);
+          }}
+          onLogTransaction={handleLogTransaction}
+          onSaveItem={handleSaveItem}
+          onCreateTransfer={handleCreateTransfer}
+          onHeldLentSaved={handleHeldLentChanged}
+          creditCards={creditCards}
+          onOpenAddBank={() => {
+            setActiveTab('accounts');
+            setAutoOpenAddBank(true);
+          }}
+        />
+      </OnceOpened>
 
       <AppToast toast={toast} onDismiss={() => setToast(null)} />
 
       {/* Month-End Review Modal */}
-      <MonthEndReviewModal
-        isOpen={reviewOpen}
-        month={currentMonth}
-        items={items}
-        simulation={activeSimulation}
-        currencySymbol={currentMonth?.currencySymbol || '₹'}
-        accountId={reviewAccountId}
-        onClose={() => setReviewOpen(false)}
-      />
+      <OnceOpened open={reviewOpen}>
+        <MonthEndReviewModal
+          isOpen={reviewOpen}
+          month={currentMonth}
+          items={items}
+          simulation={activeSimulation}
+          currencySymbol={currentMonth?.currencySymbol || '₹'}
+          accountId={reviewAccountId}
+          onClose={() => setReviewOpen(false)}
+        />
+      </OnceOpened>
 
       {/* Salary & Safeline Linking Modal */}
-      <SalarySafelineModal
-        isOpen={isSalarySafelineOpen}
-        onClose={() => setIsSalarySafelineOpen(false)}
-        month={currentMonth}
-        bankAccounts={bankAccounts}
-        currencySymbol={currentMonth?.currencySymbol || settings?.currencySymbol || '₹'}
-        onSave={handleSaveSalarySafeline}
-      />
+      <OnceOpened open={isSalarySafelineOpen}>
+        <SalarySafelineModal
+          isOpen={isSalarySafelineOpen}
+          onClose={() => setIsSalarySafelineOpen(false)}
+          month={currentMonth}
+          bankAccounts={bankAccounts}
+          currencySymbol={currentMonth?.currencySymbol || settings?.currencySymbol || '₹'}
+          onSave={handleSaveSalarySafeline}
+        />
+      </OnceOpened>
 
       {/* Single Unified Migration Modal: Transfer Calculations */}
-      <TransferCalculationsModal
-        isOpen={migrationModalOpen}
-        onClose={() => setMigrationModalOpen(false)}
-        migrationStats={migrationStats}
-        month={currentMonth}
-        items={items}
-        bankAccounts={bankAccounts}
-        currencySymbol={currentMonth?.currencySymbol || settings?.currencySymbol || '₹'}
-        onMigrate={handleMigrated}
-      />
+      <OnceOpened open={migrationModalOpen}>
+        <TransferCalculationsModal
+          isOpen={migrationModalOpen}
+          onClose={() => setMigrationModalOpen(false)}
+          migrationStats={migrationStats}
+          month={currentMonth}
+          items={items}
+          bankAccounts={bankAccounts}
+          currencySymbol={currentMonth?.currencySymbol || settings?.currencySymbol || '₹'}
+          onMigrate={handleMigrated}
+        />
+      </OnceOpened>
       {/* Month Rollover & Cycle Advancement Modal */}
-      <MonthRolloverModal
-        isOpen={rolloverModalOpen}
-        month={currentMonth}
-        bankAccounts={bankAccounts}
-        wallets={wallets}
-        currencySymbol={currentMonth?.currencySymbol || settings?.currencySymbol || '₹'}
-        onClose={() => setRolloverModalOpen(false)}
-        onConfirmRollover={handleRolloverSubmit}
-      />
+      <OnceOpened open={rolloverModalOpen}>
+        <MonthRolloverModal
+          isOpen={rolloverModalOpen}
+          month={currentMonth}
+          bankAccounts={bankAccounts}
+          wallets={wallets}
+          currencySymbol={currentMonth?.currencySymbol || settings?.currencySymbol || '₹'}
+          onClose={() => setRolloverModalOpen(false)}
+          onConfirmRollover={handleRolloverSubmit}
+        />
+      </OnceOpened>
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { eq, and, asc } from 'drizzle-orm';
-import { db } from '../db/index.js';
+import { db, transactional, savepoint } from '../db/index.js';
 import * as s from '../db/schema.js';
 import { recommendPurchaseDate, evaluateGoalsWithReservation } from '@budget/engine';
 import { validateUserAccount } from '../services/accountValidation.js';
@@ -135,7 +135,7 @@ export const GoalExecution = {
     let scheduledDate = payload.date || payload.plannedDate || goal.targetDate;
     if (!scheduledDate) {
       try {
-        const rec = await this.recommendGoalDate(userId, month.year, month.month, goal.targetAmount, goal.fundingAccountId);
+        const rec = await savepoint(() => this.recommendGoalDate(userId, month.year, month.month, goal.targetAmount, goal.fundingAccountId));
         if (rec?.recommendedDate) {
           scheduledDate = rec.recommendedDate;
         }
@@ -357,3 +357,15 @@ export const GoalExecution = {
     return rec;
   }
 };
+
+// Each of these writes several rows: run each call as one database transaction
+// (db/index.js withTransaction), so a failure part-way leaves nothing half-done.
+transactional(GoalExecution, [
+  'createGoal',
+  'scheduleGoal',
+  'convertGoalToItem',
+  'updateGoal',
+  'deferGoal',
+  'reactivateGoal',
+  'deleteGoal'
+]);

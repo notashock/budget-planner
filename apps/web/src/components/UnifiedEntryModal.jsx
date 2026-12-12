@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react'
 import { createPortal } from 'react-dom';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
+import { CycleButton, nextOption } from './ui/CycleButton.jsx';
 import {
   formatCurrency,
   formatDate,
@@ -40,8 +41,18 @@ import {
   rememberTransferPair,
   rememberCategory
 } from '../utils/entryMemory.js';
+import {
+  OTHER as OTHER_CATEGORY,
+  rankCategories,
+  resolveCategory,
+  usesFromTransactions,
+  localCategoryUses,
+  rememberCategoryUse,
+  favouriteChoice,
+  rememberChoice
+} from '../utils/categoryBook.js';
 import { SearchableItemPicker } from './SearchableItemPicker.jsx';
-import { AccountSelect } from './AccountSelect.jsx';
+import { AccountChips } from './AccountChips.jsx';
 import { api } from '../api.js';
 
 /** Spend and plan categories (the pills; also what suggestions may pick). */
@@ -148,6 +159,9 @@ export function UnifiedEntryModal({
   const [isRefund, setIsRefund] = useState(false);
   const [tag, setTag] = useState('Food');
   const [incomeTag, setIncomeTag] = useState(DEFAULT_INCOME_TAG);
+  // "Other": the person names the category; it is learned once saved
+  const [otherOpen, setOtherOpen] = useState(false);
+  const [customCategory, setCustomCategory] = useState('');
   const [itemType, setItemType] = useState('one-time'); // 'one-time' | 'recurring'
   const [dayOfMonth, setDayOfMonth] = useState(now.getDate() || 1);
   const [priority, setPriority] = useState(0);
@@ -407,7 +421,9 @@ export function UnifiedEntryModal({
         setCardId(initialPreset?.cardId || creditCards[0]?.id || creditCards[0]?._id || '');
         setAmount('');
         setIsRefund(false);
-        setTag('Food');
+        setTag(firstSpendCategory);
+        setOtherOpen(false);
+        setCustomCategory('');
         setIncomeTag(DEFAULT_INCOME_TAG);
         setDescription('');
         setMatchedItemId('');
@@ -497,9 +513,10 @@ export function UnifiedEntryModal({
         }
 
         // Plan defaults
-        setItemType('one-time');
+        // Tap-to-cycle controls start on what this person picks most
+        setItemType(favouriteChoice('repeat', ['one-time', 'recurring'], 'one-time'));
         setPriority(0);
-        setIsFixed(true);
+        setIsFixed(favouriteChoice('rollover', [true, false], true));
         setIsPaid(false);
         setDayOfMonth(now.getDate() || 1);
         setShowVariableInfo(false);
@@ -806,6 +823,22 @@ export function UnifiedEntryModal({
   });
 
   // Mode switch without wiping shared input state
+  // Move cycles on each tap: between my accounts -> pay a card -> a person -> …
+  const moveOptions = useMemo(() => [
+    { value: 'account', label: 'Transfer' },
+    ...(creditCards.length > 0 ? [{ value: 'card', label: 'Pay card' }] : []),
+    { value: 'person', label: 'Person' }
+  ], [creditCards.length]);
+  const currentMoveOption = moveOptions.find((o) => o.value === moveTarget) || moveOptions[0];
+
+  // Learned categories: most used first (recent uses count more), the rest under Other
+  const spendCategories = useMemo(() => rankCategories({
+    uses: [...usesFromTransactions(transactions, 'expense'), ...localCategoryUses('spend')],
+    defaults: SPEND_CATEGORIES
+  }), [transactions, isOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+  const knownSpendCategories = useMemo(() => [...spendCategories.top, ...spendCategories.rest], [spendCategories]);
+  const firstSpendCategory = spendCategories.top[0] || 'Food';
+
   const handleSwitchMode = contextSafe((newMode) => {
     if (newMode === mode) return;
     setMode(newMode);
@@ -828,6 +861,17 @@ export function UnifiedEntryModal({
     }
   });
 
+  const handleMoveTab = () => {
+    if (mode !== 'transfer') {
+      handleSwitchMode('transfer');
+      setMoveTarget(favouriteChoice('move', moveOptions.map((o) => o.value), 'account'));
+      return;
+    }
+    if (initialItem || settleItem) return; // an edit keeps its kind
+    setMoveTarget(nextOption(moveOptions, moveTarget).value);
+    setTransferError('');
+  };
+
   // Quick Amount Presets
   const handleQuickIncrement = (value) => {
     setAmount(String(value));
@@ -838,7 +882,7 @@ export function UnifiedEntryModal({
   const handleDescriptionChange = (value) => {
     setDescription(value);
     if ((mode === 'log' || mode === 'plan') && !categoryTouched) {
-      const suggested = suggestCategory(value, { allowed: SPEND_CATEGORIES });
+      const suggested = suggestCategory(value, { allowed: [...knownSpendCategories, ...SPEND_CATEGORIES] });
       if (suggested) {
         setTag(suggested);
         setTagSuggested(true);
@@ -852,11 +896,17 @@ export function UnifiedEntryModal({
       if (moveTarget === 'account') {
         rememberTransferPair({ accountType, accountId }, { accountType: destAccountType, accountId: destAccountId });
       }
+      rememberChoice('move', moveTarget);
       return;
     }
     rememberAccount(entryMode, accountType, accountId);
-    if ((entryMode === 'log' || entryMode === 'plan') && description.trim()) {
-      rememberCategory(description, tag);
+    if (entryMode === 'log' || entryMode === 'plan') {
+      rememberCategoryUse('spend', tag);
+      if (description.trim()) rememberCategory(description, tag);
+    }
+    if (entryMode === 'plan') {
+      rememberChoice('repeat', itemType);
+      rememberChoice('rollover', isFixed);
     }
   };
 
@@ -869,7 +919,9 @@ export function UnifiedEntryModal({
     setIsRefund(false);
     setCategoryTouched(false);
     setTagSuggested(false);
-    setTag('Food');
+    setTag(firstSpendCategory);
+    setOtherOpen(false);
+    setCustomCategory('');
     setFormError('');
     requestAnimationFrame?.(() => amountInputRef.current?.focus?.());
   };
@@ -1355,7 +1407,7 @@ export function UnifiedEntryModal({
       >
         <div
           ref={contentRef}
-          className={`modal-content ${isExpanded ? 'is-expanded' : ''} entry-box`}
+          className={`modal-content ui-sheet-glass ${isExpanded ? 'is-expanded' : ''} entry-box`}
           onClick={(e) => e.stopPropagation()}
           onScroll={handleScroll}
           onTouchStart={handleTouchStart}
@@ -1445,14 +1497,24 @@ export function UnifiedEntryModal({
                 <button
                   ref={transferBtnRef}
                   type="button"
-                  className={`modal-tab-btn timeline-filter-btn ${mode === 'transfer' ? 'active' : ''} entry-btn`}
+                  className={`modal-tab-btn timeline-filter-btn ${mode === 'transfer' ? 'active' : ''} entry-btn move-cycle-tab`}
                   data-active={mode === 'transfer' ? 'true' : 'false'}
-                  onClick={() => handleSwitchMode('transfer')}
-                  aria-label="Move"
-                  title="Move money: between your accounts, to a card, or with a person"
+                  data-move-target={mode === 'transfer' ? moveTarget : undefined}
+                  onClick={handleMoveTab}
+                  aria-label={mode === 'transfer' ? `Move: ${currentMoveOption.label}` : 'Move'}
+                  title={mode === 'transfer' && moveOptions.length > 1
+                    ? `Tap again for ${nextOption(moveOptions, moveTarget).label}`
+                    : 'Move money: between your accounts, to a card, or to a person'}
                 >
-                  <ArrowRightLeftIcon size={14} />
-                  <span>Move</span>
+                  <span className="move-cycle-main">
+                    <ArrowRightLeftIcon size={14} />
+                    <span key={mode === 'transfer' ? moveTarget : 'move'}>{mode === 'transfer' ? currentMoveOption.label : 'Move'}</span>
+                  </span>
+                  {mode === 'transfer' && moveOptions.length > 1 && (
+                    <span className="ui-cycle-dots" aria-hidden="true">
+                      {moveOptions.map((o) => <span key={o.value} className={o.value === moveTarget ? 'is-on' : ''} />)}
+                    </span>
+                  )}
                 </button>
               </div>
             )}
@@ -1475,31 +1537,6 @@ export function UnifiedEntryModal({
             </p>
           )}
 
-          {/* Move: where the money goes */}
-          {mode === 'transfer' && !initialItem && !settleItem && (
-            <div className="move-target-row">
-              <div className="entry-segment move-target" role="group" aria-label="Move money">
-                {[
-                  ['account', 'My accounts'],
-                  ['card', 'Pay a card'],
-                  ['person', 'A person']
-                ].filter(([key]) => key !== 'card' || creditCards.length > 0).map(([key, label]) => (
-                  <button
-                    key={key}
-                    type="button"
-                    className={`entry-segment-btn ${moveTarget === key ? 'active' : ''}`}
-                    aria-pressed={moveTarget === key}
-                    onClick={() => {
-                      setMoveTarget(key);
-                      setTransferError('');
-                    }}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
 
           {/* =========================================================================
               THE UNIVERSAL 6-SLOT FORM VIEW
@@ -1531,7 +1568,7 @@ export function UnifiedEntryModal({
           ) : mode === 'transfer' && moveTarget === 'person' ? (
             <div className="modal-form-scroll-body hl-modal-body">
               <HeldLentForm
-                initialAction={personPreset?.action || initialPreset?.heldLent?.action || 'hold'}
+                initialAction={personPreset?.action || initialPreset?.heldLent?.action}
                 initialFundId={personPreset?.fundId || initialPreset?.heldLent?.fundId || ''}
                 initialPersonName={personPreset?.personName || ''}
                 bankAccounts={bankAccounts}
@@ -1579,45 +1616,26 @@ export function UnifiedEntryModal({
                       {mode === 'transfer' && `Amount (${currencySymbol}) *`}
                     </label>
                     {mode === 'log' && (
-                      <button
-                        type="button"
-                        className={`entry-toggle ${isRefund ? 'is-on credit-active-btn' : ''}`}
-                        aria-pressed={isRefund}
-                        onClick={(e) => handleMicroPress(e, () => {
-                          setIsRefund((prev) => !prev);
+                      <CycleButton
+                        label="Type"
+                        className={`entry-cycle ${isRefund ? 'is-on credit-active-btn' : ''}`}
+                        options={[{ value: false, label: 'Expense Debit' }, { value: true, label: 'Credit / Refund', icon: CheckCircleIcon }]}
+                        value={isRefund}
+                        onChange={(v) => {
+                          setIsRefund(v);
                           setMatchedItemId('');
                           setRefundTargetId('');
-                        })}
-                      >
-                        {isRefund ? (
-                          <>
-                            <CheckCircleIcon size={12} />
-                            <span>Credit / Refund</span>
-                          </>
-                        ) : (
-                          'Expense Debit'
-                        )}
-                      </button>
+                        }}
+                      />
                     )}
                     {mode === 'plan' && (
-                      <div className="entry-segment" role="group" aria-label="Repeat">
-                        <button
-                          type="button"
-                          className={`entry-segment-btn ${itemType === 'one-time' ? 'active' : ''}`}
-                          aria-pressed={itemType === 'one-time'}
-                          onClick={(e) => handleMicroPress(e, () => setItemType('one-time'))}
-                        >
-                          One-Time
-                        </button>
-                        <button
-                          type="button"
-                          className={`entry-segment-btn ${itemType === 'recurring' ? 'active' : ''}`}
-                          aria-pressed={itemType === 'recurring'}
-                          onClick={(e) => handleMicroPress(e, () => setItemType('recurring'))}
-                        >
-                          Recurring
-                        </button>
-                      </div>
+                      <CycleButton
+                        label="Repeat"
+                        className="entry-cycle"
+                        options={[{ value: 'one-time', label: 'One-Time' }, { value: 'recurring', label: 'Recurring' }]}
+                        value={itemType}
+                        onChange={setItemType}
+                      />
                     )}
                   </div>
 
@@ -1674,8 +1692,17 @@ export function UnifiedEntryModal({
                       </span>
                     </div>
                     <div className="entry-pill-strip" role="listbox" aria-label={categoryRowLabel}>
-                      {(mode === 'income' ? INCOME_CATEGORIES : SPEND_CATEGORIES).map((t) => {
-                        const selected = (mode === 'income' ? incomeTag : tag) === t;
+                      {(mode === 'income'
+                        ? INCOME_CATEGORIES
+                        : [
+                            ...spendCategories.top,
+                            // A chosen category from under Other stays visible beside the top ones
+                            ...(tag && !otherOpen && !spendCategories.top.includes(tag) && tag !== OTHER_CATEGORY ? [tag] : []),
+                            OTHER_CATEGORY
+                          ]
+                      ).map((t) => {
+                        const isOtherPill = mode !== 'income' && t === OTHER_CATEGORY;
+                        const selected = mode === 'income' ? incomeTag === t : (isOtherPill ? otherOpen || tag === OTHER_CATEGORY : !otherOpen && tag === t);
                         return (
                           <button
                             key={t}
@@ -1686,10 +1713,16 @@ export function UnifiedEntryModal({
                             onClick={() => {
                               if (mode === 'income') {
                                 setIncomeTag(t);
+                                return;
+                              }
+                              setCategoryTouched(true);
+                              setTagSuggested(false);
+                              if (isOtherPill) {
+                                setOtherOpen(true);
+                                setTag(customCategory.trim() ? resolveCategory(customCategory, knownSpendCategories) : OTHER_CATEGORY);
                               } else {
+                                setOtherOpen(false);
                                 setTag(t);
-                                setCategoryTouched(true);
-                                setTagSuggested(false);
                               }
                             }}
                           >
@@ -1698,6 +1731,44 @@ export function UnifiedEntryModal({
                         );
                       })}
                     </div>
+                    {mode !== 'income' && otherOpen && (
+                      <div className="entry-other-category" data-testid="other-category">
+                        <input
+                          autoComplete="off"
+                          type="text"
+                          className="input-field"
+                          aria-label="Category name"
+                          placeholder="Name it: Rent, Pets, Gifts…"
+                          maxLength={40}
+                          value={customCategory}
+                          autoFocus
+                          onChange={(e) => {
+                            setCustomCategory(e.target.value);
+                            setTag(e.target.value.trim() ? resolveCategory(e.target.value, knownSpendCategories) : OTHER_CATEGORY);
+                          }}
+                        />
+                        {spendCategories.rest.length > 0 && (
+                          <div className="entry-pill-strip entry-other-list" role="listbox" aria-label="Your other categories">
+                            {spendCategories.rest.map((c) => (
+                              <button
+                                key={c}
+                                type="button"
+                                role="option"
+                                aria-selected={tag === c}
+                                className={`entry-choice-pill is-quiet ${tag === c ? 'is-selected' : ''}`}
+                                onClick={() => {
+                                  setTag(c);
+                                  setCustomCategory('');
+                                  setOtherOpen(false);
+                                }}
+                              >
+                                {c}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
                 )}
 
@@ -1748,7 +1819,9 @@ export function UnifiedEntryModal({
                           </button>
                         </div>
                       ) : (
-                        <AccountSelect
+                        <AccountChips
+                          label={accountRowLabel}
+                          dataTestId="entry-account-chips"
                           accountType={accountType}
                           accountId={accountId}
                           onChange={({ accountType: newType, accountId: newId }) => {
@@ -1840,89 +1913,78 @@ export function UnifiedEntryModal({
                 </div>
 
                 {mode === 'transfer' && (
-                  <div className="form-group entry-box-3">
-                    {moveTarget === 'card' ? (
-                      <>
-                        <label className="form-label">Card to pay *</label>
-                        <div className="move-card-list" role="group" aria-label="Card to pay">
-                          {creditCards.map((c) => {
-                            const id = c.id || c._id;
-                            const bill = c.openBill;
-                            const active = String(cardId) === String(id);
-                            return (
-                              <button
-                                key={id}
-                                type="button"
-                                className={`choice-card ${active ? 'active' : ''}`}
-                                aria-pressed={active}
-                                onClick={() => setCardId(id)}
-                              >
-                                <span className="choice-card-title">{c.name}</span>
-                                <span className="choice-card-sub">
-                                  Owes {formatCurrency(c.outstanding || 0, currencySymbol)}
-                                  {bill && bill.remaining > 0 ? ` · bill ${formatCurrency(bill.remaining, currencySymbol)}${bill.dueDate ? ` due ${formatDisplayDate(bill.dueDate, false)}` : ''}` : ''}
-                                </span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                        {selectedCard && (
-                          <div className="move-bill-chips">
-                            {selectedCard.openBill?.remaining > 0 && (
-                              <button type="button" className="quick-amt-chip" onClick={() => setAmount(String(selectedCard.openBill.remaining / 100))}>
-                                Bill {formatCurrency(selectedCard.openBill.remaining, currencySymbol)}
-                              </button>
-                            )}
-                            {selectedCard.openBill?.minimumDue > 0 && (
-                              <button type="button" className="quick-amt-chip" onClick={() => setAmount(String(Math.min(selectedCard.openBill.minimumDue, selectedCard.openBill.remaining) / 100))}>
-                                Minimum {formatCurrency(Math.min(selectedCard.openBill.minimumDue, selectedCard.openBill.remaining), currencySymbol)}
-                              </button>
-                            )}
-                            {selectedCard.outstanding > 0 && (
-                              <button type="button" className="quick-amt-chip" onClick={() => setAmount(String(selectedCard.outstanding / 100))}>
-                                All owed {formatCurrency(selectedCard.outstanding, currencySymbol)}
-                              </button>
-                            )}
+                  <>
+                    <div className="sheet-group" role="group" aria-label={moveTarget === 'card' ? 'Card to pay' : 'Destination'}>
+                      {moveTarget === 'card' ? (
+                        <div className="sheet-row sheet-row-stack">
+                          <span className="sheet-row-label">Card to pay</span>
+                          <div className="sheet-row-value">
+                            <AccountChips
+                              label="Card to pay"
+                              accountType="credit_card"
+                              accountId={cardId}
+                              onChange={({ accountId: newId }) => setCardId(newId)}
+                              creditCards={creditCards}
+                              currencySymbol={currencySymbol}
+                              dataTestId="move-card-select"
+                            />
                           </div>
-                        )}
-                        <span className="field-hint">Paying a card moves money from your account to the card. It isn't counted as spending again.</span>
-                      </>
-                    ) : (
-                      <>
-                        <div className="entry-row-8">
-                          <label className="form-label entry-box-3">To</label>
-                          <button
-                            type="button"
-                            className="btn-subtle modal-conduit-swap-btn entry-btn-5"
-                            onClick={(e) => {
-                              const icon = e.currentTarget.querySelector('.modal-conduit-swap-icon');
-                              if (icon) {
-                                icon.style.transform = icon.style.transform === 'rotate(180deg)' ? 'rotate(0deg)' : 'rotate(180deg)';
-                              }
-                              handleInvertTransferAccounts();
-                            }}
-                            title="Swap source and destination"
-                          >
-                            <span className="modal-conduit-swap-icon">⇅</span>
-                            <span>Invert</span>
-                          </button>
                         </div>
-                        <AccountSelect
-                          accountType={destAccountType}
-                          accountId={destAccountId}
-                          onChange={({ accountType: newType, accountId: newId }) => {
-                            setDestAccountType(newType);
-                            setDestAccountId(newId);
-                          }}
-                          bankAccounts={bankAccounts}
-                          wallets={wallets}
-                          currencySymbol={currencySymbol}
-                          simulation={simulation}
-                          accountSimulations={accountSimulations}
-                        />
-                      </>
+                      ) : (
+                        <div className="sheet-row sheet-row-stack">
+                          <span className="sheet-row-label move-to-label">
+                            To
+                            <button
+                              type="button"
+                              className="btn-subtle modal-conduit-swap-btn entry-btn-5"
+                              onClick={handleInvertTransferAccounts}
+                              title="Swap source and destination"
+                            >
+                              <span className="modal-conduit-swap-icon">⇅</span>
+                              <span>Swap</span>
+                            </button>
+                          </span>
+                          <div className="sheet-row-value">
+                            <AccountChips
+                              label="To"
+                              dataTestId="move-to-chips"
+                              accountType={destAccountType}
+                              accountId={destAccountId}
+                              onChange={({ accountType: newType, accountId: newId }) => {
+                                setDestAccountType(newType);
+                                setDestAccountId(newId);
+                              }}
+                              bankAccounts={bankAccounts}
+                              wallets={wallets}
+                              showBalance={false}
+                            />
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                    {moveTarget === 'card' && selectedCard && (
+                      <div className="move-bill-chips">
+                        {selectedCard.openBill?.remaining > 0 && (
+                          <button type="button" className="quick-amt-chip" onClick={() => setAmount(String(selectedCard.openBill.remaining / 100))}>
+                            Bill {formatCurrency(selectedCard.openBill.remaining, currencySymbol)}
+                          </button>
+                        )}
+                        {selectedCard.openBill?.minimumDue > 0 && (
+                          <button type="button" className="quick-amt-chip" onClick={() => setAmount(String(Math.min(selectedCard.openBill.minimumDue, selectedCard.openBill.remaining) / 100))}>
+                            Minimum {formatCurrency(Math.min(selectedCard.openBill.minimumDue, selectedCard.openBill.remaining), currencySymbol)}
+                          </button>
+                        )}
+                        {selectedCard.outstanding > 0 && (
+                          <button type="button" className="quick-amt-chip" onClick={() => setAmount(String(selectedCard.outstanding / 100))}>
+                            All owed {formatCurrency(selectedCard.outstanding, currencySymbol)}
+                          </button>
+                        )}
+                      </div>
                     )}
-                  </div>
+                    {moveTarget === 'card' && (
+                      <span className="field-hint">Paying a card moves money from your account to the card. It isn&rsquo;t counted as spending again.</span>
+                    )}
+                  </>
                 )}
 
                 {/* 6. PLAN: FIXED vs VARIABLE PILL (NO PRIORITY, NO INFO POPOVER) */}
@@ -1930,24 +1992,13 @@ export function UnifiedEntryModal({
                   <div className="form-group entry-box-3">
                     <div className="entry-row-3">
                       <span className="form-label entry-box-3">Rollover</span>
-                      <div className="entry-segment" role="group" aria-label="Rollover mode">
-                        <button
-                          type="button"
-                          className={`entry-segment-btn ${isFixed ? 'active' : ''}`}
-                          aria-pressed={isFixed}
-                          onClick={() => setIsFixed(true)}
-                        >
-                          Fixed
-                        </button>
-                        <button
-                          type="button"
-                          className={`entry-segment-btn ${!isFixed ? 'active' : ''}`}
-                          aria-pressed={!isFixed}
-                          onClick={() => setIsFixed(false)}
-                        >
-                          Variable
-                        </button>
-                      </div>
+                      <CycleButton
+                        label="Rollover"
+                        className="entry-cycle"
+                        options={[{ value: true, label: 'Fixed' }, { value: false, label: 'Variable' }]}
+                        value={isFixed}
+                        onChange={setIsFixed}
+                      />
                     </div>
                     <span className="field-hint">
                       {isFixed ? "Carries into next month's plan on rollover." : 'This month only; drops automatically on rollover.'}

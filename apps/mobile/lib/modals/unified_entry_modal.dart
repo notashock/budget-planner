@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../theme/app_menu.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -12,6 +13,7 @@ import '../models/month_detail.dart';
 import '../models/person_fund.dart';
 import '../models/transaction.dart';
 import '../engine/category_suggest.dart';
+import '../engine/category_book.dart';
 import '../engine/entry_assists.dart';
 import 'mark_paid_modal.dart';
 import 'salary_safeline_modal.dart';
@@ -28,8 +30,10 @@ import '../widgets/floor_breach_notice.dart';
 import '../widgets/app_date_picker.dart';
 import '../widgets/entry_summary_chips.dart';
 import '../widgets/web_icons.dart';
+import '../widgets/cycle_button.dart';
 import '../theme/app_typography.dart';
-import '../screens/onboarding_screen.dart' show SetupGroup, SetupRow, SetupSegmented;
+import '../screens/onboarding_screen.dart' show SetupGroup, SetupRow;
+import '../widgets/motion.dart';
 import 'edit_account_modal.dart' show showAccountForm;
 
 enum EntryType { transaction, income, item, goal, transfer }
@@ -113,7 +117,6 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
   // When the next salary can be logged; null until loaded, or before any salary was credited
   SalaryWindow? _salaryWindow;
   int _goalPriority = 1; // 0 = High, 1 = Med, 2 = Low
-  bool _showSecondary = true;
 
   // Account State (Explicit Bank & Wallet Selection)
   String _accountType = 'bank'; // 'bank' | 'wallet'
@@ -151,7 +154,38 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
   late DateTime _selectedDate;
 
   // Category Selection
-  final List<String> _quickCategories = const ['Food', 'Travel', 'Utilities', 'Health', 'Other'];
+  /// Built-in categories; learned ones (see CategoryBook) rank above them.
+  final List<String> _quickCategories = const ['Food', 'Travel', 'Utilities', 'Health'];
+
+  /// Categories ranked by use: the top few as pills, the rest under "Other".
+  ({List<String> top, List<String> rest}) _categories(BudgetProvider budget) => CategoryBook.rank(
+        uses: [...CategoryBook.usesFrom(budget.transactionModels), ...?_memory?.categoryUses()],
+        defaults: _quickCategories,
+      );
+
+  List<String> _knownCategories(BudgetProvider budget) {
+    final c = _categories(budget);
+    return [...c.top, ...c.rest];
+  }
+
+  /// The category being entered: a pill, or the name typed under "Other".
+  String _categoryFor(BudgetProvider budget) {
+    if (!_isCustomCategory) return _selectedCategory;
+    final typed = CategoryBook.resolve(_customCategoryCtrl.text, _knownCategories(budget));
+    return typed.isEmpty ? CategoryBook.other : typed;
+  }
+
+  /// Puts [cat] on a pill when it is known, otherwise under "Other".
+  void _pickCategory(BudgetProvider budget, String cat) {
+    final known = CategoryBook.resolve(cat, _knownCategories(budget));
+    if (_knownCategories(budget).contains(known)) {
+      _selectedCategory = known;
+      _isCustomCategory = false;
+    } else {
+      _isCustomCategory = true;
+      _customCategoryCtrl.text = cat;
+    }
+  }
 
   /// Quick amounts (major units). Tapping one sets the amount.
   static const List<int> quickAmounts = [100, 500, 1000, 2000];
@@ -238,7 +272,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
 
     if (widget.initialTransaction != null) _prefillFromTransaction(budget, widget.initialTransaction!);
     if (widget.initialGoal != null) _prefillFromGoal(widget.initialGoal!);
-    if (widget.carry != null) _prefillFromCarry(widget.carry!);
+    if (widget.carry != null) _prefillFromCarry(budget, widget.carry!);
     if (_isEditing) _editSnapshot = _editValues(budget);
 
     // Remembered: the account used last time for this kind of entry
@@ -246,6 +280,19 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
       if (!mounted) return;
       _memory = memory;
       if (_isEditing) return;
+      final fresh = widget.carry == null && widget.initialGoal == null;
+      setState(() {
+        if (!_categoryTouched) _selectedCategory = _categories(budget).top.firstOrNull ?? _selectedCategory;
+        // Tap-to-cycle controls start where this person usually leaves them
+        if (fresh) {
+          _itemType = memory.favouriteChoice('repeat', const ['one-time', 'recurring'], _itemType);
+          _isFixed = memory.favouriteChoice('fixed', const ['true', 'false'], '$_isFixed') == 'true';
+          if (_activeType == EntryType.transfer && _moveTarget == 'account') {
+            final ids = [for (final o in _moveOptions(budget)) o.$1];
+            _setMoveTarget(budget, memory.favouriteChoice('move', ids, 'account'));
+          }
+        }
+      });
       final remembered = memory.accountFor(_activeType.name);
       if (remembered == null) return;
       final type = remembered['accountType']!;
@@ -347,7 +394,9 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
     }
     final valid = targets.any((t) => t.id == _refundTargetId);
     return DropdownButtonFormField<String?>(
-      borderRadius: BorderRadius.circular(8), // web .app-dropdown-menu
+      borderRadius: AppMenu.radius,
+      dropdownColor: AppMenu.dropdownColor(context),
+      menuMaxHeight: AppMenu.maxHeight,
       key: const ValueKey('refund-for'),
       initialValue: valid ? _refundTargetId : null,
       isExpanded: true,
@@ -365,10 +414,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
         final target = targets.firstWhere((t) => t.id == id);
         // Same category and account as the spend being refunded, unless already chosen
         final cat = target.category;
-        if (!_categoryTouched && _quickCategories.contains(cat)) {
-          _selectedCategory = cat;
-          _isCustomCategory = false;
-        }
+        if (!_categoryTouched && cat.isNotEmpty) _pickCategory(budget, cat);
         final accType = _accountTypeOf(budget, target.accountId);
         if (accType != null) {
           _accountType = accType;
@@ -400,12 +446,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
     if (_activeType == EntryType.income) {
       if (cat.isNotEmpty) _incSource = cat;
     } else if (cat.isNotEmpty) {
-      if (_quickCategories.contains(cat)) {
-        _selectedCategory = cat;
-      } else {
-        _isCustomCategory = true;
-        _customCategoryCtrl.text = cat;
-      }
+      _pickCategory(budget, cat);
       _categoryTouched = true;
     }
     if (_activeType == EntryType.transaction && t.amount < 0) _txType = 'income';
@@ -424,7 +465,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
     }
   }
 
-  void _prefillFromCarry(EntryCarry c) {
+  void _prefillFromCarry(BudgetProvider budget, EntryCarry c) {
     _amountCtrl.text = c.amountText;
     _nameCtrl.text = c.note;
     _selectedDate = c.date;
@@ -437,12 +478,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
     if (_activeType == EntryType.income) {
       if (_incomeSources.contains(c.category)) _incSource = c.category;
     } else if (c.category.isNotEmpty) {
-      if (_quickCategories.contains(c.category)) {
-        _selectedCategory = c.category;
-      } else {
-        _isCustomCategory = true;
-        _customCategoryCtrl.text = c.category;
-      }
+      _pickCategory(budget, c.category);
       _categoryTouched = true;
     }
   }
@@ -513,7 +549,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
   void _onDescriptionChanged(String value) {
     if (_categoryTouched) return;
     if (_activeType != EntryType.transaction && _activeType != EntryType.item) return;
-    final suggested = suggestCategory(value, allowed: _quickCategories, remembered: _memory?.categoryFor);
+    final suggested = suggestCategory(value, allowed: _knownCategories(context.read<BudgetProvider>()), remembered: _memory?.categoryFor);
     if (suggested != null && (suggested != _selectedCategory || _isCustomCategory)) {
       setState(() {
         _selectedCategory = suggested;
@@ -613,6 +649,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
           radius: const BorderRadius.vertical(top: Radius.circular(32)),
           blur: 40,
           shadow: false,
+          rim: false,
           child: Padding(
           padding: EdgeInsets.fromLTRB(
             AppForm.sheetPadding.left,
@@ -666,22 +703,6 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
                   ),
                 ),
 
-              // Move: where the money goes
-              if (_activeType == EntryType.transfer && !_isEditing) ...[
-                const SizedBox(height: 12),
-                SetupSegmented(
-                  value: _moveTarget,
-                  options: [
-                    ('account', 'My accounts', null),
-                    if (budget.simulatedCards.isNotEmpty) ('card', 'Pay a card', null),
-                    ('person', 'A person', null),
-                  ],
-                  onChanged: (v) => setState(() {
-                    _moveTarget = v;
-                    if (v == 'card') _cardId ??= budget.simulatedCards.first.account.id;
-                  }),
-                ),
-              ],
               const SizedBox(height: 12),
 
               // Scrollable body
@@ -693,7 +714,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
                     children: [
                       if (_isPersonMove)
                         HeldLentForm(
-                          initialAction: _personAction ?? 'lend',
+                          initialAction: _personAction,
                           initialFundId: _personFundId,
                           initialPersonName: _personName,
                           initialAmount: _amountCtrl.text.trim(),
@@ -782,20 +803,17 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
         ],
         if (_activeType == EntryType.goal) ...[
           const SizedBox(height: 12),
-          Row(
-            children: [
-              for (final (rank, label) in const [(0, 'High'), (1, 'Medium'), (2, 'Low')]) ...[
-                if (rank > 0) const SizedBox(width: 6),
-                Expanded(
-                  child: ChoiceChip(
-                    label: Center(child: Text(label)),
-                    selected: _goalPriority == rank,
-                    onSelected: (_) => setState(() => _goalPriority = rank),
-                  ),
-                ),
-              ],
-            ],
-          ),
+          // Three options: one tap-to-cycle button, like Rollover.
+          Row(children: [
+            Expanded(child: Text('Priority', style: AppTypography.inter(fontSize: 13, fontWeight: FontWeight.w600, color: context.palette.textSecondary))),
+            CycleButton<int>(
+              key: const ValueKey('entry-goal-priority'),
+              label: 'Priority',
+              value: _goalPriority,
+              options: const [(0, 'High'), (1, 'Medium'), (2, 'Low')],
+              onChanged: (v) => setState(() => _goalPriority = v),
+            ),
+          ]),
         ],
         const SizedBox(height: 14),
 
@@ -806,12 +824,16 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
 
         if (_activeType == EntryType.item) ...[
           const SizedBox(height: 12),
-          SetupSegmented(
-            key: const ValueKey('entry-variable'),
-            value: _isFixed ? 'fixed' : 'variable',
-            options: const [('fixed', 'Fixed', null), ('variable', 'Variable', null)],
-            onChanged: (v) => setState(() => _isFixed = v == 'fixed'),
-          ),
+          Row(children: [
+            Expanded(child: Text('Rollover', style: AppTypography.inter(fontSize: 13, fontWeight: FontWeight.w600, color: context.palette.textSecondary))),
+            CycleButton<bool>(
+              key: const ValueKey('entry-variable'),
+              label: 'Rollover',
+              value: _isFixed,
+              options: const [(true, 'Fixed'), (false, 'Variable')],
+              onChanged: (v) => setState(() => _isFixed = v),
+            ),
+          ]),
           const SizedBox(height: 6),
           Text(
             _isFixed
@@ -825,41 +847,19 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
           _buildMoveRows(budget),
           const SizedBox(height: 12),
           if (_moveTarget == 'card') ...[
-            Text('Card to pay *', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary)),
-            const SizedBox(height: AppForm.fieldGap),
-            ...budget.simulatedCards.map((card) {
-              final id = card.account.id;
+            // Same rail as Spending's "Paid from", listing the cards
+            _accountRail('Card to pay', [for (final c in budget.simulatedCards) c.account], _cardId, (a) => _cardId = a.id,
+                railKey: const ValueKey('move-card'), keyPrefix: 'move-card'),
+            Builder(builder: (_) {
+              final card = _selectedCard(budget);
+              if (card == null) return const SizedBox.shrink();
               final remaining = card.openBill?.remaining ?? 0;
               final owed = card.account.owed ?? 0;
-              final selected = id == _cardId;
               return Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: InkWell(
-                  borderRadius: AppForm.radius,
-                  onTap: () => setState(() => _cardId = id),
-                  child: Container(
-                    width: double.infinity,
-                    constraints: const BoxConstraints(minHeight: AppForm.controlHeight),
-                    padding: AppForm.fieldPadding,
-                    decoration: BoxDecoration(
-                      color: isDark ? AppColors.darkSurfaceSubtle : AppColors.lightSurfaceSubtle,
-                      borderRadius: AppForm.radius,
-                      border: Border.all(
-                        color: selected ? (isDark ? AppColors.darkText : AppColors.lightText) : (isDark ? AppColors.darkBorder : AppColors.lightBorder),
-                        width: selected ? 1.5 : 1,
-                      ),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(card.account.name.isEmpty ? 'Card' : card.account.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-                        Text(
-                          'Owes ${formatCurrency(owed)}${remaining > 0 ? ' · bill ${formatCurrency(remaining)}' : ''}',
-                          style: TextStyle(fontSize: 12, color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary),
-                        ),
-                      ],
-                    ),
-                  ),
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  'Owes ${formatCurrency(owed)}${remaining > 0 ? ' · bill ${formatCurrency(remaining)}' : ''}',
+                  style: TextStyle(fontSize: 12, color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary),
                 ),
               );
             }),
@@ -1049,7 +1049,6 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
 
     if (items.isEmpty) return null;
 
-    final p = context.palette;
     final body = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1061,63 +1060,9 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
       ],
     );
 
-    if (twoColumn) {
-      return Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: (isDark ? AppColors.darkSurfaceSubtle : AppColors.lightSurfaceSubtle).withAlpha(140),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: isDark ? AppColors.darkBorder : AppColors.lightBorder),
-        ),
-        child: body,
-      );
-    }
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: (isDark ? AppColors.darkSurfaceSubtle : AppColors.lightSurfaceSubtle).withAlpha(110),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: isDark ? AppColors.darkBorder : AppColors.lightBorder),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          InkWell(
-            key: const ValueKey('entry-secondary-toggle'),
-            borderRadius: BorderRadius.circular(8),
-            onTap: () => setState(() => _showSecondary = !_showSecondary),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Row(
-                children: [
-                  Text(
-                    'OPTIONS & IMPACT',
-                    style: AppTypography.inter(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.4,
-                      color: p.textSecondary,
-                    ),
-                  ),
-                  const Spacer(),
-                  Icon(
-                    _showSecondary ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded,
-                    size: 18,
-                    color: p.textSecondary,
-                  ),
-                ],
-              ),
-            ),
-          ),
-          if (_showSecondary) ...[
-            const SizedBox(height: 8),
-            body,
-          ],
-        ],
-      ),
-    );
+    // Notes, assists and impact sit inline under the fields, as on web: no
+    // separate "Options & impact" box to open.
+    return body;
   }
 
   // ---- Web layout pieces ------------------------------------------------
@@ -1271,13 +1216,12 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
             ),
           ),
         if (_activeType == EntryType.item)
-          SizedBox(
-            width: 190,
-            child: SetupSegmented(
-              value: _itemType,
-              options: const [('one-time', 'One-Time', null), ('recurring', 'Recurring', null)],
-              onChanged: (v) => setState(() => _itemType = v),
-            ),
+          CycleButton<String>(
+            key: const ValueKey('entry-repeat'),
+            label: 'Repeat',
+            value: _itemType,
+            options: const [('one-time', 'One-Time'), ('recurring', 'Recurring')],
+            onChanged: (v) => setState(() => _itemType = v),
           ),
       ],
     );
@@ -1442,25 +1386,48 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
       ]),
       if (hasCategory) ...[
         const SizedBox(height: 14),
-        ChoiceRail<String>(
-          key: const ValueKey('entry-category'),
-          label: _tagSuggested ? 'Category · suggested' : 'Category',
-          value: _isCustomCategory ? 'Custom…' : _selectedCategory,
-          options: [
-            for (final c in [..._quickCategories, 'Custom…']) RailOption(c, c, key: ValueKey('entry-pick-$c')),
-          ],
-          onSelected: (picked) => setState(() {
-            _categoryTouched = true;
-            _tagSuggested = false;
-            _isCustomCategory = picked == 'Custom…';
-            if (!_isCustomCategory) _selectedCategory = picked;
-          }),
-        ),
+        Builder(builder: (context) {
+          final cats = _categories(budget);
+          final pills = [
+            ...cats.top,
+            if (!_isCustomCategory && !cats.top.contains(_selectedCategory)) _selectedCategory,
+            CategoryBook.other,
+          ];
+          return ChoiceRail<String>(
+            key: const ValueKey('entry-category'),
+            label: _tagSuggested ? 'Category · suggested' : 'Category',
+            value: _isCustomCategory ? CategoryBook.other : _selectedCategory,
+            options: [for (final c in pills) RailOption(c, c, key: ValueKey('entry-pick-$c'))],
+            onSelected: (picked) => setState(() {
+              _categoryTouched = true;
+              _tagSuggested = false;
+              _isCustomCategory = picked == CategoryBook.other;
+              if (!_isCustomCategory) _selectedCategory = picked;
+            }),
+          );
+        }),
         if (_isCustomCategory) ...[
           const SizedBox(height: 8),
           SetupGroup(children: [
-            SetupRow(label: 'Custom', child: _rowInput(_customCategoryCtrl, 'Rent, Utilities…', key: const ValueKey('entry-custom-category'))),
+            SetupRow(label: 'Category', child: _rowInput(_customCategoryCtrl, 'Name it, e.g. Gym', key: const ValueKey('entry-custom-category'))),
           ]),
+          if (_categories(budget).rest.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            ChoiceRail<String>(
+              key: const ValueKey('entry-other-categories'),
+              label: 'Your other categories',
+              value: null,
+              options: [
+                for (final c in _categories(budget).rest) RailOption(c, c, key: ValueKey('entry-other-$c')),
+              ],
+              onSelected: (picked) => setState(() {
+                _categoryTouched = true;
+                _isCustomCategory = false;
+                _selectedCategory = picked;
+                _customCategoryCtrl.clear();
+              }),
+            ),
+          ],
         ],
       ],
       if (_activeType == EntryType.income) ...[
@@ -1711,7 +1678,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
       },
       'Name': _nameCtrl.text.trim(),
       if (_activeType == EntryType.transaction || _activeType == EntryType.item)
-        'Category': _isCustomCategory ? _customCategoryCtrl.text.trim() : _selectedCategory,
+        'Category': _categoryFor(budget),
       if (_activeType == EntryType.income) 'Source': _incSource,
       if (_activeType == EntryType.transaction) 'Type': _txType == 'income' ? 'Refund' : 'Spend',
       if (_activeType == EntryType.item) ...{
@@ -1849,7 +1816,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
       accountId: _selectedAccountId,
       category: _activeType == EntryType.income
           ? _incSource
-          : (_isCustomCategory ? _customCategoryCtrl.text.trim() : _selectedCategory),
+          : _categoryFor(budget),
     );
     final navigator = Navigator.of(context);
     navigator.pop();
@@ -2048,9 +2015,29 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
     return null;
   }
 
+  /// Move's targets, in tap order: between my accounts, pay a card (only with
+  /// cards), to a person. Tapping the active Move tab moves to the next one.
+  List<(String, String)> _moveOptions(BudgetProvider budget) => [
+        ('account', 'Transfer'),
+        if (budget.simulatedCards.isNotEmpty) ('card', 'Pay card'),
+        ('person', 'Person'),
+      ];
+
+  void _setMoveTarget(BudgetProvider budget, String v) {
+    _moveTarget = v;
+    if (v == 'card') _cardId ??= budget.simulatedCards.first.account.id;
+  }
+
   Widget _buildTab(EntryType type, String title, WebIconData icon, bool isDark) {
     final isSelected = _activeType == type;
     final p = context.palette;
+    final isMove = type == EntryType.transfer;
+    final budget = isMove ? context.read<BudgetProvider>() : null;
+    final moveOptions = budget != null ? _moveOptions(budget) : const <(String, String)>[];
+    final moveIndex = moveOptions.indexWhere((o) => o.$1 == _moveTarget);
+    if (isMove && isSelected && moveOptions.isNotEmpty) {
+      title = moveOptions[moveIndex < 0 ? 0 : moveIndex].$2;
+    }
     final fg = isSelected ? (type == EntryType.income ? p.goodInk : p.text) : p.textSecondary;
     return Expanded(
       child: Semantics(
@@ -2060,7 +2047,17 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
           key: ValueKey('entry-tab-${type.name}'),
           onTap: () {
             HapticFeedback.selectionClick();
-            setState(() => _activeType = type);
+            setState(() {
+              if (isMove && budget != null) {
+                if (!isSelected) {
+                  final ids = [for (final o in moveOptions) o.$1];
+                  _setMoveTarget(budget, _memory?.favouriteChoice('move', ids, 'account') ?? 'account');
+                } else if (!_isEditing) {
+                  _setMoveTarget(budget, nextCycleValue(moveOptions, _moveTarget));
+                }
+              }
+              _activeType = type;
+            });
             if (type == EntryType.goal) _fetchGoalRecommendation();
           },
           borderRadius: BorderRadius.circular(11),
@@ -2077,15 +2074,24 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
                   ? [BoxShadow(color: Colors.black.withAlpha(24), blurRadius: 8, offset: const Offset(0, 2))]
                   : null,
             ),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              WebIcon(icon, size: 13, color: fg),
-              const SizedBox(width: 4),
-              Flexible(
-                child: Text(title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: fg)),
-              ),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Row(mainAxisSize: MainAxisSize.min, children: [
+                WebIcon(icon, size: 13, color: fg),
+                const SizedBox(width: 4),
+                Flexible(
+                  child: SwapLabel(
+                    child: Text(title,
+                        key: ValueKey(title),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: fg)),
+                  ),
+                ),
+              ]),
+              if (isMove && isSelected && moveOptions.length > 1) ...[
+                const SizedBox(height: 3),
+                CycleDots(count: moveOptions.length, index: moveIndex < 0 ? 0 : moveIndex),
+              ],
             ]),
           ),
         ),
@@ -2114,7 +2120,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
     final isRecurring = _activeType == EntryType.item && _itemType == 'recurring';
     final day = isRecurring ? (int.tryParse(_dayCtrl.text) ?? 1) : _selectedDate.day;
     final dateStr = _formatDateYmd(_selectedDate);
-    final typedCategory = _isCustomCategory ? _customCategoryCtrl.text.trim() : _selectedCategory;
+    final typedCategory = _categoryFor(budget);
     final name = resolveEntryName(_nameCtrl.text, typedCategory, _titleForType(_activeType));
 
     if (amt <= 0) {
@@ -2131,7 +2137,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
 
     try {
       final isWallet = _accountType == 'wallet';
-      final cat = _isCustomCategory ? _customCategoryCtrl.text.trim() : _selectedCategory;
+      final cat = _categoryFor(budget);
 
       if (_activeType == EntryType.income) {
         if (_selectedAccountId == null) {
@@ -2286,6 +2292,12 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
       if ((_activeType == EntryType.transaction || _activeType == EntryType.item) && _nameCtrl.text.trim().isNotEmpty && cat.isNotEmpty) {
         await memory.rememberCategory(_nameCtrl.text, cat);
       }
+      if (_activeType == EntryType.transaction || _activeType == EntryType.item) await memory.rememberCategoryUse(cat);
+      if (_activeType == EntryType.item) {
+        await memory.rememberChoice('repeat', _itemType);
+        await memory.rememberChoice('fixed', '$_isFixed');
+      }
+      if (_activeType == EntryType.transfer) await memory.rememberChoice('move', _moveTarget);
 
       if (!mounted) return;
       if (again && _canAddAnother) {
@@ -2299,7 +2311,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
           _isCustomCategory = false;
           _categoryTouched = false;
           _tagSuggested = false;
-          _selectedCategory = 'Food';
+          _selectedCategory = _categories(budget).top.firstOrNull ?? 'Food';
         });
         _amountFocus.requestFocus();
       } else {

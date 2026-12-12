@@ -86,8 +86,7 @@ class _RolloverModalState extends State<RolloverModal> {
       padding: AppForm.sheetPadding,
       decoration: BoxDecoration(
         color: p.surface,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
-        border: Border.all(color: p.border),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
       ),
       child: SafeArea(
         top: false,

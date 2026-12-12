@@ -1,7 +1,6 @@
 /* Goals, Phase D: Ready to buy shelf, grouped lists and the goal page (rows reuse accounts-list.css). */
 .acct-row.goal-row { grid-template-columns: minmax(0, 1fr) auto 12px; }
 .goal-row.goal-saving .acct-row-caption-text { color: var(--bad); }
-.acct-add-btn { display: inline-flex; align-items: center; justify-content: center; background: var(--brand-subtle); color: var(--brand); }
 .goal-review-tag { display: inline-block; margin-bottom: 12px; }
 
 .goal-shelf {

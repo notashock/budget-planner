@@ -38,4 +38,38 @@ describe('design tokens', () => {
     const missing = [...new Set([...all.matchAll(/var\(--([a-z0-9-]+)/g)].map((m) => m[1]))].filter((n) => !defined.has(n));
     expect(missing).toEqual([]);
   });
+
+  it('blur is used only through the glass and scrim tokens (floating bars and sheet backdrops)', () => {
+    const dir = resolve(__dirname, '../styles');
+    const css = [];
+    const walk = (d) => {
+      for (const f of readdirSync(d)) {
+        const p = join(d, f);
+        if (statSync(p).isDirectory()) walk(p);
+        else if (f.endsWith('.css')) css.push([f, readFileSync(p, 'utf8')]);
+      }
+    };
+    walk(dir);
+    const offenders = css.flatMap(([f, text]) => [...text.matchAll(/backdrop-filter:\s*([^;]+);/g)]
+      .map((m) => m[1].trim())
+      .filter((v) => !/^(var\(--blur-(glass|scrim)\)|none)$/.test(v))
+      .map((v) => `${f}: ${v}`));
+    expect(offenders).toEqual([]);
+  });
+
+  it('element styles for buttons and fields have zero specificity, so a component class always wins', () => {
+    const base = readFileSync(resolve(__dirname, '../styles/base.css'), 'utf8');
+    const bare = base.split('\n').filter((l) => /^(button|input|textarea)\b[^{]*\{/.test(l));
+    expect(bare).toEqual([]);
+  });
+
+  it('motion uses the motion tokens and turns off for reduced motion', () => {
+    const motion = readFileSync(resolve(__dirname, '../styles/motion.css'), 'utf8');
+    expect(motion).toMatch(/@media \(prefers-reduced-motion: reduce\)/);
+    const body = motion.replace(/\/\*[\s\S]*?\*\//g, '').split('@media (prefers-reduced-motion')[0];
+    const raw = [...body.matchAll(/(?:animation|transition):([^;]+);/g)].filter((m) => /\d+m?s\b/.test(m[1]));
+    expect(raw).toEqual([]);
+    const tokens = readFileSync(resolve(__dirname, '../styles/tokens.css'), 'utf8');
+    for (const k of ['instant', 'fast', 'base', 'slow']) expect(tokens).toMatch(new RegExp(`--dur-${k}: \\d+ms;`));
+  });
 });

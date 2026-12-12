@@ -32,6 +32,9 @@
 @import './components/balance-chart.css' layer(app);
 @import './components/ui.css' layer(app);
 @import './components/held-lent.css' layer(app);
+@import './components/ui-kit.css' layer(app);
+@import './components/menu.css' layer(app);
+@import './motion.css' layer(app);
 @import './moved/unified-entry-modal.css';
 @import './moved/accounts-screen.css';
 @import './moved/month-end-review.css';

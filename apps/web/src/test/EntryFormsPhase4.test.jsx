@@ -108,7 +108,9 @@ describe('Phase 4: goal edit', () => {
     const onSubmit = vi.fn().mockResolvedValue();
     render(<GoalEditForm goal={goal} bankAccounts={[bank]} wallets={[wallet]} onSubmit={onSubmit} onCancel={vi.fn()} />);
     fireEvent.change(screen.getByLabelText(/Price/), { target: { value: '14000' } });
-    fireEvent.click(screen.getByRole('button', { name: 'High' }));
+    // Medium -> Low -> High
+    fireEvent.click(screen.getByRole('button', { name: 'Priority: Medium' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Priority: Low' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(onSubmit).toHaveBeenCalledWith({ targetAmount: 1400000, priority: 0 }));
   });
@@ -151,10 +153,10 @@ describe('Phase 4: held & lent entries are changed by logging again', () => {
         bankAccounts={[bank]} wallets={[wallet]} month={{ year: 2026, month: 11 }} />
     );
     expect(await screen.findByTestId('held-lent-form')).toBeInTheDocument();
-    expect(screen.getByRole('radio', { name: 'Lend' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByTestId('hl-action')).toHaveAttribute('data-value', 'lend');
     expect(screen.getByLabelText(/Amount/)).toHaveValue(3000);
     expect(screen.getByLabelText(/Note/)).toHaveValue('Trip');
-    expect(screen.getByText('Cash Wallet')).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: /Cash Wallet/ })).toHaveAttribute('aria-checked', 'true');
   });
 });
 

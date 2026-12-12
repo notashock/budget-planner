@@ -1,7 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { formatCurrency, toMinorUnits } from '@budget/engine';
 import { api } from '../api.js';
-import { AccountSelect } from './AccountSelect.jsx';
+import { AccountChips } from './AccountChips.jsx';
+import { CycleButton } from './ui/CycleButton.jsx';
+import { favouriteChoice, rememberChoice } from '../utils/categoryBook.js';
 import { DatePicker } from './DatePicker.jsx';
 import { Button } from './ui/Button.jsx';
 import { FloorBreachNotice, anywayLabel } from './FloorBreachNotice.jsx';
@@ -17,16 +19,19 @@ import { findAlreadyLogged } from '../utils/entryAssists.js';
  *   Got back          (they repay you)                  -> lent, flow in
  */
 export const HELD_LENT_ACTIONS = [
-  { key: 'hold', direction: 'held', flow: 'in', label: 'Receive to hold', hint: "Someone's money is coming to you. You'll give it back." },
-  { key: 'return', direction: 'held', flow: 'out', label: 'Return', hint: 'You are giving back money you were holding.' },
-  { key: 'lend', direction: 'lent', flow: 'out', label: 'Lend', hint: 'Your money is going to someone. They will pay it back.' },
-  { key: 'repaid', direction: 'lent', flow: 'in', label: 'Got back', hint: 'Someone is paying back money you lent.' }
+  { key: 'lend', direction: 'lent', flow: 'out', label: 'Lend', cycleLabel: 'Lent', hint: 'Your money is going to someone. They will pay it back.' },
+  { key: 'repaid', direction: 'lent', flow: 'in', label: 'Got back', cycleLabel: 'Got back', hint: 'Someone is paying back money you lent.' },
+  { key: 'hold', direction: 'held', flow: 'in', label: 'Receive to hold', cycleLabel: 'Kept for them', hint: "Someone's money is coming to you. You'll give it back." },
+  { key: 'return', direction: 'held', flow: 'out', label: 'Return', cycleLabel: 'Returned', hint: 'You are giving back money you were holding.' }
 ];
+
+const ACTION_KEYS = HELD_LENT_ACTIONS.map((a) => a.key);
 
 const NEW_PERSON = '__new__';
 
-function todayIso() {
+function todayIso(offsetDays = 0) {
   const d = new Date();
+  d.setDate(d.getDate() + offsetDays);
   const pad = (n) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
@@ -40,7 +45,8 @@ export function HeldLentForm({
   accountSimulations = {},
   // Recorded entries, to spot money that is already logged as income or spending
   transactions = [],
-  initialAction = 'hold',
+  // Unset: start on the action this person picks most (Receive to hold at first)
+  initialAction,
   initialFundId = '',
   // Values carried over from another form (the entry modal's shared state), so
   // switching to Held/Lent keeps what the user already typed.
@@ -62,7 +68,7 @@ export function HeldLentForm({
     if (wallet) return { accountType: 'wallet', accountId: wallet.id || wallet._id };
     return null;
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const [action, setAction] = useState(initialAction);
+  const [action, setAction] = useState(() => initialAction || favouriteChoice('person', ACTION_KEYS, 'hold'));
   const [funds, setFunds] = useState([]);
   const [fundId, setFundId] = useState(initialFundId || '');
   const [personName, setPersonName] = useState(initialPersonName || '');
@@ -233,6 +239,7 @@ export function HeldLentForm({
           await api.updatePersonFund(fundId, { expectedSettleDate: expectedDate });
         }
       }
+      rememberChoice('person', current.key);
       onSaved?.(saved);
     } catch (err) {
       setError(err?.message || 'Could not save. Please try again.');
@@ -250,169 +257,193 @@ export function HeldLentForm({
     ? checkFloor(findCashAccount(accountId, bankAccounts, wallets), toMinorUnits(amount || 0, 100), { simulation, accountSimulations })
     : null;
 
+  const today = todayIso();
+  const yesterday = todayIso(-1);
+  const personLabel = current.direction === 'held' ? 'Whose money' : 'Who';
+  const people = [
+    ...matching.map((f) => ({ value: f.id, label: f.personName })),
+    ...(startsNew ? [{ value: NEW_PERSON, label: '+ New person' }] : [])
+  ];
+
+  // Same order and look as the other entry forms: amount, then one group of
+  // rows (what happened, who, account, when), then the optional bits.
   return (
-    <form autoComplete="off" className="hl-form" onSubmit={handleSubmit} data-testid="held-lent-form">
-      <div className="hl-two-col">
-        <div className="hl-col-primary">
-          <div className="hl-actions" role="radiogroup" aria-label="What happened">
-            {HELD_LENT_ACTIONS.map((a) => (
-              <button
-                key={a.key}
-                type="button"
-                role="radio"
-                aria-checked={action === a.key}
-                className={`hl-action ${action === a.key ? 'active' : ''} is-${a.flow}`}
-                onClick={() => setAction(a.key)}
-              >
-                <span className="hl-action-arrow" aria-hidden="true">{a.flow === 'in' ? '↙' : '↗'}</span>
-                <span>{a.label}</span>
-              </button>
-            ))}
-          </div>
+    <form autoComplete="off" className="hl-form hl-flow" onSubmit={handleSubmit} data-testid="held-lent-form">
+      <div className={`modal-amount-dock ${current.flow === 'in' ? 'is-positive' : 'is-transfer'}`}>
+        <span className="modal-amount-prefix">{currencySymbol}</span>
+        <input autoComplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other"
+          id="hl-amount"
+          className="tabular-nums modal-amount-input entry-text"
+          type="number"
+          inputMode="decimal"
+          min="0"
+          step="0.01"
+          value={amount}
+          onChange={(e) => setAmount(e.target.value)}
+          placeholder="0.00"
+          aria-label={`Amount (${currencySymbol})`}
+          required
+        />
+        {!startsNew && selectedFund && (
+          <button type="button" className="hl-fill" onClick={() => setAmount(String(outstanding / 100))}>
+            All {formatCurrency(outstanding, currencySymbol)}
+          </button>
+        )}
+      </div>
 
-          <div className={`modal-amount-dock ${current.flow === 'in' ? 'is-positive' : 'is-transfer'}`}>
-            <span className="modal-amount-prefix">{currencySymbol}</span>
-            <input autoComplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other"
-              id="hl-amount"
-              className="tabular-nums modal-amount-input entry-text"
-              type="number"
-              inputMode="decimal"
-              min="0"
-              step="0.01"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              placeholder="0.00"
-              aria-label={`Amount (${currencySymbol})`}
-              required
+      <div className="sheet-group" role="group" aria-label="Details">
+        <div className="sheet-row hl-what-row">
+          <span className="sheet-row-label">What happened</span>
+          <div className="sheet-row-value">
+            <CycleButton
+              label="What happened"
+              data-testid="hl-action"
+              className={`hl-action-cycle is-${current.flow}`}
+              value={action}
+              onChange={setAction}
+              options={HELD_LENT_ACTIONS.map((a) => ({ value: a.key, label: a.cycleLabel }))}
             />
-            {!startsNew && selectedFund && (
-              <button type="button" className="hl-fill" onClick={() => setAmount(String(outstanding / 100))}>
-                All {formatCurrency(outstanding, currencySymbol)}
-              </button>
-            )}
           </div>
+        </div>
+        <p className="hl-hint hl-row-hint">{current.hint} It won&rsquo;t count as income or spending.</p>
 
-          <div className="sheet-group" role="group" aria-label="Details">
-            <div className="sheet-row">
-              <label className="sheet-row-label" htmlFor="hl-person">{current.direction === 'held' ? 'Whose money' : 'Who'}</label>
-              <div className="sheet-row-value">
-                <select
-                  id="hl-person"
-                  className="sheet-row-input"
-                  value={fundId}
-                  onChange={(e) => setFundId(e.target.value)}
-                >
-                  {matching.map((f) => (
-                    <option key={f.id} value={f.id}>
-                      {f.personName}{f.outstanding > 0 ? ` (${formatCurrency(f.outstanding, currencySymbol)} ${f.direction === 'held' ? 'held' : 'owed'})` : ''}
-                    </option>
-                  ))}
-                  {startsNew && <option value={NEW_PERSON}>+ New person</option>}
-                  {!startsNew && matching.length === 0 && <option value="">No one yet</option>}
-                </select>
-              </div>
-            </div>
-            {fundId === NEW_PERSON && (
-              <div className="sheet-row">
-                <label className="sheet-row-label" htmlFor="hl-new-person">Name</label>
-                <input autoComplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other"
-                  id="hl-new-person"
-                  className="sheet-row-input"
-                  placeholder="Person name"
-                  value={personName}
-                  maxLength={80}
-                  onChange={(e) => setPersonName(e.target.value)}
-                  aria-label="Person name"
-                  autoFocus
-                />
-              </div>
-            )}
-            <div className="sheet-row sheet-row-stack">
-              <span className="sheet-row-label">{current.flow === 'in' ? 'Into account' : 'From account'}</span>
-              <div className="sheet-row-value">
-                {noAccounts ? (
-                  <p className="hl-hint">Add a bank account or wallet first.</p>
-                ) : (
-                  <AccountSelect
-                    accountType={accountType}
-                    accountId={accountId}
-                    onChange={({ accountType: t, accountId: id }) => {
-                      setAccountType(t);
-                      setAccountId(id);
-                    }}
-                    bankAccounts={bankAccounts}
-                    wallets={wallets}
-                    currencySymbol={currencySymbol}
-                    simulation={simulation}
-                    accountSimulations={accountSimulations}
-                  />
+        <div className="sheet-row sheet-row-stack">
+          <span className="sheet-row-label" id="hl-person-label">{personLabel}</span>
+          <div className="sheet-row-value">
+            {people.length === 0 ? (
+              <p className="hl-hint">{current.direction === 'held' ? 'No one has money held with you yet.' : 'No one owes you money yet.'}</p>
+            ) : (
+              <div className="entry-account-field">
+                <div className="entry-pill-strip entry-account-chips" role="radiogroup" aria-labelledby="hl-person-label" data-testid="hl-person">
+                  {people.map((p) => {
+                    const on = String(p.value) === String(fundId);
+                    return (
+                      <button
+                        key={p.value}
+                        type="button"
+                        role="radio"
+                        aria-checked={on}
+                        className={`entry-choice-pill ${p.value === NEW_PERSON ? 'is-quiet' : ''} ${on ? 'is-selected' : ''}`}
+                        onClick={() => setFundId(p.value)}
+                      >
+                        {p.label}
+                      </button>
+                    );
+                  })}
+                </div>
+                {selectedFund && selectedFund.outstanding > 0 && (
+                  <div className="entry-account-balance">
+                    {formatCurrency(selectedFund.outstanding, currencySymbol)} {selectedFund.direction === 'held' ? 'held for them' : 'they owe you'}
+                  </div>
                 )}
               </div>
-            </div>
-            <div className="sheet-row">
-              <span className="sheet-row-label">Date</span>
-              <div className="sheet-row-value">
-                <DatePicker compact value={date} onChange={setDate} month={month} required />
-              </div>
-            </div>
+            )}
           </div>
-          {accountMismatch && (
-            <p className="hl-hint hl-hint-warn" data-testid="hl-account-mismatch">
-              {current.key === 'return'
-                ? `${selectedFund.personName}'s money went into ${accountMismatch.held}. Returning it from ${accountMismatch.picked} lowers ${accountMismatch.picked}.`
-                : `The money lent to ${selectedFund.personName} left ${accountMismatch.held}. This puts it into ${accountMismatch.picked}.`}
-            </p>
-          )}
+        </div>
+        {fundId === NEW_PERSON && (
+          <div className="sheet-row">
+            <label className="sheet-row-label" htmlFor="hl-new-person">Name</label>
+            <input autoComplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other"
+              id="hl-new-person"
+              className="sheet-row-input"
+              placeholder="Person name"
+              value={personName}
+              maxLength={80}
+              onChange={(e) => setPersonName(e.target.value)}
+              aria-label="Person name"
+              autoFocus
+            />
+          </div>
+        )}
+
+        <div className="sheet-row sheet-row-stack">
+          <span className="sheet-row-label">{current.flow === 'in' ? 'Into account' : 'From account'}</span>
+          <div className="sheet-row-value">
+            {noAccounts ? (
+              <p className="hl-hint">Add a bank account or wallet first.</p>
+            ) : (
+              <AccountChips
+                label={current.flow === 'in' ? 'Into account' : 'From account'}
+                dataTestId="hl-account"
+                accountType={accountType}
+                accountId={accountId}
+                onChange={({ accountType: t, accountId: id }) => {
+                  setAccountType(t);
+                  setAccountId(id);
+                }}
+                bankAccounts={bankAccounts}
+                wallets={wallets}
+                currencySymbol={currencySymbol}
+                simulation={simulation}
+                accountSimulations={accountSimulations}
+              />
+            )}
+          </div>
         </div>
 
-        <div className="hl-col-secondary">
-          <p className="hl-hint">{current.hint} It won&rsquo;t count as income or spending.</p>
-
-          <div className="sheet-group" role="group" aria-label="Optional details">
-            {startsNew && (
-              <div className="sheet-row">
-                <span className="sheet-row-label">
-                  {current.key === 'lend' ? "They'll pay back by" : 'Give back by'}
-                </span>
-                <div className="sheet-row-value">
-                  <DatePicker compact value={expectedDate} onChange={setExpectedDate} month={month} minDate={todayIso()} placeholder="No date" />
-                </div>
-              </div>
-            )}
-            <div className="sheet-row">
-              <label className="sheet-row-label" htmlFor="hl-note">Note (optional)</label>
-              <input
-                autoComplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other"
-                id="hl-note"
-                className="sheet-row-input"
-                placeholder="Optional note"
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                maxLength={200}
-              />
+        <div className="sheet-row sheet-row-stack">
+          <span className="sheet-row-label">When</span>
+          <div className="sheet-row-value entry-when-row">
+            <div className="entry-pill-strip">
+              <button type="button" className={`entry-choice-pill ${date === today ? 'is-selected' : ''}`} onClick={() => setDate(today)}>Today</button>
+              <button type="button" className={`entry-choice-pill ${date === yesterday ? 'is-selected' : ''}`} onClick={() => setDate(yesterday)}>Yesterday</button>
             </div>
+            <DatePicker compact value={date} onChange={setDate} month={month} required />
           </div>
-
-          {twin && (
-            <div className="hl-twin" role="status" data-testid="hl-already-logged">
-              <p className="hl-twin-text">
-                <strong>Already logged?</strong>{' '}
-                “{twin.name || twin.title || 'An entry'}” ({formatCurrency(Math.abs(twin.amount), currencySymbol)}
-                {twin.date ? `, ${String(twin.date).slice(0, 10)}` : ''}) already {current.flow === 'in' ? 'added this money' : 'took this money out'}.
-                Logging it here too counts it twice.
-              </p>
-              <div className="hl-twin-actions">
-                <Button variant="primary" size="sm" onClick={useLoggedEntry} disabled={saving}>Use that entry</Button>
-                <Button variant="ghost" size="sm" onClick={() => { setTwinDismissedId(twin.id || twin._id); setError(''); }}>
-                  It’s a different payment
-                </Button>
-              </div>
-            </div>
-          )}
-
-          <FloorBreachNotice check={floorCheck} currencySymbol={currencySymbol} />
         </div>
       </div>
+
+      {accountMismatch && (
+        <p className="hl-hint hl-hint-warn" data-testid="hl-account-mismatch">
+          {current.key === 'return'
+            ? `${selectedFund.personName}'s money went into ${accountMismatch.held}. Returning it from ${accountMismatch.picked} lowers ${accountMismatch.picked}.`
+            : `The money lent to ${selectedFund.personName} left ${accountMismatch.held}. This puts it into ${accountMismatch.picked}.`}
+        </p>
+      )}
+
+      <div className="sheet-group" role="group" aria-label="Optional details">
+        {startsNew && (
+          <div className="sheet-row">
+            <span className="sheet-row-label">
+              {current.key === 'lend' ? "They'll pay back by" : 'Give back by'}
+            </span>
+            <div className="sheet-row-value">
+              <DatePicker compact value={expectedDate} onChange={setExpectedDate} month={month} minDate={today} placeholder="No date" />
+            </div>
+          </div>
+        )}
+        <div className="sheet-row">
+          <label className="sheet-row-label" htmlFor="hl-note">Note (optional)</label>
+          <input
+            autoComplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other"
+            id="hl-note"
+            className="sheet-row-input"
+            placeholder="Optional note"
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            maxLength={200}
+          />
+        </div>
+      </div>
+
+      {twin && (
+        <div className="hl-twin" role="status" data-testid="hl-already-logged">
+          <p className="hl-twin-text">
+            <strong>Already logged?</strong>{' '}
+            “{twin.name || twin.title || 'An entry'}” ({formatCurrency(Math.abs(twin.amount), currencySymbol)}
+            {twin.date ? `, ${String(twin.date).slice(0, 10)}` : ''}) already {current.flow === 'in' ? 'added this money' : 'took this money out'}.
+            Logging it here too counts it twice.
+          </p>
+          <div className="hl-twin-actions">
+            <Button variant="primary" size="sm" onClick={useLoggedEntry} disabled={saving}>Use that entry</Button>
+            <Button variant="ghost" size="sm" onClick={() => { setTwinDismissedId(twin.id || twin._id); setError(''); }}>
+              It’s a different payment
+            </Button>
+          </div>
+        </div>
+      )}
+
+      <FloorBreachNotice check={floorCheck} currencySymbol={currencySymbol} />
 
       {error && <div className="hl-error" role="alert">{error}</div>}
 

@@ -1,6 +1,6 @@
 import { eq, and, or, lt, desc, inArray } from 'drizzle-orm';
 import { simulate, unplannedDailyRate } from '@budget/engine';
-import { db } from '../db/index.js';
+import { db, savepoint } from '../db/index.js';
 import * as schema from '../db/schema.js';
 import { serialize } from '../utils/serializer.js';
 import { loadAccountTypeMap, attachAccountTypes } from '../utils/accountTypes.js';
@@ -19,7 +19,7 @@ import { CardService } from './cardService.js';
 export async function loadGoalsForUser(userId) {
   if (!userId) return [];
   try {
-    const rows = await db.select().from(schema.goals).where(eq(schema.goals.userId, userId));
+    const rows = await savepoint(() => db.select().from(schema.goals).where(eq(schema.goals.userId, userId)));
     return serialize(rows);
   } catch (err) {
     console.warn('[Simulation] Could not load goals; simulating without goal reserves:', err.message || err);

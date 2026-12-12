@@ -1,8 +1,11 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { AccountSelect } from '../components/AccountSelect.jsx';
 import { formatCurrency, formatDisplayDate, evaluateGoalsWithReservation } from '@budget/engine';
 import { PlusIcon, AlertTriangleIcon, CheckCircleIcon, CalendarIcon, XIcon } from '../components/Icons.jsx';
 import { ScreenHeader } from '../components/ScreenHeader.jsx';
 import { AnimatedModal } from '../components/AnimatedModal.jsx';
+import { IconButton } from '../components/ui/IconButton.jsx';
+import { CycleButton } from '../components/ui/CycleButton.jsx';
 import { GoalEditForm } from '../components/GoalEditForm.jsx';
 import { ActionMenu } from '../components/ActionMenu.jsx';
 import { recommendationNotes } from '../utils/recommendationNotes.js';
@@ -234,9 +237,9 @@ export function GoalsScreen({
             actions={(
               <>
                 {!isReviewMode && (
-                  <button type="button" className="action-menu-trigger acct-add-btn" aria-label="New goal" onClick={() => { setGoalError(''); setNewOpen(true); }}>
+                  <IconButton tone="tinted" label="New goal" onClick={() => { setGoalError(''); setNewOpen(true); }}>
                     <PlusIcon size={16} />
-                  </button>
+                  </IconButton>
                 )}
                 {groups.past.length > 0 && (
                   <ActionMenu
@@ -298,21 +301,24 @@ export function GoalsScreen({
               {allAccounts.length > 0 && (
                 <div className="form-group">
                   <label className="form-label" htmlFor="goal-new-account">Funding Account *</label>
-                  <select id="goal-new-account" value={fundingSourceKey} onChange={(e) => setFundingSourceKey(e.target.value)} required>
-                    {bankAccounts.map((b) => <option key={idOf(b)} value={`bank_${idOf(b)}`}>Bank: {b.name} {b.isPrimary ? '[Primary]' : ''}</option>)}
-                    {wallets.map((w) => <option key={idOf(w)} value={`wallet_${idOf(w)}`}>Wallet: {w.name}</option>)}
-                  </select>
+                  <AccountSelect
+                    id="goal-new-account"
+                    accountType={fundingSourceKey.startsWith('wallet_') ? 'wallet' : 'bank'}
+                    accountId={fundingSourceKey.replace(/^(bank|wallet)_/, '')}
+                    onChange={({ accountType: t, accountId: newId }) => setFundingSourceKey(`${t === 'wallet' ? 'wallet' : 'bank'}_${newId}`)}
+                    bankAccounts={bankAccounts}
+                    wallets={wallets}
+                  />
                 </div>
               )}
               <div className="form-group">
                 <span className="form-label">Priority</span>
-                <div className="goals-grid-2" role="group" aria-label="Priority">
-                  {[0, 1, 2].map((p) => (
-                    <button key={p} type="button" aria-pressed={priority === p} className={`timeline-filter-btn ${priority === p ? 'active' : ''} goals-btn`} onClick={() => setPriority(p)}>
-                      {priorityLabel(p)}
-                    </button>
-                  ))}
-                </div>
+                <CycleButton
+                  label="Priority"
+                  options={[0, 1, 2].map((p) => ({ value: p, label: priorityLabel(p) }))}
+                  value={priority}
+                  onChange={setPriority}
+                />
               </div>
               {goalError && <div className="hl-error" role="alert">{goalError}</div>}
               <button type="submit" className="btn-primary goals-btn-2" disabled={goalSubmitting || !goalName || !goalAmount}>

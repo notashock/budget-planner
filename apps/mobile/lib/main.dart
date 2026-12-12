@@ -20,6 +20,7 @@ import 'widgets/screen_header.dart';
 import 'widgets/load_error_banner.dart';
 import 'widgets/sync_strip.dart';
 import 'widgets/app_lock_gate.dart';
+import 'widgets/motion.dart';
 import 'widgets/tab_states.dart';
 
 void main() async {
@@ -28,18 +29,17 @@ void main() async {
   // and the bottom bar keep content clear of them.
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   // Portrait only (the manifest and Info.plist say the same)
-  await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+  final orientation = SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   AppTypography.useBundledFonts();
 
+  // All three read only local storage (the session is confirmed with the
+  // server after the first frame, see AuthProvider.init), so they run side by
+  // side. App lock still finishes before the first frame, so a locked app
+  // never shows its contents.
   final themeProvider = ThemeProvider();
-  await themeProvider.init();
-
   final authProvider = AuthProvider();
-  await authProvider.init();
-
-  // Before the first frame, so a locked app never shows its contents.
   final appLock = AppLockProvider();
-  await appLock.init();
+  await Future.wait([orientation, themeProvider.init(), authProvider.init(), appLock.init()]);
 
   runApp(
     MultiProvider(
@@ -196,7 +196,7 @@ class _AppShellState extends State<AppShell> {
               builder: (context) => MediaQuery.removePadding(
                 context: context,
                 removeTop: true,
-                child: IndexedStack(index: _currentIndex, children: _screens),
+                child: TabFade(index: _currentIndex, child: IndexedStack(index: _currentIndex, children: _screens)),
               ),
             ),
           ),

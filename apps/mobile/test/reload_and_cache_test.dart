@@ -114,6 +114,37 @@ void main() {
       expect(budget.transactionModels, isNotEmpty, reason: 'a failed reload keeps the saved data');
     });
 
+    test('a start with a saved month asks for settings, months and that month at once', () async {
+      final fb = FixtureBudget();
+      await StorageService.setToken('token-a');
+      await fb.load();
+      await cacheWhenWritten();
+
+      // Nothing is answered until every request the start sends up front is in.
+      final gate = Completer<void>();
+      final seen = <String>[];
+      final budget = coldStart(MockClient((req) async {
+        seen.add(req.url.path);
+        await gate.future;
+        final copy = http.Request(req.method, req.url)
+          ..headers.addAll(req.headers)
+          ..bodyBytes = req.bodyBytes;
+        return http.Response.fromStream(await fb.client.send(copy));
+      }));
+      final loading = budget.loadInitialData();
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(seen, contains('/api/settings'));
+      expect(seen, contains('/api/v1/periods'));
+      expect(seen.any((p) => RegExp(r'/periods/\d+/\d+$').hasMatch(p)), isTrue, reason: '$seen');
+      expect(seen.any((p) => p.endsWith('/goals')), isTrue, reason: '$seen');
+
+      gate.complete();
+      await loading;
+      expect(budget.loadError, isNull, reason: budget.loadError?.message);
+      // The month fetched early is used, not fetched again.
+      expect(seen, hasLength(4), reason: '$seen');
+    });
+
     test('signing out (or any new token) deletes the saved month', () async {
       final fb = FixtureBudget();
       await StorageService.setToken('token-a');

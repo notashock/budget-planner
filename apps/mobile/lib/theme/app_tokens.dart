@@ -41,7 +41,10 @@ abstract final class AppTokens {
   static const lightCatPink = Color(0xFFEC4899);
   static const lightCatBlue = Color(0xFF3B82F6);
   static const lightGlass = Color(0xB8FFFFFF);
+  static const lightGlassSheet = Color(0xCCFFFFFF);
   static const lightGlassEdge = Color(0x0F000000);
+  static const lightScrim = Color(0x99000000);
+  static const lightScrimLight = Color(0x47000000);
   static const darkBg = Color(0xFF09090B);
   static const darkSurface = Color(0xFF111114);
   static const darkSurfaceSubtle = Color(0xFF18181C);
@@ -79,7 +82,10 @@ abstract final class AppTokens {
   static const darkCatPink = Color(0xFFF472B6);
   static const darkCatBlue = Color(0xFF60A5FA);
   static const darkGlass = Color(0xB818181C);
+  static const darkGlassSheet = Color(0xCC18181C);
   static const darkGlassEdge = Color(0x14FFFFFF);
+  static const darkScrim = Color(0x99000000);
+  static const darkScrimLight = Color(0x73000000);
 
   static const radiusControl = 8.0;
   static const radiusCard = 12.0;
@@ -97,5 +103,12 @@ abstract final class AppTokens {
   static const fontSizeLargeTitle = 32.0;
   static const fontSizeHero = 44.0;
   static const blurGlass = 20.0;
+  static const durInstant = Duration(milliseconds: 100);
+  static const durFast = Duration(milliseconds: 160);
+  static const durBase = Duration(milliseconds: 220);
+  static const durSlow = Duration(milliseconds: 320);
+  static const easeOut = Cubic(0.20, 0.80, 0.20, 1.00);
+  static const easeInOut = Cubic(0.40, 0.00, 0.20, 1.00);
+  static const easeSpring = Cubic(0.16, 1.00, 0.30, 1.00);
   static const touchTarget = 44.0;
 }

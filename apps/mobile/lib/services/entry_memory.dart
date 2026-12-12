@@ -73,6 +73,51 @@ class EntryMemory {
     await _save();
   }
 
+  /// Category uses kept on this device (a new category shows at once).
+  List<(String, DateTime)> categoryUses() {
+    final list = _data['categoryUses'];
+    if (list is! List) return const [];
+    return [
+      for (final e in list)
+        if (e is Map && e['name'] is String && DateTime.tryParse('${e['at']}') != null)
+          (e['name'] as String, DateTime.parse('${e['at']}')),
+    ];
+  }
+
+  Future<void> rememberCategoryUse(String name, {DateTime? at}) async {
+    final key = name.trim().toLowerCase();
+    if (key.isEmpty || key == 'other') return;
+    final list = List<dynamic>.from((_data['categoryUses'] as List?) ?? const []);
+    list.add({'name': name.trim(), 'at': (at ?? DateTime.now()).toIso8601String()});
+    _data['categoryUses'] = list.length > 300 ? list.sublist(list.length - 300) : list;
+    await _save();
+  }
+
+  /// Most-used value of a tap-to-cycle control, or [fallback].
+  String favouriteChoice(String control, List<String> options, String fallback) {
+    final counts = (_data['choices'] as Map?)?[control];
+    if (counts is! Map) return fallback;
+    var best = fallback;
+    var bestN = 0;
+    for (final v in options) {
+      final n = (counts[v] as num?)?.toInt() ?? 0;
+      if (n > bestN) {
+        best = v;
+        bestN = n;
+      }
+    }
+    return best;
+  }
+
+  Future<void> rememberChoice(String control, String value) async {
+    final choices = Map<String, dynamic>.from((_data['choices'] as Map?) ?? {});
+    final counts = Map<String, dynamic>.from((choices[control] as Map?) ?? {});
+    counts[value] = ((counts[value] as num?)?.toInt() ?? 0) + 1;
+    choices[control] = counts;
+    _data['choices'] = choices;
+    await _save();
+  }
+
   Future<void> _save() async {
     try {
       final prefs = await SharedPreferences.getInstance();

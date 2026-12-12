@@ -10,6 +10,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_typography.dart';
 import '../widgets/confirm_dialog.dart';
+import '../widgets/glass.dart';
 import 'mark_paid_modal.dart';
 import 'unified_entry_modal.dart';
 
@@ -97,7 +98,6 @@ class TransactionDetailModal extends StatelessWidget {
 
   Widget _build(BuildContext context, BudgetProvider budget, _DetailView v, {int? runningBalance}) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bg = isDark ? AppColors.darkSurface : AppColors.lightSurface;
     final border = isDark ? AppColors.darkBorder : AppColors.lightBorder;
     final text = isDark ? AppColors.darkText : AppColors.lightText;
     final textSecondary = isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
@@ -112,12 +112,13 @@ class TransactionDetailModal extends StatelessWidget {
       MoneyFlow.moneyOut => '-',
     };
 
-    return Container(
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
-        border: Border.all(color: border, width: 1),
-      ),
+    // A frosted sheet like the entry sheet: floats over the page, no edge line.
+    return Glass(
+      radius: const BorderRadius.vertical(top: Radius.circular(28)),
+      blur: 40,
+      shadow: false,
+      rim: false,
+      child: Padding(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
       child: SafeArea(
         child: Column(
@@ -327,6 +328,7 @@ class TransactionDetailModal extends StatelessWidget {
             ),
           ],
         ),
+      ),
       ),
     );
   }

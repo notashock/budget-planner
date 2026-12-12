@@ -1,5 +1,5 @@
 import { eq, and, or, lte, gte, lt, ne, isNull, isNotNull, inArray, desc } from 'drizzle-orm';
-import { db } from '../db/index.js';
+import { db, transactional, savepoint } from '../db/index.js';
 import * as s from '../db/schema.js';
 import { PASS_THROUGH_ORIGINS, passThroughDeltas } from '@budget/engine';
 import { validateUserAccount } from '../services/accountValidation.js';
@@ -536,47 +536,59 @@ export const PersonFundService = {
     const empty = { heldOpeningBalance: 0, heldOpeningByAccount: {}, lentOpeningBalance: 0, personNames: {} };
     if (!userId || !month) return empty;
     try {
-      const monthStart = month.startDate || `${month.year}-${pad(month.month)}-01`;
-      const [prior, funds] = await Promise.all([
-        db.query.transactions.findMany({
-          where: and(
-            eq(s.transactions.userId, userId),
-            eq(s.transactions.status, 'successful'),
-            inArray(s.transactions.origin, PASS_THROUGH_ORIGINS),
-            or(
-              lt(s.transactions.date, monthStart),
-              and(lte(s.transactions.date, monthStart), isNotNull(s.transactions.monthId), ne(s.transactions.monthId, month.id))
-            ),
-            or(isNull(s.transactions.monthId), ne(s.transactions.monthId, month.id))
-          )
-        }),
-        db.query.personFunds.findMany({ where: eq(s.personFunds.userId, userId) })
-      ]);
-      let held = 0;
-      let lent = 0;
-      const heldByAccount = {};
-      prior.forEach((t) => {
-        const d = passThroughDeltas(t.origin, t.amount);
-        held += d.held;
-        lent += d.lent;
-        if (d.held && t.accountId) heldByAccount[t.accountId] = (heldByAccount[t.accountId] || 0) + d.held;
+      return await savepoint(async () => {
+        const monthStart = month.startDate || `${month.year}-${pad(month.month)}-01`;
+        const [prior, funds] = await Promise.all([
+          db.query.transactions.findMany({
+            where: and(
+              eq(s.transactions.userId, userId),
+              eq(s.transactions.status, 'successful'),
+              inArray(s.transactions.origin, PASS_THROUGH_ORIGINS),
+              or(
+                lt(s.transactions.date, monthStart),
+                and(lte(s.transactions.date, monthStart), isNotNull(s.transactions.monthId), ne(s.transactions.monthId, month.id))
+              ),
+              or(isNull(s.transactions.monthId), ne(s.transactions.monthId, month.id))
+            )
+          }),
+          db.query.personFunds.findMany({ where: eq(s.personFunds.userId, userId) })
+        ]);
+        let held = 0;
+        let lent = 0;
+        const heldByAccount = {};
+        prior.forEach((t) => {
+          const d = passThroughDeltas(t.origin, t.amount);
+          held += d.held;
+          lent += d.lent;
+          if (d.held && t.accountId) heldByAccount[t.accountId] = (heldByAccount[t.accountId] || 0) + d.held;
+        });
+        Object.keys(heldByAccount).forEach((k) => {
+          heldByAccount[k] = Math.max(0, heldByAccount[k]);
+        });
+        const personNames = {};
+        funds.forEach((f) => {
+          personNames[f.id] = f.personName;
+        });
+        return {
+          heldOpeningBalance: Math.max(0, held),
+          heldOpeningByAccount: heldByAccount,
+          lentOpeningBalance: Math.max(0, lent),
+          personNames
+        };
       });
-      Object.keys(heldByAccount).forEach((k) => {
-        heldByAccount[k] = Math.max(0, heldByAccount[k]);
-      });
-      const personNames = {};
-      funds.forEach((f) => {
-        personNames[f.id] = f.personName;
-      });
-      return {
-        heldOpeningBalance: Math.max(0, held),
-        heldOpeningByAccount: heldByAccount,
-        lentOpeningBalance: Math.max(0, lent),
-        personNames
-      };
     } catch (err) {
       console.warn('[Simulation] Could not load held & lent context:', err.message || err);
       return empty;
     }
   }
 };
+
+// Each of these writes several rows: run each call as one database transaction
+// (db/index.js withTransaction), so a failure part-way leaves nothing half-done.
+transactional(PersonFundService, [
+  'createFund',
+  'updateFund',
+  'deleteFund',
+  'addEntry',
+  'reclassifyTransaction'
+]);

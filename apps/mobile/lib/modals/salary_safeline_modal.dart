@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme/app_menu.dart';
 import 'package:provider/provider.dart';
 import '../providers/budget_provider.dart';
 import '../providers/budget_view.dart';
@@ -169,8 +170,7 @@ class _SalarySafelineModalState extends State<SalarySafelineModal> {
       child: Container(
         decoration: BoxDecoration(
           color: p.surface,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
-          border: Border.all(color: p.border),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
         ),
         child: SafeArea(
         top: false,
@@ -219,10 +219,12 @@ class _SalarySafelineModalState extends State<SalarySafelineModal> {
                             style: AppTypography.inter(fontSize: 12, color: p.textSecondary)),
                       )
                     : DropdownButtonFormField<String>(
+                        borderRadius: AppMenu.radius,
+                        dropdownColor: AppMenu.dropdownColor(context),
+                        menuMaxHeight: AppMenu.maxHeight,
                         key: const ValueKey('salary-credited-bank-select'),
                         initialValue: _bankId,
                         isExpanded: true,
-                        borderRadius: BorderRadius.circular(8),
                         decoration: const InputDecoration(isDense: true),
                         items: [
                           for (final b in banks)

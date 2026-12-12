@@ -46,8 +46,8 @@ export function buildCss(t) {
   lines.push('  /* Type: caption, body, title, large title and hero number are the scale new code uses */');
   for (const [k, v] of Object.entries(t.fontSize)) lines.push(`  --fs-${k}: ${px(v)};`);
   lines.push('  --fs-display: clamp(32px, 4vw, var(--fs-hero));');
-  lines.push("  --font-family: 'Inter', -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Helvetica, Arial, sans-serif;");
-  lines.push("  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;");
+  lines.push("  --font-family: 'Inter Variable', 'Inter', -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Helvetica, Arial, sans-serif;");
+  lines.push("  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;");
   lines.push('');
   lines.push('  /* Spacing (4px grid) */');
   for (const [k, v] of Object.entries(t.space)) lines.push(`  --space-${k}: ${px(v)};`);
@@ -79,12 +79,16 @@ export function buildCss(t) {
   lines.push('');
   lines.push('  /* Material */');
   lines.push(`  --blur-glass: blur(${t.blur.glass}px) saturate(180%);`);
+  lines.push(`  --blur-scrim: blur(${t.blur.scrim}px);`);
   lines.push('');
   lines.push('  /* App-wide stacking order (root stacking context only) */');
   for (const [k, v] of Object.entries(t.z)) lines.push(`  --z-${k}: ${v};`);
   lines.push('');
   lines.push('  --bottom-nav-height: 56px;');
-  lines.push('  --ease-spring: cubic-bezier(0.16, 1, 0.3, 1);');
+  lines.push('');
+  lines.push('  /* Motion: quick and subtle; reduced-motion users get none (see motion.css) */');
+  for (const [k, v] of Object.entries(t.motion.duration)) lines.push(`  --dur-${k}: ${v}ms;`);
+  for (const [k, v] of Object.entries(t.motion.ease)) lines.push(`  --ease-${k}: cubic-bezier(${v.join(', ')});`);
   lines.push('}');
   lines.push('');
   lines.push('/* Dark: one set of values, applied by the theme switch or by the system setting */');
@@ -149,6 +153,8 @@ export function buildDart(t) {
     out.push(`  static const fontSize${cap(camel(k))} = ${Number(t.fontSize[k]).toFixed(1)};`);
   }
   out.push(`  static const blurGlass = ${Number(t.blur.glass).toFixed(1)};`);
+  for (const [k, v] of Object.entries(t.motion.duration)) out.push(`  static const dur${cap(k)} = Duration(milliseconds: ${v});`);
+  for (const [k, v] of Object.entries(t.motion.ease)) out.push(`  static const ease${cap(camel(k))} = Cubic(${v.map((n) => Number(n).toFixed(2)).join(', ')});`);
   out.push(`  static const touchTarget = ${Number(t.control.touch).toFixed(1)};`);
   out.push('}');
   out.push('');

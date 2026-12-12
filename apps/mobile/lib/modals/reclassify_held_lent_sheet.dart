@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme/app_menu.dart';
 import 'package:provider/provider.dart';
 import '../engine/engine.dart';
 import '../models/person_fund.dart';
@@ -90,8 +91,7 @@ class _ReclassifyHeldLentSheetState extends State<ReclassifyHeldLentSheet> {
         padding: AppForm.sheetPadding,
         decoration: BoxDecoration(
           color: p.surface,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
-          border: Border.all(color: p.border),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
         ),
         child: SingleChildScrollView(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
@@ -123,6 +123,9 @@ class _ReclassifyHeldLentSheetState extends State<ReclassifyHeldLentSheet> {
             ),
             const SizedBox(height: 8),
             DropdownButtonFormField<String>(
+              borderRadius: AppMenu.radius,
+              dropdownColor: AppMenu.dropdownColor(context),
+              menuMaxHeight: AppMenu.maxHeight,
               key: ValueKey('rc-person-$_direction'),
               initialValue: fundId,
               decoration: const InputDecoration(labelText: 'Person'),

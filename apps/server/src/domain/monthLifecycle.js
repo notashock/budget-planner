@@ -1,5 +1,5 @@
 import { eq, and, desc, asc, or, lt } from 'drizzle-orm';
-import { db } from '../db/index.js';
+import { db, transactional, savepoint } from '../db/index.js';
 import * as s from '../db/schema.js';
 import { simulate, recommendPurchaseDate as engineRecommendDate, deriveTransactionState, isFuturePeriod } from '@budget/engine';
 import { validateUserAccount } from '../services/accountValidation.js';
@@ -377,7 +377,7 @@ export const MonthLifecycle = {
       finalOpening = finalAccountOpenings.reduce((sum, a) => sum + (Math.round(Number(a.amount)) || 0), 0);
     } else if (Boolean(data.carryoverBalance || data.carryBalance) && predecessor && typeof openingBalance !== 'number') {
       try {
-        const predDetails = await this.getMonthDetails(userId, predecessor.year, predecessor.month);
+        const predDetails = await savepoint(() => this.getMonthDetails(userId, predecessor.year, predecessor.month));
         if (predDetails?.simulation) {
           finalOpening = Math.round(Number(predDetails.simulation.endingBalance || 0));
           if (Array.isArray(predDetails.simulation.accountSummaries)) {
@@ -742,3 +742,15 @@ export const MonthLifecycle = {
   // Salary credit and rollover live in monthTransitions.js
   ...MonthTransitions
 };
+
+// Each of these writes several rows: run each call as one database transaction
+// (db/index.js withTransaction), so a failure part-way leaves nothing half-done.
+transactional(MonthLifecycle, [
+  'createMonth',
+  'updateMonth',
+  'deleteMonth',
+  'bookNextCycleSalary',
+  'creditSalary',
+  'creditNextCycleSalary',
+  'rolloverMonth'
+]);

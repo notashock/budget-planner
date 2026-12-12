@@ -359,8 +359,9 @@
 .entry-row-14 {
   position: fixed;
   inset: 0;
-  background-color: rgba(15, 23, 42, 0.75);
-  backdrop-filter: blur(5px);
+  background-color: var(--scrim);
+  backdrop-filter: var(--blur-scrim);
+  -webkit-backdrop-filter: var(--blur-scrim);
   z-index: var(--z-modal-nested);
   display: flex;
   align-items: center;
@@ -1217,3 +1218,133 @@
   border-color: var(--warn-ink);
   color: #ffffff;
 }
+
+/* ---------- Glass sheet: frosted panel over a light scrim (entry sheet). Unlayered, like the rest of this file, so it outranks the layered sheet styles. ---------- */
+.modal-overlay:has(.ui-sheet-glass) {
+  background: var(--scrim-light);
+}
+.modal-content.ui-sheet-glass {
+  background: var(--glass-sheet);
+  backdrop-filter: var(--blur-glass);
+  -webkit-backdrop-filter: var(--blur-glass);
+  border: 1px solid var(--glass-edge);
+  box-shadow: var(--shadow-floating);
+}
+/* Content inside stays solid so text is always readable */
+.ui-sheet-glass .sheet-group,
+.ui-sheet-glass .modal-amount-dock {
+  background: var(--surface);
+}
+
+/* Move tab: tap again to cycle Transfer -> Pay card -> Person; dots show where you are */
+.modal-tab-btn.move-cycle-tab {
+  flex-direction: column;
+  gap: 2px;
+}
+.move-cycle-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.move-to-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.entry-cycle {
+  min-height: var(--control-h-sm);
+  min-width: 0;
+}
+
+/* ---- Entry sheet cleanup: same calm layout as the Android sheet ---- */
+/* Glass sheet: top bar and footer sit on the glass, not on white strips */
+.ui-sheet-glass .sheet-topbar,
+.ui-sheet-glass .entry-sticky-footer {
+  background: transparent;
+}
+
+/* Stacked rows (narrow sheet): value lines up under its label */
+.sheet-row-stack .sheet-row-value {
+  justify-content: flex-start;
+}
+
+.sheet-row-stack .app-select-trigger {
+  justify-content: space-between;
+  padding-inline: 0;
+}
+
+/* When: Today, Yesterday and the date on one line, no tall gap */
+.entry-when-row {
+  width: 100%;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.entry-when-row .datepicker-container,
+.entry-when-row .datepicker-container.compact {
+  flex: 0 0 auto;
+  height: auto;
+  margin-left: auto;
+}
+
+.entry-when-row .datepicker-trigger.compact {
+  height: 36px;
+  min-height: 36px;
+  min-width: 0;
+  padding: 0 10px;
+}
+
+.ui-sheet-glass .modal-footer-row {
+  background: transparent;
+}
+
+.entry-when-row .entry-pill-strip {
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+}
+
+.entry-box .sheet-row-stack {
+  padding-bottom: 10px;
+}
+
+/* "Other": name a new category, or pick one of yours from under Other */
+.entry-other-category {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.entry-other-list {
+  max-height: 88px;
+  overflow-y: auto;
+}
+
+.entry-choice-pill.is-quiet:not(.is-selected) {
+  background: transparent;
+}
+
+/* Account chips: the entry sheet's account picker (matches Android's rail) */
+.entry-account-chips {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  max-width: 100%;
+  padding-block: 2px;
+}
+.entry-account-chips::-webkit-scrollbar { display: none; }
+.entry-account-chip {
+  gap: 6px;
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+.entry-account-chip-icon { flex: 0 0 auto; opacity: 0.8; }
+.entry-account-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; width: 100%; }
+.entry-account-balance {
+  font-size: var(--fs-xs, 12px);
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.entry-account-balance.is-low { color: var(--bad-ink); }
