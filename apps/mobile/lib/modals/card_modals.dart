@@ -5,12 +5,15 @@ import '../providers/budget_view.dart';
 import '../engine/engine.dart';
 import '../models/account.dart';
 import '../theme/app_form.dart';
-import '../theme/app_colors.dart';
+import '../theme/app_tokens.dart';
 import '../theme/app_palette.dart';
 import '../widgets/floor_breach_notice.dart';
-import '../widgets/account_selector.dart';
 import '../widgets/app_date_picker.dart';
 import '../widgets/choice_rail.dart';
+import '../widgets/form_rows.dart';
+import '../widgets/glass.dart';
+import '../widgets/motion.dart';
+import '../theme/app_typography.dart';
 
 String _ymd(DateTime d) {
   String pad(int n) => n.toString().padLeft(2, '0');
@@ -36,7 +39,9 @@ String? defaultPayFromAccountId(List<Account> bankAccounts, List<Account> wallet
   return wallets.isNotEmpty ? wallets.first.id : null;
 }
 
-/// Shared bottom-sheet frame: a title, a close button and the form below.
+/// Shared bottom-sheet frame, in the entry sheet's look: frosted glass with
+/// no edge line, a grabber, a large title with a round close button, and the
+/// form below. The form eases up into place as the sheet opens.
 class AppSheet extends StatelessWidget {
   final String title;
   final List<Widget> children;
@@ -44,34 +49,86 @@ class AppSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final p = context.palette;
     return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-      child: Container(
-        padding: AppForm.sheetPadding,
-        decoration: BoxDecoration(
-          color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-        ),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.92),
+        child: Glass(
+          radius: const BorderRadius.vertical(top: Radius.circular(32)),
+          blur: 40,
+          shadow: false,
+          rim: false,
+          child: SafeArea(
+            top: false,
+            child: SingleChildScrollView(
+              padding: EdgeInsets.fromLTRB(AppForm.sheetPadding.left, 8, AppForm.sheetPadding.right, AppForm.sheetPadding.bottom),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Expanded(child: Text(title, style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: isDark ? AppColors.darkText : AppColors.lightText))),
-                  IconButton(icon: const Icon(Icons.close, size: 20), onPressed: () => Navigator.pop(context)),
+                  Center(
+                    child: Container(
+                      width: 36,
+                      height: 5,
+                      decoration: BoxDecoration(color: p.borderStrong, borderRadius: BorderRadius.circular(3)),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(children: [
+                    Expanded(
+                      child: Semantics(
+                        header: true,
+                        child: Text(title,
+                            style: AppTypography.inter(fontSize: 20, fontWeight: FontWeight.w700, letterSpacing: -0.4, color: p.text)),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Close',
+                      style: IconButton.styleFrom(backgroundColor: p.surfaceSubtle, shape: const CircleBorder()),
+                      icon: Icon(Icons.close_rounded, size: 18, color: p.textSecondary),
+                      onPressed: () => Navigator.pop(context),
+                    ),
+                  ]),
+                  const SizedBox(height: 8),
+                  FadeSlideIn(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: children,
+                    ),
+                  ),
                 ],
               ),
-              ...children,
-            ],
+            ),
           ),
         ),
       ),
     );
   }
+}
+
+/// Bank accounts and wallets as one-tap chips (Ashok's rule for account
+/// pickers in forms; like "Paid from" in the entry sheet).
+Widget _accountRail(BuildContext context,
+    {required String label, required String? value, required ValueChanged<String> onSelected}) {
+  final budget = context.budgetView();
+  final accounts = [...budget.bankAccountModels, ...budget.walletModels];
+  if (accounts.isEmpty) {
+    return Text('Add a bank account or wallet first.', style: TextStyle(fontSize: 12, color: context.palette.textMuted));
+  }
+  return ChoiceRail<String>(
+    key: const ValueKey('card-pay-from'),
+    label: label,
+    value: value,
+    options: [
+      for (final a in accounts)
+        RailOption(a.id, a.name.isEmpty ? 'Account' : a.name,
+            key: ValueKey('pay-from-${a.id}'),
+            icon: budget.walletModels.contains(a) ? Icons.account_balance_wallet_outlined : Icons.account_balance_outlined),
+    ],
+    onSelected: onSelected,
+  );
 }
 
 Widget _primaryButton(BuildContext context, String label, VoidCallback? onPressed) {
@@ -106,7 +163,6 @@ class _AddCardModalState extends State<AddCardModal> {
   final _owed = TextEditingController();
   final _billDay = TextEditingController();
   final _dueDay = TextEditingController();
-  String _payType = 'bank';
   String? _payFrom;
   bool _saving = false;
   bool _confirmRemove = false;
@@ -135,7 +191,6 @@ class _AddCardModalState extends State<AddCardModal> {
     } else {
       _payFrom = defaultPayFromAccountId(banks, wallets);
     }
-    _payType = payFromAccountType(_payFrom, banks, wallets);
   }
 
   Future<void> _remove() async {
@@ -198,48 +253,52 @@ class _AddCardModalState extends State<AddCardModal> {
 
   @override
   Widget build(BuildContext context) {
-    final budget = context.budgetView();
     final owedShift = _isEdit ? toMinorUnits(num.tryParse(_owed.text) ?? 0) - _originalOwed : 0;
     return AppSheet(title: _isEdit ? 'Edit card' : 'Add a credit card', children: [
-      TextField(controller: _name, maxLength: 60, autofillHints: const <String>[], decoration: const InputDecoration(labelText: 'Card name', hintText: 'e.g. HDFC Millennia', counterText: '')),
-      const SizedBox(height: 10),
-      Row(children: [
-        Expanded(child: TextField(controller: _limit, autofillHints: const <String>[], keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: 'Credit limit ($moneySymbol)'))),
-        const SizedBox(width: 10),
-        Expanded(child: TextField(controller: _owed, autofillHints: const <String>[], keyboardType: const TextInputType.numberWithOptions(decimal: true), onChanged: (_) => setState(() {}), decoration: InputDecoration(labelText: _isEdit ? 'Owed when added ($moneySymbol)' : 'Owed right now ($moneySymbol)'))),
-      ]),
-      if (owedShift != 0)
-        Padding(
-          key: const ValueKey('card-owed-warning'),
-          padding: const EdgeInsets.only(top: 6),
-          child: Text(
-            'Changing this shifts what the card owed on every day since it was added by ${owedShift > 0 ? '+' : '−'}${formatCurrency(owedShift.abs())}.',
-            style: TextStyle(fontSize: 12, color: context.palette.warnInk),
+      FormGroup(children: [
+        FormRow(label: 'Name', child: RowInput(controller: _name, hint: 'e.g. HDFC Millennia', maxLength: 60, words: true)),
+        FormRow(
+          label: 'Credit limit',
+          child: RowInput(
+              controller: _limit, hint: '0', prefix: moneySymbol, keyboardType: const TextInputType.numberWithOptions(decimal: true)),
+        ),
+        FormRow(
+          label: _isEdit ? 'Owed when added' : 'Owed now',
+          labelWidth: 140,
+          child: RowInput(
+            controller: _owed,
+            hint: '0',
+            prefix: moneySymbol,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            onChanged: (_) => setState(() {}),
           ),
         ),
-      const SizedBox(height: 10),
-      Row(children: [
-        Expanded(child: TextField(controller: _billDay, autofillHints: const <String>[], keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Bill generation day', hintText: '1-31'))),
-        const SizedBox(width: 10),
-        Expanded(child: TextField(controller: _dueDay, autofillHints: const <String>[], keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Payment due day', hintText: '1-31'))),
       ]),
-      const SizedBox(height: 8),
-      Text(
-        'On the bill generation day the app adds up this card\'s spending into a bill for you to confirm. If the due day comes before the bill day, it is due the next month.',
-        style: TextStyle(fontSize: 12, color: context.palette.textSecondary),
+      AnimatedSize(
+        duration: AppMotion.of(context, AppTokens.durBase),
+        curve: AppTokens.easeOut,
+        child: owedShift == 0
+            ? const SizedBox(width: double.infinity)
+            : Padding(
+                key: const ValueKey('card-owed-warning'),
+                padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+                child: Text(
+                  'Changing this shifts what the card owed on every day since it was added by ${owedShift > 0 ? '+' : '−'}${formatCurrency(owedShift.abs())}.',
+                  style: TextStyle(fontSize: 12, color: context.palette.warnInk),
+                ),
+              ),
       ),
-      const SizedBox(height: 10),
-      AccountSelector(
-        label: 'Pay the bill from',
-        accountType: _payType,
-        selectedAccountId: _payFrom,
-        bankAccounts: budget.bankAccountModels,
-        wallets: budget.walletModels,
-        onChanged: (t, id) => setState(() {
-          _payType = t;
-          _payFrom = id;
-        }),
+      const SizedBox(height: 16),
+      FormGroup(
+        footer: 'On the bill day the app adds up this card\'s spending into a bill for you to confirm. '
+            'If the due day comes before the bill day, it is due the next month.',
+        children: [
+          FormRow(label: 'Bill day', child: RowInput(controller: _billDay, hint: '1–31', keyboardType: TextInputType.number, maxLength: 2)),
+          FormRow(label: 'Due day', child: RowInput(controller: _dueDay, hint: '1–31', keyboardType: TextInputType.number, maxLength: 2)),
+        ],
       ),
+      const SizedBox(height: 16),
+      _accountRail(context, label: 'Pay the bill from', value: _payFrom, onSelected: (id) => setState(() => _payFrom = id)),
       if (_error != null) ...[
         const SizedBox(height: 10),
         Text(_error!, style: TextStyle(color: context.palette.badInk, fontSize: 13)),
@@ -443,7 +502,6 @@ class PayBillModal extends StatefulWidget {
 class _PayBillModalState extends State<PayBillModal> {
   String _choice = 'full';
   final _custom = TextEditingController();
-  String _payType = 'bank';
   String? _payFrom;
   DateTime _date = DateTime.now();
   bool _saving = false;
@@ -455,7 +513,6 @@ class _PayBillModalState extends State<PayBillModal> {
     final budget = Provider.of<BudgetProvider>(context, listen: false);
     _payFrom = widget.card.account.payFromAccountId ??
         defaultPayFromAccountId(budget.bankAccountModels, budget.walletModels);
-    _payType = payFromAccountType(_payFrom, budget.bankAccountModels, budget.walletModels);
   }
 
   @override
@@ -495,7 +552,6 @@ class _PayBillModalState extends State<PayBillModal> {
 
   @override
   Widget build(BuildContext context) {
-    final budget = context.budgetView();
     final hasMinimum = (widget.bill.minimumDue ?? 0) > 0;
     return AppSheet(title: 'Pay ${widget.card.account.name} bill', children: [
       const Text('Paying moves money from your bank to the card. It isn\'t counted as spending again.', style: TextStyle(fontSize: 12)),
@@ -520,18 +576,7 @@ class _PayBillModalState extends State<PayBillModal> {
         ),
       ],
       const SizedBox(height: 12),
-      AccountSelector(
-        label: 'From account',
-        accountType: _payType,
-        selectedAccountId: _payFrom,
-        bankAccounts: budget.bankAccountModels,
-        wallets: budget.walletModels,
-        isRequired: true,
-        onChanged: (t, id) => setState(() {
-          _payType = t;
-          _payFrom = id;
-        }),
-      ),
+      _accountRail(context, label: 'From account', value: _payFrom, onSelected: (id) => setState(() => _payFrom = id)),
       const SizedBox(height: 12),
       AppDatePickerField(label: 'Date', selectedDate: _date, onDateSelected: (d) => setState(() => _date = d)),
       FloorBreachNotice(amountController: _custom, accountId: _payFrom, fixedAmount: _amount),
