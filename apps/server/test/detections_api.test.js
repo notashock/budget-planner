@@ -1,0 +1,241 @@
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import request from 'supertest';
+import { eq } from 'drizzle-orm';
+import { createApp } from '../src/app.js';
+import { db, ensureDatabaseInitialized } from '../src/db/index.js';
+import * as s from '../src/db/schema.js';
+
+// Detected Transactions (ADR 0078): suggestions from bank SMS / email that only
+// reach the ledger when the user confirms them, deduped for good by fingerprint.
+describe('Detected Transactions API', () => {
+  let app;
+  let auth;
+  let userId;
+  let hdfcId;
+  let sbiId;
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = now.getMonth() + 1;
+  const today = `${year}-${String(month).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  let seq = 0;
+  // A fresh message minute per call so detections without a reference stay distinct
+  const at = () => new Date(Date.UTC(2026, 0, 1, 0, seq++)).toISOString();
+
+  const sms = (over = {}) => ({
+    source: 'sms', direction: 'debit', amount: 45000, receivedAt: at(), txnDate: today,
+    bankCode: 'HDFC', last4: '1234', instrument: 'account', counterparty: 'SWIGGY', ...over
+  });
+  const post = (body, headers = auth) => request(app).post('/api/v1/detections').set(headers).send(body);
+  const balance = async (id) => (await db.query.accounts.findFirst({ where: eq(s.accounts.id, id) })).currentBalance;
+
+  beforeAll(async () => {
+    await ensureDatabaseInitialized();
+    app = createApp();
+    const reg = await request(app)
+      .post('/api/auth/register')
+      .send({ email: `detections_${Date.now()}@example.com`, password: 'Password123!' });
+    expect(reg.status).toBe(201);
+    userId = reg.body.data.user.id;
+    auth = { Authorization: `Bearer ${reg.body.data.token}` };
+
+    const mk = async (name, institution, masked) => {
+      const res = await request(app).post('/api/v1/accounts').set(auth)
+        .send({ name, institution, type: 'bank', subtype: 'checking', accountNumberMasked: masked, openingBalance: 1000000, isPrimary: name === 'HDFC' });
+      expect(res.status).toBe(201);
+      return res.body.data.id;
+    };
+    hdfcId = await mk('HDFC', 'HDFC Bank', 'XXXX1234');
+    sbiId = await mk('SBI', 'State Bank of India', 'XXXX9012');
+
+    const m = await request(app).post('/api/months').set(auth)
+      .send({ year, month, openingBalance: 2000000, incomeAmount: 0, safetyFloor: 0, salaryAccountId: hdfcId });
+    expect([200, 201]).toContain(m.status);
+  });
+
+  afterAll(async () => {
+    if (userId) await db.delete(s.users).where(eq(s.users.id, userId));
+  });
+
+  it('stores a detection as pending, matched to the account by last 4, without moving money', async () => {
+    const before = await balance(hdfcId);
+    const res = await post({ detections: [sms({ reference: '634512987654', snippet: 'Sent Rs.450 Ref 634512987654' })] });
+    expect(res.status).toBe(201);
+    const d = res.body.data.detections[0];
+    expect(d).toMatchObject({ status: 'pending', accountId: hdfcId, duplicate: false, amount: 45000 });
+    expect(d.snippet).not.toContain('634512987654');
+    expect(await balance(hdfcId)).toBe(before);
+  });
+
+  it('never stores the same transaction twice (receiver + inbox scan, retries, two phones)', async () => {
+    const one = sms({ reference: '634500000001' });
+    const first = await post({ detections: [one] });
+    const again = await post({ detections: [{ ...one, receivedAt: at() }] });
+    expect(again.body.data.detections[0]).toMatchObject({ id: first.body.data.detections[0].id, duplicate: true });
+
+    // Without a reference, the same message minute is the same message
+    const noRef = sms({ counterparty: 'CHAI POINT', amount: 2000 });
+    const a = await post(noRef);
+    const b = await post(noRef);
+    expect(b.body.data.detections[0]).toMatchObject({ id: a.body.data.detections[0].id, duplicate: true });
+  });
+
+  it('keeps two real same-amount spends at the same shop apart', async () => {
+    const a = await post(sms({ counterparty: 'COFFEE', amount: 18000 }));
+    const b = await post(sms({ counterparty: 'COFFEE', amount: 18000 }));
+    expect(b.body.data.detections[0].id).not.toBe(a.body.data.detections[0].id);
+    expect(b.body.data.detections[0].status).toBe('pending');
+  });
+
+  it('merges the email of a transaction already seen by SMS', async () => {
+    const t = new Date(Date.UTC(2026, 1, 1, 10, 0)).toISOString();
+    const viaSms = await post(sms({ amount: 99900, counterparty: 'AMAZON', receivedAt: t }));
+    const viaMail = await post({ ...sms({ amount: 99900, counterparty: 'Amazon Pay India', receivedAt: new Date(Date.UTC(2026, 1, 1, 10, 4)).toISOString() }), source: 'gmail' });
+    expect(viaMail.body.data.detections[0]).toMatchObject({ status: 'merged', mergedIntoId: viaSms.body.data.detections[0].id });
+
+    const pending = await request(app).get('/api/v1/detections').set(auth);
+    expect(pending.body.data.detections.some((d) => d.id === viaMail.body.data.detections[0].id)).toBe(false);
+  });
+
+  it('rejects bad input at the boundary', async () => {
+    expect((await post(sms({ amount: -5 }))).status).toBe(400);
+    expect((await post(sms({ amount: 10.5 }))).status).toBe(400);
+    expect((await post(sms({ direction: 'sideways' }))).status).toBe(400);
+    expect((await post(sms({ receivedAt: 'yesterday' }))).status).toBe(400);
+    expect((await post({ detections: Array.from({ length: 51 }, () => sms()) })).status).toBe(400);
+  });
+
+  it('confirms a spend once: the ledger moves once, a repeat is a no-op', async () => {
+    const d = (await post(sms({ amount: 30000, counterparty: 'ZOMATO' }))).body.data.detections[0];
+    const before = await balance(hdfcId);
+    const res = await request(app).post(`/api/v1/detections/${d.id}/confirm`).set(auth).send({ as: 'spend', category: 'Food' });
+    expect(res.status).toBe(200);
+    expect(res.body.data.detection.status).toBe('confirmed');
+    const txId = res.body.data.detection.transactionId;
+    expect(txId).toBeTruthy();
+    const tx = await db.query.transactions.findFirst({ where: eq(s.transactions.id, txId) });
+    expect(tx).toMatchObject({ amount: 30000, category: 'Food', name: 'ZOMATO', isIncome: false, accountId: hdfcId, status: 'successful' });
+    expect(await balance(hdfcId)).toBe(before - 30000);
+
+    const repeat = await request(app).post(`/api/v1/detections/${d.id}/confirm`).set(auth).send({ as: 'spend' });
+    expect(repeat.status).toBe(200);
+    expect(repeat.body.data.alreadyConfirmed).toBe(true);
+    expect(await balance(hdfcId)).toBe(before - 30000);
+  });
+
+  it('confirms a credit as income, and an ignored one cannot be confirmed', async () => {
+    const credit = (await post(sms({ direction: 'credit', amount: 500000, counterparty: 'ACME PAYROLL' }))).body.data.detections[0];
+    const before = await balance(hdfcId);
+    const ok = await request(app).post(`/api/v1/detections/${credit.id}/confirm`).set(auth).send({});
+    expect(ok.status).toBe(200);
+    expect(await balance(hdfcId)).toBe(before + 500000);
+
+    const junk = (await post(sms({ amount: 777 }))).body.data.detections[0];
+    expect((await request(app).post(`/api/v1/detections/${junk.id}/ignore`).set(auth)).body.data.detection.status).toBe('ignored');
+    const late = await request(app).post(`/api/v1/detections/${junk.id}/confirm`).set(auth).send({});
+    expect(late.status).toBe(409);
+  });
+
+  it('logs an own-account transfer as one transfer, not a spend plus an income', async () => {
+    const d = (await post(sms({ amount: 100000, counterparty: 'SELF' }))).body.data.detections[0];
+    const [h, b] = [await balance(hdfcId), await balance(sbiId)];
+    const res = await request(app).post(`/api/v1/detections/${d.id}/confirm`).set(auth).send({ as: 'transfer', otherAccountId: sbiId });
+    expect(res.status).toBe(200);
+    expect(await balance(hdfcId)).toBe(h - 100000);
+    expect(await balance(sbiId)).toBe(b + 100000);
+  });
+
+  it('keeps the detection on its own account when a credit is confirmed as a transfer', async () => {
+    const d = (await post(sms({ direction: 'credit', amount: 70000, counterparty: 'SELF' }))).body.data.detections[0];
+    expect(d.accountId).toBe(hdfcId);
+    const [h, b] = [await balance(hdfcId), await balance(sbiId)];
+    const res = await request(app).post(`/api/v1/detections/${d.id}/confirm`).set(auth).send({ as: 'transfer', otherAccountId: sbiId });
+    expect(res.status).toBe(200);
+    expect(res.body.data.detection.accountId).toBe(hdfcId);
+    expect(await balance(hdfcId)).toBe(h + 70000);
+    expect(await balance(sbiId)).toBe(b - 70000);
+  });
+
+  it('stores nothing from a batch that has one bad item', async () => {
+    const good = sms({ amount: 31337 });
+    expect((await post({ detections: [good, sms({ amount: -1 })] })).status).toBe(400);
+    const rows = await db.query.detections.findMany({ where: eq(s.detections.userId, userId) });
+    expect(rows.some((r) => r.amount === 31337)).toBe(false);
+  });
+
+  it('leaves the detection pending when the ledger refuses the entry', async () => {
+    const d = (await post(sms({ amount: 1500 }))).body.data.detections[0];
+    const bad = await request(app).post(`/api/v1/detections/${d.id}/confirm`).set(auth)
+      .send({ as: 'transfer', otherAccountId: hdfcId });
+    expect(bad.status).toBe(400);
+    const row = await db.query.detections.findFirst({ where: eq(s.detections.id, d.id) });
+    expect(row.status).toBe('pending');
+    expect((await request(app).post(`/api/v1/detections/${d.id}/ignore`).set(auth)).status).toBe(200);
+  });
+
+  it('asks for the rupee amount of a foreign-currency spend', async () => {
+    const d = (await post(sms({ amount: 2000, currency: 'USD', counterparty: 'NETFLIX.COM' }))).body.data.detections[0];
+    const missing = await request(app).post(`/api/v1/detections/${d.id}/confirm`).set(auth).send({ as: 'spend' });
+    expect(missing.status).toBe(400);
+    expect((await request(app).get('/api/v1/detections').set(auth)).body.data.detections.find((x) => x.id === d.id).status).toBe('pending');
+    const ok = await request(app).post(`/api/v1/detections/${d.id}/confirm`).set(auth).send({ as: 'spend', amount: 172000 });
+    expect(ok.status).toBe(200);
+  });
+
+  it('links a detection to an entry the user already typed in', async () => {
+    const manual = await request(app).post('/api/v1/transactions').set(auth)
+      .send({ name: 'Lunch', amount: 25000, date: today, accountId: hdfcId, category: 'Food' });
+    expect(manual.status).toBe(201);
+    const d = (await post(sms({ amount: 25000, counterparty: 'CAFE' }))).body.data.detections[0];
+    const before = await balance(hdfcId);
+    const res = await request(app).post(`/api/v1/detections/${d.id}/link`).set(auth).send({ transactionId: manual.body.data.id });
+    expect(res.status).toBe(200);
+    expect(res.body.data.detection).toMatchObject({ status: 'confirmed', transactionId: manual.body.data.id });
+    expect(await balance(hdfcId)).toBe(before);
+  });
+
+  it('keeps detections private to their owner', async () => {
+    const d = (await post(sms({ amount: 4321 }))).body.data.detections[0];
+    const other = await request(app).post('/api/auth/register').send({ email: `det_other_${Date.now()}@example.com`, password: 'Password123!' });
+    const otherAuth = { Authorization: `Bearer ${other.body.data.token}` };
+    expect((await request(app).post(`/api/v1/detections/${d.id}/confirm`).set(otherAuth).send({})).status).toBe(404);
+    expect((await request(app).get('/api/v1/detections').set(otherAuth)).body.data.detections).toHaveLength(0);
+    await db.delete(s.users).where(eq(s.users.id, other.body.data.user.id));
+  });
+
+  describe('capture tokens', () => {
+    let token;
+    let tokenId;
+    const cap = () => ({ Authorization: `Bearer ${token}` });
+
+    beforeAll(async () => {
+      const res = await request(app).post('/api/v1/capture/tokens').set(auth).send({ deviceName: 'Pixel test' });
+      expect(res.status).toBe(201);
+      ({ token, id: tokenId } = res.body.data);
+    });
+
+    it('can post, list and answer detections, read templates and save banks', async () => {
+      const d = (await post(sms({ amount: 1111 }), cap())).body.data.detections[0];
+      expect(d.status).toBe('pending');
+      expect((await request(app).get('/api/v1/detections').set(cap())).status).toBe(200);
+      expect((await request(app).post(`/api/v1/detections/${d.id}/ignore`).set(cap())).status).toBe(200);
+      const t = await request(app).get('/api/v1/capture/templates').set(cap());
+      expect(t.body.data.banks.find((b) => b.code === 'HDFC').smsSenders).toContain('HDFCBK');
+      const banks = await request(app).put('/api/v1/capture/banks').set(cap())
+        .send({ banks: [{ bankCode: 'hdfc', senderHeaders: ['HDFCBK', 'bad header!'] }, { bankCode: 'PAYTMPB', status: 'ignored' }] });
+      expect(banks.status).toBe(200);
+      expect(banks.body.data.banks.find((b) => b.bankCode === 'HDFC').senderHeaders).toEqual(['HDFCBK']);
+    });
+
+    it('cannot touch the rest of the budget or make more tokens', async () => {
+      expect((await request(app).get('/api/v1/accounts').set(cap())).status).toBe(401);
+      expect((await request(app).post('/api/v1/transactions').set(cap()).send({ amount: 1, name: 'x' })).status).toBe(401);
+      expect((await request(app).post('/api/v1/capture/tokens').set(cap()).send({})).status).toBe(401);
+    });
+
+    it('stops working the moment it is revoked', async () => {
+      expect((await request(app).get('/api/v1/capture/tokens').set(auth)).body.data.tokens.some((t) => t.id === tokenId)).toBe(true);
+      expect((await request(app).delete(`/api/v1/capture/tokens/${tokenId}`).set(auth)).status).toBe(200);
+      expect((await request(app).get('/api/v1/detections').set(cap())).status).toBe(401);
+    });
+  });
+});
