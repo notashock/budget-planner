@@ -31,6 +31,8 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
+        // flutter_local_notifications needs java.time on older Android versions
+        isCoreLibraryDesugaringEnabled = true
     }
 
     kotlinOptions {
@@ -117,4 +119,6 @@ dependencies {
     // AppCompat themes (res/values*/styles.xml): local_auth's BiometricPrompt
     // crashes on Android 8 and below without them.
     implementation("androidx.appcompat:appcompat:1.7.0")
+    // java.time for flutter_local_notifications' scheduled notifications on older Android
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }

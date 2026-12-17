@@ -44,6 +44,8 @@ dependencies:
   dynamic_color: 1.7.0
   flutter_svg: ^2.3.0
   crypto: ^3.0.6
+  flutter_local_notifications: ^20.1.0
+  timezone: ^0.10.1
 
 dev_dependencies:
   flutter_test:
