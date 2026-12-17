@@ -1355,3 +1355,62 @@
   font-variant-numeric: tabular-nums;
 }
 .entry-account-balance.is-low { color: var(--bad-ink); }
+
+/* Place (optional location tag): input, clear, GPS button; recent places below */
+.place-field {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+}
+
+.place-field-input-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+}
+
+.place-field-clear,
+.place-field-locate {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.place-field-locate {
+  background: color-mix(in srgb, var(--brand) 10%, transparent);
+  color: var(--brand);
+}
+
+.place-field-locate.is-on {
+  background: var(--brand);
+  color: var(--brand-contrast);
+}
+
+.place-field-locate:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.place-field-recent {
+  justify-content: flex-end;
+}
+
+.place-field-error {
+  font-size: var(--fs-xs, 12px);
+  color: var(--bad-ink);
+  text-align: right;
+}
+

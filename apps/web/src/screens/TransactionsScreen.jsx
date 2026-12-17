@@ -235,7 +235,7 @@ export function TransactionsScreen({
       if (searchTokens) {
         const acc = accountLookupMap.get(String(tx.accountId));
         const destAcc = accountLookupMap.get(String(tx.destinationAccountId));
-        const haystack = `${tx.name || ''} ${tx.note || ''} ${tx.category || ''} ${acc?.nameLower || ''} ${destAcc?.nameLower || ''}`.toLowerCase();
+        const haystack = `${tx.name || ''} ${tx.note || ''} ${tx.location || ''} ${tx.category || ''} ${acc?.nameLower || ''} ${destAcc?.nameLower || ''}`.toLowerCase();
         let matches = true;
         for (let t = 0; t < searchTokens.length; t++) {
           if (!haystack.includes(searchTokens[t])) {
@@ -272,7 +272,7 @@ export function TransactionsScreen({
       if (searchTokens) {
         const acc = accountLookupMap.get(String(tx.accountId));
         const destAcc = accountLookupMap.get(String(tx.destinationAccountId));
-        const haystack = `${tx.name || ''} ${tx.note || ''} ${tx.category || ''} ${acc?.nameLower || ''} ${destAcc?.nameLower || ''}`.toLowerCase();
+        const haystack = `${tx.name || ''} ${tx.note || ''} ${tx.location || ''} ${tx.category || ''} ${acc?.nameLower || ''} ${destAcc?.nameLower || ''}`.toLowerCase();
         let matches = true;
         for (let t = 0; t < searchTokens.length; t++) {
           if (!haystack.includes(searchTokens[t])) {
@@ -395,7 +395,7 @@ export function TransactionsScreen({
     const refundOriginal = isRefund && tx.refundTargetTransactionId
       ? transactions.find((o) => String(o.id || o._id) === String(tx.refundTargetTransactionId))
       : undefined;
-    const caption = [accountText, categoryText, !isGrouped && formatDisplayDate(tx.date, true), tx.note && tx.note !== tx.name && tx.note]
+    const caption = [accountText, categoryText, !isGrouped && formatDisplayDate(tx.date, true), tx.location && `📍 ${tx.location}`, tx.note && tx.note !== tx.name && tx.note]
       .filter(Boolean).join(' · ');
 
     const actions = isReviewMode ? [] : [

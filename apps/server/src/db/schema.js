@@ -4,6 +4,7 @@ import {
   text,
   integer,
   bigint,
+  doublePrecision,
   boolean,
   timestamp,
   jsonb,
@@ -190,6 +191,10 @@ export const transactions = pgTable(
     plannedDate: text('planned_date'),
     category: text('category').default('Other').notNull(),
     note: text('note').default('').notNull(),
+    // Optional place tag ("Big Bazaar", "Office canteen"); null when not set
+    location: text('location'),
+    locationLat: doublePrecision('location_lat'),
+    locationLng: doublePrecision('location_lng'),
     isIncome: boolean('is_income').default(false).notNull(),
     recurrence: text('recurrence'), // 'monthly', etc. (for template compatibility)
     // A recurring plan: the day of the month it falls on, the series its occurrences share,

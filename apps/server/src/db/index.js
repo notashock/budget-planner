@@ -371,6 +371,15 @@ export async function syncRecurringPlanSchema() {
   `);
 }
 
+/** Optional place tag on entries. Nullable, no default, so adding it is a metadata-only change. Idempotent. */
+export async function syncEntryLocationSchema() {
+  await pool.query(`
+    ALTER TABLE "transactions" ADD COLUMN IF NOT EXISTS "location" text;
+    ALTER TABLE "transactions" ADD COLUMN IF NOT EXISTS "location_lat" double precision;
+    ALTER TABLE "transactions" ADD COLUMN IF NOT EXISTS "location_lng" double precision;
+  `);
+}
+
 /** Detected Transactions, confirmed banks and capture tokens (ADR 0078). Idempotent. */
 export async function syncCaptureSchema() {
   await pool.query(`
@@ -655,6 +664,7 @@ export async function runMigrations() {
     await syncCreditCardSchema();
     await syncIdempotencySchema();
     await syncRecurringPlanSchema();
+    await syncEntryLocationSchema();
     await syncCaptureSchema();
     await syncPlannedItemsToTransactions();
     await syncDatabaseNormalFormsAndConstraints();
@@ -707,6 +717,7 @@ export async function readSchemaState() {
       EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'accounts' AND column_name = 'statement_day') AS has_card_columns,
       EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'idempotency_keys') AS has_idempotency_keys,
       EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'transactions' AND column_name = 'series_id') AS has_series_column,
+      EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'transactions' AND column_name = 'location_lng') AS has_location_column,
       EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'capture_tokens') AS has_capture_tables,
       EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'trg_transactions_sync_balance') AS has_balance_trigger,
       EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = $1) AS has_opening_trigger,
@@ -768,6 +779,10 @@ export async function ensureDatabaseInitialized() {
         if (!state.has_series_column) {
           console.log('[DevOps Auto-Init] Adding recurring plan columns...');
           await syncRecurringPlanSchema();
+        }
+        if (!state.has_location_column) {
+          console.log('[DevOps Auto-Init] Adding entry location column...');
+          await syncEntryLocationSchema();
         }
         if (!state.has_capture_tables) {
           console.log('[DevOps Auto-Init] Adding capture schema (detections)...');

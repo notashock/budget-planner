@@ -218,6 +218,10 @@ class TransactionDetailModal extends StatelessWidget {
               const SizedBox(height: 10),
               _buildDetailRow('Account', v.accountLabel, text, textSecondary),
               const SizedBox(height: 10),
+              if (v.place != null) ...[
+                _buildDetailRow('Place', v.place!, text, textSecondary),
+                const SizedBox(height: 10),
+              ],
             ],
             _buildDetailRow('Status', v.statusLabel, v.isPlanned ? context.palette.warnInk : context.palette.goodInk, textSecondary),
 
@@ -360,6 +364,9 @@ class _DetailView {
   final String title;
   final String dateLabel;
   final String category;
+
+  /// Optional place tag, shown as its own row when set.
+  final String? place;
   final String accountLabel;
   final String sourceLabel;
   final String destinationLabel;
@@ -382,6 +389,7 @@ class _DetailView {
     required this.title,
     required this.dateLabel,
     this.category = 'General',
+    this.place,
     this.accountLabel = 'No account',
     this.sourceLabel = 'Source Account',
     this.destinationLabel = 'Destination Account',
@@ -419,6 +427,7 @@ class _DetailView {
       title: t.name.isEmpty ? (t.note.isEmpty ? 'Transaction' : t.note) : t.name,
       dateLabel: TransactionDetailModal._dateLabel(t.isPlanned ? t.dueDate : t.date),
       category: t.category,
+      place: t.location,
       accountLabel: TransactionDetailModal._accountLabel(budget.accountById(t.accountId)),
       sourceLabel: TransactionDetailModal._accountLabel(budget.accountById(t.accountId)),
       destinationLabel: TransactionDetailModal._accountLabel(budget.accountById(t.destinationAccountId)),

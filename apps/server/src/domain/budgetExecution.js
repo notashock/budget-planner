@@ -14,6 +14,7 @@ import { ReportsExecution } from './reportsExecution.js';
 import { PersonFundService } from './personFundService.js';
 import { newRecurringPlan } from './recurringPlans.js';
 import { localNow } from '../utils/clock.js';
+import { locationFields } from './entryLocation.js';
 import { monthAfterSalary } from './monthHelpers.js';
 import { loadRecommenderInputs } from './simulationService.js';
 
@@ -161,6 +162,8 @@ export const BudgetExecution = {
    */
   async recordTransaction(userId, year, monthNum, payload) {
     const { amount, tag, note, date, plannedDate, origin, status, plannedItemId, refundTargetTransactionId } = payload;
+    // Checked up front so a bad place fails before anything is written
+    const entryLocation = locationFields(payload);
     if (isPassThrough(origin)) return recordPassThrough(userId, payload);
 
     if (amount === undefined || amount === null || typeof Number(amount) !== 'number') {
@@ -382,6 +385,7 @@ export const BudgetExecution = {
       plannedDate: finalPlannedDate,
       category: validCategory,
       note: txNote,
+      ...entryLocation,
       goalId: payload.goalId || null,
       recurrence: recurring?.recurrence || null,
       recurrenceDay: recurring?.recurrenceDay || null,
@@ -732,6 +736,7 @@ export const BudgetExecution = {
       if (payload.plannedDate !== undefined) updates.plannedDate = payload.plannedDate;
       if (payload.category) updates.category = String(payload.category).trim();
       if (payload.note !== undefined) updates.note = String(payload.note).trim();
+      Object.assign(updates, locationFields(payload));
       if (payload.accountId !== undefined) updates.accountId = payload.accountId;
       if (payload.destinationAccountId !== undefined) updates.destinationAccountId = payload.destinationAccountId;
       if (payload.isIncome !== undefined) updates.isIncome = Boolean(payload.isIncome);
@@ -1238,6 +1243,7 @@ export const BudgetExecution = {
   async recordGlobalTransaction(userId, payload) {
     const { amount, name, note, date, plannedDate, origin, status, accountId, category, isIncome } = payload;
     if (isPassThrough(origin)) return recordPassThrough(userId, payload);
+    const entryLocation = locationFields(payload);
 
     if (amount === undefined || amount === null || isNaN(Number(amount))) {
       throw new ValidationError('Valid amount is required');
@@ -1382,6 +1388,7 @@ export const BudgetExecution = {
       plannedDate: plannedDate || (resolvedStatus === 'planned' ? txDate : null),
       category: category || (Boolean(isIncome) ? 'Income' : 'Other'),
       note: (note || '').trim(),
+      ...entryLocation,
       accountId: resolvedAccountId,
       isIncome: Boolean(isIncome),
       goalId: payload.goalId || null

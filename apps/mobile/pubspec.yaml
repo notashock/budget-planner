@@ -44,6 +44,9 @@ dependencies:
   dynamic_color: 1.7.0
   flutter_svg: ^2.3.0
   crypto: ^3.0.6
+  # "Use current location" on entries: GPS fix, then Android's own geocoder (no API key)
+  geolocator: ^14.0.0
+  geocoding: ^5.0.0
 
 dev_dependencies:
   flutter_test:

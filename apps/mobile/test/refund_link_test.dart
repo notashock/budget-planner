@@ -90,6 +90,9 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('entry-refund-toggle')));
     await tester.pumpAndSettle();
 
+    // The Place row makes the sheet taller: scroll the link into view first
+    await tester.ensureVisible(find.byKey(const ValueKey('refund-for')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('refund-for')));
     await tester.pumpAndSettle();
     // Only recorded spends: not income, planned bills or other refunds
@@ -132,6 +135,9 @@ void main() {
 
     Future<void> pickShoes(WidgetTester tester) async {
       await tester.tap(find.byKey(const ValueKey('entry-refund-toggle')));
+      await tester.pumpAndSettle();
+      // The Place row makes the sheet taller: scroll the link into view first
+      await tester.ensureVisible(find.byKey(const ValueKey('refund-for')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('refund-for')));
       await tester.pumpAndSettle();
