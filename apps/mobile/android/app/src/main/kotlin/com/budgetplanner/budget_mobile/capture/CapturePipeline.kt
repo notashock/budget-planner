@@ -1,0 +1,116 @@
+package com.budgetplanner.budget_mobile.capture
+
+import android.content.Context
+import org.json.JSONObject
+import java.security.MessageDigest
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
+
+/**
+ * Everything a bank message goes through, wherever it came from (the SMS
+ * receiver now, the catch-up scan, later Phase 5's notification listener):
+ * sender check, parse, queue, notify, schedule the send. Runs off the main
+ * thread; never touches the network.
+ */
+object CapturePipeline {
+    enum class Outcome { OFF, NOT_BANK, NOT_TRANSACTION, DUPLICATE, CAPTURED, NEW_BANK }
+
+    fun onMessage(context: Context, address: String?, body: String, receivedAt: Long, notify: Boolean = true): Outcome {
+        val config = CaptureConfig.get(context)
+        if (!config.canCapture) return Outcome.OFF
+        val header = AlertParser.normalizeSender(address)
+        if (header.isEmpty() || AlertParser.isPersonalNumber(header)) return Outcome.NOT_BANK
+        if (header in config.ignoredBanks) return Outcome.NOT_BANK
+
+        val bank = config.directory().bankFor(header)
+        if (bank != null && bank.code in config.ignoredBanks) return Outcome.NOT_BANK
+        if (bank == null && !looksLikeBankHeader(header)) return Outcome.NOT_BANK
+
+        val parsed = AlertParser.parse(body, receivedAt) ?: return Outcome.NOT_TRANSACTION
+        // An unknown sender only counts when it names an account or card, like a bank does.
+        if (bank == null && parsed.last4 == null) return Outcome.NOT_TRANSACTION
+
+        val owner = config.owner
+        val store = CaptureStore.get(context)
+        val payload = payloadOf(parsed, bank?.code, body, receivedAt)
+        val kind = if (bank == null) CaptureStore.KIND_NEW_BANK else CaptureStore.KIND_TXN
+        val alreadyAsked = bank == null && store.held(owner, header).isNotEmpty()
+        val id = store.insert(owner, localKey(owner, header, body, receivedAt), kind, bank?.code, header, payload, receivedAt)
+            ?: return Outcome.DUPLICATE
+
+        val item = store.get(id) ?: return Outcome.DUPLICATE
+        if (bank == null) {
+            if (notify && !alreadyAsked) CaptureNotifier.showNewBank(context, item)
+            return Outcome.NEW_BANK
+        }
+        if (notify) CaptureNotifier.showDetection(context, item)
+        CaptureSendWorker.enqueue(context)
+        return Outcome.CAPTURED
+    }
+
+    /** The user chose "Track" on a new sender: name it, keep it, and send what it already sent. */
+    fun trackNewBank(context: Context, itemId: Long) {
+        val config = CaptureConfig.get(context)
+        val store = CaptureStore.get(context)
+        val item = store.get(itemId) ?: return
+        val header = item.sender
+        val code = header.uppercase().replace(Regex("[^A-Z0-9_]"), "_")
+        if (config.directory().bankFor(header) == null) {
+            config.customBanks = config.customBanks + Bank(code, header, "bank", listOf(header))
+        }
+        config.trackedBanks = config.trackedBanks + code
+        config.ignoredBanks = config.ignoredBanks - header - code
+        for (held in store.held(item.owner, header)) {
+            store.release(held.id, code, JSONObject(held.payload.toString()).put("bankCode", code))
+            store.get(held.id)?.let { CaptureNotifier.showDetection(context, it) }
+        }
+        CaptureSendWorker.enqueue(context)
+    }
+
+    /** The user chose "Ignore" on a new sender: never read it again. */
+    fun ignoreNewBank(context: Context, itemId: Long) {
+        val config = CaptureConfig.get(context)
+        val store = CaptureStore.get(context)
+        val item = store.get(itemId) ?: return
+        config.ignoredBanks = config.ignoredBanks + item.sender
+        for (held in store.held(item.owner, item.sender)) store.delete(held.id)
+    }
+
+    /**
+     * Indian DLT headers are 6 letters after the operator prefix is stripped
+     * (HDFCBK, ABCBNK). Shops and telcos send from the same kind of header, so
+     * an unknown sender also needs a last-4 in the text (checked by the caller).
+     */
+    fun looksLikeBankHeader(header: String): Boolean =
+        header.length in 5..9 && header.all { it in 'A'..'Z' || it in '0'..'9' } && header.any { it in 'A'..'Z' }
+
+    fun payloadOf(p: ParsedAlert, bankCode: String?, body: String, receivedAt: Long): JSONObject =
+        JSONObject().apply {
+            put("source", "sms")
+            put("direction", p.direction)
+            put("amount", p.amount)
+            put("currency", p.currency)
+            put("receivedAt", isoUtc(receivedAt))
+            put("txnDate", p.txnDate)
+            if (bankCode != null) put("bankCode", bankCode)
+            if (p.last4 != null) put("last4", p.last4)
+            if (p.instrument != null) put("instrument", p.instrument)
+            if (p.counterparty.isNotEmpty()) put("counterparty", p.counterparty)
+            if (p.reference != null) put("reference", p.reference)
+            if (p.balanceAfter != null) put("balanceAfter", p.balanceAfter)
+            put("isReversal", p.isReversal)
+            // Raw SMS text never leaves the phone: only this redacted snippet (C-24).
+            put("snippet", AlertParser.redact(body))
+        }
+
+    /** The same SMS seen by the receiver and by the catch-up scan gets the same key. */
+    private fun localKey(owner: String, header: String, body: String, receivedAt: Long): String {
+        val digest = MessageDigest.getInstance("SHA-256").digest("$owner|$header|$receivedAt|$body".toByteArray(Charsets.UTF_8))
+        return digest.joinToString("") { String.format(Locale.ROOT, "%02x", it) }
+    }
+
+    private fun isoUtc(millis: Long): String =
+        SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.ROOT).apply { timeZone = TimeZone.getTimeZone("UTC") }.format(Date(millis))
+}

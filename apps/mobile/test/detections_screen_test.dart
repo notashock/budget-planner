@@ -1,0 +1,127 @@
+import 'dart:convert';
+
+import 'package:budget_mobile/providers/budget_provider.dart';
+import 'package:budget_mobile/screens/detections_screen.dart';
+import 'package:budget_mobile/services/api_service.dart';
+import 'package:budget_mobile/services/capture_service.dart';
+import 'package:budget_mobile/services/storage_service.dart';
+import 'package:budget_mobile/theme/app_theme.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'helpers/fake_font_http.dart';
+
+/// The Detected transactions inbox: bank SMS that weren't answered from the notification.
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  useFakeFontHttp();
+  const channel = MethodChannel('budget_planner/capture');
+  final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+  late List<http.Request> sent;
+  late List<MethodCall> calls;
+
+  final swiggy = {
+    'id': 'd1',
+    'direction': 'debit',
+    'amount': 45000,
+    'currency': 'INR',
+    'bankCode': 'HDFC',
+    'last4': '1234',
+    'counterparty': 'SWIGGY',
+    'txnDate': '2026-12-09',
+    'snippet': 'Sent Rs.450.00 From HDFC Bank A/C *1234 To SWIGGY',
+  };
+  final salary = {
+    'id': 'd2',
+    'direction': 'credit',
+    'amount': 1200000,
+    'currency': 'INR',
+    'bankCode': 'KOTAK',
+    'last4': '4321',
+    'counterparty': 'SALARY',
+    'txnDate': '2026-12-01',
+  };
+
+  setUp(() {
+    SharedPreferences.setMockInitialValues({StorageService.keyToken: 't'});
+    CaptureService.debugSupported = true;
+    sent = [];
+    calls = [];
+    final api = ApiService()..updateBaseUrl('https://api.test');
+    api.client = MockClient((request) async {
+      sent.add(request);
+      final data = request.url.path == '/api/v1/detections'
+          ? {
+              'detections': [swiggy, salary],
+            }
+          : <String, dynamic>{};
+      return http.Response(jsonEncode({'status': 'success', 'data': data}), 200);
+    });
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      if (call.method == 'queue') {
+        return jsonEncode([
+          {
+            'localId': 7,
+            'state': 'queued',
+            'answer': null,
+            'detection': {'direction': 'debit', 'amount': 9900, 'currency': 'INR', 'counterparty': 'UBER'},
+          },
+        ]);
+      }
+      return null;
+    });
+  });
+
+  tearDown(() {
+    CaptureService.debugSupported = null;
+    messenger.setMockMethodCallHandler(channel, null);
+  });
+
+  Future<void> open(WidgetTester tester) async {
+    await tester.pumpWidget(
+      ChangeNotifierProvider(
+        create: (_) => BudgetProvider(),
+        child: MaterialApp(theme: AppTheme.build(Brightness.light), home: const DetectionsScreen()),
+      ),
+    );
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('lists server detections and ones still on the phone', (tester) async {
+    await open(tester);
+    expect(find.text('₹450.00 debit · SWIGGY'), findsOneWidget);
+    expect(find.text('₹12,000.00 credit · SALARY'), findsOneWidget);
+    expect(find.text('Waiting to send'), findsOneWidget);
+    expect(find.text('₹99.00 debit · UBER'), findsOneWidget);
+  });
+
+  testWidgets('a category logs the debit as a spend and closes its notification', (tester) async {
+    await open(tester);
+    await tester.tap(find.descendant(of: find.byKey(const ValueKey('detection-d1')), matching: find.text('Food')));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pumpAndSettle();
+
+    final confirm = sent.singleWhere((r) => r.url.path == '/api/v1/detections/d1/confirm');
+    expect(jsonDecode(confirm.body), {'as': 'spend', 'category': 'Food'});
+    expect(calls.where((c) => c.method == 'markAnswered').single.arguments, {'serverId': 'd1'});
+    expect(find.byKey(const ValueKey('detection-d1')), findsNothing);
+  });
+
+  testWidgets('a credit offers income or refund, and can be ignored', (tester) async {
+    await open(tester);
+    final card = find.byKey(const ValueKey('detection-d2'));
+    expect(find.descendant(of: card, matching: find.text('Income')), findsOneWidget);
+    expect(find.descendant(of: card, matching: find.text('Refund')), findsOneWidget);
+    await tester.tap(find.descendant(of: card, matching: find.text('Ignore')));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pumpAndSettle();
+    expect(sent.where((r) => r.url.path == '/api/v1/detections/d2/ignore'), hasLength(1));
+  });
+}

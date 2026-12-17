@@ -30,6 +30,11 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <!-- SMS capture: buttons on the "log this debit?" prompt (capture/CaptureActionReceiver.kt).
+             The SMS receiver itself is in src/sms/AndroidManifest.xml. -->
+        <receiver
+            android:name=".capture.CaptureActionReceiver"
+            android:exported="false" />
         <receiver
             android:name=".UpdateInstallReceiver"
             android:exported="false" />
