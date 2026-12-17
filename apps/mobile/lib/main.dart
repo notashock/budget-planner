@@ -6,6 +6,7 @@ import 'providers/theme_provider.dart';
 import 'providers/auth_provider.dart';
 import 'providers/budget_provider.dart';
 import 'providers/app_lock_provider.dart';
+import 'providers/notification_provider.dart';
 import 'providers/update_provider.dart';
 import 'providers/user_scope.dart';
 import 'theme/app_theme.dart';
@@ -42,11 +43,21 @@ void main() async {
   final authProvider = AuthProvider();
   final appLock = AppLockProvider();
   final updates = UpdateProvider();
-  await Future.wait([orientation, themeProvider.init(), authProvider.init(), appLock.init(), updates.init()]);
+  final notifications = NotificationProvider();
+  await Future.wait([
+    orientation,
+    themeProvider.init(),
+    authProvider.init(),
+    appLock.init(),
+    updates.init(),
+    notifications.init(),
+  ]);
 
   // One user's data never stays on screen for the next (user_scope.dart).
   final budgetProvider = BudgetProvider();
   bindUserScope(authProvider, budgetProvider);
+  // Morning summary and bill reminders follow each new plan load.
+  notifications.attach(budgetProvider);
 
   runApp(
     MultiProvider(
@@ -55,6 +66,7 @@ void main() async {
         ChangeNotifierProvider.value(value: authProvider),
         ChangeNotifierProvider.value(value: appLock),
         ChangeNotifierProvider.value(value: updates),
+        ChangeNotifierProvider.value(value: notifications),
         ChangeNotifierProvider.value(value: budgetProvider),
       ],
       child: const BudgetMobileApp(),
