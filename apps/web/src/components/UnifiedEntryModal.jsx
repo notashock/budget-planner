@@ -53,6 +53,8 @@ import {
 } from '../utils/categoryBook.js';
 import { SearchableItemPicker } from './SearchableItemPicker.jsx';
 import { AccountChips } from './AccountChips.jsx';
+import { PlaceField } from './PlaceField.jsx';
+import { recentPlaces } from '../utils/places.js';
 import { api } from '../api.js';
 
 /** Spend and plan categories (the pills; also what suggestions may pick). */
@@ -77,6 +79,17 @@ export const INCOME_CATEGORIES = ['Bonus', 'Freelance', 'Investment', 'Other'];
 
 /** Income source selected when the Income form opens: always one of the pills. */
 export const DEFAULT_INCOME_TAG = 'Other';
+
+/** The place fields an entry sends: an empty name clears the place (and its coordinates). */
+export function placePayload(place) {
+  const name = (place?.name || '').trim();
+  if (!name) return { location: '' };
+  return {
+    location: name,
+    locationLat: place.lat ?? null,
+    locationLng: place.lng ?? null
+  };
+}
 
 /**
  * Unified Entry Modal with Universal 6-Slot Form Geometry
@@ -154,6 +167,9 @@ export function UnifiedEntryModal({
   const [destAccountId, setDestAccountId] = useState('');
   const [description, setDescription] = useState('');
   const [date, setDate] = useState(todayStr);
+  // Optional place tag: { name, lat, lng } (lat/lng only when it came from GPS)
+  const [place, setPlace] = useState({ name: '', lat: null, lng: null });
+  const placeChips = useMemo(() => recentPlaces(transactions), [transactions]);
 
   // Contextual Modifiers & Classifications
   const [isRefund, setIsRefund] = useState(false);
@@ -333,6 +349,11 @@ export function UnifiedEntryModal({
       setTransferError('');
       setCascadeScope('single');
       setUpdateSalaryTemplate(false);
+      setPlace({
+        name: initialItem?.location || '',
+        lat: initialItem?.locationLat ?? null,
+        lng: initialItem?.locationLng ?? null
+      });
 
       if (initialItem) {
         const isIncomeItem = initialItem.type === 'income' || initialItem.direction === 'income' || Boolean(initialItem.isIncome);
@@ -541,7 +562,7 @@ export function UnifiedEntryModal({
     setEditSnapshot({
       amount: String(amount || ''), date, accountId: String(accountId || ''), destAccountId: String(destAccountId || ''),
       description, tag, incomeTag, itemType, dayOfMonth: Number(dayOfMonth) || 1, priority: Number(priority) || 0,
-      isFixed, isPaid, isRefund
+      isFixed, isPaid, isRefund, place: place.name.trim()
     });
     setSnapshotPending(false);
   }, [snapshotPending]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -915,6 +936,7 @@ export function UnifiedEntryModal({
     setSession((prev) => ({ count: prev.count + 1, total: prev.total + Math.abs(savedMinor || 0) }));
     setAmount('');
     setDescription('');
+    setPlace({ name: '', lat: null, lng: null });
     setMatchedItemId('');
     setIsRefund(false);
     setCategoryTouched(false);
@@ -947,6 +969,7 @@ export function UnifiedEntryModal({
     push(mode === 'plan' ? 'Name' : 'Note', editSnapshot.description.trim(), description.trim());
     if (mode === 'log' || mode === 'plan') push('Category', editSnapshot.tag, tag);
     if (mode === 'income') push('Source', editSnapshot.incomeTag, incomeTag);
+    if (mode === 'log' || mode === 'income') push('Place', editSnapshot.place || '', place.name.trim());
     if (mode === 'log') push('Type', editSnapshot.isRefund ? 'Refund' : 'Spend', isRefund ? 'Refund' : 'Spend');
     if (mode === 'plan') {
       push('Repeat', editSnapshot.itemType === 'recurring' ? 'Monthly' : 'Once', itemType === 'recurring' ? 'Monthly' : 'Once');
@@ -1130,6 +1153,7 @@ export function UnifiedEntryModal({
         accountId,
         bankAccountId: accountType === 'bank' ? accountId : null,
         walletId: accountType === 'wallet' ? accountId : null,
+        ...placePayload(place),
         cascadeScope
       };
       // A new refund can say which spend it gives money back for (the server only sets this on create)
@@ -1185,6 +1209,7 @@ export function UnifiedEntryModal({
         accountId,
         bankAccountId: accountType === 'bank' ? accountId : null,
         walletId: accountType === 'wallet' ? accountId : null,
+        ...placePayload(place),
         updateSalaryTemplate
       };
       if (again) await onLogTransaction(incomePayload, { keepOpen: true });
@@ -1910,6 +1935,15 @@ export function UnifiedEntryModal({
                       </ul>
                     )}
                   </div>
+
+                  {(mode === 'log' || mode === 'income') && (
+                    <div className="sheet-row sheet-row-stack">
+                      <label className="sheet-row-label" htmlFor="entry-place">Place</label>
+                      <div className="sheet-row-value">
+                        <PlaceField value={place} onChange={setPlace} recent={placeChips} />
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 {mode === 'transfer' && (

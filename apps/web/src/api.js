@@ -306,6 +306,9 @@ export const api = {
   updateTransfer: (id, data) => request(`${V1}/transfers/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
   deleteTransfer: (id) => request(`${V1}/transfers/${id}`, { method: 'DELETE' }),
 
+  // "Use current location" on the entry sheet: a short place name for these coordinates
+  reversePlace: (lat, lng) => request(`${V1}/places/reverse?lat=${encodeURIComponent(lat)}&lng=${encodeURIComponent(lng)}`, { cacheTtlMs: 10 * 60 * 1000 }),
+
   // Held & Lent money (ADR 0069): one record per person; entries never count as income or expense
   getPersonFunds: (query = {}) => {
     const params = new URLSearchParams();

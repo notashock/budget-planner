@@ -61,6 +61,12 @@ class Transaction {
   final String? plannedDate;
   final String category;
   final String note;
+
+  /// Optional place tag ("Office canteen"); [locationLat]/[locationLng] only
+  /// when it came from GPS.
+  final String? location;
+  final double? locationLat;
+  final double? locationLng;
   final bool isIncome;
   final String? accountId;
   final String? destinationAccountId;
@@ -92,6 +98,9 @@ class Transaction {
     this.plannedDate,
     this.category = 'Other',
     this.note = '',
+    this.location,
+    this.locationLat,
+    this.locationLng,
     this.isIncome = false,
     this.accountId,
     this.destinationAccountId,
@@ -160,6 +169,9 @@ class Transaction {
       plannedDate: r.optDate('plannedDate'),
       category: r.optString('category', aliases: ['tag']) ?? 'Other',
       note: r.optString('note') ?? '',
+      location: _nonEmpty(r.optString('location')),
+      locationLat: _coordinate(r.json['locationLat']),
+      locationLng: _coordinate(r.json['locationLng']),
       isIncome: r.flag('isIncome') || r.json['type'] == 'income',
       accountId: r.optString('accountId', aliases: ['bankAccountId']),
       destinationAccountId: r.optString('destinationAccountId'),
@@ -173,6 +185,11 @@ class Transaction {
       raw: r.json,
     );
   }
+
+  static String? _nonEmpty(String? s) =>
+      (s == null || s.trim().isEmpty) ? null : s.trim();
+
+  static double? _coordinate(Object? v) => v is num ? v.toDouble() : null;
 
   TxKind get kind {
     if (origin == TxOrigin.transfer || destinationAccountId != null) {

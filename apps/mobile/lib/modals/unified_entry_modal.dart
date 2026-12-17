@@ -15,6 +15,8 @@ import '../models/transaction.dart';
 import '../engine/category_suggest.dart';
 import '../engine/category_book.dart';
 import '../engine/entry_assists.dart';
+import '../engine/places.dart';
+import '../services/place_service.dart';
 import 'mark_paid_modal.dart';
 import 'salary_safeline_modal.dart';
 import '../services/entry_memory.dart';
@@ -106,6 +108,10 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
   final _amountCtrl = TextEditingController();
   final _dayCtrl = TextEditingController(text: '${DateTime.now().day}');
   final _customCategoryCtrl = TextEditingController();
+  // Optional place tag: the field shows its name; GPS adds coordinates
+  final _placeCtrl = TextEditingController();
+  EntryPlace _place = EntryPlace.none;
+  bool _locating = false;
 
   // Selected State
   String _txType = 'expense'; // 'expense' | 'income'
@@ -439,6 +445,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
   void _prefillFromTransaction(BudgetProvider budget, Transaction t) {
     _setAmountText(t.isPlanned ? (t.plannedAmount ?? t.amount) : t.amount);
     _nameCtrl.text = t.name;
+    _setPlace(EntryPlace.of(t));
     final parsed = DateTime.tryParse(t.isPlanned ? t.dueDate : t.date);
     if (parsed != null) _selectedDate = parsed;
 
@@ -592,6 +599,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
   void dispose() {
     _debounceTimer?.cancel();
     _nameCtrl.dispose();
+    _placeCtrl.dispose();
     _amountCtrl.dispose();
     _dayCtrl.dispose();
     _customCategoryCtrl.dispose();
@@ -1460,6 +1468,79 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
         const SizedBox(height: 14),
         _dateRail(isGoal ? 'Target date' : 'When'),
       ],
+      if (_activeType == EntryType.transaction || _activeType == EntryType.income) ...[
+        const SizedBox(height: 14),
+        _placeRows(budget),
+      ],
+    ]);
+  }
+
+  void _setPlace(EntryPlace place) {
+    _place = place;
+    _placeCtrl.text = place.name;
+  }
+
+  Future<void> _useCurrentLocation() async {
+    setState(() => _locating = true);
+    try {
+      final place = await const PlaceService().current();
+      if (mounted) setState(() => _setPlace(place));
+    } on PlaceException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('Could not get your location. Type the place instead.')));
+      }
+    } finally {
+      if (mounted) setState(() => _locating = false);
+    }
+  }
+
+  /// Place (optional): type it, tap "use current location", or tap a recent place.
+  Widget _placeRows(BudgetProvider budget) {
+    final p = context.palette;
+    final recent = recentPlaces(budget.transactionModels)
+        .where((r) => r.name.toLowerCase() != _place.name.trim().toLowerCase())
+        .take(5)
+        .toList();
+    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      SetupGroup(children: [
+        SetupRow(
+          label: 'Place',
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Flexible(
+              child: _rowInput(_placeCtrl, 'Optional', key: const ValueKey('entry-place'),
+                  // Typing over a GPS name drops its coordinates: they would no longer match
+                  onChanged: (v) => _place = EntryPlace(v)),
+            ),
+            const SizedBox(width: 4),
+            SizedBox(
+              width: 44,
+              height: 44,
+              child: _locating
+                  ? Center(child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: p.accent)))
+                  : IconButton(
+                      key: const ValueKey('entry-place-gps'),
+                      tooltip: 'Use current location',
+                      icon: Icon(_place.hasCoordinates ? Icons.my_location : Icons.location_searching,
+                          size: 20, color: p.accent),
+                      onPressed: _useCurrentLocation,
+                    ),
+            ),
+          ]),
+        ),
+      ]),
+      if (recent.isNotEmpty) ...[
+        const SizedBox(height: 8),
+        ChoiceRail<String>(
+          key: const ValueKey('entry-recent-places'),
+          label: 'Recent places',
+          value: null,
+          options: [for (final r in recent) RailOption(r.name, r.name, key: ValueKey('entry-place-${r.name}'))],
+          onSelected: (name) => setState(() => _setPlace(recent.firstWhere((r) => r.name == name))),
+        ),
+      ],
     ]);
   }
 
@@ -2183,6 +2264,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
           'accountType': isWallet ? 'wallet' : 'bank',
           if (!isWallet) 'bankAccountId': _selectedAccountId,
           if (isWallet) 'walletId': _selectedAccountId,
+          ..._place.toPayload(),
         });
       } else if (_activeType == EntryType.transaction) {
         // "Credit / Refund" is a refund: a negative spend (as on web and per the server),
@@ -2218,6 +2300,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
             if (!isWallet && _accountType != 'credit_card') 'bankAccountId': _selectedAccountId,
             if (isWallet) 'walletId': _selectedAccountId,
           },
+          ..._place.toPayload(),
         });
       } else if (_activeType == EntryType.item) {
         await _saveItem(budget, {
@@ -2307,6 +2390,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
           _sessionTotal += amt;
           _amountCtrl.clear();
           _nameCtrl.clear();
+          _setPlace(EntryPlace.none);
           _customCategoryCtrl.clear();
           _isCustomCategory = false;
           _categoryTouched = false;

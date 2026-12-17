@@ -275,7 +275,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
         return false;
       }
       if (tokens.isEmpty) return true;
-      final hay = '${t.name} ${t.note} ${t.category} ${names[t.accountId] ?? ''} ${names[t.destinationAccountId] ?? ''}'
+      final hay = '${t.name} ${t.note} ${t.location ?? ''} ${t.category} ${names[t.accountId] ?? ''} ${names[t.destinationAccountId] ?? ''}'
           .toLowerCase();
       return tokens.every(hay.contains);
     }).toList();
@@ -801,6 +801,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
       accountText,
       categoryText,
       if (!grouped) formatDisplayDate(tx.date),
+      if (tx.location != null) '📍 ${tx.location}',
       if (tx.note.isNotEmpty && tx.note != tx.name) tx.note,
     ].join(' · ');
     Transaction? original;

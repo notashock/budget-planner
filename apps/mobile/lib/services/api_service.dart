@@ -292,6 +292,13 @@ class ApiService {
     return Map<String, dynamic>.from(data);
   }
 
+  /// A short place name for GPS coordinates (server asks OpenStreetMap), or null.
+  Future<String?> reversePlace(double lat, double lng) async {
+    final data = await _request('GET', '$_v1/places/reverse?lat=$lat&lng=$lng');
+    final name = data is Map ? data['name'] : null;
+    return name is String && name.trim().isNotEmpty ? name.trim() : null;
+  }
+
   // Budget periods (months)
   Future<List<dynamic>> getMonths() async {
     final data = await _request('GET', '$_v1/periods');

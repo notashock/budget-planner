@@ -2,6 +2,9 @@
     <uses-permission android:name="android.permission.INTERNET"/>
     <!-- In-app updates (AppUpdater.kt): hand a downloaded release APK to the installer. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
+    <!-- Optional place tag on entries ("use current location"); asked only when tapped. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
     <!-- Bill reminders and the morning summary (NotificationService): Android 13+
          asks before showing them, and alarms are set again after a reboot. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
