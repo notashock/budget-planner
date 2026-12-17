@@ -4,11 +4,13 @@ import 'package:provider/provider.dart';
 import '../modals/salary_safeline_modal.dart';
 import '../providers/app_lock_provider.dart';
 import '../providers/auth_provider.dart';
+import '../providers/notification_provider.dart';
 import '../providers/theme_provider.dart';
 import '../providers/update_provider.dart';
 import '../screens/assistant_screen.dart';
 import 'app_lock_settings_sheet.dart';
 import 'app_update_sheet.dart';
+import 'notification_settings_sheet.dart';
 import 'server_settings_dialog.dart';
 
 /// The "You" sheet from the dock (Apple-style plan §2.1, owner's answer 1):
@@ -28,6 +30,7 @@ class YouSheet extends StatelessWidget {
     final theme = context.watch<ThemeProvider>();
     final lockOn = context.watch<AppLockProvider>().isEnabled;
     final updates = context.watch<UpdateProvider?>();
+    final notifications = context.watch<NotificationProvider?>();
     final user = context.watch<AuthProvider>().user;
     final name = '${user?['name'] ?? ''}'.trim(), email = '${user?['email'] ?? ''}'.trim();
     final (themeIcon, themeLabel) = switch (theme.themeMode) {
@@ -77,6 +80,10 @@ class YouSheet extends StatelessWidget {
               value: theme.deviceColors ? 'On' : 'Off'),
           row('appLock', lockOn ? Icons.lock : Icons.lock_open_outlined, 'App lock',
               () => then((c) => AppLockSettingsSheet.show(c)), value: lockOn ? 'On' : 'Off'),
+          if (notifications != null && notifications.isSupported)
+            row('notifications', Icons.notifications_outlined, 'Notifications',
+                () => then((c) => NotificationSettingsSheet.show(c)),
+                value: notifications.morningOn || notifications.billsOn ? 'On' : 'Off'),
           if (updates != null && updates.isSupported && updates.installed != null)
             row('updates', Icons.system_update_outlined, 'App updates', () => then((c) => AppUpdateSheet.show(c)),
                 value: updates.status == UpdateStatus.available
