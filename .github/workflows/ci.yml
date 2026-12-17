@@ -133,12 +133,12 @@ jobs:
             echo mobile_native=true >> "$GITHUB_OUTPUT"
           else
             CHANGED=$(git diff --name-only "$BASE" HEAD)
-            if echo "$CHANGED" | grep -qE '^(apps/mobile/|\.github/workflows/ci\.yml$)'; then
+            if echo "$CHANGED" | grep -qE '^(apps/mobile/|apps/server/src/capture/|apps/server/test/fixtures/capture_corpus\.json$|\.github/workflows/ci\.yml$)'; then
               echo mobile=true >> "$GITHUB_OUTPUT"
             else
               echo mobile=false >> "$GITHUB_OUTPUT"
             fi
-            if echo "$CHANGED" | grep -qE '^(apps/mobile/android/|apps/mobile/pubspec\.|\.github/workflows/ci\.yml$)'; then
+            if echo "$CHANGED" | grep -qE '^(apps/mobile/android/|apps/mobile/pubspec\.|apps/server/src/capture/|apps/server/test/fixtures/capture_corpus\.json$|\.github/workflows/ci\.yml$)'; then
               echo mobile_native=true >> "$GITHUB_OUTPUT"
             else
               echo mobile_native=false >> "$GITHUB_OUTPUT"
@@ -210,6 +210,17 @@ jobs:
         # (see android/app/build.gradle.kts). This step checks that the app
         # compiles; it does not produce a Play upload.
         run: flutter build apk --release
+
+      - name: Play-ready APK build (no SMS)
+        # docs/SMS_EMAIL_CAPTURE_PLAN.md 3b: the nosms flavor isn't released yet; build it so it can't rot.
+        if: github.event_name == 'pull_request' && needs.changes.outputs.mobile_native == 'true'
+        run: flutter build apk --release --flavor nosms
+
+      - name: Kotlin SMS parser matches the server corpus
+        # android/app/src/test: AlertParserTest reads apps/server/test/fixtures/capture_corpus.json.
+        if: github.event_name == 'pull_request' && needs.changes.outputs.mobile_native == 'true'
+        working-directory: apps/mobile/android
+        run: ./gradlew :app:testSmsReleaseUnitTest --console=plain
 
   # =========================================================================
   # 5. SERVER BOOT & HEALTH CHECK E2E PROBE

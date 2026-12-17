@@ -1,0 +1,18 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- SMS capture (docs/SMS_EMAIL_CAPTURE_PLAN.md, section 3b): only the `sms` build
+         asks for these, so a Play build can drop them by switching to `nosms`. -->
+    <uses-permission android:name="android.permission.RECEIVE_SMS"/>
+    <uses-permission android:name="android.permission.READ_SMS"/>
+    <!-- Android 13+: the "log this debit?" prompt needs permission to show. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <application>
+        <receiver
+            android:name=".capture.SmsReceiver"
+            android:exported="true"
+            android:permission="android.permission.BROADCAST_SMS">
+            <intent-filter>
+                <action android:name="android.provider.Telephony.SMS_RECEIVED"/>
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

@@ -95,7 +95,8 @@ jobs:
             --build-name="$VERSION" \
             --build-number=$(( GITHUB_RUN_NUMBER + 10 )) \
             --dart-define=API_BASE_URL="$API_BASE_URL"
-          cp build/app/outputs/flutter-apk/app-release.apk "budget-planner-$VERSION.apk"
+          # default-flavor sms (pubspec.yaml): the side-loaded build with SMS capture
+          cp build/app/outputs/flutter-apk/app-sms-release.apk "budget-planner-$VERSION.apk"
           sha256sum "budget-planner-$VERSION.apk" > "budget-planner-$VERSION.apk.sha256"
 
       - name: Publish GitHub release

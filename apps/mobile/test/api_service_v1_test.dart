@@ -33,6 +33,13 @@ void main() {
 
   final cases = <String, Future<dynamic> Function()>{
     'GET /api/v1/periods': () => api.getMonths(),
+    'POST /api/v1/capture/tokens': () => api.issueCaptureToken('Android phone'),
+    'DELETE /api/v1/capture/tokens/t1': () => api.revokeCaptureToken('t1'),
+    'GET /api/v1/capture/templates': () => api.getCaptureTemplates(),
+    'PUT /api/v1/capture/banks': () => api.saveCaptureBanks([{'bankCode': 'HDFC'}]),
+    'GET /api/v1/detections?status=pending': () => api.getDetections(),
+    'POST /api/v1/detections/d1/confirm': () => api.confirmDetection('d1', {'as': 'spend'}),
+    'POST /api/v1/detections/d1/ignore': () => api.ignoreDetection('d1'),
     'POST /api/v1/periods': () => api.createMonth({'year': 2026, 'month': 11}),
     'GET /api/v1/periods/2026/11': () => api.getMonthDetail(2026, 11),
     'PATCH /api/v1/periods/2026/11': () => api.updateMonth(2026, 11, {'safetyFloor': 100}),

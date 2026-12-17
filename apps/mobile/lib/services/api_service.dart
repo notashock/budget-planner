@@ -592,6 +592,40 @@ class ApiService {
     return Map<String, dynamic>.from(data);
   }
 
+  // SMS capture (ADR 0078, docs/SMS_EMAIL_CAPTURE_PLAN.md)
+
+  /// A revocable token the phone's background code posts detections with.
+  Future<Map<String, dynamic>> issueCaptureToken(String deviceName) async {
+    final data = await _request('POST', '$_v1/capture/tokens', body: {'deviceName': deviceName});
+    return Map<String, dynamic>.from(data);
+  }
+
+  Future<void> revokeCaptureToken(String id) async {
+    await _request('DELETE', '$_v1/capture/tokens/$id');
+  }
+
+  /// The server's bank sender list, as JSON text for the native side.
+  Future<String> getCaptureTemplates() async => jsonEncode(await _request('GET', '$_v1/capture/templates'));
+
+  Future<void> saveCaptureBanks(List<Map<String, dynamic>> banks) async {
+    await _request('PUT', '$_v1/capture/banks', body: {'banks': banks});
+  }
+
+  Future<List<Map<String, dynamic>>> getDetections({String status = 'pending'}) async {
+    final data = await _request('GET', '$_v1/detections?status=$status');
+    final list = data is Map ? data['detections'] : null;
+    return list is List ? [for (final d in list) Map<String, dynamic>.from(d as Map)] : [];
+  }
+
+  Future<Map<String, dynamic>> confirmDetection(String id, Map<String, dynamic> body) async {
+    final data = await _request('POST', '$_v1/detections/$id/confirm', body: body);
+    return data is Map ? Map<String, dynamic>.from(data) : {};
+  }
+
+  Future<void> ignoreDetection(String id) async {
+    await _request('POST', '$_v1/detections/$id/ignore');
+  }
+
   // AI Assistant
   Future<Map<String, dynamic>> parseTextAi(String text) async {
     final data = await _request('POST', '/api/ai/parse-text', body: {'text': text});

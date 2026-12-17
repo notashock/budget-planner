@@ -55,12 +55,13 @@ function readDetection(raw) {
 /**
  * Same transaction -> same fingerprint, from whichever device or retry sent it.
  * With the bank's reference number that is enough; without one the message
- * minute keeps two same-amount spends at the same shop apart.
+ * time (to the second) keeps two same-amount spends at the same shop apart:
+ * the phone asks the user about such repeats and sends both when told to.
  */
 export function fingerprintOf(d) {
   const tail = d.reference
     ? `ref:${d.reference}`
-    : `${d.txnDate}|${d.counterparty.toLowerCase()}|${d.receivedAt.toISOString().slice(0, 16)}`;
+    : `${d.txnDate}|${d.counterparty.toLowerCase()}|${d.receivedAt.toISOString().slice(0, 19)}`;
   const key = [d.direction, d.amount, d.currency, d.bankCode || '', d.last4 || '', tail].join('|');
   return crypto.createHash('sha256').update(key).digest('hex');
 }
