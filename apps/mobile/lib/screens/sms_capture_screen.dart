@@ -182,6 +182,7 @@ class _SmsCaptureScreenState extends State<SmsCaptureScreen> with WidgetsBinding
                   // Disclosure (plan section 5a), shown before the permission prompt.
                   FormGroup(
                     footer:
+                        'Only bank SMS that arrive after you turn this on are logged; older messages never are. '
                         'Only messages from banks are read. OTPs, offers and reminders are skipped. '
                         'The message text never leaves this phone: the server gets the amount, date, the last '
                         '4 digits of the account, the merchant and a masked snippet. Nothing is logged until you '
@@ -258,7 +259,8 @@ class _SmsCaptureScreenState extends State<SmsCaptureScreen> with WidgetsBinding
                     ),
                     const SizedBox(height: 4),
                     muted(
-                      'Found from the last 90 days of SMS. Unticked banks are never read. '
+                      'Found from the last 90 days of SMS. This only lists your banks: none of those old '
+                      'messages is logged. Unticked banks are never read. '
                       'A new bank that starts sending alerts later asks once.',
                     ),
                     const SizedBox(height: 8),

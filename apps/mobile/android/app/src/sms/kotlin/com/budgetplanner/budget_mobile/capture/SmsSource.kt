@@ -29,8 +29,9 @@ object SmsSource {
 
     /**
      * Feeds bank SMS that arrived since the last scan through the pipeline.
-     * Never reaches back before capture was turned on: it never imports old
-     * messages (section 3c), and the queue's key skips ones the receiver saw.
+     * Only messages that arrived after capture was turned on (which is after
+     * the build was installed) are read: old inbox messages are never parsed
+     * into detections. The queue's key skips ones the receiver already saw.
      */
     fun catchUp(context: Context): Int {
         if (!hasPermission(context)) return 0
@@ -43,7 +44,7 @@ object SmsSource {
             Telephony.Sms.Inbox.CONTENT_URI,
             arrayOf(Telephony.Sms._ID, Telephony.Sms.ADDRESS, Telephony.Sms.DATE, Telephony.Sms.DATE_SENT, Telephony.Sms.BODY),
             "${Telephony.Sms._ID} > ? AND ${Telephony.Sms.DATE} >= ?",
-            arrayOf(checkpoint.toString(), (config.enabledAt - 60_000L).toString()),
+            arrayOf(checkpoint.toString(), config.enabledAt.toString()),
             "${Telephony.Sms._ID} ASC",
         )?.use { c ->
             var seen = 0
@@ -56,7 +57,6 @@ object SmsSource {
                 if (directory.bankFor(header) == null && !CapturePipeline.looksLikeBankHeader(header)) continue
                 val sent = c.getLong(3)
                 val at = if (sent > 0) sent else c.getLong(2)
-                if (at < config.enabledAt) continue
                 val outcome = CapturePipeline.onMessage(context, address, c.getString(4) ?: "", at)
                 if (outcome == CapturePipeline.Outcome.CAPTURED) captured++
             }

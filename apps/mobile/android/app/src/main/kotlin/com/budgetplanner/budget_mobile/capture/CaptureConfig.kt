@@ -124,7 +124,7 @@ class CaptureConfig private constructor(private val context: Context) {
 
     /** Capture runs only when it is on, someone is signed in, and the token works. */
     val canCapture: Boolean
-        get() = enabled && owner.isNotEmpty() && baseUrl.isNotEmpty() && prefs.contains("token") && !tokenRejected
+        get() = enabled && enabledAt > 0 && owner.isNotEmpty() && baseUrl.isNotEmpty() && prefs.contains("token") && !tokenRejected
 
     /** Sign-out or "turn off": forget the token and the user; the queue is wiped by the caller. */
     fun clearSession() {

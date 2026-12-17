@@ -37,7 +37,13 @@ object CapturePipeline {
         val payload = payloadOf(parsed, bank?.code, body, receivedAt)
         val kind = if (bank == null) CaptureStore.KIND_NEW_BANK else CaptureStore.KIND_TXN
         val alreadyAsked = bank == null && store.held(owner, header).isNotEmpty()
-        val id = store.insert(owner, localKey(owner, header, body, receivedAt), kind, bank?.code, header, payload, receivedAt)
+        // A second alert for a transaction already captured (another SMS from the bank,
+        // a redelivery): never queued, never offered again.
+        val alert = alertOf(payload, receivedAt)
+        if (store.recent(owner, receivedAt).any { DuplicateRule.isSameTransaction(alertOf(it.payload, it.receivedAt), alert) }) {
+            return Outcome.DUPLICATE
+        }
+        val id = store.insert(owner, localKey(owner, header, body), kind, bank?.code, header, payload, receivedAt)
             ?: return Outcome.DUPLICATE
 
         val item = store.get(id) ?: return Outcome.DUPLICATE
@@ -105,9 +111,24 @@ object CapturePipeline {
             put("snippet", AlertParser.redact(body))
         }
 
-    /** The same SMS seen by the receiver and by the catch-up scan gets the same key. */
-    private fun localKey(owner: String, header: String, body: String, receivedAt: Long): String {
-        val digest = MessageDigest.getInstance("SHA-256").digest("$owner|$header|$receivedAt|$body".toByteArray(Charsets.UTF_8))
+    private fun alertOf(p: JSONObject, receivedAt: Long) = DuplicateRule.Alert(
+        direction = p.optString("direction"),
+        amount = p.optLong("amount"),
+        currency = p.optString("currency", "INR"),
+        bankCode = p.optString("bankCode", "").ifEmpty { null },
+        last4 = p.optString("last4", "").ifEmpty { null },
+        reference = p.optString("reference", "").ifEmpty { null },
+        counterparty = p.optString("counterparty", ""),
+        receivedAt = receivedAt,
+    )
+
+    /**
+     * The same SMS gets the same key wherever it was read (receiver or catch-up
+     * scan), whatever timestamp that path reports: sender and text only.
+     */
+    private fun localKey(owner: String, header: String, body: String): String {
+        val text = body.replace(Regex("\\s+"), " ").trim()
+        val digest = MessageDigest.getInstance("SHA-256").digest("$owner|$header|$text".toByteArray(Charsets.UTF_8))
         return digest.joinToString("") { String.format(Locale.ROOT, "%02x", it) }
     }
 

@@ -84,6 +84,14 @@ class CaptureStore private constructor(context: Context) :
     fun answersToSend(owner: String): List<CapturedItem> =
         query("owner = ? AND state = ? AND answer_state = ?", arrayOf(owner, STATE_SENT, ANSWER_QUEUED), "id ASC", 50)
 
+    /** This user's alerts from the last 7 days around [at], to spot a second alert for one transaction. */
+    fun recent(owner: String, at: Long): List<CapturedItem> = query(
+        "owner = ? AND received_at > ? AND state != ?",
+        arrayOf(owner, (at - KEEP_MS).toString(), STATE_REJECTED),
+        "received_at DESC",
+        500,
+    )
+
     fun held(owner: String, sender: String): List<CapturedItem> =
         query("owner = ? AND state = ? AND sender = ?", arrayOf(owner, STATE_HELD, sender))
 
