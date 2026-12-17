@@ -24,6 +24,19 @@ object DuplicateRule {
         val receivedAt: Long,
     )
 
+    enum class Match { NONE, SAME_REFERENCE, LOOKS_LIKE_REPEAT }
+
+    /**
+     * SAME_REFERENCE: the bank's own reference number matches, so it is certainly
+     * the same transaction. LOOKS_LIKE_REPEAT: same amount, account and merchant
+     * within [WINDOW_MS] but no reference to tell: the user decides.
+     */
+    fun match(a: Alert, b: Alert): Match {
+        if (!isSameTransaction(a, b)) return Match.NONE
+        val refs = !a.reference.isNullOrEmpty() && !b.reference.isNullOrEmpty()
+        return if (refs) Match.SAME_REFERENCE else Match.LOOKS_LIKE_REPEAT
+    }
+
     fun isSameTransaction(a: Alert, b: Alert): Boolean {
         if (a.direction != b.direction || a.amount != b.amount || a.currency != b.currency) return false
         // Same bank, or one side doesn't say; an account number that differs means two accounts.

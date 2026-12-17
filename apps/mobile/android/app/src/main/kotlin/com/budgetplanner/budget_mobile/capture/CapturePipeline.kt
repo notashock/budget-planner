@@ -37,11 +37,25 @@ object CapturePipeline {
         val payload = payloadOf(parsed, bank?.code, body, receivedAt)
         val kind = if (bank == null) CaptureStore.KIND_NEW_BANK else CaptureStore.KIND_TXN
         val alreadyAsked = bank == null && store.held(owner, header).isNotEmpty()
-        // A second alert for a transaction already captured (another SMS from the bank,
-        // a redelivery): never queued, never offered again.
+        // A second SMS with the bank's same reference number is the same transaction:
+        // never queued again. A close match without a reference might be a real second
+        // payment, so it is still offered, marked as a possible repeat for the user to decide.
         val alert = alertOf(payload, receivedAt)
-        if (store.recent(owner, receivedAt).any { DuplicateRule.isSameTransaction(alertOf(it.payload, it.receivedAt), alert) }) {
-            return Outcome.DUPLICATE
+        var repeatOf: CapturedItem? = null
+        for (earlier in store.recent(owner, receivedAt)) {
+            when (DuplicateRule.match(alertOf(earlier.payload, earlier.receivedAt), alert)) {
+                DuplicateRule.Match.SAME_REFERENCE -> return Outcome.DUPLICATE
+                DuplicateRule.Match.LOOKS_LIKE_REPEAT -> if (repeatOf == null) repeatOf = earlier
+                DuplicateRule.Match.NONE -> Unit
+            }
+        }
+        repeatOf?.let {
+            payload.put(
+                "possibleRepeat",
+                JSONObject()
+                    .put("minutesAgo", maxOf(0L, (receivedAt - it.receivedAt) / 60_000L))
+                    .put("counterparty", it.payload.optString("counterparty", "")),
+            )
         }
         val id = store.insert(owner, localKey(owner, header, body), kind, bank?.code, header, payload, receivedAt)
             ?: return Outcome.DUPLICATE

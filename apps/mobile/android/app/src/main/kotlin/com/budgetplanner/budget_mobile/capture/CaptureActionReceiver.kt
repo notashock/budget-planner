@@ -58,6 +58,14 @@ class CaptureActionReceiver : BroadcastReceiver() {
                 CapturePipeline.ignoreNewBank(context, itemId)
                 CaptureNotifier.showDone(context, itemId, "${item.sender} won't be read again")
             }
+            ACTION_REPEAT -> {
+                val ignore = JSONObject().put("ignore", true).put("reason", "repeat")
+                if (item.answerState == null) {
+                    CaptureStore.get(context).setAnswer(item.id, ignore)
+                    CaptureSendWorker.enqueue(context)
+                }
+                CaptureNotifier.showDone(context, item.id, "Not logged: same payment")
+            }
             ACTION_CATEGORY -> {
                 val label = intent.getStringExtra(EXTRA_CATEGORY) ?: return
                 answer(context, item, answerFor(item, label, null))
@@ -89,6 +97,7 @@ class CaptureActionReceiver : BroadcastReceiver() {
         const val ACTION_REPLY = "com.budgetplanner.budget_mobile.capture.REPLY"
         const val ACTION_TRACK_BANK = "com.budgetplanner.budget_mobile.capture.TRACK_BANK"
         const val ACTION_IGNORE_BANK = "com.budgetplanner.budget_mobile.capture.IGNORE_BANK"
+        const val ACTION_REPEAT = "com.budgetplanner.budget_mobile.capture.REPEAT"
         const val EXTRA_ITEM = "itemId"
         const val EXTRA_CATEGORY = "category"
 

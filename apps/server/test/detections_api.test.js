@@ -72,7 +72,7 @@ describe('Detected Transactions API', () => {
     const again = await post({ detections: [{ ...one, receivedAt: at() }] });
     expect(again.body.data.detections[0]).toMatchObject({ id: first.body.data.detections[0].id, duplicate: true });
 
-    // Without a reference, the same message minute is the same message
+    // Without a reference, the same message time is the same message
     const noRef = sms({ counterparty: 'CHAI POINT', amount: 2000 });
     const a = await post(noRef);
     const b = await post(noRef);

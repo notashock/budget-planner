@@ -25,6 +25,9 @@ class _DetectionsScreenState extends State<DetectionsScreen> {
 
   /// Captured on this phone but not on the server yet (offline, or just arrived).
   List<Map<String, dynamic>> _waiting = const [];
+
+  /// Server id -> "possible repeat" note the phone attached when it captured it.
+  Map<String, String> _repeatNotes = const {};
   List<String> _categories = const ['Food', 'Shopping', 'Travel', 'Utilities'];
   final Set<String> _busy = {};
   bool _loading = true;
@@ -56,6 +59,13 @@ class _DetectionsScreenState extends State<DetectionsScreen> {
           for (final i in local)
             if (i['state'] == 'queued') i,
         ];
+        _repeatNotes = {
+          for (final i in local)
+            if (i['serverId'] != null && (i['detection'] as Map?)?['possibleRepeat'] is Map)
+              '${i['serverId']}': _repeatNote(
+                Map<String, dynamic>.from((i['detection'] as Map)['possibleRepeat'] as Map),
+              ),
+        };
         _loading = false;
       });
     } on ApiException catch (e) {
@@ -200,6 +210,7 @@ class _DetectionsScreenState extends State<DetectionsScreen> {
               _DetectionCard(
                 key: ValueKey('detection-${d['id']}'),
                 detection: d,
+                repeatNote: _repeatNotes['${d['id']}'],
                 categories: _categories,
                 busy: _busy.contains('${d['id']}'),
                 onCategory: (c, as) => _answer(d, category: c, as: as),
@@ -231,6 +242,13 @@ class _DetectionsScreenState extends State<DetectionsScreen> {
   }
 }
 
+String _repeatNote(Map<String, dynamic> r) {
+  final ago = (r['minutesAgo'] as num?)?.toInt() ?? 0;
+  final who = '${r['counterparty'] ?? ''}'.trim();
+  return 'Looks like a repeat of the same amount${who.isEmpty ? '' : ' at $who'} '
+      '${ago < 1 ? 'under a minute' : '$ago min'} ago. Log it only if it was a separate payment.';
+}
+
 String _title(Map<String, dynamic> d) {
   final amount = (d['amount'] as num?)?.toInt() ?? 0;
   final currency = '${d['currency'] ?? 'INR'}';
@@ -246,6 +264,7 @@ class _DetectionCard extends StatelessWidget {
   const _DetectionCard({
     super.key,
     required this.detection,
+    this.repeatNote,
     required this.categories,
     required this.busy,
     required this.onCategory,
@@ -254,6 +273,7 @@ class _DetectionCard extends StatelessWidget {
   });
 
   final Map<String, dynamic> detection;
+  final String? repeatNote;
   final List<String> categories;
   final bool busy;
   final void Function(String category, String as) onCategory;
@@ -289,6 +309,10 @@ class _DetectionCard extends StatelessWidget {
             if (snippet.isNotEmpty) ...[
               const SizedBox(height: 6),
               Text(snippet, style: AppTypography.inter(fontSize: 12, height: 1.35, color: p.textSecondary)),
+            ],
+            if (repeatNote != null) ...[
+              const SizedBox(height: 6),
+              Text(repeatNote!, style: AppTypography.inter(fontSize: 12, color: p.warnInk)),
             ],
             if (foreign) ...[
               const SizedBox(height: 6),

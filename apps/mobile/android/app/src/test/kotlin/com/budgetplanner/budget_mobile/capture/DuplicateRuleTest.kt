@@ -1,5 +1,6 @@
 package com.budgetplanner.budget_mobile.capture
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -52,5 +53,18 @@ class DuplicateRuleTest {
         assertFalse(DuplicateRule.isSameTransaction(swiggy, read("Rs.450 credited to A/c XX1234 from SWIGGY", at(1.0))))
         assertFalse(DuplicateRule.isSameTransaction(swiggy, read("Rs.450 debited from A/c XX1234 to SWIGGY", at(1.0), bank = "SBI")))
         assertFalse(DuplicateRule.isSameTransaction(swiggy, read("Rs.451 debited from A/c XX1234 to SWIGGY", at(1.0))))
+    }
+
+    @Test
+    fun theSameReferenceIsCertainButACloseMatchIsOnlyAskedAbout() {
+        val a = read("Rs.20 debited from A/c XX1234 to CHAI Ref 634500000001", at(0.0))
+        val sameRef = read("A/c XX1234 debited Rs.20 UPI Ref 634500000001", at(1.0))
+        val noRef = read("Rs.20 debited from A/c XX1234 to CHAI", at(1.0))
+        val noRefFirst = read("Rs.20 debited from A/c XX1234 to CHAI", at(0.0))
+        assertEquals(DuplicateRule.Match.SAME_REFERENCE, DuplicateRule.match(a, sameRef))
+        // Two ₹20 chais a minute apart with no reference: maybe two payments, so the user decides.
+        assertEquals(DuplicateRule.Match.LOOKS_LIKE_REPEAT, DuplicateRule.match(a, noRef))
+        assertEquals(DuplicateRule.Match.LOOKS_LIKE_REPEAT, DuplicateRule.match(noRefFirst, noRef))
+        assertEquals(DuplicateRule.Match.NONE, DuplicateRule.match(a, read("Rs.20 debited from A/c XX1234 to CHAI", at(10.0))))
     }
 }

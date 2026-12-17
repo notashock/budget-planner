@@ -26,13 +26,12 @@ import java.util.Locale
  * Nothing here opens an activity, vibrates long, or goes full screen (rule 4–5).
  */
 object CaptureNotifier {
-    private const val CHANNEL = "capture_detections"
-    private const val CHANNEL_QUIET = "capture_detections_quiet"
+    // High importance: every prompt floats over the screen as a heads-up popup.
+    private const val CHANNEL = "capture_prompts"
+    private const val CHANNEL_QUIET = "capture_prompts_quiet"
     private const val GROUP = "capture"
     private const val SUMMARY_ID = 41_000
     private const val ID_BASE = 42_000
-    private const val SOUND_GAP_MS = 2 * 60_000L
-    private const val PREFS = "budget_planner_capture_notify"
 
     const val KEY_REPLY = "capture_reply"
 
@@ -48,17 +47,19 @@ object CaptureNotifier {
         val nm = context.getSystemService(NotificationManager::class.java)
         if (nm.getNotificationChannel(CHANNEL) == null) {
             nm.createNotificationChannel(
-                NotificationChannel(CHANNEL, "Bank SMS transactions", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                    description = "Asks how to log a debit or credit your bank just sent you"
+                NotificationChannel(CHANNEL, "Bank SMS transactions", NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = "A popup asking how to log each debit or credit your bank just sent you"
                     lockscreenVisibility = NotificationCompat.VISIBILITY_PRIVATE
                 },
             )
         }
         if (nm.getNotificationChannel(CHANNEL_QUIET) == null) {
             nm.createNotificationChannel(
-                NotificationChannel(CHANNEL_QUIET, "Bank SMS transactions (quiet)", NotificationManager.IMPORTANCE_LOW).apply {
-                    description = "The same prompts without sound, when quiet mode is on"
+                NotificationChannel(CHANNEL_QUIET, "Bank SMS transactions (quiet)", NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = "The same popups without sound or vibration, when quiet mode is on"
                     lockscreenVisibility = NotificationCompat.VISIBILITY_PRIVATE
+                    setSound(null, null)
+                    enableVibration(false)
                 },
             )
         }
@@ -120,16 +121,6 @@ object CaptureNotifier {
         return title to line
     }
 
-    private fun quietNow(context: Context): Boolean {
-        if (CaptureConfig.get(context).silent) return true
-        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val now = System.currentTimeMillis()
-        val last = prefs.getLong("lastSound", 0L)
-        if (now - last < SOUND_GAP_MS) return true // C-25: one sound per 2 minutes
-        prefs.edit().putLong("lastSound", now).apply()
-        return false
-    }
-
     private fun base(context: Context, itemId: Long?): NotificationCompat.Builder {
         ensureChannels(context)
         val channel = if (CaptureConfig.get(context).silent) CHANNEL_QUIET else CHANNEL
@@ -163,12 +154,23 @@ object CaptureNotifier {
         val rc = (item.id * 8).toInt()
         // Charged in another currency: the server needs the rupee amount, so it's logged from the app's inbox.
         val foreign = item.payload.optString("currency", "INR") != "INR"
-        val hint = if (foreign) "$line · open to log it in rupees" else "$line · tap a category to log it"
+        val repeat = item.payload.optJSONObject("possibleRepeat")
+        val repeatNote = repeat?.let {
+            val ago = it.optLong("minutesAgo")
+            val whenText = if (ago < 1) "under a minute ago" else "$ago min ago"
+            val at = it.optString("counterparty", "").let { c -> if (c.isNotEmpty()) " at $c" else "" }
+            "Looks like a repeat of the same amount$at $whenText. Log it as a separate payment?"
+        }
+        val hint = when {
+            repeatNote != null -> repeatNote
+            foreign -> "$line · open to log it in rupees"
+            else -> "$line · tap a category to log it"
+        }
         val b = base(context, item.id)
             .setContentTitle(title)
             .setContentText(note ?: hint)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(listOfNotNull(note, line, item.payload.optString("snippet")).joinToString("\n")))
-            .setSilent(quietNow(context))
+            .setStyle(NotificationCompat.BigTextStyle().bigText(listOfNotNull(note, repeatNote, line, item.payload.optString("snippet")).joinToString("\n")))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
         if (foreign) {
             post(context, notificationId(item.id), b)
             return
@@ -178,6 +180,16 @@ object CaptureNotifier {
                 putExtra(CaptureActionReceiver.EXTRA_CATEGORY, label)
             }
             b.addAction(NotificationCompat.Action.Builder(0, label, pi).setAuthenticationRequired(true).build())
+        }
+        if (repeat != null) {
+            // Third button: the user says it's the same payment, so nothing is logged.
+            b.addAction(
+                NotificationCompat.Action.Builder(0, "Same payment", action(context, CaptureActionReceiver.ACTION_REPEAT, item.id, rc + 5))
+                    .setAuthenticationRequired(true)
+                    .build(),
+            )
+            post(context, notificationId(item.id), b)
+            return
         }
         val reply = RemoteInput.Builder(KEY_REPLY).setLabel("Category or note, or \"ignore\"").build()
         b.addAction(
@@ -197,7 +209,7 @@ object CaptureNotifier {
         val b = base(context, item.id)
             .setContentTitle("New bank found: ${item.sender}")
             .setContentText(if (last4.isNotEmpty()) "A/c ··$last4 · track its transactions?" else "Track its transactions?")
-            .setSilent(quietNow(context))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
             .addAction(
                 NotificationCompat.Action.Builder(0, "Track", action(context, CaptureActionReceiver.ACTION_TRACK_BANK, item.id, rc + 3))
                     .setAuthenticationRequired(true).build(),

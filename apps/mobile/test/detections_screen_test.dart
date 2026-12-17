@@ -72,6 +72,18 @@ void main() {
             'answer': null,
             'detection': {'direction': 'debit', 'amount': 9900, 'currency': 'INR', 'counterparty': 'UBER'},
           },
+          {
+            'localId': 8,
+            'state': 'sent',
+            'serverId': 'd1',
+            'answer': null,
+            'detection': {
+              'direction': 'debit',
+              'amount': 45000,
+              'currency': 'INR',
+              'possibleRepeat': {'minutesAgo': 1, 'counterparty': 'SWIGGY'},
+            },
+          },
         ]);
       }
       return null;
@@ -100,6 +112,22 @@ void main() {
     expect(find.text('₹12,000.00 credit · SALARY'), findsOneWidget);
     expect(find.text('Waiting to send'), findsOneWidget);
     expect(find.text('₹99.00 debit · UBER'), findsOneWidget);
+  });
+
+  testWidgets('a possible repeat says so, and the user decides', (tester) async {
+    await open(tester);
+    final card = find.byKey(const ValueKey('detection-d1'));
+    expect(
+      find.descendant(
+        of: card,
+        matching: find.textContaining('Looks like a repeat of the same amount at SWIGGY 1 min ago'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: find.byKey(const ValueKey('detection-d2')), matching: find.textContaining('repeat')),
+      findsNothing,
+    );
   });
 
   testWidgets('a category logs the debit as a spend and closes its notification', (tester) async {
