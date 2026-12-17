@@ -8,16 +8,53 @@ import '../providers/notification_provider.dart';
 import '../providers/theme_provider.dart';
 import '../providers/update_provider.dart';
 import '../screens/assistant_screen.dart';
-import '../screens/detections_screen.dart';
+import '../screens/goals_screen.dart';
 import '../screens/sms_capture_screen.dart';
 import '../services/capture_service.dart';
 import 'app_lock_settings_sheet.dart';
 import 'app_update_sheet.dart';
 import 'notification_settings_sheet.dart';
+import 'min_tap.dart';
 import 'server_settings_dialog.dart';
+import 'tab_states.dart';
 
-/// The "You" sheet from the dock (Apple-style plan §2.1, owner's answer 1):
-/// salary schedule, the assistant, appearance, app lock, server and sign-out.
+/// The profile button at the top right of Accounts, beside +: opens [YouSheet].
+class ProfileButton extends StatelessWidget {
+  const ProfileButton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final brand = Theme.of(context).colorScheme.primary;
+    return Semantics(
+      button: true,
+      label: 'Account Settings',
+      excludeSemantics: true,
+      onTap: () => YouSheet.show(context),
+      child: MinTap(
+        key: const ValueKey('dock-you'),
+        child: Tooltip(
+          message: 'You',
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: () => YouSheet.show(context),
+            child: Padding(
+              padding: const EdgeInsets.all(3),
+              child: CircleAvatar(
+                radius: 15,
+                backgroundColor: brand.withValues(alpha: 0.14),
+                child: Icon(Icons.person_outline, size: 18, color: brand),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The "You" sheet from the profile button (Apple-style plan §2.1, owner's
+/// answer 1): goals, salary schedule, the assistant, appearance, app lock,
+/// server and sign-out.
 class YouSheet extends StatelessWidget {
   const YouSheet({super.key});
 
@@ -68,6 +105,12 @@ class YouSheet extends StatelessWidget {
               title: Text(name.isEmpty ? email : name, style: const TextStyle(fontWeight: FontWeight.w600)),
               subtitle: name.isEmpty || email.isEmpty ? null : Text(email),
             ),
+          row('goals', Icons.track_changes_outlined, 'Goals', () => then((c) => Navigator.of(c).push(MaterialPageRoute(
+                builder: (_) => Scaffold(
+                  appBar: AppBar(title: const Text('Goals'), actions: const [GoalsHeaderActions(), SizedBox(width: 8)]),
+                  body: const TabStates(child: GoalsScreen()),
+                ),
+              )))),
           row('salary', Icons.payments_outlined, 'Salary schedule', () => then((c) => showModalBottomSheet(
                 context: c,
                 isScrollControlled: true,
@@ -77,15 +120,11 @@ class YouSheet extends StatelessWidget {
           row('assistant', Icons.auto_awesome_outlined, 'Assistant', () => then((c) => Navigator.of(c).push(MaterialPageRoute(
                 builder: (_) => Scaffold(appBar: AppBar(title: const Text('AI assistant')), body: const AssistantScreen()),
               )))),
-          // Bank SMS capture (Android): setup, and the inbox of detections waiting for a category.
-          if (CaptureService.instance.isSupported) ...[
+          // Bank SMS capture setup (Android). Its inbox is the Detected tab.
+          if (CaptureService.instance.isSupported)
             row('smsCapture', Icons.sms_outlined, 'Bank SMS', () => then((c) => Navigator.of(c).push(MaterialPageRoute(
                   builder: (_) => const SmsCaptureScreen(),
                 )))),
-            row('detections', Icons.inbox_outlined, 'Detected transactions', () => then((c) => Navigator.of(c).push(
-                  MaterialPageRoute(builder: (_) => const DetectionsScreen()),
-                ))),
-          ],
           const Divider(height: 1),
           row('theme', themeIcon, 'Appearance', theme.cycleTheme, value: themeLabel),
           row('deviceColors', Icons.palette_outlined, 'Device colours', () => theme.setDeviceColors(!theme.deviceColors),

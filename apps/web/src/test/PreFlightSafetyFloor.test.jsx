@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { UnifiedEntryModal } from '../components/UnifiedEntryModal.jsx';
+import { fillPlace } from './placeHelper.js';
 
 describe('Pre-Flight Account Safety Floor Interception (Rule 4 & TC-ACC-05)', () => {
   const mockMonth = {
@@ -53,6 +54,7 @@ describe('Pre-Flight Account Safety Floor Interception (Rule 4 & TC-ACC-05)', ()
     // Enter spending amount of ₹45,000 (leaves ₹5,000, breaching ₹10,000 floor)
     const amountInput = screen.getByPlaceholderText('0.00');
     fireEvent.change(amountInput, { target: { value: '45000' } });
+    fillPlace();
 
     // The warning shows as you type, and Add turns into Add anyway
     expect(screen.getByTestId('consequence-line')).toHaveTextContent(/HDFC Salary Account ₹5,000.00 · ₹5,000.00 below your floor/);
@@ -61,11 +63,13 @@ describe('Pre-Flight Account Safety Floor Interception (Rule 4 & TC-ACC-05)', ()
 
     // A smaller amount clears the warning
     fireEvent.change(amountInput, { target: { value: '100' } });
+    fillPlace();
     expect(screen.getByTestId('consequence-line')).not.toHaveTextContent(/below your floor/);
     expect(screen.getByRole('button', { name: 'Add' })).toBeInTheDocument();
 
     // Back above the floor, Add anyway saves in one tap
     fireEvent.change(amountInput, { target: { value: '45000' } });
+    fillPlace();
     fireEvent.click(screen.getByRole('button', { name: 'Add anyway' }));
 
     await waitFor(() => {
@@ -97,6 +101,7 @@ describe('Pre-Flight Account Safety Floor Interception (Rule 4 & TC-ACC-05)', ()
     // Enter transfer amount of ₹45,000 from HDFC to Cash Pocket
     const amountInput = screen.getByPlaceholderText('0.00');
     fireEvent.change(amountInput, { target: { value: '45000' } });
+    fillPlace();
 
     expect(screen.getByTestId('consequence-line')).toHaveTextContent(/below your floor/);
     expect(handleCreateTransfer).not.toHaveBeenCalled();
@@ -155,6 +160,7 @@ describe('Pre-Flight Account Safety Floor Interception (Rule 4 & TC-ACC-05)', ()
     // Enter spending amount of ₹250 (11k - 250 = 10,750, safely above 1k floor)
     const amountInput = screen.getByPlaceholderText('0.00');
     fireEvent.change(amountInput, { target: { value: '250' } });
+    fillPlace();
 
     // Submit form
     const submitBtn = screen.getByRole('button', { name: 'Add' });
@@ -214,6 +220,7 @@ describe('Pre-Flight Account Safety Floor Interception (Rule 4 & TC-ACC-05)', ()
     // Enter spending of ₹10,500 (11k - 10.5k = ₹500, dropping below ₹1,000 floor)
     const amountInput = screen.getByPlaceholderText('0.00');
     fireEvent.change(amountInput, { target: { value: '10500' } });
+    fillPlace();
 
     // Warning uses the live balance (₹11,000 − ₹10,500 = ₹500), not the stored one
     expect(screen.getByTestId('consequence-line')).toHaveTextContent(/₹500.00 · ₹500.00 below your floor/);
@@ -270,6 +277,7 @@ describe('Pre-Flight Account Safety Floor Interception (Rule 4 & TC-ACC-05)', ()
     // Enter transfer of ₹250 from HDFC to Cash Pocket
     const amountInput = screen.getByPlaceholderText('0.00');
     fireEvent.change(amountInput, { target: { value: '250' } });
+    fillPlace();
 
     const transferSubmitBtn = screen.getByRole('button', { name: 'Add' });
     fireEvent.click(transferSubmitBtn);

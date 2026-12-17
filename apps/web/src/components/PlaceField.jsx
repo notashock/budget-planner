@@ -4,12 +4,12 @@ import { api } from '../api.js';
 import { coordsLabel, currentPosition } from '../utils/places.js';
 
 /**
- * Optional place tag for an entry: type it, tap a recent place, or use the
+ * Place tag for an entry (required on spends and income): type it, tap a recent place, or use the
  * current location (browser GPS, then a short name from the server).
  *
  * value: { name, lat, lng }  (lat/lng null when typed)
  */
-export function PlaceField({ value, onChange, recent = [] }) {
+export function PlaceField({ value, onChange, recent = [], required = false }) {
   const [locating, setLocating] = useState(false);
   const [error, setError] = useState('');
   const name = value?.name || '';
@@ -44,7 +44,8 @@ export function PlaceField({ value, onChange, recent = [] }) {
           id="entry-place"
           type="text"
           className="sheet-row-input"
-          placeholder="Optional: shop, area…"
+          placeholder={required ? 'Required: shop, area or Online' : 'Optional: shop, area…'}
+          aria-required={required}
           maxLength={80}
           value={name}
           // Typing over a GPS name drops its coordinates: they would no longer match

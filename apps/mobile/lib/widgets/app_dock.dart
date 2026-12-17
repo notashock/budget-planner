@@ -6,11 +6,11 @@ import '../theme/app_tokens.dart';
 import 'glass.dart';
 import 'motion.dart';
 import 'web_icons.dart';
-import 'you_sheet.dart';
 
-/// The floating, blurred dock: one slim rounded rectangle with six equal
-/// slots (Plan, Transactions, +, Goals, Accounts, You). The selected tab sits
-/// on a tinted pill that slides between tabs on a spring.
+/// The floating, blurred dock: one slim rounded rectangle with five equal
+/// slots (Plan, Transactions, +, Detected, Accounts). The selected tab sits
+/// on a tinted pill that slides between tabs on a spring. The profile ("You")
+/// button lives in the Accounts header; Goals are inside its sheet.
 class AppDock extends StatelessWidget {
   const AppDock({super.key, required this.index, required this.onTab});
 
@@ -21,7 +21,7 @@ class AppDock extends StatelessWidget {
   static const tabs = [
     (WebIcons.layoutDashboard, 'Plan'),
     (WebIcons.listOrdered, 'Transactions'),
-    (WebIcons.target, 'Goals'),
+    (WebIcons.inbox, 'Detected'),
     (WebIcons.wallet, 'Accounts'),
   ];
 
@@ -32,7 +32,7 @@ class AppDock extends StatelessWidget {
         builder: (_) => const UnifiedEntryModal(),
       );
 
-  /// The dock's slots, left to right: tab, tab, +, tab, tab, You.
+  /// The dock's slots, left to right: tab, tab, +, tab, tab.
   static const _tabSlots = [0, 1, 3, 4];
   static const double _height = 58;
 
@@ -55,7 +55,7 @@ class AppDock extends StatelessWidget {
               height: _height,
               child: LayoutBuilder(builder: (context, box) {
                 const pad = 6.0;
-                final slot = (box.maxWidth - pad * 2) / 6;
+                final slot = (box.maxWidth - pad * 2) / 5;
                 final selectedSlot = _tabSlots[index.clamp(0, tabs.length - 1)];
                 return Stack(children: [
                   // The selection pill slides between tabs on a spring.
@@ -82,31 +82,6 @@ class AppDock extends StatelessWidget {
                       for (final i in [0, 1]) Expanded(child: _Tab(tab: tabs[i], selected: i == index, onTap: () => onTab(i))),
                       Expanded(child: _AddButton(onTap: () => _openEntry(context))),
                       for (final i in [2, 3]) Expanded(child: _Tab(tab: tabs[i], selected: i == index, onTap: () => onTab(i))),
-                      Expanded(
-                        child: Semantics(
-                          button: true,
-                          label: 'Account Settings',
-                          excludeSemantics: true,
-                          onTap: () => YouSheet.show(context),
-                          child: GestureDetector(
-                            key: const ValueKey('dock-you'),
-                            behavior: HitTestBehavior.opaque,
-                            onTap: () => YouSheet.show(context),
-                            child: PressScale(
-                              child: SizedBox(
-                                height: _height,
-                                child: Center(
-                                  child: CircleAvatar(
-                                    radius: 14,
-                                    backgroundColor: brand.withValues(alpha: 0.14),
-                                    child: Icon(Icons.person_outline, size: 17, color: brand),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
                     ]),
                   ),
                 ]);

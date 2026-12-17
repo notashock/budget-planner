@@ -12,6 +12,7 @@ import 'package:budget_mobile/modals/edit_account_modal.dart';
 import 'package:budget_mobile/modals/card_modals.dart';
 import 'package:budget_mobile/services/entry_memory.dart';
 import 'package:budget_mobile/services/outbox.dart';
+import 'helpers/fill_place.dart';
 
 /// Budget data without a server; records what the sheets change.
 class FakeBudget extends BudgetProvider {
@@ -110,6 +111,7 @@ void main() {
 
     await tester.enterText(find.widgetWithText(TextField, '20'), '25');
     await tester.ensureVisible(find.byKey(const ValueKey('entry-primary')));
+    await fillPlace(tester);
     await tester.tap(find.byKey(const ValueKey('entry-primary')));
     await tester.pumpAndSettle();
 
@@ -131,6 +133,7 @@ void main() {
     expect(find.text('Edit purchase goal'), findsOneWidget);
     await tester.enterText(find.widgetWithText(TextField, '15000'), '14000');
     await tester.ensureVisible(find.byKey(const ValueKey('entry-primary')));
+    await fillPlace(tester);
     await tester.tap(find.byKey(const ValueKey('entry-primary')));
     await tester.pumpAndSettle();
     expect(budget.updated['g1'], {'name': 'Headphones', 'targetAmount': 1400000, 'priority': 2});
@@ -148,6 +151,7 @@ void main() {
     expect(find.byKey(const ValueKey('opening-balance-warning')), findsOneWidget);
     expect(find.textContaining('+₹500'), findsOneWidget);
     await tester.ensureVisible(find.text('Save Changes'));
+    await fillPlace(tester);
     await tester.tap(find.text('Save Changes'));
     await tester.pumpAndSettle();
     expect(budget.updated['b1']!['openingBalance'], 1050000);
@@ -159,6 +163,7 @@ void main() {
       EditAccountModal(account: Account.fromJson({'_id': 'b1', 'name': 'Main Bank', 'type': 'bank', 'openingBalance': 1000000}), isBank: true),
     );
     await tester.ensureVisible(find.text('Save Changes'));
+    await fillPlace(tester);
     await tester.tap(find.text('Save Changes'));
     await tester.pumpAndSettle();
     expect(budget.updated['b1']!.containsKey('openingBalance'), isFalse);

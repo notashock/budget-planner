@@ -112,6 +112,10 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
   final _placeCtrl = TextEditingController();
   EntryPlace _place = EntryPlace.none;
   bool _locating = false;
+  // Set when saving without a place; the field turns red until one is given
+  bool _placeMissing = false;
+
+  bool get _needsPlace => _activeType == EntryType.transaction || _activeType == EntryType.income;
 
   // Selected State
   String _txType = 'expense'; // 'expense' | 'income'
@@ -1468,7 +1472,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
         const SizedBox(height: 14),
         _dateRail(isGoal ? 'Target date' : 'When'),
       ],
-      if (_activeType == EntryType.transaction || _activeType == EntryType.income) ...[
+      if (_needsPlace) ...[
         const SizedBox(height: 14),
         _placeRows(budget),
       ],
@@ -1477,6 +1481,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
 
   void _setPlace(EntryPlace place) {
     _place = place;
+    if (!place.isEmpty) _placeMissing = false;
     _placeCtrl.text = place.name;
   }
 
@@ -1497,7 +1502,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
     }
   }
 
-  /// Place (optional): type it, tap "use current location", or tap a recent place.
+  /// Place (required for spends and income): type it, tap "use current location", or tap a recent place.
   Widget _placeRows(BudgetProvider budget) {
     final p = context.palette;
     final recent = recentPlaces(budget.transactionModels)
@@ -1507,12 +1512,15 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       SetupGroup(children: [
         SetupRow(
-          label: 'Place',
+          label: _placeMissing ? 'Place needed' : 'Place',
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Flexible(
-              child: _rowInput(_placeCtrl, 'Optional', key: const ValueKey('entry-place'),
+              child: _rowInput(_placeCtrl, 'Required', key: const ValueKey('entry-place'),
                   // Typing over a GPS name drops its coordinates: they would no longer match
-                  onChanged: (v) => _place = EntryPlace(v)),
+                  onChanged: (v) {
+                    _place = EntryPlace(v);
+                    if (_placeMissing && v.trim().isNotEmpty) setState(() => _placeMissing = false);
+                  }),
             ),
             const SizedBox(width: 4),
             SizedBox(
@@ -2211,6 +2219,12 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
     final dateError = _dateRuleError(dateStr, isRecurring);
     if (dateError != null) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(dateError)));
+      return;
+    }
+    // Every spend and income carries a place (salary credits go through the salary flow)
+    if (_needsPlace && !_isSalaryCredit && _place.isEmpty) {
+      setState(() => _placeMissing = true);
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Add a place: type it, pick a recent one or use your location')));
       return;
     }
 

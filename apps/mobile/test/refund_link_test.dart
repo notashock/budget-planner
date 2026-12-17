@@ -7,6 +7,7 @@ import 'package:budget_mobile/providers/budget_provider.dart';
 import 'package:budget_mobile/modals/unified_entry_modal.dart';
 import 'package:budget_mobile/services/entry_memory.dart';
 import 'package:budget_mobile/services/outbox.dart';
+import 'helpers/fill_place.dart';
 
 class FakeBudget extends BudgetProvider {
   FakeBudget({this.extra = const []});
@@ -105,6 +106,7 @@ void main() {
 
     await tester.enterText(find.byKey(const ValueKey('entry-amount')), '1500');
     await tester.ensureVisible(find.byKey(const ValueKey('entry-primary')));
+    await fillPlace(tester);
     await tester.tap(find.byKey(const ValueKey('entry-primary')));
     await tester.pumpAndSettle();
 
@@ -163,6 +165,7 @@ void main() {
       // 1,500 fits the original 4,500 but not the 1,000 left
       await tester.enterText(find.byKey(const ValueKey('entry-amount')), '1500');
       await tester.ensureVisible(find.byKey(const ValueKey('entry-primary')));
+      await fillPlace(tester);
       await tester.tap(find.byKey(const ValueKey('entry-primary')));
       await tester.pumpAndSettle();
       expect(budget.created, isEmpty);
@@ -170,6 +173,7 @@ void main() {
 
       await tester.enterText(find.byKey(const ValueKey('entry-amount')), '1000');
       await tester.ensureVisible(find.byKey(const ValueKey('entry-primary')));
+      await fillPlace(tester);
       await tester.tap(find.byKey(const ValueKey('entry-primary')));
       await tester.pumpAndSettle();
       expect(budget.created, hasLength(1));

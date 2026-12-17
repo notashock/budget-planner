@@ -37,6 +37,11 @@ const FOREIGN = /\b(usd|eur|gbp|aed|sgd|aud|cad|jpy|chf)\s*([\d,]+(?:\.\d{1,2})?
 const BALANCE = /(?:avl\.?\s*bal(?:ance)?|available\s+bal(?:ance)?|bal(?:ance)?)\s*(?:is|:|-)?\s*(?:rs\.?|inr|₹)\s*([\d,]+(?:\.\d{1,2})?)/i;
 const ACCOUNT = /\b(a\/c|acct|account|card)\b(?:\s*(?:no\.?|number|ending(?:\s*(?:with|in))?))?[\s:]*[x*.]*\s*(\d{3,4})\b/i;
 const MASKED = /\b[x*]{2,}(\d{3,4})\b/i;
+const ACCOUNT_ALL = new RegExp(ACCOUNT.source, 'gi');
+const MASKED_ALL = new RegExp(MASKED.source, 'gi');
+// Bank-to-bank rails and wording. Whether it was between the user's OWN accounts
+// is decided on the server, which knows their accounts (detectionService).
+const TRANSFER = /\b(neft|imps|rtgs|fund(?:s)? transfer|transferred|self[- ]?transfer|own a\/c|own account)\b/i;
 const REFERENCE = /\b(?:upi\s*ref(?:erence)?(?:\s*no\.?)?|upi|ref(?:erence)?(?:\s*(?:no|number))?\.?|rrn|utr|txn\s*id)[\s.:#-]*([a-z0-9]{6,22})\b/i;
 const COUNTERPARTY = /\b(?:to|at|towards|by|from|info:?)\s+(?:vpa\s+)?([a-z0-9@._&' -]{3,40}?)(?=\s+(?:on|ref|upi|via|avl|is|for|thru|using|at)\b|[.;,()]|\s*$)/i;
 const ISO_DATE = /\b(20\d{2})-(\d{2})-(\d{2})\b/;
@@ -67,6 +72,19 @@ function parseDate(text, fallback) {
     if (mon >= 1 && mon <= 12 && !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === iso) return iso;
   }
   return istDate(fallback);
+}
+
+/** Last digits of a second account in the message ("from A/c XX1234 to A/c XX5678"). */
+function otherAccountDigits(text, own) {
+  const seen = [];
+  for (const re of [ACCOUNT_ALL, MASKED_ALL]) {
+    re.lastIndex = 0;
+    for (let m; (m = re.exec(text));) {
+      const digits = re === ACCOUNT_ALL ? m[2] : m[1];
+      if (!seen.includes(digits)) seen.push(digits);
+    }
+  }
+  return seen.find((d) => d !== own) || null;
 }
 
 function firstIndex(re, text) {
@@ -112,18 +130,22 @@ export function parseMessage(text, { receivedAt = new Date() } = {}) {
   const cp = COUNTERPARTY.exec(body);
   const bal = BALANCE.exec(body);
   const counterparty = cp ? cp[1].trim() : '';
+  const last4 = acct ? acct[2] : masked ? masked[1] : null;
+  const otherLast4 = last4 ? otherAccountDigits(body, last4) : null;
 
   return {
     direction,
     amount: found.amount,
     currency: found.currency,
-    last4: acct ? acct[2] : masked ? masked[1] : null,
+    last4,
     instrument: acct && /card/i.test(acct[1]) ? 'card' : acct || masked ? 'account' : null,
     reference: ref && /\d{6,}/.test(ref[1]) ? ref[1] : null,
     counterparty: /^(your|a\/c|ac|acct|account|card)\b/i.test(counterparty) ? '' : counterparty.slice(0, 60),
     txnDate: parseDate(body, receivedAt),
     balanceAfter: bal ? toMinor(bal[1]) : null,
-    isReversal: REVERSAL.test(body)
+    isReversal: REVERSAL.test(body),
+    otherLast4,
+    isTransfer: TRANSFER.test(body) || otherLast4 !== null
   };
 }
 

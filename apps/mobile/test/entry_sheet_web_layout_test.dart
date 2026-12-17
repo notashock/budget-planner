@@ -10,6 +10,7 @@ import 'package:budget_mobile/providers/budget_provider.dart';
 import 'package:budget_mobile/modals/unified_entry_modal.dart';
 import 'package:budget_mobile/services/entry_memory.dart';
 import 'package:budget_mobile/services/outbox.dart';
+import 'helpers/fill_place.dart';
 
 class FakeBudget extends BudgetProvider {
   FakeBudget({this.noAccounts = false});
@@ -69,6 +70,7 @@ Future<FakeBudget> pumpSheet(WidgetTester tester, Widget sheet, {bool noAccounts
 }
 
 Future<void> tapKey(WidgetTester tester, String key) async {
+  if (key == 'entry-primary') await fillPlace(tester);
   final f = find.byKey(ValueKey(key));
   await tester.ensureVisible(f);
   await tester.tap(f);

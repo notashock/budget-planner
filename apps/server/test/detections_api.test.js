@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import request from 'supertest';
 import { eq } from 'drizzle-orm';
 import { createApp } from '../src/app.js';
@@ -153,6 +153,77 @@ describe('Detected Transactions API', () => {
     expect(res.body.data.detection.accountId).toBe(hdfcId);
     expect(await balance(hdfcId)).toBe(h + 70000);
     expect(await balance(sbiId)).toBe(b - 70000);
+  });
+
+  it('reads "credited to A/c XX9012" as a transfer to your own account and folds in the credit leg', async () => {
+    const debit = (await post(sms({ amount: 2500000, otherLast4: '9012', isTransfer: true, counterparty: '' }))).body.data.detections[0];
+    expect(debit).toMatchObject({ status: 'pending', isTransfer: true, otherAccountId: sbiId, accountId: hdfcId });
+    // The SBI alert for the same money arrives a minute later
+    const credit = (await post(sms({ direction: 'credit', amount: 2500000, bankCode: 'SBI', last4: '9012', otherLast4: '1234', isTransfer: true, counterparty: '' }))).body.data.detections[0];
+    expect(credit).toMatchObject({ status: 'merged', mergedIntoId: debit.id, accountId: sbiId });
+
+    const [h, b] = [await balance(hdfcId), await balance(sbiId)];
+    const res = await request(app).post(`/api/v1/detections/${debit.id}/confirm`).set(auth).send({ as: 'transfer' });
+    expect(res.status).toBe(200);
+    expect(await balance(hdfcId)).toBe(h - 2500000);
+    expect(await balance(sbiId)).toBe(b + 2500000);
+    const pending = (await request(app).get('/api/v1/detections').set(auth)).body.data.detections;
+    expect(pending.some((x) => x.id === credit.id)).toBe(false);
+  });
+
+  it('pairs a debit and a credit of the same amount on two of your accounts, and unpairs them if it was not a transfer', async () => {
+    const debit = (await post(sms({ amount: 888800, isTransfer: true, counterparty: '' }))).body.data.detections[0];
+    expect(debit.otherAccountId).toBeNull();
+    const credit = (await post(sms({ direction: 'credit', amount: 888800, bankCode: 'SBI', last4: '9012', counterparty: '' }))).body.data.detections[0];
+    expect(credit.status).toBe('merged');
+    const first = (await request(app).get('/api/v1/detections').set(auth)).body.data.detections.find((x) => x.id === debit.id);
+    expect(first).toMatchObject({ isTransfer: true, otherAccountId: sbiId });
+
+    // The user says it was a spend: the credit is its own entry again
+    const res = await request(app).post(`/api/v1/detections/${debit.id}/confirm`).set(auth).send({ as: 'spend', category: 'Other', location: 'Home' });
+    expect(res.status).toBe(200);
+    const back = (await request(app).get('/api/v1/detections').set(auth)).body.data.detections.find((x) => x.id === credit.id);
+    expect(back).toMatchObject({ status: 'pending', mergedIntoId: null });
+    expect((await request(app).post(`/api/v1/detections/${credit.id}/ignore`).set(auth)).status).toBe(200);
+  });
+
+  it('does not pair the same amount on the same account', async () => {
+    const a = (await post(sms({ amount: 123400, counterparty: 'SHOP' }))).body.data.detections[0];
+    const b = (await post(sms({ direction: 'credit', amount: 123400, counterparty: 'FRIEND' }))).body.data.detections[0];
+    expect(b.status).toBe('pending');
+    for (const d of [a, b]) await request(app).post(`/api/v1/detections/${d.id}/ignore`).set(auth);
+  });
+
+  it('puts a place on the entry: the one picked, else where the phone was when the SMS came in', async () => {
+    const picked = (await post(sms({ amount: 4100, counterparty: 'CAFE' }))).body.data.detections[0];
+    const r1 = await request(app).post(`/api/v1/detections/${picked.id}/confirm`).set(auth)
+      .send({ as: 'spend', category: 'Food', location: 'Blue Tokai, Indiranagar', locationLat: 12.97, locationLng: 77.64 });
+    expect(r1.status).toBe(200);
+    const t1 = await db.query.transactions.findFirst({ where: eq(s.transactions.id, r1.body.data.detection.transactionId) });
+    expect(t1).toMatchObject({ location: 'Blue Tokai, Indiranagar', locationLat: 12.97, locationLng: 77.64 });
+
+    // No place sent: the alert-time coordinates are used (named by coordinates when the geocoder is offline)
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'));
+    try {
+      const gps = (await post(sms({ amount: 4200, counterparty: 'MART', locationLat: 12.912345, locationLng: 77.645678 }))).body.data.detections[0];
+      expect(gps).toMatchObject({ locationLat: 12.91235, locationLng: 77.64568 });
+      const r2 = await request(app).post(`/api/v1/detections/${gps.id}/confirm`).set(auth).send({ as: 'spend', category: 'Shopping' });
+      expect(r2.status).toBe(200);
+      const t2 = await db.query.transactions.findFirst({ where: eq(s.transactions.id, r2.body.data.detection.transactionId) });
+      expect(t2).toMatchObject({ location: '12.91235, 77.64568', locationLat: 12.91235, locationLng: 77.64568 });
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
+
+  it('edits the whole entry on confirm: name, amount, date, account, note', async () => {
+    const d = (await post(sms({ amount: 99900, counterparty: 'AMZN MKTP' }))).body.data.detections[0];
+    const res = await request(app).post(`/api/v1/detections/${d.id}/confirm`).set(auth).send({
+      as: 'spend', name: 'Headphones', amount: 89900, date: today, accountId: sbiId, category: 'Shopping', note: 'Gift', location: 'Online'
+    });
+    expect(res.status).toBe(200);
+    const tx = await db.query.transactions.findFirst({ where: eq(s.transactions.id, res.body.data.detection.transactionId) });
+    expect(tx).toMatchObject({ name: 'Headphones', amount: 89900, accountId: sbiId, category: 'Shopping', note: 'Gift', location: 'Online' });
   });
 
   it('stores nothing from a batch that has one bad item', async () => {

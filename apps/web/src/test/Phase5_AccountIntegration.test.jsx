@@ -4,6 +4,7 @@ import { render, screen, fireEvent, within, waitFor } from '@testing-library/rea
 import { PlanScreen } from '../screens/PlanScreen.jsx';
 import { UnifiedEntryModal } from '../components/UnifiedEntryModal.jsx';
 import { GoalsScreen } from '../screens/GoalsScreen.jsx';
+import { fillPlace } from './placeHelper.js';
 
 describe('Phase 5: Multi-Account Frontend Integration', () => {
   // These tests read the tiles and chart, which sit under the Plan page's Details
@@ -321,6 +322,7 @@ describe('Phase 5: Multi-Account Frontend Integration', () => {
 
       const amountInput = screen.getByPlaceholderText('0.00');
       fireEvent.change(amountInput, { target: { value: '45.50' } });
+      fillPlace();
 
       const submitBtn = screen.getByRole('button', { name: 'Add' });
       fireEvent.click(submitBtn);
@@ -371,6 +373,7 @@ describe('Phase 5: Multi-Account Frontend Integration', () => {
       // Enter amount & submit
       const amountInput = screen.getByPlaceholderText('0.00');
       fireEvent.change(amountInput, { target: { value: '5.00' } });
+      fillPlace();
 
       const submitBtn = screen.getByRole('button', { name: 'Add' });
       fireEvent.click(submitBtn);
@@ -407,6 +410,7 @@ describe('Phase 5: Multi-Account Frontend Integration', () => {
 
       const amountInput = screen.getByPlaceholderText('0.00');
       fireEvent.change(amountInput, { target: { value: '120.00' } });
+      fillPlace();
 
       const submitBtn = screen.getByRole('button', { name: 'Add' });
       fireEvent.click(submitBtn);
@@ -448,6 +452,7 @@ describe('Phase 5: Multi-Account Frontend Integration', () => {
       // Fill in amount
       const amountInput = screen.getByPlaceholderText('0.00');
       fireEvent.change(amountInput, { target: { value: '500' } });
+      fillPlace();
 
       const submitBtn = screen.getByRole('button', { name: 'Add' });
       fireEvent.click(submitBtn);
@@ -525,6 +530,7 @@ describe('Phase 5: Multi-Account Frontend Integration', () => {
       // Fill in income form
       const amountInput = screen.getByPlaceholderText('0.00');
       fireEvent.change(amountInput, { target: { value: '25000' } });
+      fillPlace();
 
       // Choose Freelance from the inline Source pills
       fireEvent.click(screen.getByRole('option', { name: 'Freelance' }));

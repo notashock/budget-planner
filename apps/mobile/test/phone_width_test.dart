@@ -16,6 +16,8 @@ import 'package:provider/provider.dart';
 
 import 'helpers/fake_device_auth.dart';
 import 'helpers/fixture_budget.dart';
+import 'package:budget_mobile/widgets/you_sheet.dart';
+import 'package:budget_mobile/screens/accounts_screen.dart';
 
 /// Found on a real phone (Xiaomi, 393 dp wide, Phase 3 device check): the
 /// header overflowed by 10 px and a new user had no way to create a month.
@@ -66,20 +68,30 @@ void main() {
       await pumpAt(tester, shell(), budget, width: width, textScale: scale);
       expect(tester.takeException(), isNull, reason: 'no RenderFlex overflow');
       expect(find.byKey(const ValueKey('header-month')), findsOneWidget);
-      for (final tab in ['Plan', 'Transactions', 'Goals', 'Accounts']) {
+      for (final tab in ['Plan', 'Transactions', 'Detected', 'Accounts']) {
         expect(find.byKey(ValueKey('dock-tab-$tab')), findsOneWidget);
       }
     });
   }
 
-  testWidgets('the You sheet holds salary, assistant, appearance, app lock, server and sign-out', (tester) async {
+  testWidgets('the profile button beside Accounts + opens the You sheet with goals, salary, assistant, appearance, app lock, server and sign-out', (tester) async {
     final budget = await loaded(tester);
-    await pumpAt(tester, shell(), budget, width: 393);
+    await pumpAt(
+      tester,
+      Column(children: [
+        const Expanded(
+          child: ScreenHeader(title: 'Accounts', actions: [AccountsAddMenu(), ProfileButton()], child: SizedBox.expand()),
+        ),
+        AppDock(index: 3, onTab: (_) {}),
+      ]),
+      budget,
+      width: 393,
+    );
 
     expect(tester.getSize(find.byKey(const ValueKey('dock-you'))).height, greaterThanOrEqualTo(48));
     await tester.tap(find.byKey(const ValueKey('dock-you')));
     await tester.pumpAndSettle();
-    for (final label in ['Salary schedule', 'Assistant', 'Appearance', 'App lock', 'Server settings', 'Sign out']) {
+    for (final label in ['Goals', 'Salary schedule', 'Assistant', 'Appearance', 'App lock', 'Server settings', 'Sign out']) {
       expect(find.text(label), findsOneWidget, reason: label);
     }
   });
@@ -88,7 +100,7 @@ void main() {
     final handle = tester.ensureSemantics();
     final budget = await loaded(tester);
     await pumpAt(tester, shell(), budget, width: 393);
-    for (final label in ['Quick Add Entry', 'Plan', 'Transactions', 'Goals', 'Accounts']) {
+    for (final label in ['Quick Add Entry', 'Plan', 'Transactions', 'Detected', 'Accounts']) {
       final node = tester.getSemantics(find.descendant(of: find.byType(AppDock), matching: find.bySemanticsLabel(label)));
       expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isTrue, reason: label);
     }
