@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../services/api_service.dart';
+import '../services/capture_service.dart';
 import '../services/storage_service.dart';
 
 class AuthProvider with ChangeNotifier {
@@ -143,6 +144,12 @@ class AuthProvider with ChangeNotifier {
     notifyListeners();
 
     try {
+      // SMS capture: revoke this phone's capture token while still signed in, and wipe its queue.
+      try {
+        await CaptureService.instance.disable();
+      } catch (_) {
+        // Never block sign-out on capture clean-up.
+      }
       await _api.logout();
     } catch (_) {
       // The token is cleared locally either way (ApiService.logout); an

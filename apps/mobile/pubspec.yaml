@@ -63,6 +63,9 @@ dev_dependencies:
 
 # The following section is specific to Flutter packages.
 flutter:
+  # Android build flavor used when none is given (android/app/build.gradle.kts):
+  # `sms` has SMS capture, `nosms` (flutter build apk --flavor nosms) does not.
+  default-flavor: sms
 
   # The following line ensures that the Material Icons font is
   # included with your application, so that you can use the icons in

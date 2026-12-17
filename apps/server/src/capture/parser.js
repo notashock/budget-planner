@@ -1,8 +1,9 @@
 import { createRequire } from 'node:module';
 
-// Bank alert parser (ADR 0078). The phone runs a Kotlin copy of these rules on SMS;
+// Bank alert parser (ADR 0078). The phone runs a Kotlin copy of these rules on SMS
+// (apps/mobile/android/app/src/main/kotlin/com/budgetplanner/budget_mobile/capture/AlertParser.kt);
 // the server runs this one on bank emails and uses redact() on every snippet.
-// Both are checked against test/fixtures/capture_corpus.json.
+// Both are checked against test/fixtures/capture_corpus.json: change a rule in both.
 
 const require = createRequire(import.meta.url);
 export const SENDERS = require('./senders.json');

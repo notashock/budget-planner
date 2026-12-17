@@ -8,6 +8,9 @@ import '../providers/notification_provider.dart';
 import '../providers/theme_provider.dart';
 import '../providers/update_provider.dart';
 import '../screens/assistant_screen.dart';
+import '../screens/detections_screen.dart';
+import '../screens/sms_capture_screen.dart';
+import '../services/capture_service.dart';
 import 'app_lock_settings_sheet.dart';
 import 'app_update_sheet.dart';
 import 'notification_settings_sheet.dart';
@@ -74,6 +77,15 @@ class YouSheet extends StatelessWidget {
           row('assistant', Icons.auto_awesome_outlined, 'Assistant', () => then((c) => Navigator.of(c).push(MaterialPageRoute(
                 builder: (_) => Scaffold(appBar: AppBar(title: const Text('AI assistant')), body: const AssistantScreen()),
               )))),
+          // Bank SMS capture (Android): setup, and the inbox of detections waiting for a category.
+          if (CaptureService.instance.isSupported) ...[
+            row('smsCapture', Icons.sms_outlined, 'Bank SMS', () => then((c) => Navigator.of(c).push(MaterialPageRoute(
+                  builder: (_) => const SmsCaptureScreen(),
+                )))),
+            row('detections', Icons.inbox_outlined, 'Detected transactions', () => then((c) => Navigator.of(c).push(
+                  MaterialPageRoute(builder: (_) => const DetectionsScreen()),
+                ))),
+          ],
           const Divider(height: 1),
           row('theme', themeIcon, 'Appearance', theme.cycleTheme, value: themeLabel),
           row('deviceColors', Icons.palette_outlined, 'Device colours', () => theme.setDeviceColors(!theme.deviceColors),

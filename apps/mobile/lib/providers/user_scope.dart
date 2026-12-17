@@ -1,3 +1,4 @@
+import '../services/capture_service.dart';
 import '../services/entry_memory.dart';
 import 'auth_provider.dart';
 import 'budget_provider.dart';
@@ -28,6 +29,8 @@ void Function() bindUserScope(AuthProvider auth, BudgetProvider budget) {
     if (previous == null) return;
     budget.clearForSignOut();
     EntryMemory.clear();
+    // The phone's SMS capture belonged to that user (C-29).
+    CaptureService.instance.wipe();
   }
 
   auth.addListener(onAuthChanged);

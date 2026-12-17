@@ -9,6 +9,7 @@ import 'providers/app_lock_provider.dart';
 import 'providers/notification_provider.dart';
 import 'providers/update_provider.dart';
 import 'providers/user_scope.dart';
+import 'services/capture_hooks.dart';
 import 'theme/app_theme.dart';
 import 'theme/app_typography.dart';
 import 'screens/auth_screen.dart';
@@ -151,7 +152,7 @@ class AppShell extends StatefulWidget {
   State<AppShell> createState() => _AppShellState();
 }
 
-class _AppShellState extends State<AppShell> {
+class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   int _currentIndex = 0;
 
   // Every tab: the large-title header (Apple-style plan §3) over the shared
@@ -178,7 +179,22 @@ class _AppShellState extends State<AppShell> {
       context.read<BudgetProvider>().loadInitialData();
       // Auto update (off unless turned on in You > App updates).
       context.read<UpdateProvider?>()?.autoCheck();
+      // Bank SMS capture: open a tapped prompt's inbox, keep the phone's capture current.
+      onShellOpened(context, firstOpen: true);
     });
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  // A capture notification tapped while the app was in the background.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) onShellOpened(context);
   }
 
   @override
