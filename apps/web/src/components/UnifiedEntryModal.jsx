@@ -80,6 +80,9 @@ export const INCOME_CATEGORIES = ['Bonus', 'Freelance', 'Investment', 'Other'];
 /** Income source selected when the Income form opens: always one of the pills. */
 export const DEFAULT_INCOME_TAG = 'Other';
 
+// Every spend and income carries a place
+export const PLACE_REQUIRED = 'Add a place: type it, pick a recent one or use your location.';
+
 /** The place fields an entry sends: an empty name clears the place (and its coordinates). */
 export function placePayload(place) {
   const name = (place?.name || '').trim();
@@ -1120,6 +1123,10 @@ export function UnifiedEntryModal({
       setFormError('Choose the account you paid from.');
       return;
     }
+    if (!place.name.trim()) {
+      setFormError(PLACE_REQUIRED);
+      return;
+    }
 
     if (futureDateError(date)) {
       setFormError(futureDateError(date));
@@ -1183,6 +1190,10 @@ export function UnifiedEntryModal({
 
     if (!accountId) {
       setFormError('Choose the account the money came into.');
+      return;
+    }
+    if (!place.name.trim()) {
+      setFormError(PLACE_REQUIRED);
       return;
     }
     if (futureDateError(date)) {
@@ -1940,7 +1951,12 @@ export function UnifiedEntryModal({
                     <div className="sheet-row sheet-row-stack">
                       <label className="sheet-row-label" htmlFor="entry-place">Place</label>
                       <div className="sheet-row-value">
-                        <PlaceField value={place} onChange={setPlace} recent={placeChips} />
+                        <PlaceField
+                          value={place}
+                          onChange={(v) => { setPlace(v); if (formError === PLACE_REQUIRED && v?.name?.trim()) setFormError(''); }}
+                          recent={placeChips}
+                          required
+                        />
                       </div>
                     </div>
                   )}

@@ -66,20 +66,31 @@ void main() {
       await pumpAt(tester, shell(), budget, width: width, textScale: scale);
       expect(tester.takeException(), isNull, reason: 'no RenderFlex overflow');
       expect(find.byKey(const ValueKey('header-month')), findsOneWidget);
-      for (final tab in ['Plan', 'Transactions', 'Goals', 'Accounts']) {
+      for (final tab in ['Plan', 'Transactions', 'Detected', 'Accounts']) {
         expect(find.byKey(ValueKey('dock-tab-$tab')), findsOneWidget);
       }
     });
   }
 
-  testWidgets('the You sheet holds salary, assistant, appearance, app lock, server and sign-out', (tester) async {
+  testWidgets('the profile bubble beside the dock shows on Plan only, and opens the You sheet with goals, salary, assistant, appearance, app lock, server and sign-out', (tester) async {
     final budget = await loaded(tester);
+    // Other tabs: the bubble is tucked away and can't be tapped
+    await pumpAt(
+      tester,
+      Column(children: [const Expanded(child: SizedBox.expand()), AppDock(index: 3, onTab: (_) {})]),
+      budget,
+      width: 393,
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('dock-you')).hitTestable(), findsNothing);
+
     await pumpAt(tester, shell(), budget, width: 393);
+    await tester.pumpAndSettle();
 
     expect(tester.getSize(find.byKey(const ValueKey('dock-you'))).height, greaterThanOrEqualTo(48));
     await tester.tap(find.byKey(const ValueKey('dock-you')));
     await tester.pumpAndSettle();
-    for (final label in ['Salary schedule', 'Assistant', 'Appearance', 'App lock', 'Server settings', 'Sign out']) {
+    for (final label in ['Goals', 'Salary schedule', 'Assistant', 'Appearance', 'App lock', 'Server settings', 'Sign out']) {
       expect(find.text(label), findsOneWidget, reason: label);
     }
   });
@@ -88,7 +99,7 @@ void main() {
     final handle = tester.ensureSemantics();
     final budget = await loaded(tester);
     await pumpAt(tester, shell(), budget, width: 393);
-    for (final label in ['Quick Add Entry', 'Plan', 'Transactions', 'Goals', 'Accounts']) {
+    for (final label in ['Quick Add Entry', 'Plan', 'Transactions', 'Detected', 'Accounts']) {
       final node = tester.getSemantics(find.descendant(of: find.byType(AppDock), matching: find.bySemanticsLabel(label)));
       expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isTrue, reason: label);
     }

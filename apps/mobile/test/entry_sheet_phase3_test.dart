@@ -10,6 +10,7 @@ import 'package:budget_mobile/modals/unified_entry_modal.dart';
 import 'package:budget_mobile/engine/category_suggest.dart';
 import 'package:budget_mobile/services/entry_memory.dart';
 import 'package:budget_mobile/services/outbox.dart';
+import 'helpers/fill_place.dart';
 
 /// Budget data without a server; records what the sheet saves.
 class FakeBudget extends BudgetProvider {
@@ -120,6 +121,7 @@ void main() {
     await tester.enterText(find.byKey(const ValueKey('entry-amount')), '250');
     await tester.enterText(find.byKey(const ValueKey('entry-name')), 'Coffee');
     await tester.ensureVisible(find.byKey(const ValueKey('save-add-another')));
+    await fillPlace(tester);
     await tester.tap(find.byKey(const ValueKey('save-add-another')));
     await tester.pumpAndSettle();
 

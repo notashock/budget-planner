@@ -392,6 +392,14 @@ export const detections = pgTable(
     mergedIntoId: uuid('merged_into_id'),
     transactionId: uuid('transaction_id').references(() => transactions.id, { onDelete: 'set null' }),
     snippet: text('snippet').default('').notNull(),
+    // Bank-to-bank transfer hints: the other account's digits from the message,
+    // and the user's own account they point at (or the paired credit/debit's).
+    isTransfer: boolean('is_transfer').default(false).notNull(),
+    otherLast4: text('other_last4'),
+    otherAccountId: uuid('other_account_id').references(() => accounts.id, { onDelete: 'set null' }),
+    // Where the phone was when the alert arrived (only when location is allowed)
+    locationLat: doublePrecision('location_lat'),
+    locationLng: doublePrecision('location_lng'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull()
   },

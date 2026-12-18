@@ -40,6 +40,8 @@ class AlertParserTest {
         "txnDate" -> p.txnDate
         "balanceAfter" -> p.balanceAfter
         "isReversal" -> p.isReversal
+        "otherLast4" -> p.otherLast4
+        "isTransfer" -> p.isTransfer
         else -> error("Unknown corpus field $key")
     }
 

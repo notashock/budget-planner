@@ -5,6 +5,7 @@ import { UnifiedEntryModal } from '../components/UnifiedEntryModal.jsx';
 import { AppToast } from '../components/AppToast.jsx';
 import { describeConsequence } from '../components/ConsequenceLine.jsx';
 import { suggestCategory } from '../utils/categorySuggest.js';
+import { fillPlace } from './placeHelper.js';
 import {
   rememberAccount,
   lastAccountFor,
@@ -107,6 +108,7 @@ describe('Phase 3: remembered defaults', () => {
     renderEntry({ onLogTransaction, initialPreset: null });
     rememberAccount('log', 'wallet', 'w1');
     fireEvent.change(amountInput(), { target: { value: '120' } });
+    fillPlace();
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
     await waitFor(() => expect(onLogTransaction).toHaveBeenCalled());
     // Saved from the default (Main Bank), so that is what is remembered now
@@ -128,6 +130,7 @@ describe('Phase 3: Save & add another', () => {
     const onClose = vi.fn();
     renderEntry({ onLogTransaction, onClose });
     fireEvent.change(amountInput(), { target: { value: '250' } });
+    fillPlace();
     fireEvent.change(descriptionInput(), { target: { value: 'Coffee' } });
     fireEvent.click(screen.getByRole('button', { name: /Add & log another/ }));
 
@@ -146,6 +149,7 @@ describe('Phase 3: Save & add another', () => {
     const onLogTransaction = vi.fn().mockResolvedValue({ id: 't1' });
     renderEntry({ onLogTransaction });
     fireEvent.change(amountInput(), { target: { value: '90' } });
+    fillPlace();
     fireEvent.keyDown(amountInput(), { key: 'Enter', ctrlKey: true });
     await waitFor(() => expect(onLogTransaction).toHaveBeenCalledWith(expect.anything(), { keepOpen: true }));
   });
@@ -164,6 +168,7 @@ describe('Phase 3: discard guard', () => {
     const onClose = vi.fn();
     renderEntry({ onClose });
     fireEvent.change(amountInput(), { target: { value: '45' } });
+    fillPlace();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(screen.getByTestId('discard-confirm')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
@@ -182,10 +187,12 @@ describe('Phase 3: consequence line', () => {
   it('shows the balance after the spend and the floor margin', () => {
     renderEntry();
     fireEvent.change(amountInput(), { target: { value: '1000' } });
+    fillPlace();
     const line = screen.getByTestId('consequence-line');
     expect(line).toHaveTextContent('Main Bank');
     expect(line).toHaveTextContent('above floor');
     fireEvent.change(amountInput(), { target: { value: '45000' } });
+    fillPlace();
     expect(screen.getByTestId('consequence-line')).toHaveTextContent('below your floor');
     expect(screen.getByTestId('consequence-line')).toHaveClass('tone-bad');
   });
@@ -224,6 +231,7 @@ describe('Phase E: sheet top bar', () => {
     const onLogTransaction = vi.fn().mockResolvedValue({ id: 't1' });
     renderEntry({ onLogTransaction });
     fireEvent.change(amountInput(), { target: { value: '120' } });
+    fillPlace();
     fireEvent.change(descriptionInput(), { target: { value: 'Coffee' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
     await waitFor(() => expect(onLogTransaction).toHaveBeenCalledWith(expect.objectContaining({ amount: 12000, title: 'Coffee' })));
@@ -243,6 +251,7 @@ describe('Phase E: inline pickers without pushed sub-pages', () => {
   it('the account chips pick an account in one tap and keep the entered amount', () => {
     renderEntry();
     fireEvent.change(amountInput(), { target: { value: '120' } });
+    fillPlace();
     fireEvent.click(screen.getByRole('radio', { name: /Cash Wallet/ }));
     expect(screen.queryByTestId('sheet-picker')).not.toBeInTheDocument();
     expect(accountTrigger()).toHaveTextContent('Cash Wallet');

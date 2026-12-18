@@ -67,6 +67,7 @@ import React from 'react';
 import { vi } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { UnifiedEntryModal } from '../components/UnifiedEntryModal.jsx';
+import { fillPlace } from './placeHelper.js';
 
 vi.mock('../api.js', () => ({ api: { getPersonFunds: vi.fn(), recommendPurchaseDate: vi.fn() } }));
 
@@ -99,6 +100,7 @@ describe('categories in the entry sheet', () => {
     const onLogTransaction = vi.fn().mockResolvedValue({ id: 't1' });
     renderEntry({ onLogTransaction, transactions: [spend('Pet Care')] });
     fireEvent.change(screen.getByPlaceholderText('0.00'), { target: { value: '300' } });
+    fillPlace();
     fireEvent.click(within(screen.getByRole('listbox', { name: 'Category' })).getByRole('option', { name: 'Other' }));
     fireEvent.change(screen.getByLabelText('Category name'), { target: { value: 'gym  membership' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));

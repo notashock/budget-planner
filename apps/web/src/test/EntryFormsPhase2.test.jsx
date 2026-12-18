@@ -4,6 +4,7 @@ import { render, screen, fireEvent, waitFor, within } from '@testing-library/rea
 import { UnifiedEntryModal } from '../components/UnifiedEntryModal.jsx';
 import { SettleForm } from '../components/SettleForm.jsx';
 import { api } from '../api.js';
+import { fillPlace } from './placeHelper.js';
 
 vi.mock('../api.js', () => ({
   api: {
@@ -45,6 +46,7 @@ describe('Phase 2: one settlement flow', () => {
     renderEntry({ plannedItems: [rent], onSettleTransaction });
 
     fireEvent.change(screen.getByPlaceholderText('0.00'), { target: { value: '15000' } });
+    fillPlace();
     fireEvent.click(screen.getByRole('button', { name: /Yes, settle it/ }));
 
     const form = await screen.findByTestId('settle-form');
@@ -69,6 +71,7 @@ describe('Phase 2: one settlement flow', () => {
   it('"Log as new spend" goes back to the spend form', async () => {
     renderEntry({ plannedItems: [rent] });
     fireEvent.change(screen.getByPlaceholderText('0.00'), { target: { value: '15000' } });
+    fillPlace();
     fireEvent.click(screen.getByRole('button', { name: /Yes, settle it/ }));
     fireEvent.click(await screen.findByRole('button', { name: 'Log as new spend' }));
     expect(screen.queryByTestId('settle-form')).not.toBeInTheDocument();
@@ -79,6 +82,7 @@ describe('Phase 2: one settlement flow', () => {
     const onSettleTransaction = vi.fn().mockRejectedValue(new Error('Bill already paid'));
     renderEntry({ plannedItems: [rent], onSettleTransaction });
     fireEvent.change(screen.getByPlaceholderText('0.00'), { target: { value: '15000' } });
+    fillPlace();
     fireEvent.click(screen.getByRole('button', { name: /Yes, settle it/ }));
     fireEvent.click(await screen.findByRole('button', { name: 'Mark paid' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Bill already paid');
@@ -89,6 +93,7 @@ describe('Phase 2: one settlement flow', () => {
     render(<SettleForm bill={rent} bankAccounts={[bank]} wallets={[wallet]} onSubmit={onSubmit} />);
     expect(screen.queryByTestId('settle-leftover')).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText(/Amount paid/), { target: { value: '16000' } });
+    fillPlace();
     expect(screen.getByTestId('settle-over')).toHaveTextContent(/more than planned/);
     fireEvent.click(screen.getByRole('button', { name: 'Confirm paid' }));
     expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ amount: 1600000, remainder: null }));
@@ -171,6 +176,7 @@ describe('Phase 2: no alert() in entry flows', () => {
     const onLogTransaction = vi.fn().mockRejectedValue(new Error('Server is down'));
     renderEntry({ onLogTransaction });
     fireEvent.change(screen.getByPlaceholderText('0.00'), { target: { value: '250' } });
+    fillPlace();
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Server is down');
     expect(alertSpy).not.toHaveBeenCalled();
@@ -179,8 +185,26 @@ describe('Phase 2: no alert() in entry flows', () => {
   it('asks for an account inline when there is none selected', async () => {
     renderEntry({ initialMode: 'income', bankAccounts: [{ id: '', _id: '', name: 'Ghost' }], wallets: [] });
     fireEvent.change(screen.getByPlaceholderText('0.00'), { target: { value: '100' } });
+    fillPlace();
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(/Choose the account/);
     expect(alertSpy).not.toHaveBeenCalled();
+  });
+});
+
+describe('a place is required on spends and income', () => {
+  it('does not save a spend without a place, and saves once one is typed', async () => {
+    const onLogTransaction = vi.fn().mockResolvedValue({});
+    renderEntry({ onLogTransaction });
+    fireEvent.change(screen.getByPlaceholderText('0.00'), { target: { value: '250' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    expect(await screen.findByText(/Add a place/)).toBeInTheDocument();
+    expect(onLogTransaction).not.toHaveBeenCalled();
+
+    fillPlace('Blue Tokai');
+    expect(screen.queryByText(/Add a place/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    await waitFor(() => expect(onLogTransaction).toHaveBeenCalled());
+    expect(onLogTransaction.mock.calls[0][0]).toMatchObject({ location: 'Blue Tokai' });
   });
 });

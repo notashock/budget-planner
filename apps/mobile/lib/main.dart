@@ -16,7 +16,7 @@ import 'screens/auth_screen.dart';
 import 'screens/onboarding_screen.dart';
 import 'screens/plan_screen.dart';
 import 'screens/transactions_screen.dart';
-import 'screens/goals_screen.dart';
+import 'screens/detections_screen.dart';
 import 'screens/accounts_screen.dart';
 import 'widgets/app_dock.dart';
 import 'widgets/month_menu.dart';
@@ -168,8 +168,13 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       actions: [TxFilterMenu(filters: _txFilters)],
       child: TabStates(child: TransactionsScreen(filters: _txFilters)),
     ),
-    const ScreenHeader(title: 'Goals', actions: [GoalsHeaderActions()], child: TabStates(child: GoalsScreen())),
-    const ScreenHeader(title: 'Accounts', actions: [AccountsAddMenu()], child: TabStates(child: AccountsScreen())),
+    // Bank SMS the user hasn't answered yet; Goals moved into the profile sheet
+    const ScreenHeader(title: 'Detected', child: DetectionsScreen(embedded: true)),
+    const ScreenHeader(
+      title: 'Accounts',
+      actions: [AccountsAddMenu()],
+      child: TabStates(child: AccountsScreen()),
+    ),
   ];
 
   @override

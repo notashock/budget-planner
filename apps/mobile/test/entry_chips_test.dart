@@ -12,6 +12,7 @@ import 'package:provider/provider.dart';
 
 import 'helpers/fixture_budget.dart';
 import 'helpers/real_fonts.dart';
+import 'helpers/fill_place.dart';
 
 /// Upgrade plan 3.6 / entry-forms plan 5.1: date and account as one row of
 /// chips in Spend, Income and Plan.
@@ -83,6 +84,7 @@ void main() {
 
     await tester.enterText(find.byKey(const ValueKey('entry-amount')), '120');
     await tester.pump();
+    await fillPlace(tester);
     final save = find.byKey(const ValueKey('entry-primary'));
     await tester.ensureVisible(save);
     await tester.tap(save);
@@ -98,6 +100,32 @@ void main() {
     final body = jsonDecode(post.body) as Map;
     expect(body['walletId'] ?? body['accountId'], isNotNull);
     expect(body['accountType'], 'wallet');
+  });
+
+  testWidgets('a spend needs a place before it saves', (tester) async {
+    final (fb, _) = await openSheet(tester);
+    await tester.enterText(find.byKey(const ValueKey('entry-amount')), '120');
+    await tester.pump();
+    final save = find.byKey(const ValueKey('entry-primary'));
+    await tester.ensureVisible(save);
+    await tester.tap(save);
+    await tester.pump();
+    expect(find.textContaining('Add a place'), findsOneWidget);
+    expect(find.textContaining(RegExp('place needed', caseSensitive: false)), findsOneWidget);
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
+    expect(fb.requests.where((r) => r.method == 'POST' && r.url.path.endsWith('/transactions')), isEmpty);
+
+    await fillPlace(tester, 'Blue Tokai');
+    await tester.ensureVisible(save);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    bool posted() => fb.requests.any((r) => r.method == 'POST' && r.url.path.endsWith('/transactions'));
+    for (var i = 0; i < 50 && !posted(); i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+      await tester.pump(const Duration(milliseconds: 10));
+    }
+    final body = jsonDecode(fb.requests.lastWhere((r) => r.method == 'POST' && r.url.path.endsWith('/transactions')).body) as Map;
+    expect(body['location'], 'Blue Tokai');
   });
 
   testWidgets('screen readers hear the rail and choice, and can activate the pills', (tester) async {

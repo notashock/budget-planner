@@ -16,6 +16,10 @@ data class ParsedAlert(
     val txnDate: String,
     val balanceAfter: Long?,
     val isReversal: Boolean,
+    /** Last digits of a second account in the message ("credited to A/c XX9012"). */
+    val otherLast4: String? = null,
+    /** Bank-to-bank wording (NEFT, IMPS, RTGS, "transferred") or a second account. */
+    val isTransfer: Boolean = false,
 )
 
 /**
@@ -53,6 +57,7 @@ object AlertParser {
         I,
     )
     private val MASKED = Regex("\\b[x*]{2,}(\\d{3,4})\\b", I)
+    private val TRANSFER = Regex("\\b(neft|imps|rtgs|fund(?:s)? transfer|transferred|self[- ]?transfer|own a/c|own account)\\b", I)
     private val REFERENCE = Regex(
         "\\b(?:upi\\s*ref(?:erence)?(?:\\s*no\\.?)?|upi|ref(?:erence)?(?:\\s*(?:no|number))?\\.?|rrn|utr|txn\\s*id)[\\s.:#-]*([a-z0-9]{6,22})\\b",
         I,
@@ -106,6 +111,14 @@ object AlertParser {
         val minor = toMinor(f.groupValues[2])
         if (minor == null || minor <= 0) return null
         return Found(minor, f.groupValues[1].uppercase(), f.range.first, f.range.last + 1)
+    }
+
+    /** Last digits of a second account in the message ("from A/c XX1234 to A/c XX5678"). */
+    private fun otherAccountDigits(text: String, own: String): String? {
+        val seen = LinkedHashSet<String>()
+        ACCOUNT.findAll(text).forEach { seen += it.groupValues[2] }
+        MASKED.findAll(text).forEach { seen += it.groupValues[1] }
+        return seen.firstOrNull { it != own }
     }
 
     private fun firstIndex(re: Regex, text: String): Int = re.find(text)?.range?.first ?: Int.MAX_VALUE
@@ -177,12 +190,14 @@ object AlertParser {
         val cp = COUNTERPARTY.find(body)
         val bal = BALANCE.find(body)
         val counterparty = cp?.groupValues?.get(1)?.trim() ?: ""
+        val last4 = acct?.groupValues?.get(2) ?: masked?.groupValues?.get(1)
+        val otherLast4 = last4?.let { otherAccountDigits(body, it) }
 
         return ParsedAlert(
             direction = direction,
             amount = found.amount,
             currency = found.currency,
-            last4 = acct?.groupValues?.get(2) ?: masked?.groupValues?.get(1),
+            last4 = last4,
             instrument = when {
                 acct != null && acct.groupValues[1].contains("card", ignoreCase = true) -> "card"
                 acct != null || masked != null -> "account"
@@ -193,6 +208,8 @@ object AlertParser {
             txnDate = parseDate(body, receivedAtMillis),
             balanceAfter = bal?.let { toMinor(it.groupValues[1]) },
             isReversal = reversal,
+            otherLast4 = otherLast4,
+            isTransfer = TRANSFER.containsMatchIn(body) || otherLast4 != null,
         )
     }
 

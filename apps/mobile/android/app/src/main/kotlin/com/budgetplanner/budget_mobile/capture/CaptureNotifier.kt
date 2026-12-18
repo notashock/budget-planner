@@ -164,6 +164,7 @@ object CaptureNotifier {
         val hint = when {
             repeatNote != null -> repeatNote
             foreign -> "$line · open to log it in rupees"
+            !AlertLocation.has(item.payload) -> "$line · open to add a place and log it"
             else -> "$line · tap a category to log it"
         }
         val b = base(context, item.id)

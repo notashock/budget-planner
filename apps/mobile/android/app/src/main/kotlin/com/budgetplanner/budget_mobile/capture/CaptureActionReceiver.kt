@@ -86,6 +86,12 @@ class CaptureActionReceiver : BroadcastReceiver() {
             CaptureNotifier.showDone(context, item.id, "Already logged ✓")
             return
         }
+        // Every spend and income carries a place: the spot from when the SMS came in.
+        // Without one, the app asks for it (tapping the prompt opens the inbox).
+        if (!answer.optBoolean("ignore") && !AlertLocation.has(item.payload)) {
+            CaptureNotifier.showDetection(context, item, note = "Add a place: tap here to log it in the app")
+            return
+        }
         CaptureStore.get(context).setAnswer(item.id, answer)
         val text = if (answer.optBoolean("ignore")) "Ignored" else "Logged as ${answer.optString("category")} ✓"
         CaptureNotifier.showDone(context, item.id, text)

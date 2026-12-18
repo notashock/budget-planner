@@ -35,6 +35,7 @@ object CapturePipeline {
         val owner = config.owner
         val store = CaptureStore.get(context)
         val payload = payloadOf(parsed, bank?.code, body, receivedAt)
+        AlertLocation.attach(context, payload, receivedAt)
         val kind = if (bank == null) CaptureStore.KIND_NEW_BANK else CaptureStore.KIND_TXN
         val alreadyAsked = bank == null && store.held(owner, header).isNotEmpty()
         // A second SMS with the bank's same reference number is the same transaction:
@@ -121,6 +122,8 @@ object CapturePipeline {
             if (p.reference != null) put("reference", p.reference)
             if (p.balanceAfter != null) put("balanceAfter", p.balanceAfter)
             put("isReversal", p.isReversal)
+            if (p.otherLast4 != null) put("otherLast4", p.otherLast4)
+            if (p.isTransfer) put("isTransfer", true)
             // Raw SMS text never leaves the phone: only this redacted snippet (C-24).
             put("snippet", AlertParser.redact(body))
         }

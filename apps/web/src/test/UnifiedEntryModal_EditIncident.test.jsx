@@ -3,6 +3,7 @@ import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { UnifiedEntryModal } from '../components/UnifiedEntryModal.jsx';
 import { resolveEntryModeFromItem } from '../App.jsx';
+import { fillPlace } from './placeHelper.js';
 
 describe('QA Incident: Editing Income Transaction opens Plan form instead of Income form', () => {
   const mockBankAccounts = [
@@ -98,6 +99,7 @@ describe('QA Incident: Editing Income Transaction opens Plan form instead of Inc
     );
 
     const submitBtn = screen.getByRole('button', { name: /^(Save|Add)$/ });
+    fillPlace();
     fireEvent.click(submitBtn);
 
     expect(handleLogTransaction).toHaveBeenCalledWith(expect.objectContaining({

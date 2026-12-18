@@ -7,6 +7,7 @@ import { ValidationError, NotFoundError, AppError } from '../utils/errors.js';
 import { BudgetExecution } from './budgetExecution.js';
 import { redact, SENDERS } from '../capture/parser.js';
 import { serialize } from '../utils/serializer.js';
+import { reverseGeocode } from '../services/reverseGeocode.js';
 
 // Detected Transactions (ADR 0078): bank SMS / email suggestions. Nothing here
 // moves money until confirm(), which goes through BudgetExecution like a manual entry.
@@ -14,6 +15,13 @@ import { serialize } from '../utils/serializer.js';
 const SOURCES = ['sms', 'gmail', 'notification'];
 const MERGE_WINDOW_MS = 10 * 60_000;
 const MAX_BATCH = 50;
+// A debit on one of your accounts and a credit of the same amount on another:
+// one transfer between your own accounts. NEFT batches can lag, so allow longer
+// when either message names a transfer rail.
+const PAIR_WINDOW_MS = 30 * 60_000;
+const PAIR_WINDOW_TRANSFER_MS = 3 * 60 * 60_000;
+// Kinds that put a place on the entry (transfers and mark-paid don't)
+const PLACE_KINDS = ['spend', 'income', 'refund'];
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 const str = (v, max) => (v === undefined || v === null ? null : String(v).trim().slice(0, max) || null);
@@ -35,6 +43,10 @@ function readDetection(raw) {
   if (last4 && !/^\d{3,4}$/.test(last4)) throw new ValidationError('last4 must be 3 or 4 digits');
   const balanceAfter = d.balanceAfter === undefined || d.balanceAfter === null ? null : Number(d.balanceAfter);
   if (balanceAfter !== null && !Number.isSafeInteger(balanceAfter)) throw new ValidationError('balanceAfter must be a whole number');
+  const otherLast4 = str(d.otherLast4, 4);
+  if (otherLast4 && !/^\d{3,4}$/.test(otherLast4)) throw new ValidationError('otherLast4 must be 3 or 4 digits');
+  const lat = coordinate(d.locationLat, 90);
+  const lng = coordinate(d.locationLng, 180);
   return {
     source: d.source,
     direction: d.direction,
@@ -48,8 +60,20 @@ function readDetection(raw) {
     counterparty: str(d.counterparty, 60) || '',
     reference: str(d.reference, 30),
     balanceAfter,
-    snippet: redact(d.snippet || '')
+    snippet: redact(d.snippet || ''),
+    isTransfer: d.isTransfer === true || Boolean(otherLast4),
+    otherLast4: otherLast4 === last4 ? null : otherLast4,
+    // Both or neither; a bad pair is dropped rather than failing the alert
+    locationLat: lat !== null && lng !== null ? lat : null,
+    locationLng: lat !== null && lng !== null ? lng : null
   };
+}
+
+/** A coordinate from the phone, or null when missing or out of range. */
+function coordinate(value, limit) {
+  if (value === undefined || value === null || value === '') return null;
+  const n = Number(value);
+  return Number.isFinite(n) && Math.abs(n) <= limit ? Math.round(n * 1e5) / 1e5 : null;
 }
 
 /**
@@ -109,6 +133,37 @@ async function findCrossSourceTwin(userId, d, accountId) {
   )) || null;
 }
 
+/**
+ * The other leg of a transfer between two of the user's own accounts: a pending
+ * detection (or one confirmed as a transfer to this account) going the other
+ * way, same amount, on a different account, close in time.
+ */
+async function findTransferLeg(userId, d, accountId) {
+  if (!accountId) return null;
+  const window = PAIR_WINDOW_TRANSFER_MS;
+  const rows = await db
+    .select()
+    .from(s.detections)
+    .where(and(
+      eq(s.detections.userId, userId),
+      ne(s.detections.direction, d.direction),
+      eq(s.detections.amount, d.amount),
+      eq(s.detections.currency, d.currency),
+      inArray(s.detections.status, ['pending', 'confirmed']),
+      gte(s.detections.receivedAt, new Date(d.receivedAt.getTime() - window)),
+      lte(s.detections.receivedAt, new Date(d.receivedAt.getTime() + window))
+    ))
+    .orderBy(desc(s.detections.receivedAt));
+  return rows.find((r) => {
+    if (!r.accountId || r.accountId === accountId) return false;
+    if (r.status === 'confirmed') return r.otherAccountId === accountId && r.isTransfer;
+    // A named rail, or digits that point at each other, may wait longer than a coincidence
+    const linked = r.otherAccountId === accountId || (d.otherLast4 && r.last4 === d.otherLast4);
+    const near = Math.abs(r.receivedAt.getTime() - d.receivedAt.getTime()) <= PAIR_WINDOW_MS;
+    return linked || near || r.isTransfer || d.isTransfer;
+  }) || null;
+}
+
 // `d` is already validated; `getAccounts` loads the user's accounts once per batch, only if needed
 async function insertOne(userId, d, getAccounts) {
   const fingerprint = fingerprintOf(d);
@@ -119,24 +174,53 @@ async function insertOne(userId, d, getAccounts) {
 
   const accountId = d.last4 ? resolveAccount(await getAccounts(), d) : null;
   const twin = await findCrossSourceTwin(userId, d, accountId);
+  const ownAccount = accountId || twin?.accountId || null;
+  // "credited to A/c XX9012": one of the user's own accounts?
+  let otherAccountId = d.otherLast4 ? resolveAccount(await getAccounts(), { ...d, last4: d.otherLast4, instrument: 'account' }) : null;
+  if (otherAccountId === ownAccount) otherAccountId = null;
+  // The other leg already arrived (debit at one bank, credit at the other)?
+  const leg = twin ? null : await findTransferLeg(userId, d, ownAccount);
+  if (leg) otherAccountId = leg.accountId;
   const [row] = await db
     .insert(s.detections)
     .values({
       ...d,
       userId,
       fingerprint,
-      accountId: accountId || twin?.accountId || null,
-      status: twin ? 'merged' : 'pending',
-      mergedIntoId: twin?.id || null
+      accountId: ownAccount,
+      otherAccountId,
+      isTransfer: d.isTransfer || Boolean(otherAccountId),
+      // The second leg folds into the first, so one transfer is logged, not a spend plus an income
+      status: twin || leg ? 'merged' : 'pending',
+      mergedIntoId: twin?.id || leg?.id || null
     })
     .onConflictDoNothing({ target: [s.detections.userId, s.detections.fingerprint] })
     .returning();
+  if (row && leg && leg.status === 'pending') {
+    await db
+      .update(s.detections)
+      .set({ isTransfer: true, otherAccountId: ownAccount, updatedAt: new Date() })
+      .where(and(eq(s.detections.id, leg.id), eq(s.detections.userId, userId)));
+  }
   if (row) return { detection: row, duplicate: false };
   // Lost a race with the same detection from another request
   const raced = await db.query.detections.findFirst({
     where: and(eq(s.detections.userId, userId), eq(s.detections.fingerprint, fingerprint))
   });
   return { detection: raced, duplicate: true };
+}
+
+/** Puts the opposite-direction legs merged into `det` back in the review list. */
+async function releaseTransferLegs(userId, det) {
+  await db
+    .update(s.detections)
+    .set({ status: 'pending', mergedIntoId: null, updatedAt: new Date() })
+    .where(and(
+      eq(s.detections.userId, userId),
+      eq(s.detections.mergedIntoId, det.id),
+      eq(s.detections.status, 'merged'),
+      ne(s.detections.direction, det.direction)
+    ));
 }
 
 async function getOwned(userId, id) {
@@ -158,6 +242,27 @@ async function claim(userId, det, status) {
 
 function conflict(det) {
   return new AppError(`This detection is already ${det.status}`, 409, 'DETECTION_ALREADY_ANSWERED', { status: det.status, transactionId: det.transactionId });
+}
+
+/**
+ * The place for a confirmed entry: what the user picked, else the spot the
+ * phone was at when the alert came in (named by the reverse geocoder, or by
+ * its coordinates when that is offline).
+ */
+async function placeFor(det, body) {
+  if (body.location !== undefined && body.location !== null && String(body.location).trim()) {
+    return { location: body.location, locationLat: body.locationLat ?? null, locationLng: body.locationLng ?? null };
+  }
+  const lat = body.locationLat ?? det.locationLat;
+  const lng = body.locationLng ?? det.locationLng;
+  if (lat === null || lat === undefined || lng === null || lng === undefined) return {};
+  let name = null;
+  try {
+    name = (await reverseGeocode(lat, lng))?.name || null;
+  } catch {
+    // Bad coordinates or the lookup failed: fall back to the coordinates
+  }
+  return { location: name || `${Number(lat).toFixed(5)}, ${Number(lng).toFixed(5)}`, locationLat: lat, locationLng: lng };
 }
 
 /** Builds the ledger write for a confirm choice. */
@@ -188,9 +293,11 @@ function ledgerPayload(det, body) {
     case 'refund':
       return { kind: 'record', ownAccountId, payload: { ...base, amount: -amount, category: str(body.category, 40) || 'Refund', isIncome: false } };
     case 'transfer': {
-      if (!body.otherAccountId) throw new ValidationError('otherAccountId is required for a transfer');
-      const [from, to] = det.direction === 'debit' ? [accountId, body.otherAccountId] : [body.otherAccountId, accountId];
-      return { kind: 'record', ownAccountId, payload: { ...base, amount, origin: 'transfer', accountId: from, destinationAccountId: to } };
+      const other = body.otherAccountId || det.otherAccountId;
+      if (!other) throw new ValidationError('otherAccountId is required for a transfer');
+      if (other === accountId) throw new ValidationError('Pick a different account for the other side of the transfer');
+      const [from, to] = det.direction === 'debit' ? [accountId, other] : [other, accountId];
+      return { kind: 'record', ownAccountId, otherAccountId: other, payload: { ...base, amount, origin: 'transfer', accountId: from, destinationAccountId: to } };
     }
     case 'mark_paid':
       if (!body.transactionId) throw new ValidationError('transactionId of the planned transaction is required');
@@ -236,6 +343,8 @@ export const DetectionService = {
     if (det.status === 'confirmed' && det.transactionId) return { detection: serialize(det), transaction: null, alreadyConfirmed: true };
     if (det.status !== 'pending') throw conflict(det);
     const plan = ledgerPayload(det, body);
+    const as = body.as || (det.direction === 'debit' ? 'spend' : 'income');
+    if (PLACE_KINDS.includes(as)) Object.assign(plan.payload, await placeFor(det, body));
 
     const claimed = await claim(userId, det, 'confirmed');
     if (!claimed) throw conflict(await getOwned(userId, id));
@@ -245,11 +354,19 @@ export const DetectionService = {
       ? await BudgetExecution.markTransactionPaid(userId, plan.transactionId, plan.payload)
       : await BudgetExecution.recordGlobalTransaction(userId, plan.payload);
     const txId = tx?.id || tx?.transaction?.id || null;
+    const isTransfer = as === 'transfer';
     const [done] = await db
       .update(s.detections)
-      .set({ transactionId: txId, accountId: plan.ownAccountId || det.accountId, updatedAt: new Date() })
+      .set({
+        transactionId: txId,
+        accountId: plan.ownAccountId || det.accountId,
+        ...(isTransfer ? { isTransfer: true, otherAccountId: plan.otherAccountId } : {}),
+        updatedAt: new Date()
+      })
       .where(eq(s.detections.id, det.id))
       .returning();
+    // Not a transfer after all: the other leg folded into this one is its own entry again
+    if (!isTransfer) await releaseTransferLegs(userId, det);
     return { detection: serialize(done), transaction: tx };
   },
 
