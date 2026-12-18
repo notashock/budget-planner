@@ -19,7 +19,6 @@ import 'screens/transactions_screen.dart';
 import 'screens/detections_screen.dart';
 import 'screens/accounts_screen.dart';
 import 'widgets/app_dock.dart';
-import 'widgets/you_sheet.dart';
 import 'widgets/month_menu.dart';
 import 'widgets/screen_header.dart';
 import 'widgets/load_error_banner.dart';
@@ -173,7 +172,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     const ScreenHeader(title: 'Detected', child: DetectionsScreen(embedded: true)),
     const ScreenHeader(
       title: 'Accounts',
-      actions: [AccountsAddMenu(), SizedBox(width: 6), ProfileButton()],
+      actions: [AccountsAddMenu()],
       child: TabStates(child: AccountsScreen()),
     ),
   ];

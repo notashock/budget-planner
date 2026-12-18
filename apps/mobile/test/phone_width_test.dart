@@ -16,8 +16,6 @@ import 'package:provider/provider.dart';
 
 import 'helpers/fake_device_auth.dart';
 import 'helpers/fixture_budget.dart';
-import 'package:budget_mobile/widgets/you_sheet.dart';
-import 'package:budget_mobile/screens/accounts_screen.dart';
 
 /// Found on a real phone (Xiaomi, 393 dp wide, Phase 3 device check): the
 /// header overflowed by 10 px and a new user had no way to create a month.
@@ -74,19 +72,20 @@ void main() {
     });
   }
 
-  testWidgets('the profile button beside Accounts + opens the You sheet with goals, salary, assistant, appearance, app lock, server and sign-out', (tester) async {
+  testWidgets('the profile bubble beside the dock shows on Plan only, and opens the You sheet with goals, salary, assistant, appearance, app lock, server and sign-out', (tester) async {
     final budget = await loaded(tester);
+    // Other tabs: the bubble is tucked away and can't be tapped
     await pumpAt(
       tester,
-      Column(children: [
-        const Expanded(
-          child: ScreenHeader(title: 'Accounts', actions: [AccountsAddMenu(), ProfileButton()], child: SizedBox.expand()),
-        ),
-        AppDock(index: 3, onTab: (_) {}),
-      ]),
+      Column(children: [const Expanded(child: SizedBox.expand()), AppDock(index: 3, onTab: (_) {})]),
       budget,
       width: 393,
     );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('dock-you')).hitTestable(), findsNothing);
+
+    await pumpAt(tester, shell(), budget, width: 393);
+    await tester.pumpAndSettle();
 
     expect(tester.getSize(find.byKey(const ValueKey('dock-you'))).height, greaterThanOrEqualTo(48));
     await tester.tap(find.byKey(const ValueKey('dock-you')));
