@@ -349,6 +349,7 @@ class _TimelineListWidgetState extends State<TimelineListWidget> {
   String _accountLine(_Row r) {
     final raw = r.e.raw;
     final name = widget.accountName ??
+        (raw['isCardSpend'] == true ? widget.accountNames['${raw['cardAccountId']}'] ?? 'Credit card' : null) ??
         widget.accountNames[(raw['bankAccountId'] ?? raw['walletId'] ?? r.e.accountId ?? '').toString()] ??
         (r.isWallet ? 'Wallet' : 'Bank Account');
     if (r.isTransfer) {
@@ -356,7 +357,7 @@ class _TimelineListWidgetState extends State<TimelineListWidget> {
       return '${n(raw['sourceBankAccountId'] ?? raw['sourceWalletId'])} → '
           '${n(raw['destinationBankAccountId'] ?? raw['destinationWalletId'])}';
     }
-    return name;
+    return r.isPending && raw['dueDate'] != null ? '$name · due ${formatDisplayDate('${raw['dueDate']}')}' : name;
   }
 
   Widget _tag(String text, Color fg, Color bg, Color border, {WebIconData? icon, FontWeight weight = FontWeight.w600}) {

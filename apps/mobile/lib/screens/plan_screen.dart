@@ -243,7 +243,10 @@ class _PlanScreenState extends State<PlanScreen> {
                 periodStart: periodStart,
                 periodEnd: periodEnd,
                 events: activeEvents,
-                accountNames: {for (final a in [...budget.bankAccountModels, ...budget.walletModels]) a.id: a.name},
+                accountNames: {
+                  for (final a in [...budget.bankAccountModels, ...budget.walletModels]) a.id: a.name,
+                  for (final c in budget.simulatedCards) c.account.id: c.account.name,
+                },
                 accountName: isFilteringAccount ? selectedAccount!.name : null,
                 accountIsWallet: selectedAccount?.kind == AccountKind.wallet,
                 onPay: (e) => _payUpcoming(context, budget, e, realToday, selectedAccount?.id),

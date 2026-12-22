@@ -149,20 +149,17 @@
   flex: 1;
 }
 
-/* The You menu opens upward from the sidebar foot and the dock */
-.you-menu .app-dropdown-menu {
+/* The You menu floats over the page (YouMenu.jsx places it above its button) */
+.you-menu-panel.app-dropdown-menu {
+  position: fixed;
   top: auto;
-  bottom: 100%;
-  margin: 0 0 8px;
+  margin: 0;
+  min-width: 210px;
+  max-width: min(280px, calc(100vw - 16px));
 }
 
-.app-sidebar .you-menu .app-dropdown-menu {
-  left: 0;
-}
-
-.bottom-dock .you-menu .app-dropdown-menu {
-  left: auto;
-  right: 0;
+.you-menu-panel .app-dropdown-item {
+  justify-content: flex-start;
 }
 
 /* 768–1023px: icons only */

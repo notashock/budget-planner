@@ -24,6 +24,7 @@ export function TimelineList({
   selectedAccount = null,
   bankAccounts = [],
   wallets = [],
+  creditCards = [],
   onCreditSalary = null,
   onTogglePaid = null,
   onPayTransaction = null,
@@ -60,8 +61,11 @@ export function TimelineList({
       if (w._id) map.set(String(w._id), w.name);
       if (w.id) map.set(String(w.id), w.name);
     });
+    (creditCards || []).forEach((c) => {
+      if (c.id || c._id) map.set(String(c.id || c._id), c.name);
+    });
     return map;
-  }, [bankAccounts, wallets]);
+  }, [bankAccounts, wallets, creditCards]);
 
   const normSelectedId = String(selectedAccountId || '');
   const isFilteringAccount = Boolean(normSelectedId && normSelectedId !== 'all');
@@ -395,7 +399,9 @@ export function TimelineList({
             const isWallet = Boolean(wId || evt.walletId || evt.accountType === 'wallet' || evt.sourceType === 'wallet');
             const accountName = isFilteringAccount && selectedAccount
               ? selectedAccount.name
-              : (accountMap.get(bId || wId) || (isWallet ? 'Wallet' : 'Bank Account'));
+              : evt.isCardSpend
+                ? (accountMap.get(String(evt.cardAccountId || '')) || 'Credit card')
+                : (accountMap.get(bId || wId) || (isWallet ? 'Wallet' : 'Bank Account'));
 
             // Amount formatting & classes
             let formattedAmount = '';
@@ -537,6 +543,10 @@ export function TimelineList({
                           {isTransfer ? String(evt.transferDetail || 'Transfer').replace(/^transfer • /, '') : accountName}
                         </span>
                       </span>
+                      {/* An overdue payment sits on the day the forecast expects it: say when it was due */}
+                      {evt.isPending && evt.dueDate && (
+                        <span className="tabular-nums">• due {formatDisplayDate(evt.dueDate, false)}</span>
+                      )}
                       <span className="tx-date-inline tabular-nums">
                         <span className="tx-meta-dot">•</span>
                         {formatDisplayDate(evt.date, true)}
