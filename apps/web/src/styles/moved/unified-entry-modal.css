@@ -264,7 +264,7 @@
 .entry-text-3 {
   font-size: var(--fs-sm);
   font-weight: 700;
-  color: var(--good-ink);
+  color: var(--good);
   font-family: var(--font-mono);
 }
 
