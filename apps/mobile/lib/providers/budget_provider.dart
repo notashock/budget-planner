@@ -150,9 +150,13 @@ class BudgetProvider with ChangeNotifier {
   List<dynamic> _bankAccounts = [];
   bool _accountsKnown = false;
 
+  // Active accounts in any month, sent with the month detail (0 from an older server).
+  int _activeAccountCount = 0;
+
   /// The server answered and the user has no bank account or wallet yet:
   /// first-run setup (web's showOnboarding).
-  bool get needsSetup => _accountsKnown && _bankAccounts.isEmpty && _wallets.isEmpty;
+  /// Not from the lists alone: an earlier month only lists the accounts it had.
+  bool get needsSetup => _accountsKnown && _activeAccountCount == 0 && _bankAccounts.isEmpty && _wallets.isEmpty;
 
   /// Setup creates accounts and settings through the API directly.
   ApiService get api => _api;
@@ -543,6 +547,8 @@ class BudgetProvider with ChangeNotifier {
     _bankAccounts = banks;
     _wallets = wallets;
     _accountsKnown = true;
+    final activeAccounts = detail?['activeAccountCount'];
+    _activeAccountCount = activeAccounts is int ? activeAccounts : 0;
     _transfers = transfers;
     _seed('goals', _evaluatedGoals, goalModels);
     _seed('banks', banks, bankModels);
@@ -791,6 +797,25 @@ class BudgetProvider with ChangeNotifier {
       label: tx?.name ?? 'Payment',
       amount: (amount ?? tx?.plannedAmount ?? tx?.amount ?? 0).round().abs(),
     );
+  }
+
+  OutboxEntry? _paymentEntry(String id) {
+    final path = ApiService.payTransactionPath(id);
+    for (final e in _outbox) {
+      if (e.owner == _owner && e.path == path && e.error == null) return e;
+    }
+    return null;
+  }
+
+  /// The payment is on its way, or waits on this phone for a connection.
+  bool isPaymentPending(String id) => _paymentEntry(id) != null;
+
+  /// Takes back [payTransaction]. A payment still waiting on this phone is
+  /// dropped; one the server has becomes a plan again, on [accountId].
+  Future<void> undoPayment(String id, {String? accountId}) async {
+    final waiting = _paymentEntry(id);
+    if (waiting != null && !isSending(waiting.key)) return discardEntry(waiting.key);
+    await _write(() => _api.undoPayment(id, accountId: accountId));
   }
 
   Future<void> cancelTransaction(String id, {String? goalAction}) => _write(() async {

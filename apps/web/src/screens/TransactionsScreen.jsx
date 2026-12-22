@@ -6,7 +6,7 @@ import { ScreenHeader } from '../components/ScreenHeader.jsx';
 import { AnimatedModal } from '../components/AnimatedModal.jsx';
 import { useConfirm } from '../components/ui/ConfirmDialog.jsx';
 import { ReclassifyHeldLentModal } from '../components/ReclassifyHeldLentModal.jsx';
-import { SettleForm } from '../components/SettleForm.jsx';
+import { SettleSheet, needsPayDetails } from '../components/SettleSheet.jsx';
 import { ActionMenu } from '../components/ActionMenu.jsx';
 import { CategoryBreakdown } from '../components/CategoryBreakdown.jsx';
 
@@ -68,6 +68,7 @@ export function TransactionsScreen({
   onOpenUnifiedEntry,
   onEditTransaction,
   onPayTransaction,
+  onQuickPay,
   onCancelTransaction,
   onDeleteTransaction,
   onHeldLentChanged,
@@ -95,10 +96,6 @@ export function TransactionsScreen({
 
   // Modals for Actions
   const [payingTx, setPayingTx] = useState(null);
-  const [settleError, setSettleError] = useState('');
-  const [settleSubmitting, setSettleSubmitting] = useState(false);
-  // Errors from one-tap actions (quick mark paid), shown above the list
-  const [actionError, setActionError] = useState('');
   const [cancellingGoalTx, setCancellingGoalTx] = useState(null);
 
   const now = new Date();
@@ -143,20 +140,17 @@ export function TransactionsScreen({
     return plannedTransactions.filter((t) => t.derivedStatus === 'overdue').length;
   }, [plannedTransactions]);
 
-  // Quick Mark as Paid handler: settles instantly with planned amount and today's date
-  const handleQuickMarkPaid = async (tx) => {
-    try {
-      const amt = tx.plannedAmount !== undefined && tx.plannedAmount !== null ? tx.plannedAmount : Math.abs(tx.amount || 0);
-      const primaryAcc = allAccounts.find((a) => a.isPrimary) || allAccounts[0];
-      await onPayTransaction?.(tx.id || tx._id, {
-        amount: amt,
-        date: todayStr,
-        accountId: tx.accountId || primaryAcc?.id || primaryAcc?._id
-      });
-      setActionError('');
-    } catch (err) {
-      setActionError(err?.message || `Could not mark ${tx.name || 'this bill'} as paid.`);
+  // One tap pays the planned amount today; App's message has Undo and Details
+  const handleQuickMarkPaid = (tx) => {
+    if (needsPayDetails(tx)) {
+      setPayingTx(tx);
+      return;
     }
+    onQuickPay?.(tx.id || tx._id, {
+      amount: tx.plannedAmount ?? Math.abs(tx.amount || 0),
+      date: todayStr,
+      accountId: tx.accountId || undefined
+    });
   };
 
   // O(1) Indexed Account Map for lightning-fast search & filtering
@@ -286,27 +280,6 @@ export function TransactionsScreen({
     }
     return list.sort((a, b) => compareTransactions(a, b, sortBy, true));
   }, [plannedTransactions, originFilter, selectedAccountFilter, plannedFilter, searchTokens, accountLookupMap, sortBy]);
-
-  // Payment prompt opener
-  const openPayPrompt = (tx) => {
-    setSettleError('');
-    setPayingTx(tx);
-  };
-
-  // Payment confirmation (from the Settle form)
-  const handleConfirmPay = async (payment) => {
-    if (!payingTx) return;
-    setSettleError('');
-    setSettleSubmitting(true);
-    try {
-      await onPayTransaction?.(payingTx.id || payingTx._id, payment);
-      setPayingTx(null);
-    } catch (err) {
-      setSettleError(err?.message || 'Could not mark this bill as paid.');
-    } finally {
-      setSettleSubmitting(false);
-    }
-  };
 
   // Cancellation prompt
   const handlePromptCancel = async (tx) => {
@@ -454,7 +427,7 @@ export function TransactionsScreen({
           <button
             type="button"
             className="tx-mark-paid"
-            onClick={() => openPayPrompt(tx)}
+            onClick={() => handleQuickMarkPaid(tx)}
             title={tx.isIncome ? 'Confirm salary deposit' : 'Mark as paid'}
             aria-label="Mark Paid"
           >
@@ -479,7 +452,10 @@ export function TransactionsScreen({
           {!isReviewMode && (
             <ActionMenu
               label={`Actions for ${title}`}
-              items={[{ label: 'Cancel', ariaLabel: 'Cancel commitment', danger: true, onClick: () => handlePromptCancel(tx) }]}
+              items={[
+                { label: 'Mark paid with details', ariaLabel: 'Mark paid with details', onClick: () => setPayingTx(tx) },
+                { label: 'Cancel', ariaLabel: 'Cancel commitment', danger: true, onClick: () => handlePromptCancel(tx) }
+              ]}
             />
           )}
         </div>
@@ -505,15 +481,6 @@ export function TransactionsScreen({
 
   return (
     <div className="transactions-screen" style={{ paddingBottom: '90px' }}>
-      {actionError && (
-        <div className="form-error tx-action-error" role="alert">
-          <span>{actionError}</span>
-          <button type="button" className="tx-btn-icon-subtle" onClick={() => setActionError('')} aria-label="Dismiss">
-            <XIcon size={12} />
-          </button>
-        </div>
-      )}
-
       <div className="apple-tx-header-row-1">
         <ScreenHeader
           className="apple-tx-title-group tx-desktop-header"
@@ -642,27 +609,16 @@ export function TransactionsScreen({
         </div>
       )}
 
-      {/* Settle (mark as paid): the shared Settle form */}
-      <AnimatedModal
-        isOpen={Boolean(payingTx)}
+      <SettleSheet
+        bill={payingTx}
         onClose={() => setPayingTx(null)}
-        maxWidth="440px"
-        title="Confirm payment"
-      >
-        {payingTx && (
-          <SettleForm
-            bill={payingTx}
-            bankAccounts={bankAccounts}
-            wallets={wallets}
-            creditCards={creditCards}
-            currencySymbol={currencySymbol}
-            simulation={simulation}
-            onSubmit={handleConfirmPay}
-            submitting={settleSubmitting}
-            error={settleError}
-          />
-        )}
-      </AnimatedModal>
+        onPay={onPayTransaction}
+        bankAccounts={bankAccounts}
+        wallets={wallets}
+        creditCards={creditCards}
+        currencySymbol={currencySymbol}
+        simulation={simulation}
+      />
 
       {/* Goal Cancellation Destination Prompt Modal */}
       <AnimatedModal

@@ -3,10 +3,10 @@ import { createPortal } from 'react-dom';
 import { XIcon } from './Icons.jsx';
 
 /**
- * Short confirmation after saving, with an optional Undo. Disappears after
+ * Short confirmation after saving, with an optional Undo and Details. Disappears after
  * `duration` ms; hovering or focusing it keeps it open.
  *
- * toast: { id, message, onUndo?, undoLabel? } | null
+ * toast: { id, message, onUndo?, undoLabel?, onDetails? } | null
  */
 export function AppToast({ toast, onDismiss, duration = 5000 }) {
   const [paused, setPaused] = useState(false);
@@ -49,6 +49,11 @@ export function AppToast({ toast, onDismiss, duration = 5000 }) {
       {toast.onUndo && (
         <button type="button" className="app-toast-action" onClick={handleUndo} disabled={undoing}>
           {undoing ? 'Undoing…' : (toast.undoLabel || 'Undo')}
+        </button>
+      )}
+      {toast.onDetails && !undoing && (
+        <button type="button" className="app-toast-action" onClick={() => { onDismiss?.(); toast.onDetails(); }}>
+          Details
         </button>
       )}
       <button type="button" className="app-toast-close" onClick={() => onDismiss?.()} aria-label="Dismiss">

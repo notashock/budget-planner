@@ -10,8 +10,10 @@ import { TransactionsScreen } from './screens/TransactionsScreen.jsx';
 import { GoalsScreen } from './screens/GoalsScreen.jsx';
 import { AccountsScreen } from './screens/AccountsScreen.jsx';
 import { AppToast } from './components/AppToast.jsx';
+import { SettleSheet, needsPayDetails } from './components/SettleSheet.jsx';
 import { AuthScreen } from './components/AuthScreen.jsx';
 import { ErrorBoundary } from './components/ErrorBoundary.jsx';
+import { LoadErrorScreen, LoadErrorBanner } from './components/LoadError.jsx';
 import { DashboardSkeleton } from './components/DashboardSkeleton.jsx';
 
 import { AnimatedLogo } from './components/AnimatedLogo.jsx';
@@ -114,6 +116,11 @@ export function resolveEntryModeFromItem(item) {
   return 'plan';
 }
 
+const MONTH_NAMES = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December'
+];
+
 export default function App() {
   const confirm = useConfirm();
   const { themeMode, cycleTheme, accentMode, cycleAccent } = useThemeMode();
@@ -122,6 +129,8 @@ export default function App() {
   const [user, setUser] = useState(null);
   const [settings, setSettings] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
+  // The session check got no answer: not the same as being signed out
+  const [sessionError, setSessionError] = useState('');
   const [dataLoading, setDataLoading] = useState(false);
 
   // Month & Items state
@@ -137,6 +146,12 @@ export default function App() {
   // Shared by the sidebar's account list and the Plan account pills
   const [planAccountId, setPlanAccountId] = useState('all');
   const [accountsLoaded, setAccountsLoaded] = useState(false);
+  // How many active accounts the user has, in any month (null: not known yet)
+  const [accountTotal, setAccountTotal] = useState(null);
+  // The last load that failed: { message, retry }, shown with a Retry button
+  const [loadError, setLoadError] = useState(null);
+  // Numbers the month loads, so a slow older reply never replaces a newer one
+  const monthLoadRef = useRef(0);
   const [transfers, setTransfers] = useState([]);
   // Credit cards with what is owed and the payability score, from the server simulation
   const [creditCards, setCreditCards] = useState([]);
@@ -151,6 +166,9 @@ export default function App() {
   const [unifiedEntryPreset, setUnifiedEntryPreset] = useState(null);
   // "Saved ... Undo" confirmation after an entry is saved
   const [toast, setToast] = useState(null);
+  // The planned payment whose details are open from Plan
+  const [payDetailsTx, setPayDetailsTx] = useState(null);
+  const payingIdsRef = useRef(new Set());
   const [autoOpenAddBank, setAutoOpenAddBank] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [reviewAccountId, setReviewAccountId] = useState('all');
@@ -234,17 +252,31 @@ export default function App() {
   const [migrationStats, setMigrationStats] = useState(null);
 
   // Initial user session fetch
-  useEffect(() => {
-    api.getMe()
+  const checkSession = () => {
+    setAuthLoading(true);
+    setSessionError('');
+    return api.getMe()
       .then((res) => {
         if (res.user) {
           setUser(res.user);
           setSettings(res.settings);
         }
       })
-      .catch(() => {})
+      .catch((err) => {
+        if (err?.status !== 401) setSessionError(err?.message || 'Could not reach the server.');
+      })
       .finally(() => setAuthLoading(false));
+  };
+  useEffect(() => {
+    checkSession();
   }, []);
+
+  // A 401 already leads to the sign-in screen, so it is not reported here
+  const reportLoadError = (what, err, retry) => {
+    console.error(`Failed to load ${what}:`, err);
+    if (err?.status === 401) return;
+    setLoadError({ message: `Could not load ${what}. ${err?.message || ''}`.trim(), retry });
+  };
 
   // Fetch months when user logs in
   const loadMonths = async (selectYear = null, selectMonth = null) => {
@@ -297,15 +329,12 @@ export default function App() {
         setCurrentMonth(null);
         setItems([]);
         setGoals([]);
-        try {
-          const globalTxs = await api.getGlobalTransactions();
-          setTransactions(globalTxs || []);
-        } catch (_) {
-          setTransactions([]);
-        }
+        const globalTxs = await api.getGlobalTransactions();
+        setTransactions(globalTxs || []);
+        setLoadError(null);
       }
     } catch (err) {
-      console.error('Failed to load months:', err);
+      reportLoadError('your months', err, () => startLoad());
     } finally {
       setDataLoading(false);
     }
@@ -317,7 +346,7 @@ export default function App() {
       const list = await api.getGoals(year, monthNum);
       setGoals(list);
     } catch (err) {
-      console.error('Failed to load goals:', err);
+      reportLoadError('your goals', err, () => loadMonthDetails(year, monthNum));
     }
   };
 
@@ -340,13 +369,20 @@ export default function App() {
   }, [user?.id]);
 
   const loadMonthDetails = async (year, monthNum) => {
+    const loadNumber = ++monthLoadRef.current;
+    const isLatest = () => loadNumber === monthLoadRef.current;
+    let goalsFailure = null;
     setDataLoading(true);
     try {
       // Parallelize month details and goals query to minimize network roundtrip latency
       const [res, goalsList] = await Promise.all([
         api.getMonthDetail(year, monthNum),
-        api.getGoals(year, monthNum).catch(() => [])
+        api.getGoals(year, monthNum).catch((err) => {
+          goalsFailure = err;
+          return null;
+        })
       ]);
+      if (!isLatest()) return true; // another month was picked meanwhile
 
       setCurrentMonth(res.month);
       setItems(res.items);
@@ -355,7 +391,11 @@ export default function App() {
       setCreditCards(Array.isArray(res.simulation?.cards) && res.simulation.cards.length > 0 ? res.simulation.cards : (res.creditCards || []));
       setBankAccounts(res.bankAccounts || []);
       setWallets(res.wallets || []);
+      setAccountTotal(res.activeAccountCount ?? ((res.bankAccounts || []).length + (res.wallets || []).length));
+      setAccountsLoaded(true);
       setGoals(goalsList || []);
+      setLoadError(null);
+      if (goalsFailure) reportLoadError('your goals', goalsFailure, () => loadMonthDetails(year, monthNum));
 
       if (res.simulation) {
         setServerSimulation(res.simulation);
@@ -367,10 +407,10 @@ export default function App() {
       }
       return true;
     } catch (err) {
-      console.error('Failed to load month details:', err);
+      if (isLatest()) reportLoadError(`${MONTH_NAMES[monthNum - 1]} ${year}`, err, () => loadMonthDetails(year, monthNum));
       return false;
     } finally {
-      setDataLoading(false);
+      if (isLatest()) setDataLoading(false);
     }
   };
 
@@ -382,9 +422,11 @@ export default function App() {
         if (accountsRes && (accountsRes.bankAccounts || accountsRes.wallets)) {
           setBankAccounts(accountsRes.bankAccounts || []);
           setWallets(accountsRes.wallets || []);
+          setAccountTotal((accountsRes.bankAccounts || []).length + (accountsRes.wallets || []).length);
         } else if (Array.isArray(accountsRes)) {
           setBankAccounts(accountsRes.filter((a) => a.type === 'bank'));
           setWallets(accountsRes.filter((a) => a.type === 'wallet'));
+          setAccountTotal(accountsRes.length);
         } else {
           const [banks, wals] = await Promise.all([
             api.getBankAccounts(),
@@ -392,12 +434,13 @@ export default function App() {
           ]);
           setBankAccounts(banks || []);
           setWallets(wals || []);
+          setAccountTotal((banks || []).length + (wals || []).length);
         }
       }
       setAccountsLoaded(true);
     } catch (err) {
-      console.error('Failed to load accounts:', err);
-      setAccountsLoaded(true);
+      // Not "no accounts": a failed load must never open first-run setup
+      reportLoadError('your accounts', err, () => startLoad());
     }
   };
 
@@ -435,17 +478,19 @@ export default function App() {
     }
   };
 
+  // Everything the first screen needs; also what Retry runs after a failed start
+  const startLoad = async () => {
+    const startedFor = userIdRef.current;
+    // Month detail already carries the bank accounts and wallets, so the
+    // separate accounts call is only needed when no month could be loaded.
+    const monthLoaded = await loadMonths();
+    if (userIdRef.current !== startedFor) return; // signed out meanwhile
+    if (!monthLoaded) await loadAccounts();
+  };
+
   useEffect(() => {
     if (!user) return;
-    const startedFor = userIdRef.current;
-    (async () => {
-      // Month detail already carries the bank accounts and wallets, so the
-      // separate accounts call is only needed when no month could be loaded.
-      const monthLoaded = await loadMonths();
-      if (userIdRef.current !== startedFor) return; // signed out meanwhile
-      if (monthLoaded) setAccountsLoaded(true);
-      else await loadAccounts();
-    })();
+    startLoad();
     prefetchDeferredChunks();
   }, [user]);
 
@@ -543,6 +588,9 @@ export default function App() {
     setBankAccounts([]);
     setWallets([]);
     setAccountsLoaded(false);
+    setAccountTotal(null);
+    setLoadError(null);
+    monthLoadRef.current += 1; // replies still on their way belong to the last user
     setGoals([]);
     setTransfers([]);
     setCreditCards([]);
@@ -576,10 +624,11 @@ export default function App() {
     }
   };
 
-  const showSavedToast = (message, undo) => {
+  const showSavedToast = (message, undo, onDetails) => {
     setToast({
       id: Date.now(),
       message,
+      onDetails,
       onUndo: undo
         ? async () => {
             try {
@@ -691,19 +740,12 @@ export default function App() {
       const list = await api.getMonths();
       setMonths(list || []);
 
-      const advanced = res?.advancedMonth || (res?.data?.advancedMonth);
-      const targetMonth = advanced || (list && list.find((m) => !m.isClosed));
+      // Stay on the month being viewed, unless paying the salary opened a new cycle
+      const targetMonth = res?.advancedMonth || res?.data?.advancedMonth || currentMonth;
 
       if (targetMonth) {
         await Promise.all([
           loadMonthDetails(targetMonth.year, targetMonth.month),
-          loadGoals(targetMonth.year, targetMonth.month),
-          loadAccounts()
-        ]);
-      } else if (currentMonth) {
-        await Promise.all([
-          loadMonthDetails(currentMonth.year, currentMonth.month),
-          loadGoals(currentMonth.year, currentMonth.month),
           loadAccounts()
         ]);
       } else {
@@ -713,8 +755,33 @@ export default function App() {
         ]);
         setTransactions(globalTxs || []);
       }
+      return res;
     } catch (err) {
       throw err;
+    }
+  };
+
+  // One tap pays a plan on every screen, with Undo and Details in the message.
+  // The tap has no form that could show a failure, so that is reported here too.
+  const handleQuickPay = async (txId, payData) => {
+    const plan = transactions.find((t) => String(t.id || t._id) === String(txId));
+    if (needsPayDetails(plan)) {
+      setPayDetailsTx(plan);
+      return;
+    }
+    if (payingIdsRef.current.has(txId)) return;
+    payingIdsRef.current.add(txId);
+    try {
+      const paid = await handlePayTransaction(txId, payData);
+      showSavedToast(
+        `Paid ${paid?.name || plan?.name || 'the bill'}`,
+        paid?.transferId ? null : () => api.undoPayment(txId, plan?.accountId ? { accountId: plan.accountId } : {}),
+        paid?.id && !paid.transferId ? () => handleEditItem(paid) : undefined
+      );
+    } catch (err) {
+      setToast({ id: Date.now(), message: `Not marked as paid. ${err?.message || 'Please try again.'}` });
+    } finally {
+      payingIdsRef.current.delete(txId);
     }
   };
 
@@ -1157,12 +1224,8 @@ export default function App() {
       const list = await api.getMonths();
       setMonths(list || []);
 
-      const targetMonth = updated.advancedMonth || (list && list.find((m) => !m.isClosed));
-      if (targetMonth) {
-        await loadMonthDetails(targetMonth.year, targetMonth.month);
-      } else {
-        await loadMonthDetails(currentMonth.year, currentMonth.month);
-      }
+      const targetMonth = updated.advancedMonth || currentMonth;
+      await loadMonthDetails(targetMonth.year, targetMonth.month);
       await loadAccounts();
     } catch (err) {
       alert(err.message || 'Failed to update salary details');
@@ -1183,11 +1246,12 @@ export default function App() {
         destinationAccountId: tx.bankAccountId || tx.accountId
       });
     } catch (err) {
-      console.error('Failed to confirm salary:', err);
+      setToast({ id: Date.now(), message: `Salary not confirmed. ${err?.message || 'Please try again.'}` });
     }
   };
 
-  const hasAccounts = (bankAccounts && bankAccounts.length > 0) || (wallets && wallets.length > 0);
+  // Not from the lists alone: an earlier month only lists the accounts it had
+  const hasAccounts = accountTotal > 0 || bankAccounts.length > 0 || wallets.length > 0;
 
   // Only a user with no accounts can have legacy data to move (the server's
   // migration-status gate), so the check is skipped for everyone else.
@@ -1212,6 +1276,16 @@ export default function App() {
     );
   }
 
+  if (!user && sessionError) {
+    return (
+      <LoadErrorScreen
+        title="Can't reach the server"
+        message={sessionError}
+        onRetry={checkSession}
+      />
+    );
+  }
+
   if (!user) {
     return <AuthScreen onLogin={handleLogin} onRegister={handleRegister} notice={sessionNotice} />;
   }
@@ -1231,6 +1305,18 @@ export default function App() {
           />
         </Suspense>
       </div>
+    );
+  }
+
+  // Nothing to show yet and the load failed: say so, instead of an empty or wrong dashboard
+  if (loadError && !currentMonth && !dataLoading) {
+    return (
+      <LoadErrorScreen
+        title="Your data could not be loaded"
+        message={loadError.message}
+        onRetry={loadError.retry}
+        onSignOut={handleLogout}
+      />
     );
   }
 
@@ -1361,6 +1447,10 @@ export default function App() {
           </div>
         )}
 
+      {loadError && (
+        <LoadErrorBanner message={loadError.message} onRetry={loadError.retry} onDismiss={() => setLoadError(null)} />
+      )}
+
       <main className="app-box-3">
         <ErrorBoundary title="Screen rendering error">
           {activeTab === 'plan' && (
@@ -1389,7 +1479,7 @@ export default function App() {
                   setReviewAccountId(accId || 'all');
                   setReviewOpen(true);
                 }}
-                onPayTransaction={handlePayTransaction}
+                onPayTransaction={handleQuickPay}
                 onEditTransaction={handleEditItem}
               />
             )
@@ -1405,6 +1495,7 @@ export default function App() {
               onOpenUnifiedEntry={handleOpenUnifiedEntry}
               onEditTransaction={handleEditItem}
               onPayTransaction={handlePayTransaction}
+              onQuickPay={handleQuickPay}
               onCancelTransaction={handleCancelTransaction}
               onDeleteTransaction={handleDeleteTransaction}
               onHeldLentChanged={handleHeldLentChanged}
@@ -1527,6 +1618,16 @@ export default function App() {
         />
       </OnceOpened>
 
+      <SettleSheet
+        bill={payDetailsTx}
+        onClose={() => setPayDetailsTx(null)}
+        onPay={handlePayTransaction}
+        bankAccounts={bankAccounts}
+        wallets={wallets}
+        creditCards={creditCards}
+        currencySymbol={currentMonth?.currencySymbol || settings?.currencySymbol || '₹'}
+        simulation={activeSimulation}
+      />
       <AppToast toast={toast} onDismiss={() => setToast(null)} />
 
       {/* Month-End Review Modal */}

@@ -405,6 +405,11 @@ class ApiService {
     return Map<String, dynamic>.from(data);
   }
 
+  /// Takes back a mark as paid: the entry is a plan again.
+  Future<void> undoPayment(String id, {String? accountId}) async {
+    await _request('POST', '${payTransactionPath(id)}/undo', body: {'accountId': ?accountId});
+  }
+
   Future<Map<String, dynamic>> cancelTransaction(String id, {String? goalAction}) async {
     final body = <String, dynamic>{};
     if (goalAction != null) body['goalAction'] = goalAction;

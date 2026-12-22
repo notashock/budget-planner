@@ -14,6 +14,7 @@ v1TransactionsRouter.post('/classify', transactionHandlers.classify);
 v1TransactionsRouter.patch('/:id', transactionHandlers.update);
 v1TransactionsRouter.delete('/:id', transactionHandlers.remove);
 v1TransactionsRouter.post('/:id/pay', transactionHandlers.pay);
+v1TransactionsRouter.post('/:id/pay/undo', transactionHandlers.undoPay);
 v1TransactionsRouter.post('/:id/cancel', transactionHandlers.cancel);
 // Turn an income/expense logged the old way into held or lent money
 v1TransactionsRouter.post('/:id/reclassify', route(async (req, res) => (
