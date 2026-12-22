@@ -8,6 +8,7 @@ import { SalaryTemplateService } from '../services/salaryTemplateService.js';
 import { serialize } from '../utils/serializer.js';
 import { NotFoundError, ValidationError } from '../utils/errors.js';
 import { LedgerService } from './ledgerService.js';
+import { assertRefundTargetExists, assertEditKeepsRefunds, assertDeleteKeepsRefunds, assertKeepsAccount } from './entryGuards.js';
 import { isValidUuid } from '../middleware/auth.js';
 import { GoalExecution } from './goalExecution.js';
 import { ReportsExecution } from './reportsExecution.js';
@@ -15,7 +16,6 @@ import { PersonFundService } from './personFundService.js';
 import { newRecurringPlan } from './recurringPlans.js';
 import { localNow } from '../utils/clock.js';
 import { locationFields } from './entryLocation.js';
-import { assertRefundTargetExists, assertEditKeepsRefunds, assertDeleteKeepsRefunds, assertKeepsAccount } from './entryGuards.js';
 import { monthAfterSalary } from './monthHelpers.js';
 import { loadRecommenderInputs } from './simulationService.js';
 
