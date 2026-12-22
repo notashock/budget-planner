@@ -268,6 +268,7 @@ export const api = {
     if (query.accountId) params.set('accountId', query.accountId);
     if (query.startDate) params.set('startDate', query.startDate);
     if (query.endDate) params.set('endDate', query.endDate);
+    if (query.limit) params.set('limit', query.limit);
     if (query.today) params.set('today', query.today);
     const qs = params.toString() ? `?${params.toString()}` : '';
     return request(`${V1}/transactions${qs}`);

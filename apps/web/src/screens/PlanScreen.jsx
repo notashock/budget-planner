@@ -27,6 +27,8 @@ export function PlanScreen({
   month,
   items,
   transactions = [],
+  // Without a month: the server's totals over the whole history (transactions holds only the newest)
+  irregularReport = null,
   simulation,
   accountSimulations = {},
   bankAccounts = [],
@@ -67,11 +69,12 @@ export function PlanScreen({
 
   // Compute irregular income & runway metrics client-side deterministically
   const irregularMetrics = useMemo(() => {
+    if (irregularReport) return irregularReport;
     return calculateIrregularMetrics({
       transactions,
       accounts: [...bankAccounts, ...wallets]
     });
-  }, [transactions, bankAccounts, wallets]);
+  }, [irregularReport, transactions, bankAccounts, wallets]);
 
   const isIrregularDashboard = !month || settings?.incomeMode === 'irregular' || viewSubmode === 'irregular';
 
