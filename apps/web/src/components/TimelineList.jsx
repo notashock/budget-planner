@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { formatCurrency, formatDisplayDate } from '@budget/engine';
+import { formatCurrency, formatDisplayDate, formatEntryTime } from '@budget/engine';
 import {
   MapPinIcon,
   CheckCircleIcon,
@@ -16,6 +16,7 @@ import {
   EditIcon,
   CheckIcon
 } from './Icons.jsx';
+import { useGrowingList } from '../hooks/useGrowingList.jsx';
 
 function getCategoryInfo(evt) {
   const cat = (evt.category || evt.tag || '').toLowerCase();
@@ -83,6 +84,7 @@ export function TimelineList({
   selectedAccount = null,
   bankAccounts = [],
   wallets = [],
+  creditCards = [],
   onCreditSalary = null,
   onTogglePaid = null,
   onPayTransaction = null,
@@ -116,8 +118,11 @@ export function TimelineList({
       if (w._id) map.set(String(w._id), w.name);
       if (w.id) map.set(String(w.id), w.name);
     });
+    (creditCards || []).forEach((c) => {
+      if (c.id || c._id) map.set(String(c.id || c._id), c.name);
+    });
     return map;
-  }, [bankAccounts, wallets]);
+  }, [bankAccounts, wallets, creditCards]);
 
   const normSelectedId = String(selectedAccountId || '');
   const isFilteringAccount = Boolean(normSelectedId && normSelectedId !== 'all');
@@ -239,6 +244,24 @@ export function TimelineList({
     });
   }, [events, isFilteringAccount, normSelectedId, selectedAccount, accountMap, safetyFloor, currencySymbol]);
 
+  // Apply filters
+  let filteredEvents = processedEvents.filter((evt) => {
+    // 1. Day selection from chart
+    if (selectedDay !== null && evt.day !== selectedDay) {
+      return false;
+    }
+
+    // 2. Type filter pill
+    if (filterType === 'incomes') return evt.displayAmount > 0;
+    if (filterType === 'planned') return !evt.isActual && evt.displayAmount < 0;
+    if (filterType === 'pending') return Boolean(evt.isPending);
+    if (filterType === 'actuals') return evt.isActual;
+    if (filterType === 'breaches') return evt.isBreach;
+    return true;
+  });
+
+  const [shownEvents, listEnd] = useGrowingList(filteredEvents, `${normSelectedId}|${filterType}|${selectedDay}`);
+
   if (!processedEvents || processedEvents.length === 0) {
     return (
       <div className="apple-timeline-section">
@@ -277,22 +300,6 @@ export function TimelineList({
     actuals: processedEvents.filter((e) => e.isActual).length,
     breaches: processedEvents.filter((e) => e.isBreach).length
   };
-
-  // Apply filters
-  let filteredEvents = processedEvents.filter((evt) => {
-    // 1. Day selection from chart
-    if (selectedDay !== null && evt.day !== selectedDay) {
-      return false;
-    }
-
-    // 2. Type filter pill
-    if (filterType === 'incomes') return evt.displayAmount > 0;
-    if (filterType === 'planned') return !evt.isActual && evt.displayAmount < 0;
-    if (filterType === 'pending') return Boolean(evt.isPending);
-    if (filterType === 'actuals') return evt.isActual;
-    if (filterType === 'breaches') return evt.isBreach;
-    return true;
-  });
 
   // Per-date totals for the statement-style day headers (net = sum of signed amounts;
   // in unified mode transfers net to zero, in account mode they count as in/out)
@@ -400,7 +407,7 @@ export function TimelineList({
         </div>
       ) : (
         <div className="timeline-list apple-tx-group tx-cards-container timeline-grouped">
-          {filteredEvents.map((evt, idx) => {
+          {shownEvents.map((evt, idx) => {
             const isPreMonth = evt.day < 0;
             const isSelected = selectedDay === evt.day;
             const isToday = currentDay !== null && evt.day === currentDay;
@@ -437,7 +444,9 @@ export function TimelineList({
             const isWallet = Boolean(wId || evt.walletId || evt.accountType === 'wallet' || evt.sourceType === 'wallet');
             const accountName = isFilteringAccount && selectedAccount
               ? selectedAccount.name
-              : (accountMap.get(bId || wId) || (isWallet ? 'Wallet' : 'Bank Account'));
+              : evt.isCardSpend
+                ? (accountMap.get(String(evt.cardAccountId || '')) || 'Credit card')
+                : (accountMap.get(bId || wId) || (isWallet ? 'Wallet' : 'Bank Account'));
 
             // Category detection & relative date badge
             const categoryInfo = getCategoryInfo(evt);
@@ -496,6 +505,7 @@ export function TimelineList({
                         ? 'row-planned'
                         : 'row-settled';
 
+            const entryTime = formatEntryTime(evt);
             const floorVal = safetyFloor || 0;
             const isBreached = evt.isBreach || (floorVal > 0 && evt.displayBalance < floorVal);
             const isNearFloor = !isBreached && floorVal > 0 && evt.displayBalance <= floorVal * 1.15;
@@ -574,14 +584,6 @@ export function TimelineList({
                           <span>Goal</span>
                         </span>
                       )}
-                      {evt.isPending && (
-                        <span
-                          className="pending-status-pill apple-tx-tag tx-tag tag-overdue"
-                          title={`Scheduled for Day ${evt.originalDay} but unpaid; cash remains in today's balance.`}
-                        >
-                          Pending
-                        </span>
-                      )}
                       {isSalary && evt.isActual && (
                         <span className="apple-tx-tag tx-tag tag-settled tag-credited">
                           <CheckIcon size={11} strokeWidth={2.6} /> Credited
@@ -596,7 +598,10 @@ export function TimelineList({
                         </span>
                       )}
                       {isPlanned && isOverdue && (
-                        <span className="apple-tx-tag tx-tag tag-overdue">
+                        <span
+                          className="apple-tx-tag tx-tag tag-overdue"
+                          title="Past its date and unpaid; the cash is still in today's balance."
+                        >
                           <AlertTriangleIcon size={10} />
                           <span>Overdue</span>
                         </span>
@@ -633,10 +638,20 @@ export function TimelineList({
                           {isTransfer ? (evt.transferDetail || 'Transfer') : (isIncome ? (evt.transferDetail || accountName) : accountName)}
                         </span>
                       </span>
+                      {/* An overdue payment sits on the day the forecast expects it: say when it was due */}
+                      {evt.isPending && evt.dueDate && (
+                        <span className="tabular-nums">• due {formatDisplayDate(evt.dueDate, false)}</span>
+                      )}
                       <span className="tx-date-inline tabular-nums">
                         <span className="tx-meta-dot">•</span>
                         {formatDisplayDate(evt.date, true)}
                       </span>
+                      {entryTime && (
+                        <span className="event-time-text tabular-nums">
+                          <span className="tx-meta-dot">•</span>
+                          {entryTime}
+                        </span>
+                      )}
                     </div>
                     {/* Running balance: compact status-colored chip as a trailing third line (left zone) */}
                     {evt.displayBalance !== undefined && evt.displayBalance !== null && (
@@ -697,6 +712,7 @@ export function TimelineList({
               </React.Fragment>
             );
           })}
+          {listEnd}
         </div>
       )}
     </div>

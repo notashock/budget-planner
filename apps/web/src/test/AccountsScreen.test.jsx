@@ -97,7 +97,7 @@ describe('AccountsScreen component', () => {
     expect(banks.getByText('Primary')).toBeInTheDocument();
     expect(banks.getByText('ICICI Savings')).toBeInTheDocument();
     expect(banks.getByText('Dips below its keep-at-least')).toBeInTheDocument();
-    expect(within(screen.getByRole('region', { name: 'Wallets' })).getByText('cash wallet')).toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: 'Wallets' })).getByText('Cash wallet')).toBeInTheDocument();
     expect(screen.getByText('Bank & wallets')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Wallets/i })).not.toBeInTheDocument(); // no segment tabs
     expect(api.getMonthSummary).not.toHaveBeenCalled();
@@ -159,13 +159,13 @@ describe('AccountsScreen component', () => {
     open();
     expect(screen.getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['Bank account', 'Wallet', 'Card', 'Person']);
     fireEvent.click(screen.getByRole('menuitem', { name: 'Bank account' }));
-    expect(await screen.findByRole('heading', { name: 'Add Bank Account' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Add bank account' })).toBeInTheDocument();
   });
 
   it('opens the add-card form from the ＋ menu', async () => {
     renderScreen();
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Card' }));
-    expect(await screen.findByRole('heading', { name: 'Add a credit card' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Add credit card' })).toBeInTheDocument();
   });
 });

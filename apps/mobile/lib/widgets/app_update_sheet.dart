@@ -59,7 +59,7 @@ class _AppUpdateSheetState extends State<AppUpdateSheet> with WidgetsBindingObse
     final app = u.installed;
 
     if (!u.isSupported || app == null) {
-      return AppSheet(title: 'App updates', children: [
+      return AppSheet(title: 'App updates', closeLabel: 'Done', children: [
         Text('In-app updates are available in the Android app.',
             style: AppTypography.inter(fontSize: 14, color: p.textMuted)),
       ]);
@@ -88,7 +88,7 @@ class _AppUpdateSheetState extends State<AppUpdateSheet> with WidgetsBindingObse
       _ => ('Check for updates', () => u.check()),
     };
 
-    return AppSheet(title: 'App updates', children: [
+    return AppSheet(title: 'App updates', closeLabel: 'Done', children: [
       FormGroup(children: [
         FormRow(
           label: 'Version',

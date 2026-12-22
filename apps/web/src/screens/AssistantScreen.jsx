@@ -5,6 +5,7 @@ import { formatCurrency } from '@budget/engine';
 
 export function AssistantScreen({
   settings,
+  onBack,
   onToggleAi,
   simulation,
   month,
@@ -90,6 +91,7 @@ export function AssistantScreen({
   if (!isEnabled) {
     return (
       <div className="screen-content">
+        {onBack && <button type="button" className="acct-back assistant-back" onClick={onBack}>‹ Plan</button>}
         <ScreenHeader title="AI assistant" />
         <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
           <div className="card-header">
@@ -117,6 +119,7 @@ export function AssistantScreen({
 
   return (
     <div className="screen-content">
+        {onBack && <button type="button" className="acct-back assistant-back" onClick={onBack}>‹ Plan</button>}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         <ScreenHeader title="AI assistant" />
         <button

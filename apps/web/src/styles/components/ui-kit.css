@@ -184,6 +184,31 @@ button.ui-row-main:active { transform: none; }
 .ui-sheet-bar-btn:hover { background: transparent; text-decoration: underline; }
 .ui-sheet-bar-action { justify-self: end; font-weight: 600; }
 
+/* The form's main action, full width at the bottom; anything after it is secondary */
+.sheet-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+.sheet-actions > button { width: 100%; min-height: var(--touch-target); justify-content: center; }
+
+/* A short notice above a form's groups */
+.sheet-note {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--field-radius);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-size: var(--fs-xs);
+  line-height: 1.45;
+}
+.sheet-note svg { flex: none; }
+.sheet-note.is-warn { background: var(--warn-subtle); color: var(--warn-ink); }
+
 /* ---------- ConfirmDialog ---------- */
 .ui-confirm-body { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-2) 0; }
 .ui-confirm-title { margin: 0; font-size: var(--fs-title); font-weight: 600; color: var(--text); }

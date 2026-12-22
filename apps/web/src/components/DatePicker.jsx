@@ -13,6 +13,8 @@ export function DatePicker({
   minDate = null,
   compact = false,
   inline = false, // calendar only, laid flat (a page pushed inside the entry sheet)
+  id = undefined,
+  label = undefined, // names the trigger for screen readers
   onOpen = null // when set, the trigger calls it instead of opening the popover
 }) {
   const [isOpen, setIsOpen] = useState(false);
@@ -293,6 +295,8 @@ export function DatePicker({
     <div ref={containerRef} className={`datepicker-container ${compact ? 'compact' : ''} ${isOpen ? 'open is-open' : ''}`}>
       {!inline && (
       <button
+        id={id}
+        aria-label={label ? `${label}: ${value || placeholder}` : undefined}
         type="button"
         className={`datepicker-trigger ${compact ? 'compact' : ''} ${isOpen ? 'open' : ''}`}
         disabled={disabled}

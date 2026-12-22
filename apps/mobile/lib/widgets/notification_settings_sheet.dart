@@ -38,12 +38,12 @@ class _NotificationSettingsSheetState extends State<NotificationSettingsSheet> {
     final n = context.watch<NotificationProvider>();
 
     if (!n.isSupported) {
-      return AppSheet(title: 'Notifications', children: [
+      return AppSheet(title: 'Notifications', closeLabel: 'Done', children: [
         Text('Notifications are available in the Android app.', style: AppTypography.inter(fontSize: 14, color: p.textMuted)),
       ]);
     }
 
-    return AppSheet(title: 'Notifications', children: [
+    return AppSheet(title: 'Notifications', closeLabel: 'Done', children: [
       if (!n.systemAllowed) ...[
         FormGroup(
           footer: 'Android is blocking notifications from Budget Planner.',

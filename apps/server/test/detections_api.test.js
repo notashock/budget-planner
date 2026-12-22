@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import request from 'supertest';
 import { eq } from 'drizzle-orm';
 import { createApp } from '../src/app.js';
-import { db, ensureDatabaseInitialized } from '../src/db/index.js';
+import { db, ensureDatabaseInitialized, inTransaction } from '../src/db/index.js';
 import * as s from '../src/db/schema.js';
 
 // Detected Transactions (ADR 0078): suggestions from bank SMS / email that only
@@ -203,7 +203,11 @@ describe('Detected Transactions API', () => {
     expect(t1).toMatchObject({ location: 'Blue Tokai, Indiranagar', locationLat: 12.97, locationLng: 77.64 });
 
     // No place sent: the alert-time coordinates are used (named by coordinates when the geocoder is offline)
-    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'));
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
+      askedInTransaction.push(inTransaction());
+      throw new Error('offline');
+    });
+    const askedInTransaction = [];
     try {
       const gps = (await post(sms({ amount: 4200, counterparty: 'MART', locationLat: 12.912345, locationLng: 77.645678 }))).body.data.detections[0];
       expect(gps).toMatchObject({ locationLat: 12.91235, locationLng: 77.64568 });
@@ -211,6 +215,8 @@ describe('Detected Transactions API', () => {
       expect(r2.status).toBe(200);
       const t2 = await db.query.transactions.findFirst({ where: eq(s.transactions.id, r2.body.data.detection.transactionId) });
       expect(t2).toMatchObject({ location: '12.91235, 77.64568', locationLat: 12.91235, locationLng: 77.64568 });
+      // No database transaction is held open while the map service answers
+      expect(askedInTransaction).toEqual([false]);
     } finally {
       fetchSpy.mockRestore();
     }

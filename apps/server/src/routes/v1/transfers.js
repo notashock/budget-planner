@@ -1,5 +1,6 @@
 import express from 'express';
 import { requireAuth } from '../../middleware/auth.js';
+import { saveReplacing } from '../../domain/replaceEntry.js';
 import { TransferService } from '../../domain/transferService.js';
 
 export const v1TransfersRouter = express.Router();
@@ -17,7 +18,8 @@ v1TransfersRouter.get('/', async (req, res, next) => {
 // POST /api/v1/transfers - returns the transfer (same as legacy /api/transfers)
 v1TransfersRouter.post('/', async (req, res, next) => {
   try {
-    const { transfer } = await TransferService.createTransfer(req.userId, req.body);
+    const { transfer } = await saveReplacing(req.userId, req.body,
+      (entry) => TransferService.createTransfer(req.userId, entry));
     return res.success(transfer, 201);
   } catch (err) {
     next(err);

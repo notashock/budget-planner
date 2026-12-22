@@ -62,7 +62,7 @@ _AcctRowData _rowFor(BudgetProvider budget, Account acc) {
   final mask = acc.accountNumberMasked;
   final caption = isBank
       ? [acc.institution?.isNotEmpty == true ? acc.institution! : 'Bank', if (mask != null && mask.isNotEmpty) '•••• ${mask.length > 4 ? mask.substring(mask.length - 4) : mask}'].join(' · ')
-      : '${acc.walletType?.isNotEmpty == true ? acc.walletType : 'cash'} wallet';
+      : switch (acc.walletType) { 'digital' => 'Digital wallet', 'other' => 'Wallet', _ => 'Cash wallet' };
   return _AcctRowData(acc, balance, breached, isSalary, caption);
 }
 
@@ -98,8 +98,8 @@ class AccountsAddMenu extends StatelessWidget {
           width: 32,
           height: 34,
           alignment: Alignment.center,
-          decoration: BoxDecoration(color: p.indigo.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(17)),
-          child: WebIcon(WebIcons.plus, size: 16, color: p.indigo),
+          decoration: BoxDecoration(color: p.accent.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(17)),
+          child: WebIcon(WebIcons.plus, size: 16, color: p.accent),
         ),
       ),
     );
@@ -221,7 +221,36 @@ class AccountPage extends StatelessWidget {
         .toList()
       ..sort((a, b) => b.date.compareTo(a.date));
 
+    void openTransfer({int? amount}) => showModalBottomSheet(
+          context: context,
+          isScrollControlled: true,
+          backgroundColor: Colors.transparent,
+          builder: (_) => UnifiedEntryModal(
+              initialType: EntryType.transfer, initialSourceAccountId: acc.id, initialAmount: amount),
+        );
+
     Future<void> archive() async {
+      // Archiving takes an account out of Plan and the totals, so the money in it is moved first
+      final balance = acc.currentBalance ?? 0;
+      if (balance != 0) {
+        final overdrawn = balance < 0;
+        final money = formatCurrency(balance.abs());
+        final move = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: Text(overdrawn ? '$name is overdrawn by $money' : 'Move $money out first'),
+            content: Text(overdrawn
+                ? 'Bring it back to zero, then archive it.'
+                : '$name still holds money. Move it to another account, then archive it.'),
+            actions: [
+              TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: Text(overdrawn ? 'OK' : 'Cancel')),
+              if (!overdrawn) TextButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Move money')),
+            ],
+          ),
+        );
+        if (move == true && context.mounted) openTransfer(amount: balance);
+        return;
+      }
       final ok = await confirmDestructive(
         context,
         title: 'Archive $name?',
@@ -247,8 +276,8 @@ class AccountPage extends StatelessWidget {
               TextButton(
                 key: const ValueKey('account-back'),
                 onPressed: () => Navigator.of(context).pop(),
-                style: TextButton.styleFrom(foregroundColor: p.indigo, padding: const EdgeInsets.symmetric(horizontal: 4), minimumSize: const Size(48, 48)),
-                child: Text('‹ Accounts', style: AppTypography.inter(fontSize: 15, fontWeight: FontWeight.w500, color: p.indigo)),
+                style: TextButton.styleFrom(foregroundColor: p.accent, padding: const EdgeInsets.symmetric(horizontal: 4), minimumSize: const Size(48, 48)),
+                child: Text('‹ Accounts', style: AppTypography.inter(fontSize: 15, fontWeight: FontWeight.w500, color: p.accent)),
               ),
             ]),
             Row(children: [
@@ -260,12 +289,7 @@ class AccountPage extends StatelessWidget {
               ),
               AcctButton('Transfer',
                   icon: WebIcons.arrowRightLeft,
-                  onPressed: () => showModalBottomSheet(
-                        context: context,
-                        isScrollControlled: true,
-                        backgroundColor: Colors.transparent,
-                        builder: (_) => UnifiedEntryModal(initialType: EntryType.transfer, initialSourceAccountId: acc.id),
-                      )),
+                  onPressed: openTransfer),
               const SizedBox(width: 8),
               PopupMenuButton<VoidCallback>(
                 key: ValueKey('account-menu-${acc.id}'),
@@ -350,7 +374,7 @@ class AccountPage extends StatelessWidget {
                                   overflow: TextOverflow.ellipsis,
                                   style: AppTypography.inter(fontSize: 15, fontWeight: FontWeight.w500, color: p.text)),
                               const SizedBox(height: 2),
-                              Text(formatDisplayDate(t.date), style: AppTypography.inter(fontSize: 12, color: p.textMuted)),
+                              Text(formatEntryDate(t.date, t.loggedAt), style: AppTypography.inter(fontSize: 12, color: p.textMuted)),
                             ]),
                             Text('${incoming ? '+' : '−'}${formatCurrency(t.amount.abs())}',
                                 style: AppTypography.inter(fontSize: 15, fontWeight: FontWeight.w600, color: incoming ? p.good : p.text)),

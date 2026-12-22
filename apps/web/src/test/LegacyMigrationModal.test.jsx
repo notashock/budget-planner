@@ -61,7 +61,7 @@ describe('Single Unified Migration Flow & Header Salary/Safeline Linking', () =>
       );
 
       // Verify transfer breakdown preview
-      expect(screen.getByText('Move your balance into an account')).toBeInTheDocument();
+      expect(screen.getByText('Move your balance')).toBeInTheDocument();
       expect(screen.getByText('₹19,181.85')).toBeInTheDocument();
       expect(screen.getByText('₹19,799.00')).toBeInTheDocument();
       expect(screen.getByText('5 items')).toBeInTheDocument();
@@ -178,15 +178,15 @@ describe('Single Unified Migration Flow & Header Salary/Safeline Linking', () =>
       );
 
       expect(screen.getByText('Salary schedule')).toBeInTheDocument();
-      expect(screen.getByLabelText(/salary credited account/i)).toHaveTextContent('HDFC Salary Account');
-      expect(screen.getByLabelText(/monthly salary amount/i)).toHaveValue(19799);
-      expect(screen.getByLabelText(/safety floor/i)).toHaveValue(10000);
+      expect(screen.getByRole('radio', { name: 'HDFC Salary Account' })).toBeChecked();
+      expect(screen.getByLabelText(/monthly salary/i)).toHaveValue(19799);
+      expect(screen.getByLabelText(/^minimum balance/i, { selector: 'input' })).toHaveValue(10000);
 
       // Edit values
-      fireEvent.change(screen.getByLabelText(/monthly salary amount/i), { target: { value: '25000' } });
-      fireEvent.change(screen.getByLabelText(/safety floor/i), { target: { value: '15000' } });
+      fireEvent.change(screen.getByLabelText(/monthly salary/i), { target: { value: '25000' } });
+      fireEvent.change(screen.getByLabelText(/^minimum balance/i, { selector: 'input' }), { target: { value: '15000' } });
 
-      const saveBtn = screen.getByRole('button', { name: /save salary schedule|update safety floor/i });
+      const saveBtn = screen.getByRole('button', { name: /save salary schedule|update minimum balance/i });
       fireEvent.click(saveBtn);
 
       await waitFor(() => {

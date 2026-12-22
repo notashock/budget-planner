@@ -80,6 +80,7 @@ describe('OnboardingModal & Dual Income Flow', () => {
     fillAccount('Paytm');
     fireEvent.click(screen.getByRole('button', { name: /^Continue$/i }));
     expect(await screen.findByText(/How are you paid/i)).toBeInTheDocument();
+    expect(api.createAccount).toHaveBeenCalledWith(expect.objectContaining({ type: 'wallet', walletType: 'digital' }));
 
     fireEvent.click(screen.getByRole('radio', { name: /Variable or freelance/i }));
     fireEvent.click(screen.getByRole('button', { name: /^Finish$/i }));

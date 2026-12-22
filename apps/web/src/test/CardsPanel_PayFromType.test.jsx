@@ -48,8 +48,8 @@ describe('CardsPanel pay-from account (wallet-paid card)', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Edit Visa' }));
     const form = await screen.findByTestId('card-form');
-    expect(within(form).getByText('Cash Wallet')).toBeInTheDocument();
-    expect(within(form).queryByText('Main Bank')).not.toBeInTheDocument();
+    expect(within(form).getByRole('radio', { name: 'Cash Wallet' })).toBeChecked();
+    expect(within(form).getByRole('radio', { name: 'Main Bank' })).not.toBeChecked();
 
     fireEvent.submit(form);
     await waitFor(() => expect(api.updateCard).toHaveBeenCalledWith('c1', expect.objectContaining({ payFromAccountId: 'w1' })));

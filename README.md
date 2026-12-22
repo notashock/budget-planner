@@ -47,7 +47,9 @@ cp apps/web/.env.example apps/web/.env
 | `SESSION_MAX_AGE_DAYS` | `14` | Login lifetime in days; a login in use is renewed |
 | `SESSION_RENEWAL_LIMIT_DAYS` | `90` | Days after which the password must be typed again, however often the login was renewed |
 | `CORS_ORIGIN` | `http://localhost:3000` | Allowed origins, comma-separated. `*` is refused in production |
+| `DATABASE_CA_CERT` | _(empty)_ | The database provider's CA certificate (PEM). When set, the server checks that it is talking to the real database |
 | `GEMINI_API_KEY` | _(empty)_ | Optional Google Gemini API key for assistant features |
+| `GEMINI_MODEL` | `gemini-3.8-flash` | Gemini model the assistant uses |
 
 ### Web Client Variables (`apps/web/.env`)
 

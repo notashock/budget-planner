@@ -215,6 +215,8 @@ void main() {
     expect(find.descendant(of: card, matching: find.textContaining('Looks like a')), findsOneWidget);
     expect(find.descendant(of: card, matching: find.byIcon(Icons.swap_horiz)), findsWidgets);
     expect(find.descendant(of: card, matching: find.byKey(const ValueKey('detection-transfer-suggested'))), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const ValueKey('detection-transfer-suggested')));
+    await tester.pumpAndSettle();
     await tester.tap(find.descendant(of: card, matching: find.byKey(const ValueKey('detection-transfer-suggested'))));
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     await tester.pumpAndSettle();

@@ -160,7 +160,7 @@
 }
 
 .modal-amount-dock:focus-within {
-  border-color: var(--text);
+  border-color: var(--brand);
   box-shadow: var(--focus-ring);
   background: var(--surface);
 }
@@ -308,7 +308,7 @@
 
 .datepicker-trigger.compact.open,
 .datepicker-trigger.compact:focus {
-  border-color: var(--text);
+  border-color: var(--brand);
   box-shadow: var(--focus-ring);
   background: var(--surface);
 }
@@ -728,7 +728,8 @@
   top: 3px;
   bottom: 3px;
   left: 0;
-  background: var(--text);
+  background: color-mix(in srgb, var(--surface) 86%, white); /* lighter than its track in dark mode too */
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
   border-radius: var(--radius-sm);
   pointer-events: none;
   z-index: 1;
@@ -756,7 +757,7 @@
 }
 
 .modal-tab-btn.active {
-  color: var(--bg);
+  color: var(--text);
 }
 
 /* Five tabs on a narrow sheet: drop the icons so every label fits */

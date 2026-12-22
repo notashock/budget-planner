@@ -65,9 +65,8 @@ export function ReclassifyHeldLentModal({ transaction, currencySymbol = '₹', o
   };
 
   return (
-    <AnimatedModal isOpen={Boolean(transaction)} onClose={onClose} dataTestId="reclassify-held-lent">
+    <AnimatedModal isOpen={Boolean(transaction)} onClose={onClose} dataTestId="reclassify-held-lent" title="Move to Held & Lent">
       <div className="hl-form">
-        <h3 className="hl-modal-title">Move to Held &amp; Lent</h3>
         <p className="hl-hint">
           {transaction.name || 'This entry'} ({formatCurrency(Math.abs(transaction.amount), currencySymbol)}) will stop
           counting as {cashIn ? 'income' : 'spending'}. Your balance stays the same.
@@ -106,8 +105,7 @@ export function ReclassifyHeldLentModal({ transaction, currencySymbol = '₹', o
           )}
         </div>
         {error && <div className="hl-error" role="alert">{error}</div>}
-        <div className="hl-footer">
-          <Button variant="ghost" onClick={onClose}>Cancel</Button>
+        <div className="sheet-actions">
           <Button variant="primary" onClick={submit} disabled={saving}>{saving ? 'Moving…' : 'Move'}</Button>
         </div>
       </div>

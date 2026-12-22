@@ -166,6 +166,18 @@ class AuthProvider with ChangeNotifier {
     }
   }
 
+  /// Signs out every device, then this one. Returns null when done, or why it
+  /// failed; then nobody is signed out, so a lost phone isn't thought cancelled.
+  Future<String?> logoutEverywhere() async {
+    try {
+      await _api.logoutEverywhere();
+    } catch (e) {
+      return e is ApiException ? e.message : 'Could not sign out everywhere. Please try again.';
+    }
+    await logout();
+    return null;
+  }
+
   /// The server rejected the token (401): sign out locally, no server call.
   Future<void> sessionExpired() async {
     if (!_isAuthenticated) return;

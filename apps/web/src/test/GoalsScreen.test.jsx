@@ -15,6 +15,15 @@ describe('GoalsScreen', () => {
     currencySymbol: '₹'
   };
 
+  it('without a month, explains and offers a planned payment instead of a goal that cannot be saved', () => {
+    const plan = vi.fn();
+    render(<GoalsScreen month={null} goals={[]} onCreateGoal={vi.fn()} onPlanPurchase={plan} />);
+    expect(screen.getByText('Goals need a monthly salary')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'New goal' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '+ Plan a purchase' }));
+    expect(plan).toHaveBeenCalled();
+  });
+
   it('renders GoalsScreen and submits a new purchase goal without reference errors', async () => {
     const handleCreateGoal = vi.fn().mockResolvedValue({});
 
@@ -35,7 +44,7 @@ describe('GoalsScreen', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Goals' })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'New goal' }));
-    const nameInput = await screen.findByPlaceholderText(/e\.g\. Noise Cancelling Headphones, Laptop/i);
+    const nameInput = await screen.findByLabelText('Goal');
     const amountInput = screen.getByPlaceholderText('0.00');
 
     fireEvent.change(nameInput, { target: { value: 'Sony WH-1000XM5' } });

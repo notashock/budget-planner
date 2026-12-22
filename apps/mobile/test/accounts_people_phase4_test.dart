@@ -154,7 +154,7 @@ void main() {
       final budget = (await tester.runAsync(FixtureBudget().load))!;
       await pump(tester, budget, const EditAccountModal(isBank: true));
       final labels = [
-        'Name', 'Bank', 'Type', 'Last digits', 'Opening balance', 'Min balance',
+        'Name', 'Bank', 'Type', 'Last digits', 'Opening balance (₹)', 'Minimum balance (₹)',
       ];
       final ys = [for (final l in labels) tester.getTopLeft(find.text(l)).dy];
       for (var i = 1; i < ys.length; i++) {

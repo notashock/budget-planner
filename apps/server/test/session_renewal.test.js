@@ -70,6 +70,20 @@ describe('Sign-in rules', () => {
     expect(data(past).token).toBeUndefined();
   });
 
+  it('keeps renewing after "Sign out everywhere", but never a login it cancelled', async () => {
+    const other = `renew_everywhere_${Date.now()}@example.com`;
+    const reg = await request(app).post('/api/auth/register').send({ email: other, password: 'Password123!' });
+    const claims = { userId: data(reg).user.id, email: other };
+    await request(app).post('/api/auth/logout-everywhere').set('Authorization', `Bearer ${data(reg).token}`);
+
+    const cancelled = await me(tokenFrom(8, { ...claims, sessionVersion: 0 }));
+    expect(data(cancelled)).toEqual({ user: null });
+    expect(cookieFrom(cancelled)).toBeUndefined();
+
+    const renewed = data(await me(tokenFrom(8, { ...claims, sessionVersion: 1 }))).token;
+    expect(data(await me(renewed)).user.id).toBe(claims.userId);
+  });
+
   it('does not renew an expired login', async () => {
     expect(data(await me(tokenFrom(15, { userId: user.id, email }))).user).toBeNull();
   });

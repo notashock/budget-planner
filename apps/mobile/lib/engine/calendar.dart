@@ -104,7 +104,7 @@ SalaryWindowStatus getSalaryWindowStatus(Map<String, dynamic>? month, [DateTime?
   final startStr = formatDate(windowStart.year, windowStart.month, windowStart.day);
   final endStr = formatDate(windowEnd.year, windowEnd.month, windowEnd.day);
   const monthsShort = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  String friendly(DateTime d) => '${monthsShort[d.month - 1]} ${d.day}';
+  String friendly(DateTime d) => '${d.day} ${monthsShort[d.month - 1]}';
 
   final incomeAmount = num.tryParse('${month['incomeAmount'] ?? 0}') ?? 0;
   final bankId = month['salaryBankAccountId'];
