@@ -200,11 +200,11 @@ describe('Phase 4: edits that rewrite history say so', () => {
       await waitFor(() => expect(api.archiveCard).toHaveBeenCalledWith('c1'));
     });
 
-    it('card forms have a close button', async () => {
+    it('card forms close from Cancel', async () => {
       render(<CardsPanel bankAccounts={[bank]} wallets={[wallet]} />);
       fireEvent.click(await screen.findByRole('button', { name: /^Visa/ }));
       fireEvent.click(await screen.findByRole('button', { name: 'Edit Visa' }));
-      fireEvent.click(await screen.findByRole('button', { name: 'Close' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
       await waitFor(() => expect(screen.queryByTestId('card-form')).not.toBeInTheDocument());
     });
   });

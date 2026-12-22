@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { AnimatedModal } from './AnimatedModal.jsx';
 import { SettleForm } from './SettleForm.jsx';
-import { XIcon } from './Icons.jsx';
 
 /**
  * Plans that open the details instead of being paid in one tap: income (a salary can start
@@ -30,31 +29,19 @@ export function SettleSheet({ bill, onClose, onPay, bankAccounts, wallets, credi
   };
 
   return (
-    <AnimatedModal isOpen={Boolean(bill)} onClose={onClose} maxWidth="440px">
+    <AnimatedModal isOpen={Boolean(bill)} onClose={onClose} maxWidth="440px" title="Confirm payment">
       {bill && (
-        <div className="settle-modal">
-          <div className="settle-modal-head">
-            <div>
-              <h3 className="settle-modal-title">Confirm payment</h3>
-              <span className="settle-modal-sub">Enter what you actually paid and when</span>
-            </div>
-            <button type="button" className="tx-btn-icon-subtle" onClick={onClose} title="Close" aria-label="Close">
-              <XIcon size={14} />
-            </button>
-          </div>
-          <SettleForm
-            bill={bill}
-            bankAccounts={bankAccounts}
-            wallets={wallets}
-            creditCards={creditCards}
-            currencySymbol={currencySymbol}
-            simulation={simulation}
-            onSubmit={handleSubmit}
-            onCancel={onClose}
-            submitting={submitting}
-            error={error}
-          />
-        </div>
+        <SettleForm
+          bill={bill}
+          bankAccounts={bankAccounts}
+          wallets={wallets}
+          creditCards={creditCards}
+          currencySymbol={currencySymbol}
+          simulation={simulation}
+          onSubmit={handleSubmit}
+          submitting={submitting}
+          error={error}
+        />
       )}
     </AnimatedModal>
   );

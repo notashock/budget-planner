@@ -87,6 +87,8 @@
 }
 
 /* The account page */
+/* The Assistant has no dock tab on phones; the sidebar shows it on wider screens */
+@media (min-width: 768px) { .acct-back.assistant-back { display: none; } }
 .acct-back {
   margin: 0 0 4px -4px;
   padding: 4px;

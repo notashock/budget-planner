@@ -231,6 +231,33 @@ export function UnifiedEntryModal({
   const [settleError, setSettleError] = useState('');
   // Inline form error (replaces alert())
   const [formError, setFormError] = useState('');
+  // A required field left empty: { id, text }, shown right under that field
+  const [fieldError, setFieldError] = useState(null);
+
+  const goToField = (el) => {
+    el?.scrollIntoView?.({ block: 'center' });
+    el?.focus?.({ preventScroll: true });
+  };
+
+  // Our own message under the field instead of the browser's bubble
+  const handleInvalid = (e) => {
+    e.preventDefault();
+    const el = e.target;
+    // Only the first empty field speaks; the rest wait their turn
+    const first = Array.from(formRef.current?.elements || []).find((f) => f.willValidate && !f.validity.valid);
+    if (el !== first) return;
+    againRef.current = false;
+    const text = el.id === 'entry-amount'
+      ? (el.value ? 'Enter a valid amount.' : 'Enter an amount.')
+      : el.id === 'entry-what-for' ? 'Give the plan a name.' : 'Check this field.';
+    setFieldError({ id: el.id, text });
+    goToField(el);
+  };
+
+  const askForPlace = () => {
+    setFormError(PLACE_REQUIRED);
+    goToField(document.getElementById('entry-place'));
+  };
 
   // Earliest date a planned item may use: today, or the 1st of a later month being planned
   const planMonthStart = month?.year && month?.month
@@ -967,6 +994,7 @@ export function UnifiedEntryModal({
 
   // Quick Amount Presets
   const handleQuickIncrement = (value) => {
+    setFieldError(null);
     setAmount(String(value));
     amountInputRef.current?.focus?.();
   };
@@ -1119,6 +1147,7 @@ export function UnifiedEntryModal({
     const year = month?.year || new Date().getFullYear();
     const monthNum = month?.month || (new Date().getMonth() + 1);
     setRecommending(true);
+    setFormError('');
     setRecNotes([]);
     try {
       const rec = await api.recommendPurchaseDate(year, monthNum, amt > 0 ? amt : 1000);
@@ -1132,11 +1161,7 @@ export function UnifiedEntryModal({
         setFormError(rec?.explanation || 'No safe date this month keeps you above your safety floor.');
       }
     } catch {
-      const nowObj = new Date();
-      const pad = (n) => String(n).padStart(2, '0');
-      const isCurrentMonth = Number(year) === nowObj.getFullYear() && Number(monthNum) === (nowObj.getMonth() + 1);
-      const safeFutureDay = isCurrentMonth ? Math.min(nowObj.getDate() + 1, 28) : 1;
-      setDate(`${year}-${pad(monthNum)}-${pad(safeFutureDay)}`);
+      setFormError('Could not work out a date just now, so the date is unchanged. Try again or pick one.');
     } finally {
       setRecommending(false);
     }
@@ -1197,7 +1222,7 @@ export function UnifiedEntryModal({
       return;
     }
     if (!place.name.trim()) {
-      setFormError(PLACE_REQUIRED);
+      askForPlace();
       return;
     }
 
@@ -1266,7 +1291,7 @@ export function UnifiedEntryModal({
       return;
     }
     if (!place.name.trim()) {
-      setFormError(PLACE_REQUIRED);
+      askForPlace();
       return;
     }
     if (futureDateError(date)) {
@@ -1469,6 +1494,7 @@ export function UnifiedEntryModal({
 
   // Active form submit router
   const handleSubmitRouter = (e) => {
+    setFieldError(null);
     const again = againRef.current && canAddAnother;
     againRef.current = false;
     if (mode === 'log') handleTransactionSubmit(e, again);
@@ -1710,6 +1736,7 @@ export function UnifiedEntryModal({
             id="entry-sheet-form"
             ref={formRef}
             onSubmit={handleSubmitRouter}
+            onInvalidCapture={handleInvalid}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && canAddAnother) {
                 e.preventDefault();
@@ -1722,7 +1749,7 @@ export function UnifiedEntryModal({
                 {/* 1. HERO AMOUNT + QUICK CHIPS */}
                 <div className="form-group entry-box-3">
                   <div className="entry-row-3">
-                    <label className="form-label entry-box-3">
+                    <label className="form-label entry-box-3" htmlFor="entry-amount">
                       {mode === 'log' && `Amount (${currencySymbol})`}
                       {mode === 'income' && `Income Amount (${currencySymbol}) *`}
                       {mode === 'plan' && `Planned amount (${currencySymbol})`}
@@ -1759,12 +1786,15 @@ export function UnifiedEntryModal({
                       inputMode="decimal"
                       step="0.01"
                       min={mode === 'transfer' ? '0.01' : undefined}
+                      id="entry-amount"
                       required
                       autoFocus
                       ref={amountInputRef}
+                      aria-invalid={fieldError?.id === 'entry-amount' || undefined}
+                      aria-describedby={fieldError?.id === 'entry-amount' ? 'entry-amount-error' : undefined}
                       placeholder="0.00"
                       value={amount}
-                      onChange={(e) => setAmount(e.target.value)}
+                      onChange={(e) => { setAmount(e.target.value); setFieldError(null); }}
                       className="tabular-nums modal-amount-input entry-text"
                     />
                     {amount && (
@@ -1778,6 +1808,10 @@ export function UnifiedEntryModal({
                       </button>
                     )}
                   </div>
+
+                  {fieldError?.id === 'entry-amount' && (
+                    <p id="entry-amount-error" className="field-error" role="alert">{fieldError.text}</p>
+                  )}
 
                   <div className="modal-pills-row">
                     <div className="modal-pills-left">
@@ -2033,6 +2067,7 @@ export function UnifiedEntryModal({
                           onChange={(v) => { setPlace(v); if (formError === PLACE_REQUIRED && v?.name?.trim()) setFormError(''); }}
                           recent={placeChips}
                           required
+                          missing={formError === PLACE_REQUIRED ? PLACE_REQUIRED : ''}
                         />
                       </div>
                     </div>
@@ -2433,8 +2468,10 @@ export function UnifiedEntryModal({
               </div>
             </div>
 
-            {(formError || (mode === 'transfer' && transferError)) && (
-              <div className="form-error" role="alert">{formError || transferError}</div>
+            {((formError && formError !== PLACE_REQUIRED) || (fieldError && fieldError.id !== 'entry-amount') || (mode === 'transfer' && transferError)) && (
+              <div className="form-error" role="alert">
+                {(formError !== PLACE_REQUIRED && formError) || (fieldError?.id !== 'entry-amount' && fieldError?.text) || transferError}
+              </div>
             )}
 
             {/* STICKY BOTTOM FOOTER: LIVE CONSEQUENCE + PRIMARY CTA */}

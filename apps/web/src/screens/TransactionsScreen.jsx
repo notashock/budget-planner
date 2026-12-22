@@ -654,44 +654,20 @@ export function TransactionsScreen({
       <AnimatedModal
         isOpen={Boolean(cancellingGoalTx)}
         onClose={() => setCancellingGoalTx(null)}
-        maxWidth="420px"
+        maxWidth="440px"
+        title="Cancel scheduled goal"
       >
         {cancellingGoalTx && (
-          <div style={{ padding: '6px 2px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
-              <h3 style={{ margin: 0, fontSize: 'var(--fs-md)', fontWeight: 600, color: 'var(--text)' }}>
-                Cancel Scheduled Goal
-              </h3>
-              <button
-                type="button"
-                className="tx-btn-icon-subtle"
-                onClick={() => setCancellingGoalTx(null)}
-                title="Close"
-              >
-                <XIcon size={14} />
-              </button>
-            </div>
-
-            <p style={{ margin: '0 0 16px', fontSize: 'var(--fs-sm)', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+          <div className="form-stack">
+            <p className="field-hint">
               This planned transaction is linked to your goal <strong>{cancellingGoalTx.name}</strong>. What should happen to the goal?
             </p>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              <button
-                type="button"
-                className="btn-primary"
-                onClick={() => handleConfirmCancelGoal('return_to_logged')}
-                style={{ justifyContent: 'center', padding: '10px', fontSize: 'var(--fs-sm)' }}
-              >
-                Return to Logged (Keep goal active to schedule later)
+            <div className="sheet-actions">
+              <button type="button" className="btn-primary" onClick={() => handleConfirmCancelGoal('return_to_logged')}>
+                Keep the goal, plan it later
               </button>
-              <button
-                type="button"
-                className="btn-subtle"
-                onClick={() => handleConfirmCancelGoal('dropped')}
-                style={{ justifyContent: 'center', padding: '10px', fontSize: 'var(--fs-sm)', color: 'var(--bad)' }}
-              >
-                Mark as Dropped (Cancel the goal)
+              <button type="button" className="link-btn danger" onClick={() => handleConfirmCancelGoal('dropped')}>
+                Drop the goal
               </button>
             </div>
           </div>
@@ -699,23 +675,16 @@ export function TransactionsScreen({
       </AnimatedModal>
 
       {/* Held & Lent entries can't be edited in place: delete and log again */}
-      <AnimatedModal isOpen={Boolean(relogTx)} onClose={() => setRelogTx(null)} maxWidth="420px" dataTestId="relog-held-lent">
+      <AnimatedModal isOpen={Boolean(relogTx)} onClose={() => setRelogTx(null)} maxWidth="440px" dataTestId="relog-held-lent" title="Change this entry">
         {relogTx && (
           <div className="form-stack">
-            <div className="settle-modal-head">
-              <h3 className="settle-modal-title">Change this entry</h3>
-              <button type="button" className="tx-btn-icon-subtle" onClick={() => setRelogTx(null)} aria-label="Close">
-                <XIcon size={14} />
-              </button>
-            </div>
             <p className="field-hint">
               Held and lent entries can't be edited directly, so the right amount stays owed. This deletes{' '}
               <strong>{relogTx.name || relogTx.title || 'this entry'}</strong> ({formatCurrency(Math.abs(relogTx.amount || 0), currencySymbol)})
               and opens the form with the same details so you can log it again.
             </p>
             {relogError && <div className="form-error" role="alert">{relogError}</div>}
-            <div className="form-footer">
-              <button type="button" className="btn-subtle" onClick={() => setRelogTx(null)}>Cancel</button>
+            <div className="sheet-actions">
               <button
                 type="button"
                 className="btn-primary"

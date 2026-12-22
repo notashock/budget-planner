@@ -12,11 +12,13 @@ function prefersReducedMotion() {
 
 /**
  * The one sheet: a bottom sheet on phones (< 768px), a centred panel on wider
- * screens. The backdrop is the only glass; the sheet itself is solid so text
- * stays readable.
+ * screens. The panel is frosted over a light scrim; the groups inside it are
+ * solid so text stays readable.
  *
- * Optional top bar: pass `title` (and `actionLabel` + `onAction` for the
- * right-hand button). Without a title the children draw their own header.
+ * Top bar: pass `title` for Cancel on the left and a centred title. The main
+ * action sits at the bottom of the form (`.sheet-actions`). `actionLabel` +
+ * `onAction` add a right-hand button instead. Without a title the children
+ * draw their own header.
  *
  * `children` may be a function `({ requestClose }) => …`; requestClose plays
  * the exit and then calls onClose (and an optional callback).
@@ -42,6 +44,11 @@ export function Sheet({
   const panelRef = useRef(null);
   const returnFocusRef = useRef(null);
   const titleId = useId();
+  // Callers often clear their data in the same update that closes the sheet.
+  // Keep the last open title and body so the exit does not play on an empty panel.
+  const lastOpenRef = useRef({ children, title });
+  if (isOpen) lastOpenRef.current = { children, title };
+  const shown = lastOpenRef.current;
 
   const finishClose = useCallback((onDone) => {
     setMounted(false);
@@ -115,7 +122,7 @@ export function Sheet({
 
   if (!mounted) return null;
 
-  const body = typeof children === 'function' ? children({ requestClose }) : children;
+  const body = typeof shown.children === 'function' ? shown.children({ requestClose }) : shown.children;
 
   const sheet = (
     <div
@@ -126,21 +133,21 @@ export function Sheet({
     >
       <div
         ref={panelRef}
-        className={`ui-sheet modal-content ${className}`.trim()}
+        className={`ui-sheet ui-sheet-glass modal-content ${className}`.trim()}
         data-state={phase}
         role="dialog"
         aria-modal="true"
-        aria-labelledby={title ? titleId : undefined}
+        aria-labelledby={shown.title ? titleId : undefined}
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
         style={{ maxWidth, width: '100%', ...style }}
       >
-        {title && (
+        {shown.title && (
           <div className="ui-sheet-bar">
             <button type="button" className="ui-sheet-bar-btn" onClick={() => requestClose()}>
               {cancelLabel}
             </button>
-            <h2 id={titleId} className="ui-sheet-title">{title}</h2>
+            <h2 id={titleId} className="ui-sheet-title">{shown.title}</h2>
             {actionLabel ? (
               <button
                 type="button"

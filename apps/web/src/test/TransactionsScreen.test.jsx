@@ -184,12 +184,12 @@ describe('TransactionsScreen', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'Cancel commitment' }));
 
     // Goal cancellation prompt opens
-    expect(screen.getByText('Cancel Scheduled Goal')).toBeInTheDocument();
-    expect(screen.getByText(/Return to Logged/i)).toBeInTheDocument();
-    expect(screen.getByText(/Mark as Dropped/i)).toBeInTheDocument();
+    expect(screen.getByText('Cancel scheduled goal')).toBeInTheDocument();
+    expect(screen.getByText(/Keep the goal/i)).toBeInTheDocument();
+    expect(screen.getByText(/Drop the goal/i)).toBeInTheDocument();
 
     // Confirm cancel with default "return_to_logged" action
-    const returnToLoggedBtn = screen.getByRole('button', { name: /Return to Logged/i });
+    const returnToLoggedBtn = screen.getByRole('button', { name: /Keep the goal/i });
     fireEvent.click(returnToLoggedBtn);
 
     await waitFor(() => {
