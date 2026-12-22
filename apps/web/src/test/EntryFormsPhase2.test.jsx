@@ -40,6 +40,18 @@ function renderEntry(props = {}) {
   );
 }
 
+describe('Amounts that are not a spend', () => {
+  it.each(['0', '0.001', '-50'])('refuses %s with a message', async (value) => {
+    const onLogTransaction = vi.fn();
+    const { container } = renderEntry({ onLogTransaction });
+    fireEvent.change(screen.getByPlaceholderText('0.00'), { target: { value } });
+    fillPlace();
+    fireEvent.submit(container.querySelector('form') || document.querySelector('form'));
+    expect(await screen.findByText('Enter an amount above zero.')).toBeInTheDocument();
+    expect(onLogTransaction).not.toHaveBeenCalled();
+  });
+});
+
 describe('Phase 2: one settlement flow', () => {
   it('a new spend that matches a planned bill opens the Settle form and settles the bill', async () => {
     const onSettleTransaction = vi.fn().mockResolvedValue({});

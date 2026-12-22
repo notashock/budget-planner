@@ -20,6 +20,7 @@ import { api } from '../api.js';
 import { PeoplePanel } from '../components/PeoplePanel.jsx';
 import { CardsPanel } from '../components/CardsPanel.jsx';
 import { liveBalance } from '../utils/liveBalance.js';
+import { useBackLayer } from '../hooks/useBackLayer.js';
 
 
 export function AccountsScreen({
@@ -288,6 +289,7 @@ export function AccountsScreen({
   const bankRows = bankAccounts.map((b) => rowFor(b, 'bank'));
   const walletRows = wallets.map((w) => rowFor(w, 'wallet'));
   const openRow = openId ? [...bankRows, ...walletRows].find((r) => String(r.id) === String(openId)) : null;
+  useBackLayer(Boolean(openRow), () => setOpenId(null));
 
   const recentFor = (id) => transactions
     .filter((t) => t && t.status === 'successful'

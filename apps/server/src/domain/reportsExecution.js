@@ -1,4 +1,4 @@
-import { eq, and, asc } from 'drizzle-orm';
+import { eq, ne, and, asc, sql } from 'drizzle-orm';
 import { db } from '../db/index.js';
 import * as s from '../db/schema.js';
 import { calculateIrregularMetrics } from '@budget/engine';
@@ -6,6 +6,29 @@ import { GeminiAssistantAdapter } from '../ai/geminiAdapter.js';
 import { config } from '../config.js';
 import { serialize } from '../utils/serializer.js';
 import { NotFoundError } from '../utils/errors.js';
+
+/**
+ * Settled entries added up by day and kind, for calculateIrregularMetrics: it only sums
+ * them, so it gives the same figures as with every single entry, from far fewer rows.
+ */
+function settledTotals(userId) {
+  const t = s.transactions;
+  const isTransfer = sql`(${t.origin} = 'transfer' or ${t.category} = 'Transfer' or ${t.destinationAccountId} is not null)`;
+  const isPassThrough = sql`${t.origin} in ('held_in', 'held_return', 'lent_out', 'lent_repaid')`;
+  const origin = sql`case when ${isTransfer} then 'transfer' when ${isPassThrough} then ${t.origin} else 'spot' end`;
+  return db.select({
+    date: t.date,
+    status: t.status,
+    isIncome: t.isIncome,
+    accountId: t.accountId,
+    origin: sql`${origin}`.as('kind'),
+    amount: sql`sum(case when ${isPassThrough} then abs(${t.amount}) else ${t.amount} end)`.mapWith(Number)
+  })
+    .from(t)
+    .where(and(eq(t.userId, userId), eq(t.status, 'successful')))
+    .groupBy(t.date, t.status, t.isIncome, t.accountId, sql`kind`)
+    .orderBy(asc(t.date));
+}
 
 /**
  * Read-only reports: the month-end review (with optional AI insight) and irregular-income metrics.
@@ -188,12 +211,10 @@ export const ReportsExecution = {
   async getIrregularReports(userId, query = {}) {
     const [accounts, transactions] = await Promise.all([
       db.query.accounts.findMany({
-        where: and(eq(s.accounts.userId, userId), eq(s.accounts.isArchived, false))
+        // As the apps count it: money owed on a card is not part of the balance
+        where: and(eq(s.accounts.userId, userId), eq(s.accounts.isArchived, false), ne(s.accounts.type, 'credit_card'))
       }),
-      db.query.transactions.findMany({
-        where: eq(s.transactions.userId, userId),
-        orderBy: [asc(s.transactions.date)]
-      })
+      settledTotals(userId)
     ]);
 
     const metrics = calculateIrregularMetrics({

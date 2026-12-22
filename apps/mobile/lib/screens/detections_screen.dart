@@ -163,7 +163,7 @@ class _DetectionsScreenState extends State<DetectionsScreen> {
       }
     } on ApiException catch (e) {
       // Answered somewhere else already (the notification, the web): just drop it here.
-      if (e.statusCode == 409) {
+      if (e.statusCode == 409 && !e.isInProgress) {
         if (mounted) _drop(id);
       } else {
         messenger.showSnackBar(SnackBar(content: Text('Couldn\u2019t save: ${e.message}')));

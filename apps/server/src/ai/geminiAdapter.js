@@ -1,13 +1,46 @@
 import { AIAssistantProvider } from './interface.js';
 import { validateDraftItemSchema, validateExplanationSchema } from './schema.js';
 
+// Google retires models, so the model can be changed with GEMINI_MODEL without a release.
+const DEFAULT_GEMINI_MODEL = 'gemini-3.8-flash';
+const GEMINI_TIMEOUT_MS = 30000;
+
 export class GeminiAssistantAdapter extends AIAssistantProvider {
   /**
    * @param {string} apiKey - Gemini API Key from server environment variable
+   * @param {string} model - Gemini model id
    */
-  constructor(apiKey = process.env.GEMINI_API_KEY || '') {
+  constructor(apiKey = process.env.GEMINI_API_KEY || '', model = process.env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL) {
     super();
     this.apiKey = apiKey;
+    this.model = model;
+  }
+
+  /**
+   * Asks Gemini for a JSON answer and returns its text.
+   * Reference: https://ai.google.dev/gemini-api/docs/generate-content
+   * @param {string} prompt
+   * @returns {Promise<string>}
+   */
+  async generate(prompt) {
+    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${this.model}:generateContent`, {
+      method: 'POST',
+      // In a header, because a URL ends up in logs and error messages
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': this.apiKey },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: { responseMimeType: 'application/json' }
+      }),
+      signal: AbortSignal.timeout(GEMINI_TIMEOUT_MS)
+    });
+    if (!response.ok) throw new Error(`${this.model} answered ${response.status}`);
+    const result = await response.json();
+    const text = (result.candidates?.[0]?.content?.parts || [])
+      .filter((part) => part.text && !part.thought)
+      .map((part) => part.text)
+      .join('');
+    if (!text) throw new Error(`${this.model} sent no text`);
+    return text;
   }
 
   /**
@@ -40,27 +73,7 @@ Rules:
 Description to parse: "${text}"
 `;
 
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${this.apiKey}`;
-        const response = await fetch(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: prompt }] }],
-            generationConfig: {
-              temperature: 0.1,
-              responseMimeType: 'application/json'
-            }
-          })
-        });
-
-        if (response.ok) {
-          const result = await response.json();
-          const candidateText = result.candidates?.[0]?.content?.parts?.[0]?.text;
-          if (candidateText) {
-            const parsed = JSON.parse(candidateText);
-            return validateDraftItemSchema(parsed);
-          }
-        }
+        return validateDraftItemSchema(JSON.parse(await this.generate(prompt)));
       } catch (err) {
         console.warn('Gemini API call failed, falling back to heuristic parser:', err.message);
       }
@@ -103,27 +116,7 @@ Return ONLY valid JSON:
 }
 `;
 
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${this.apiKey}`;
-        const response = await fetch(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: prompt }] }],
-            generationConfig: {
-              temperature: 0.2,
-              responseMimeType: 'application/json'
-            }
-          })
-        });
-
-        if (response.ok) {
-          const result = await response.json();
-          const candidateText = result.candidates?.[0]?.content?.parts?.[0]?.text;
-          if (candidateText) {
-            const parsed = JSON.parse(candidateText);
-            return validateExplanationSchema(parsed);
-          }
-        }
+        return validateExplanationSchema(JSON.parse(await this.generate(prompt)));
       } catch (err) {
         console.warn('Gemini explain call failed, falling back to heuristic:', err.message);
       }

@@ -7,6 +7,7 @@ import { fileURLToPath } from 'url';
 import * as schema from './schema.js';
 import { config } from '../config.js';
 import { poolSizing } from './poolSizing.js';
+import { databaseConnection } from './ssl.js';
 import { migrateLedgerAndMaterializedBalances } from '../scripts/migrate_ledger_and_materialized_balances.js';
 import { installOpeningCarryTrigger, ensureOpeningCarryTrigger, OPENING_CARRY_TRIGGER } from './openingCarry.js';
 
@@ -28,15 +29,21 @@ const isRemoteDb = Boolean(
 const isServerless = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
 
 /** Connection settings shared by the pool and any one-off client (e.g. the salary job's lock). */
-export const connectionOptions = {
-  connectionString: config.databaseUrl,
-  ssl: isRemoteDb ? { rejectUnauthorized: false } : false
-};
+export const connectionOptions = databaseConnection(config.databaseUrl, {
+  remote: isRemoteDb,
+  caCert: process.env.DATABASE_CA_CERT
+});
 
 export const pool = new Pool({
   ...connectionOptions,
   ...poolSizing({ serverless: isServerless, production: config.isProduction })
 });
+
+// A dropped connection is reported as an 'error' event, which stops the process when
+// nobody listens. The pool replaces the connection, and the query in flight fails by itself.
+const logLostConnection = (err) => console.warn('Database connection lost:', err.message);
+pool.on('error', logLostConnection);
+pool.on('connect', (client) => client.on('error', logLostConnection));
 
 const rootDb = drizzle(pool, { schema });
 

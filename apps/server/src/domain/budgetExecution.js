@@ -1,13 +1,14 @@
-import { eq, and, or, asc, inArray, desc, gte, lte } from 'drizzle-orm';
+import { eq, ne, and, or, asc, inArray, desc, gte, lte } from 'drizzle-orm';
 import { db, transactional, savepoint } from '../db/index.js';
 import * as s from '../db/schema.js';
 import { recommendPurchaseDate, deriveTransactionState, isPassThrough, getRefundableRemaining } from '@budget/engine';
 import { validateUserAccount } from '../services/accountValidation.js';
-import { assertEntryDate } from './entryDateRules.js';
+import { assertEntryDate, assertTransferDate } from './entryDateRules.js';
 import { SalaryTemplateService } from '../services/salaryTemplateService.js';
 import { serialize } from '../utils/serializer.js';
 import { NotFoundError, ValidationError } from '../utils/errors.js';
 import { LedgerService } from './ledgerService.js';
+import { assertRefundTargetExists, assertEditKeepsRefunds, assertDeleteKeepsRefunds, assertKeepsAccount } from './entryGuards.js';
 import { isValidUuid } from '../middleware/auth.js';
 import { GoalExecution } from './goalExecution.js';
 import { ReportsExecution } from './reportsExecution.js';
@@ -138,6 +139,19 @@ async function assertRefundFits(userId, targetTx, refundAmount, excludeId) {
   }
 }
 
+/** The next date falling on this day of the month, today included; undefined without a day. */
+function nextDayOfMonth(day) {
+  const wanted = Math.round(Number(day));
+  if (!(wanted >= 1 && wanted <= 31)) return undefined;
+  const now = localNow();
+  for (const add of [0, 1]) {
+    const last = new Date(now.getFullYear(), now.getMonth() + add + 1, 0);
+    const d = Math.min(wanted, last.getDate());
+    if (add || d >= now.getDate()) return `${last.getFullYear()}-${pad(last.getMonth() + 1)}-${pad(d)}`;
+  }
+  return undefined;
+}
+
 export const BudgetExecution = {
   /**
    * Lists transactions for a specific month with status/origin filtering and derived status attribution.
@@ -222,6 +236,7 @@ export const BudgetExecution = {
     // Checked up front so a bad place fails before anything is written
     const entryLocation = locationFields(payload);
     if (isPassThrough(origin)) return recordPassThrough(userId, payload);
+    await assertRefundTargetExists(userId, payload);
 
     if (amount === undefined || amount === null || typeof Number(amount) !== 'number') {
       throw new ValidationError('Valid amount is required');
@@ -286,6 +301,7 @@ export const BudgetExecution = {
       }
 
       let txDate = date || plannedDate;
+      assertTransferDate(txDate);
       if (!txDate) {
         const now = localNow();
         txDate = `${year}-${pad(monthNum)}-${pad(Math.min(28, now.getDate()))}`;
@@ -609,6 +625,9 @@ export const BudgetExecution = {
       status: 'successful',
       amount: actualAmount,
       date: actualDate,
+      // Kept so undoPayment can bring the plan back as it was
+      plannedAmount: tx.plannedAmount ?? tx.amount,
+      plannedDate: tx.plannedDate ?? tx.date,
       accountId: finalAccountId,
       updatedAt: new Date()
     }).where(eq(s.transactions.id, tx.id)).returning();
@@ -804,6 +823,77 @@ export const BudgetExecution = {
   },
 
   /**
+   * Takes back a "mark as paid": the entry is a plan again, with its planned amount and
+   * date. payload.accountId puts it back on the account it was planned on.
+   */
+  async undoPayment(userId, txId, payload = {}) {
+    if (!txId || !isValidUuid(txId)) {
+      throw new NotFoundError('Transaction not found');
+    }
+    const tx = await db.query.transactions.findFirst({
+      where: and(
+        or(
+          eq(s.transactions.id, txId),
+          eq(s.transactions.legacyItemId, txId),
+          eq(s.transactions.plannedItemId, txId)
+        ),
+        eq(s.transactions.userId, userId)
+      )
+    });
+    if (!tx) throw new NotFoundError('Transaction not found');
+
+    const month = tx.monthId ? await db.query.months.findFirst({ where: eq(s.months.id, tx.monthId) }) : null;
+    if (month?.isClosed) {
+      throw new ValidationError('Cannot modify transactions in a closed review period. Review periods are strictly read-only.');
+    }
+    if (tx.status !== 'successful' || tx.plannedAmount === null) {
+      throw new ValidationError('This entry is not a planned payment that was marked as paid.');
+    }
+    // A salary can have opened a new cycle, and a transfer has a second side
+    if (tx.origin === 'salary' || (tx.category === 'Salary' && tx.isIncome) || tx.origin === 'transfer' || tx.transferId) {
+      throw new ValidationError('This payment can\'t be undone here. Edit or delete the entry instead.');
+    }
+    const refund = await db.query.transactions.findFirst({
+      where: and(
+        eq(s.transactions.userId, userId),
+        eq(s.transactions.refundTargetTransactionId, tx.id),
+        eq(s.transactions.status, 'successful')
+      )
+    });
+    if (refund) throw new ValidationError('This payment has a refund. Delete the refund first.');
+
+    let accountId = tx.accountId;
+    if (payload.accountId) {
+      if (!await validateUserAccount({ userId, accountId: payload.accountId })) {
+        throw new ValidationError('Specified account is invalid');
+      }
+      accountId = payload.accountId;
+    }
+
+    const [plan] = await db.update(s.transactions).set({
+      status: 'planned',
+      amount: tx.plannedAmount,
+      date: tx.plannedDate ?? tx.date,
+      accountId,
+      updatedAt: new Date()
+    }).where(eq(s.transactions.id, tx.id)).returning();
+
+    const linkedItemId = tx.plannedItemId || tx.legacyItemId;
+    if (linkedItemId && isValidUuid(linkedItemId)) {
+      await db.update(s.items).set({ isPaid: false, updatedAt: new Date() })
+        .where(and(eq(s.items.id, linkedItemId), eq(s.items.userId, userId)));
+    }
+    if (tx.goalId) {
+      await db.update(s.goals).set({ status: 'scheduled', updatedAt: new Date() })
+        .where(and(eq(s.goals.id, tx.goalId), eq(s.goals.userId, userId)));
+    }
+    if (tx.personFundId) await PersonFundService.refreshStatus(tx.personFundId);
+    if (month) await this._reEvaluateAndReviveGoals(userId, month);
+
+    return serialize(plan);
+  },
+
+  /**
    * Updates an existing transaction or planned item polymorphically, safely rebalancing
    * ledger account balances, cascading dual-table updates, and handling recurrence scopes.
    */
@@ -831,6 +921,9 @@ export const BudgetExecution = {
           throw new ValidationError('Cannot modify transactions in a closed review period. Review periods are strictly read-only.');
         }
       }
+
+      assertKeepsAccount(tx, payload);
+      await assertEditKeepsRefunds(userId, tx, payload);
 
       const updates = { updatedAt: new Date() };
       // A linked refund's new amount must still fit in what is left of its spend
@@ -955,9 +1048,10 @@ export const BudgetExecution = {
       // Salary Template sync if user checked "Update standard monthly salary"
       if (payload.updateSalaryTemplate && (tx.origin === 'salary' || tx.category === 'Salary') && updates.amount) {
         await db.update(s.salaryTemplates).set({
-          monthlyAmount: updates.amount,
+          amount: updates.amount,
           updatedAt: new Date()
-        }).where(eq(s.salaryTemplates.userId, userId));
+        }).where(and(eq(s.salaryTemplates.userId, userId), eq(s.salaryTemplates.isActive, true)));
+        await db.update(s.settings).set({ defaultIncomeAmount: updates.amount, updatedAt: new Date() }).where(eq(s.settings.userId, userId));
       }
 
       // Editing a held/lent entry can settle or reopen that person
@@ -1195,6 +1289,8 @@ export const BudgetExecution = {
         }
       }
 
+      await assertDeleteKeepsRefunds(userId, existing);
+
       if (existing.transferId) {
         await db.delete(s.transfers).where(and(eq(s.transfers.id, existing.transferId), eq(s.transfers.userId, userId)));
       } else if (existing.origin === 'transfer') {
@@ -1365,14 +1461,22 @@ export const BudgetExecution = {
       conditions.push(eq(s.transactions.status, query.status));
     }
 
-    const transactions = await db.query.transactions.findMany({
-      where: and(...conditions),
-      with: {
-        account: true,
-        destinationAccount: true
-      },
-      orderBy: [desc(s.transactions.date), desc(s.transactions.createdAt)]
+    // The whole account on every row made a long history several megabytes
+    const accountColumns = { columns: { id: true, name: true, type: true } };
+    const fetchRows = (extra = [], limit) => db.query.transactions.findMany({
+      where: and(...conditions, ...extra),
+      with: { account: accountColumns, destinationAccount: accountColumns },
+      orderBy: [desc(s.transactions.date), desc(s.transactions.createdAt)],
+      limit
     });
+    // ?limit= gives the newest entries, plus every plan still to be paid however old it is
+    const limit = Math.min(5000, Math.max(0, Math.floor(Number(query.limit)) || 0));
+    const transactions = limit
+      ? (await Promise.all([
+          fetchRows([ne(s.transactions.status, 'planned')], limit),
+          fetchRows([eq(s.transactions.status, 'planned')])
+        ])).flat().sort((a, b) => String(b.date).localeCompare(String(a.date)) || b.createdAt - a.createdAt)
+      : await fetchRows();
 
     const withDerived = transactions.map((tx) => {
       const derivedStatus = deriveTransactionState(tx, todayStr, dueWindowDays);
@@ -1397,8 +1501,17 @@ export const BudgetExecution = {
    * If a budget month covers the transaction date, links it optionally.
    */
   async recordGlobalTransaction(userId, payload) {
+    // The same field names the month routes take
+    payload = {
+      ...payload,
+      name: payload.name || payload.title || payload.description,
+      category: payload.category || payload.tag,
+      accountId: payload.accountId || payload.bankAccountId || payload.walletId,
+      date: payload.date || payload.plannedDate || nextDayOfMonth(payload.dayOfMonth)
+    };
     const { amount, name, note, date, plannedDate, origin, status, accountId, category, isIncome } = payload;
     if (isPassThrough(origin)) return recordPassThrough(userId, payload);
+    await assertRefundTargetExists(userId, payload);
     const entryLocation = locationFields(payload);
 
     if (amount === undefined || amount === null || isNaN(Number(amount))) {
@@ -1417,6 +1530,7 @@ export const BudgetExecution = {
     const now = localNow();
     const defaultToday = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
     if (resolvedOrigin !== 'transfer') assertEntryDate({ status: resolvedStatus, date: date || plannedDate });
+    else assertTransferDate(date || plannedDate);
     const txDate = date || plannedDate || defaultToday;
 
     // Attempt to link covering month if one exists for txDate
@@ -1577,6 +1691,7 @@ transactional(BudgetExecution, [
   'recordTransaction',
   'markTransactionPaid',
   'payWithRemainder',
+  'undoPayment',
   'cancelTransaction',
   'updateTransaction',
   'deleteTransaction',

@@ -102,6 +102,21 @@ void main() {
     expect(body['accountType'], 'wallet');
   });
 
+  testWidgets('an amount of 0 or less says so inside the sheet, until it is corrected', (tester) async {
+    await openSheet(tester);
+    for (final bad in ['0', '-50']) {
+      await tester.enterText(find.byKey(const ValueKey('entry-amount')), bad);
+      await tester.pump();
+      expect(find.byKey(const ValueKey('entry-error')), findsNothing);
+      final save = find.byKey(const ValueKey('entry-primary'));
+      await tester.ensureVisible(save);
+      await tester.tap(save);
+      await tester.pump();
+      expect(find.descendant(of: find.byType(UnifiedEntryModal), matching: find.text('Enter an amount above zero.')), findsOneWidget);
+    }
+    expect(find.byType(SnackBar), findsNothing);
+  });
+
   testWidgets('a spend needs a place before it saves', (tester) async {
     final (fb, _) = await openSheet(tester);
     await tester.enterText(find.byKey(const ValueKey('entry-amount')), '120');

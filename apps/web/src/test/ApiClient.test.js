@@ -120,4 +120,23 @@ describe('api client', () => {
     await expect(api.login('a@test', 'nope')).rejects.toThrow('Invalid email or password');
     expect(handler).not.toHaveBeenCalled();
   });
+
+  it('a read after a save asks the server again, even while an older read is running', async () => {
+    let answerOldRead;
+    const fetchMock = vi.fn()
+      .mockImplementationOnce(() => new Promise((resolve) => { answerOldRead = () => resolve(ok(['old'])); }))
+      .mockResolvedValueOnce(ok({ id: 'x' }))
+      .mockResolvedValueOnce(ok(['old', 'new']));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const oldRead = api.getMonths();
+    await api.createTransfer({ amount: 100 });
+    await expect(api.getMonths()).resolves.toEqual(['old', 'new']);
+
+    // The old answer arriving last must not be kept for later reads
+    answerOldRead();
+    await oldRead;
+    await expect(api.getMonths()).resolves.toEqual(['old', 'new']);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
 });
