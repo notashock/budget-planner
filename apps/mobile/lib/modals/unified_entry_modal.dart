@@ -527,12 +527,16 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
 
   Future<void> _saveTx(BudgetProvider budget, Map<String, dynamic> payload, {required String label}) async {
     if (_isEditing) return budget.updateTransaction(_editId, payload);
-    // Replacing an entry: the original goes only once this one is saved
+    final messenger = ScaffoldMessenger.of(context);
     if (widget.replaces != null) {
-      await budget.addTransaction(payload);
+      // Waits for the answer, so a refusal shows here with the values still in place
+      if (await budget.addTransaction(_withReplaced(payload)) == WriteResult.queued) {
+        messenger.showSnackBar(SnackBar(
+          content: Text('No connection. The change to \u201c$label\u201d is saved on this phone and will sync.'),
+        ));
+      }
       return;
     }
-    final messenger = ScaffoldMessenger.of(context);
     unawaited(budget.addTransaction(payload).then((result) {
       if (result == WriteResult.queued) {
         messenger.showSnackBar(SnackBar(
@@ -545,7 +549,14 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
   }
 
   Future<void> _saveItem(BudgetProvider budget, Map<String, dynamic> payload) =>
-      _isEditing ? budget.updateItem(_editId, payload) : budget.addItem(payload);
+      _isEditing ? budget.updateItem(_editId, payload) : budget.addItem(_withReplaced(payload));
+
+  /// "Change type": the server deletes the original in the same step as it
+  /// saves the new entry, so nothing is lost, or kept twice, if either fails.
+  Map<String, dynamic> _withReplaced(Map<String, dynamic> payload) => {
+        ...payload,
+        if (widget.replaces != null) 'replaces': {'transactionId': widget.replaces!.id},
+      };
 
   Future<void> _saveGoal(BudgetProvider budget, Map<String, dynamic> payload) => _isEditing
       ? budget.updateGoal(_editId, {
@@ -558,6 +569,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
   bool get _isDirty => _amountCtrl.text.trim().isNotEmpty || _nameCtrl.text.trim().isNotEmpty;
 
   void _onDescriptionChanged(String value) {
+    _clearError();
     if (_categoryTouched) return;
     if (_activeType != EntryType.transaction && _activeType != EntryType.item) return;
     final suggested = suggestCategory(value, allowed: _knownCategories(context.read<BudgetProvider>()), remembered: _memory?.categoryFor);
@@ -571,7 +583,20 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
   }
 
 
+  /// Why the entry was not saved, shown above the buttons. A snackbar would
+  /// be drawn on the page under this sheet, where nobody sees it.
+  String? _formError;
+
+  void _showError(String message) {
+    if (mounted) setState(() => _formError = message);
+  }
+
+  void _clearError() {
+    if (_formError != null) setState(() => _formError = null);
+  }
+
   void _onAmountChanged() {
+    _clearError();
     if (_activeType == EntryType.goal) {
       _debounceTimer?.cancel();
       _debounceTimer = Timer(const Duration(milliseconds: 350), _fetchGoalRecommendation);
@@ -788,7 +813,25 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
                   ),
                   child: SafeArea(
                     top: false,
-                    child: _buildFooter(budget, noAccounts),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (_formError != null)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 10),
+                            child: Semantics(
+                              liveRegion: true,
+                              child: Text(
+                                _formError!,
+                                key: const ValueKey('entry-error'),
+                                style: AppTypography.inter(fontSize: 13, color: context.palette.badInk),
+                              ),
+                            ),
+                          ),
+                        _buildFooter(budget, noAccounts),
+                      ],
+                    ),
                   ),
                 ),
             ],
@@ -1491,12 +1534,9 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
       final place = await const PlaceService().current();
       if (mounted) setState(() => _setPlace(place));
     } on PlaceException catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+      _showError(e.message);
     } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('Could not get your location. Type the place instead.')));
-      }
+      _showError('Could not get your location. Type the place instead.');
     } finally {
       if (mounted) setState(() => _locating = false);
     }
@@ -1886,7 +1926,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
       if (mounted) Navigator.pop(context);
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not delete. Please try again.')));
+      _showError('Could not delete. Please try again.');
       setState(() => _confirmDelete = false);
     } finally {
       if (mounted) setState(() => _deleting = false);
@@ -2146,6 +2186,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
                 }
               }
               _activeType = type;
+              _formError = null;
             });
             if (type == EntryType.goal) _fetchGoalRecommendation();
           },
@@ -2205,6 +2246,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
 
   Future<void> _handleSubmit({bool again = false}) async {
     final budget = context.read<BudgetProvider>();
+    _clearError();
     final amt = toMinorUnits(num.tryParse(_amountCtrl.text) ?? 0);
     final isRecurring = _activeType == EntryType.item && _itemType == 'recurring';
     final day = isRecurring ? (int.tryParse(_dayCtrl.text) ?? 1) : _selectedDate.day;
@@ -2213,18 +2255,18 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
     final name = resolveEntryName(_nameCtrl.text, typedCategory, _titleForType(_activeType));
 
     if (amt <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please enter a valid amount')));
+      _showError('Enter an amount above zero.');
       return;
     }
     final dateError = _dateRuleError(dateStr, isRecurring);
     if (dateError != null) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(dateError)));
+      _showError(dateError);
       return;
     }
     // Every spend and income carries a place (salary credits go through the salary flow)
     if (_needsPlace && !_isSalaryCredit && _place.isEmpty) {
       setState(() => _placeMissing = true);
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Add a place: type it, pick a recent one or use your location')));
+      _showError('Add a place: type it, pick a recent one or use your location.');
       return;
     }
 
@@ -2236,7 +2278,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
 
       if (_activeType == EntryType.income) {
         if (_selectedAccountId == null) {
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please select a destination Bank Account or Wallet')));
+          _showError('Choose the account the money came into.');
           setState(() => _submitting = false);
           return;
         }
@@ -2244,9 +2286,9 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
         if (_isSalaryCredit) {
           final w = _salaryWindow;
           if (w != null && !w.allows(dateStr)) {
-            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(w.canLog
+            _showError(w.canLog
                 ? 'The salary date must be between ${formatDisplayDate(w.opensOn, includeWeekday: false)} and today.'
-                : w.message)));
+                : w.message);
             setState(() => _submitting = false);
             return;
           }
@@ -2289,11 +2331,9 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
         if (linked != null && amt > _refundRemaining(budget, linked)) {
           final left = _refundRemaining(budget, linked);
           final spendName = linked.name.isEmpty ? 'this spend' : linked.name;
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text(left > 0
-                ? 'Only ${formatCurrency(left)} of $spendName is left to refund.'
-                : '$spendName is already fully refunded.'),
-          ));
+          _showError(left > 0
+              ? 'Only ${formatCurrency(left)} of $spendName is left to refund.'
+              : '$spendName is already fully refunded.');
           setState(() => _submitting = false);
           return;
         }
@@ -2349,12 +2389,12 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
         final isDstWallet = !toCard && _destAccountType == 'wallet';
 
         if (srcId == null || dstId == null || (!toCard && srcId == dstId && _sourceAccountType == _destAccountType)) {
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Select distinct source and destination accounts')));
+          _showError(toCard ? 'Choose the account to pay from and the card to pay.' : 'Choose two different accounts.');
           setState(() => _submitting = false);
           return;
         }
 
-        await budget.addTransfer({
+        await budget.addTransfer(_withReplaced({
           'sourceType': isSrcWallet ? 'wallet' : 'bank',
           'sourceBankAccountId': isSrcWallet ? null : srcId,
           'sourceWalletId': isSrcWallet ? srcId : null,
@@ -2369,11 +2409,9 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
           'note': _nameCtrl.text.trim().isNotEmpty
               ? _nameCtrl.text.trim()
               : (toCard ? '${_selectedCard(budget)?.account.name ?? 'Card'} bill' : name),
-        });
+        }));
       }
 
-
-      if (widget.replaces != null) await budget.deleteTransaction(widget.replaces!.id);
 
       // Remember the account (and the category for this description) for next time
       final memory = _memory ?? await EntryMemory.load();
@@ -2416,7 +2454,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
         Navigator.pop(context);
       }
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e')));
+      _showError('Couldn\u2019t save this: $e');
     } finally {
       if (mounted) setState(() => _submitting = false);
     }

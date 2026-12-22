@@ -1,6 +1,7 @@
 import express from 'express';
 import { requireAuth } from '../middleware/auth.js';
 import { BudgetExecution } from '../domain/budgetExecution.js';
+import { saveReplacing } from '../domain/replaceEntry.js';
 import { GeminiAssistantAdapter } from '../ai/geminiAdapter.js';
 import { config } from '../config.js';
 import { ValidationError } from '../utils/errors.js';
@@ -17,10 +18,12 @@ transactionsRouter.use(requireAuth);
 export const transactionHandlers = {
   // Global / period-free list and create
   list: route(async (req, res) => res.success(await BudgetExecution.listAllTransactions(req.userId, req.query))),
-  create: route(async (req, res) => res.success(await BudgetExecution.recordGlobalTransaction(req.userId, req.body), 201)),
+  create: route(async (req, res) => res.success(await saveReplacing(req.userId, req.body,
+    (entry) => BudgetExecution.recordGlobalTransaction(req.userId, entry)), 201)),
 
   listForMonth: route(async (req, res) => res.success(await BudgetExecution.listTransactions(req.userId, ...yearMonth(req), req.query))),
-  createForMonth: route(async (req, res) => res.success(await BudgetExecution.recordTransaction(req.userId, ...yearMonth(req), req.body), 201)),
+  createForMonth: route(async (req, res) => res.success(await saveReplacing(req.userId, req.body,
+    (entry) => BudgetExecution.recordTransaction(req.userId, ...yearMonth(req), entry)), 201)),
 
   // One-tap mark as paid with actual confirmation
   pay: route(async (req, res) => res.success(await BudgetExecution.markTransactionPaid(req.userId, req.params.id, req.body))),
