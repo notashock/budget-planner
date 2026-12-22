@@ -933,6 +933,7 @@ export function PlanScreen({
             onTogglePaid={onTogglePaid}
             onPayTransaction={onPayTransaction}
             onEditTransaction={onEditTransaction}
+            todayFirst={isCurrentCalendarMonth && !isReviewMode}
           />
         </ErrorBoundary>
       </div>

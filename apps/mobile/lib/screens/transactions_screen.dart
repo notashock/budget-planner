@@ -29,8 +29,8 @@ const _sortLabels = {
   TxSort.amountAsc: ('Amount: low to high', 'Amount ↑'),
 };
 
-/// Planned "Status" filter: null is "All statuses", TxSchedule.planned is "Upcoming".
-const _statusLabels = {null: 'All statuses', TxSchedule.due: 'Due', TxSchedule.overdue: 'Overdue', TxSchedule.planned: 'Upcoming'};
+/// Planned "Status" filter: null is "All statuses", TxSchedule.planned is "Planned".
+const _statusLabels = {null: 'All statuses', TxSchedule.due: 'Due', TxSchedule.overdue: 'Overdue', TxSchedule.planned: 'Planned'};
 
 /// The Transactions filters, shared by the header's ⋯ menu and the screen.
 class TxFilters extends ChangeNotifier {

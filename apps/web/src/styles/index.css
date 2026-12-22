@@ -26,6 +26,7 @@
 @import './components/timeline-rows.css' layer(app);
 @import './screens/plan-timeline.css' layer(app);
 @import './screens/plan-insights.css' layer(app);
+@import './screens/plan-timeline-rows.css' layer(app);
 @import './screens/transactions-list.css' layer(app);
 @import './screens/accounts-list.css' layer(app);
 @import './screens/goals-list.css' layer(app);

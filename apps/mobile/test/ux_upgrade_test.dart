@@ -1,3 +1,4 @@
+import 'package:budget_mobile/engine/net_position.dart';
 import 'package:budget_mobile/engine/plan_insights.dart';
 import 'package:budget_mobile/models/simulation.dart';
 import 'package:budget_mobile/widgets/timeline_list.dart';
@@ -68,6 +69,21 @@ void main() {
     expect(find.text('Tomorrow spend'), findsNothing);
   });
 
+  testWidgets('one tap shows the whole month, and one more goes back to today', (tester) async {
+    await pumpTimeline(tester, simAround(DateTime.now()));
+    expect(find.text('Today'), findsOneWidget);
+    expect(find.byKey(const Key('timeline-filter-all')), findsNothing);
+    await tester.tap(find.text('Whole month'));
+    await tester.pumpAndSettle();
+    expect(find.text('Timeline'), findsOneWidget);
+    expect(find.text('Yesterday spend'), findsOneWidget);
+    expect(find.text('Tomorrow spend'), findsOneWidget);
+    expect(find.byKey(const Key('timeline-filter-all')), findsOneWidget);
+    await tester.tap(find.text('Today only'));
+    await tester.pumpAndSettle();
+    expect(find.text('Yesterday spend'), findsNothing);
+  });
+
   testWidgets("an account's timeline lists only that day too", (tester) async {
     await pumpTimeline(tester, simAround(DateTime.now()), account: 'HDFC');
     expect(find.text('Today spend'), findsOneWidget);
@@ -99,6 +115,22 @@ void main() {
     for (final t in ['transfer', 'pass-through', 'card-bill']) {
       expect(isSpendEvent(e(t, -500)), isFalse, reason: t);
     }
+  });
+
+  test('Details splits paid from planned and works out what the month leaves', () {
+    TimelineEvent e(int amount, Map<String, dynamic> raw) =>
+        TimelineEvent.fromJson({'id': '$amount', 'date': '2026-11-01', 'amount': amount, 'itemType': 'actual', ...raw});
+    final events = [
+      e(-3000, {'isActual': true, 'category': 'Food'}),
+      e(1000, {'isActual': true, 'itemType': 'actual-refund'}),
+      e(-2000, {'itemType': 'planned-item', 'category': 'SIP'}),
+      e(-9000, {'isActual': true, 'itemType': 'transfer'}),
+      e(-4000, {'isActual': true, 'passThroughKind': 'lent_out'}),
+    ];
+    expect(splitPaidAndPlanned(events), (paid: 2000, planned: 2000));
+    expect(investedAmount(events), 2000);
+    expect(getNetPosition(10000, 4000, invested: 2000), (net: 6000, savedAndInvested: 8000, savingsRate: 0.8));
+    expect(getNetPosition(0, 4000).savingsRate, isNull);
   });
 
   test("an account's timeline takes the all-accounts events that touch it, with its own balance", () {

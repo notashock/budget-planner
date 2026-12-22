@@ -292,10 +292,10 @@ void main() {
       expect(hero.top, lessThan(tester.getRect(find.text("After today's bills")).top));
       expect(tester.getRect(find.text("After today's bills")).top, lessThan(tester.getRect(find.text('Due soon')).top));
 
-      // Details sits at the right of the Timeline heading and opens the month review,
+      // Details sits at the right of the timeline's heading ("Today" in the current month) and opens the month review,
       // which now holds the chart and the month figures.
       final details = tester.getRect(find.byKey(const Key('plan-details-toggle')));
-      final timeline = tester.getRect(find.text('Timeline'));
+      final timeline = tester.getRect(find.text('Today').first);
       expect(details.left, greaterThan(timeline.right));
       expect(details.top, lessThan(timeline.bottom));
       await tester.tap(find.byKey(const Key('plan-details-toggle')));
@@ -305,6 +305,9 @@ void main() {
       expect(find.text('Month Review'), findsOneWidget);
       expect(find.text('CASHFLOW TRAJECTORY'), findsOneWidget);
       expect(find.text('Total expenses'), findsOneWidget);
+      // The same four tiles as web's Details
+      expect(find.text('Projected net'), findsOneWidget);
+      expect(find.text('Lowest balance'), findsOneWidget);
     });
 
     testWidgets("an account view uses that account's simulation and says so", (tester) async {
