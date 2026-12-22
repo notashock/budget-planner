@@ -265,7 +265,7 @@
   font-size: var(--fs-sm);
   font-weight: 700;
   color: var(--good);
-  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
 
 .entry-row-12 {

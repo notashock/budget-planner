@@ -956,8 +956,8 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
                         children: [
                           Text(
                             goalRec.feasible
-                                ? 'Recommended Date: ${goalRec.recommendedDate} (Day ${goalRec.recommendedDay})'
-                                : 'Deficit Risk: Floor breach predicted',
+                                ? 'Safe to buy from ${formatDisplayDate(goalRec.recommendedDate)}'
+                                : "Doesn't fit this month",
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.bold,
@@ -967,8 +967,8 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
                           const SizedBox(height: 2),
                           Text(
                             goalRec.feasible
-                                ? 'Leaves buffer of ${formatCurrency(goalRec.savingsBuffer)} above safety floor.'
-                                : 'Purchasing this cycle breaches your configured safety floor.',
+                                ? 'Leaves ${formatCurrencyWhole(goalRec.savingsBuffer)} above your minimum balance.'
+                                : 'Buying it this month would take you below your minimum balance.',
                             style: TextStyle(
                               fontSize: 11,
                               color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
@@ -1149,10 +1149,10 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
     final p = context.palette;
     final t = widget.initialTransaction;
     final (icon, label) = switch (_activeType) {
-      EntryType.transaction => (WebIcons.zap, _txType == 'income' ? 'Editing Credit / Refund' : 'Editing Settled Expense'),
-      EntryType.income => (WebIcons.trendingUp, t?.origin == TxOrigin.salary ? 'Editing Salary Credit' : 'Editing Income Credit'),
-      EntryType.item => (WebIcons.plus, t?.recurrence != null ? 'Editing Recurring Commitment' : 'Editing Planned Commitment'),
-      _ => (WebIcons.arrowRightLeft, 'Editing Transfer'),
+      EntryType.transaction => (WebIcons.zap, _txType == 'income' ? 'Editing refund' : 'Editing spend'),
+      EntryType.income => (WebIcons.trendingUp, t?.origin == TxOrigin.salary ? 'Editing salary' : 'Editing income'),
+      EntryType.item => (WebIcons.plus, t?.recurrence != null ? 'Editing repeating plan' : 'Editing planned payment'),
+      _ => (WebIcons.arrowRightLeft, 'Editing transfer'),
     };
     return Container(
       key: const ValueKey('entry-edit-badge'),
@@ -1172,7 +1172,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               WebIcon(WebIcons.lock, size: 11, color: p.textMuted),
               const SizedBox(width: 4),
-              Text('Type Locked', style: AppTypography.inter(fontSize: 11, color: p.textMuted)),
+              Text("Type can't change", style: AppTypography.inter(fontSize: 11, color: p.textMuted)),
             ]),
           ),
         ],
@@ -1184,10 +1184,10 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
     final p = context.palette;
     final label = switch (_activeType) {
       EntryType.transaction => 'Amount ($moneySymbol)',
-      EntryType.income => 'Income Amount ($moneySymbol) *',
+      EntryType.income => 'Amount ($moneySymbol)',
       EntryType.item => 'Planned amount ($moneySymbol)',
-      EntryType.transfer => 'Transfer Amount ($moneySymbol) *',
-      EntryType.goal => 'Target amount ($moneySymbol) *',
+      EntryType.transfer => 'Amount ($moneySymbol)',
+      EntryType.goal => 'Target amount ($moneySymbol)',
     };
     final isRefund = _txType == 'income';
     return Row(
@@ -1219,7 +1219,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
                     ),
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
                       if (isRefund) ...[WebIcon(WebIcons.checkCircle, size: 12, color: p.goodInk), const SizedBox(width: 4)],
-                      Text(isRefund ? 'Credit / Refund' : 'Expense Debit',
+                      Text(isRefund ? 'Refund' : 'Spend',
                           style: AppTypography.inter(fontSize: 12, fontWeight: FontWeight.w600, color: isRefund ? p.goodInk : p.textSecondary)),
                     ]),
                   ),
@@ -1373,7 +1373,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
     final isGoal = _activeType == EntryType.goal;
     final hasCategory = _activeType == EntryType.transaction || _activeType == EntryType.item;
     final (nameLabel, hint) = switch (_activeType) {
-      EntryType.item => ('Name *', 'Rent, electricity…'),
+      EntryType.item => ('Name', 'Rent, electricity…'),
       EntryType.income => ('What for', 'Salary payout…'),
       EntryType.goal => ('Goal name', 'New headphones'),
       _ => ('What for', 'Grocery, metro…'),
@@ -1749,7 +1749,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
         TextButton(
           key: const ValueKey('entry-add-bank'),
           onPressed: () => showAccountForm(context, isBank: true),
-          child: const Text('+ Add Bank Account'),
+          child: const Text('+ Add bank account'),
         ),
       ]),
     );
@@ -1773,7 +1773,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
       if (_activeType == EntryType.item) ...{
         'Repeat': recurring ? 'Monthly' : 'One-time',
         'Rollover': _isFixed ? 'Fixed' : 'Variable',
-        'Status': _isPaid ? 'Paid' : 'Pending',
+        'Status': _isPaid ? 'Paid' : 'Planned',
       },
       if (_activeType == EntryType.goal) 'Priority': const ['High', 'Medium', 'Low'][_goalPriority.clamp(0, 2)],
     };

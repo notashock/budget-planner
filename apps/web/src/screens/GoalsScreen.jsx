@@ -58,7 +58,7 @@ export function GoalsScreen({
   }, [defaultSourceKey]);
 
   const currencySymbol = month?.currencySymbol || '₹';
-  const money = (v) => formatCurrency(v, currencySymbol);
+  const money = (v) => formatCurrency(v, currencySymbol, 100, { decimals: 0 });
 
   // Each goal checked against the running balance, in priority order
   const evaluatedGoals = useMemo(() => {

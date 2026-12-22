@@ -28,7 +28,7 @@ const SORT_OPTIONS = [
 
 const PLANNED_FILTERS = [['all', 'All statuses'], ['due', 'Due'], ['overdue', 'Overdue'], ['upcoming', 'Upcoming']];
 
-/** Day header for a YYYY-MM-DD date: "Today · Mon 23", "Yesterday · Sun 22", else "Thu, Nov 5". */
+/** Day header for a YYYY-MM-DD date: "Today · Mon 23", "Yesterday · Sun 22", else "Thu, 5 Nov". */
 export function dayLabel(dateStr, todayStr) {
   const d = new Date(`${dateStr}T00:00:00`);
   if (Number.isNaN(d.getTime())) return 'No date';
@@ -37,7 +37,7 @@ export function dayLabel(dateStr, todayStr) {
   if (diff === 0) return `Today · ${short}`;
   if (diff === -1) return `Yesterday · ${short}`;
   if (diff === 1) return `Tomorrow · ${short}`;
-  return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+  return formatDisplayDate(dateStr, true);
 }
 
 /** Groups an already-sorted list by day, keeping its order. pinOverdue puts overdue items first under "Overdue". */
@@ -383,7 +383,7 @@ export function TransactionsScreen({
     const canReclassify = !isPassThrough && !isTransfer && tx.origin !== 'goal' && tx.origin !== 'salary' && !tx.goalId;
 
     const amount = formatCurrency(Math.abs(tx.amount), currencySymbol);
-    const formattedAmount = isTransfer ? amount : `${isCredit ? '+' : '-'}${amount}`;
+    const formattedAmount = isTransfer ? amount : `${isCredit ? '+' : '−'}${amount}`;
     const amountClass = isTransfer ? 'amount-neutral' : (isCredit ? 'amount-credit' : 'amount-debit');
     const title = isTransfer ? (tx.name || 'Inter-Account Transfer') : (tx.name || tx.note || tx.category || 'Transaction');
     const accountText = isTransfer

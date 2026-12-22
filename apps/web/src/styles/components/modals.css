@@ -171,7 +171,7 @@
   font-weight: 700;
   color: var(--text-secondary);
   user-select: none;
-  font-family: var(--font-mono, monospace);
+  font-variant-numeric: tabular-nums;
   flex-shrink: 0;
 }
 
@@ -185,7 +185,7 @@
   font-weight: 700;
   padding: 10px 12px;
   color: var(--text);
-  font-family: var(--font-mono, monospace);
+  font-variant-numeric: tabular-nums;
 }
 
 .modal-amount-input:focus {

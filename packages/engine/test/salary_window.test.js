@@ -40,7 +40,7 @@ describe('getSalaryWindowStatus (Strict 10-Day Rollover Window)', () => {
     const beforeStatus = getSalaryWindowStatus(month, new Date(Date.UTC(2026, 9, 26, 12, 0, 0)));
     expect(beforeStatus.isLocked).toBe(true);
     expect(beforeStatus.status).toBe('before_window');
-    expect(beforeStatus.reason).toContain('Unlocks on Oct 27');
+    expect(beforeStatus.reason).toContain('Unlocks on 27 Oct');
 
     // 2. Oct 27 (5 days before Day 1) -> unlocked (in_window)
     const startStatus = getSalaryWindowStatus(month, new Date(Date.UTC(2026, 9, 27, 0, 0, 0)));
@@ -61,7 +61,7 @@ describe('getSalaryWindowStatus (Strict 10-Day Rollover Window)', () => {
     const afterStatus = getSalaryWindowStatus(month, new Date(Date.UTC(2026, 10, 6, 1, 0, 0)));
     expect(afterStatus.isLocked).toBe(true);
     expect(afterStatus.status).toBe('after_window');
-    expect(afterStatus.reason).toContain('Window closed on Nov 5');
+    expect(afterStatus.reason).toContain('Window closed on 5 Nov');
   });
 
   it('enforces the same rollover window regardless of configured salary credit date', () => {

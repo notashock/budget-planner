@@ -311,7 +311,7 @@ describe('Today Transactions Card Redesign (TimelineList)', () => {
       const card = screen.getByText('Healthy Coffee').closest('.tx-card');
       const metaRow = card.querySelector('.tx-card-account');
       expect(metaRow).toHaveTextContent('HDFC Salary Checking');
-      expect(metaRow).toHaveTextContent('Nov 5');
+      expect(metaRow).toHaveTextContent('5 Nov');
     });
   });
 });

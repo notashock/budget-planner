@@ -65,7 +65,7 @@ export function AuthScreen({ onLogin, onRegister, notice = '' }) {
 
           <div className="ob-footer">
             <button type="submit" className="ob-primary" disabled={loading}>
-              {loading ? 'Please wait…' : isRegister ? 'Create Account' : 'Sign In'}
+              {loading ? 'Please wait…' : isRegister ? 'Create account' : 'Sign in'}
             </button>
           </div>
         </form>

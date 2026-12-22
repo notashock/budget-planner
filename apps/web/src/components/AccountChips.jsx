@@ -82,7 +82,7 @@ export function AccountChips({
     {note && (
       <div className={`entry-account-balance ${note.low ? 'is-low' : ''}`} aria-live="polite">
         <span>{note.text}</span>
-        {note.low && <span> · below floor</span>}
+        {note.low && <span> · below minimum</span>}
       </div>
     )}
     </div>

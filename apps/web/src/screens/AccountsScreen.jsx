@@ -295,12 +295,13 @@ export function AccountsScreen({
     .sort((a, b) => String(b.date).localeCompare(String(a.date)))
     .slice(0, 8);
 
-  const signed = (v) => `${v < 0 ? '−' : ''}${formatCurrency(Math.abs(v), currencySymbol)}`;
+  const whole = (v) => formatCurrency(v, currencySymbol, 100, { decimals: 0 });
+  const signed = (v) => `${v < 0 ? '−' : ''}${whole(Math.abs(v))}`;
 
   const breachNote = (r) => (
     <div className="accounts-row-7" role="note">
       <AlertTriangleIcon size={13} />
-      <span>{r.minBal > 0 ? `Projected to dip below min balance (${formatCurrency(r.minBal, currencySymbol)})` : `Overdrawn balance (${formatCurrency(r.balance, currencySymbol)})`}</span>
+      <span>{r.minBal > 0 ? `Projected to dip below the minimum balance (${formatCurrency(r.minBal, currencySymbol)})` : `Overdrawn balance (${formatCurrency(r.balance, currencySymbol)})`}</span>
     </div>
   );
 
@@ -324,10 +325,10 @@ export function AccountsScreen({
                   <span className="acct-row-caption">
                     {r.acc.isPrimary && <span className="acct-tag">Primary</span>}
                     {r.isSalary && <span className="acct-tag" data-testid="salary-depository-badge">Salary</span>}
-                    <span className="acct-row-caption-text">{r.breached ? 'Dips below its keep-at-least' : r.caption}</span>
+                    <span className="acct-row-caption-text">{r.breached ? 'Dips below its minimum balance' : r.caption}</span>
                   </span>
                 </span>
-                <span className="acct-row-balance tabular-nums">{formatCurrency(r.balance, currencySymbol)}</span>
+                <span className="acct-row-balance tabular-nums">{whole(r.balance)}</span>
                 <span className="acct-row-chev" aria-hidden="true">›</span>
               </button>
             </li>
@@ -380,8 +381,8 @@ export function AccountsScreen({
 
         <section className="acct-hero" aria-label="Balance">
           {r.snap && <div className="acct-hero-label">Closing Balance (Snapshotted)</div>}
-          <div className="acct-hero-value tabular-nums">{formatCurrency(r.balance, currencySymbol)}</div>
-          {!isReviewMode && <p className="acct-hero-caption tabular-nums">Projected end of month {formatCurrency(endingBal, currencySymbol)}</p>}
+          <div className="acct-hero-value tabular-nums">{whole(r.balance)}</div>
+          {!isReviewMode && <p className="acct-hero-caption tabular-nums">Projected end of month {whole(endingBal)}</p>}
           {daily.length > 1 && (
             <div className="acct-spark">
               <Sparkline dailyBalances={daily} currentDay={todayIdx >= 0 ? todayIdx + 1 : null} />
@@ -404,7 +405,7 @@ export function AccountsScreen({
             </div>
             <div>
               <span className="accounts-note-8">Total Outflow</span>
-              <span className="tabular-nums accounts-note-9">-{formatCurrency(r.snap.totalOutflow, currencySymbol)}</span>
+              <span className="tabular-nums accounts-note-9">−{formatCurrency(r.snap.totalOutflow, currencySymbol)}</span>
             </div>
             <div>
               <span className="accounts-note-8">Net Movement</span>
@@ -415,7 +416,7 @@ export function AccountsScreen({
 
         <ul className="acct-inset">
           <li className="acct-kv">
-            <span>Keep at least</span>
+            <span>Minimum balance</span>
             <span className="tabular-nums">{formatCurrency(r.minBal, currencySymbol)}</span>
           </li>
         </ul>

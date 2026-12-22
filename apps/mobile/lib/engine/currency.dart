@@ -36,7 +36,7 @@ enum MoneyDigits {
   auto,
 }
 
-/// Indian grouping with the month's symbol: ₹1,30,000.00, -₹50.25.
+/// Indian grouping with the month's symbol: ₹1,30,000.00, −₹50.25.
 String formatCurrency(num minor, {String? symbol, int scale = 100, MoneyDigits digits = MoneyDigits.two}) {
   final major = toMajorUnits(minor, scale: scale);
   final abs = major.abs();
@@ -49,7 +49,7 @@ String formatCurrency(num minor, {String? symbol, int scale = 100, MoneyDigits d
       .format(abs)
       .trim();
   // No "-₹0" when a tiny negative rounds to zero
-  final sign = major < 0 && formatted.replaceAll(RegExp(r'[0,.]'), '').isNotEmpty ? '-' : '';
+  final sign = major < 0 && formatted.replaceAll(RegExp(r'[0,.]'), '').isNotEmpty ? '−' : '';
   return '$sign${symbol ?? moneySymbol}$formatted';
 }
 
@@ -62,7 +62,7 @@ String formatCurrencyWhole(num minor, {String? symbol, int scale = 100}) =>
 /// most one decimal: ₹9,500, ₹12.5k, ₹1.3L, ₹2Cr.
 String formatCompactCurrency(num minor, {String? symbol, int scale = 100}) {
   final major = toMajorUnits(minor, scale: scale).abs();
-  final sign = minor < 0 && major >= 0.5 ? '-' : '';
+  final sign = minor < 0 && major >= 0.5 ? '−' : '';
   final sym = symbol ?? moneySymbol;
   String compact(double n) {
     final r = (n * 10).round() / 10;

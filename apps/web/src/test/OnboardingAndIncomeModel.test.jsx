@@ -14,7 +14,7 @@ vi.mock('../api.js', () => ({
   }
 }));
 
-const toAccount = () => fireEvent.click(screen.getByRole('button', { name: /Get Started/i }));
+const toAccount = () => fireEvent.click(screen.getByRole('button', { name: /Get started/i }));
 const fillAccount = (name, balance) => {
   fireEvent.change(screen.getByLabelText(/^Name/i), { target: { value: name } });
   if (balance != null) fireEvent.change(screen.getByLabelText(/^Balance/i), { target: { value: balance } });

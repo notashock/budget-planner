@@ -181,7 +181,7 @@ export function AccountSelect({
           )}
           {isFloorBreached && (
             <span
-              title="Below safety floor"
+              title="Below minimum balance"
               style={{
                 display: 'inline-block',
                 width: '6px',

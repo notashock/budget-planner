@@ -39,7 +39,7 @@ class _ServerSettingsDialogState extends State<ServerSettingsDialog> {
 
     return AlertDialog(
       title: Text(
-        'Backend Server Host',
+        'Server',
         style: TextStyle(
           fontSize: 16,
           fontWeight: FontWeight.w600,

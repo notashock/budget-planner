@@ -337,8 +337,8 @@ describe('TransactionsScreen', () => {
     expect(screen.getAllByText(/HDFC Salary → Paytm Cash/).length).toBeGreaterThanOrEqual(1);
 
     // 3. Amount conventions:
-    // Debit: -₹2,500.00
-    expect(screen.getByText('-₹2,500.00')).toBeInTheDocument();
+    // Debit: −₹2,500.00
+    expect(screen.getByText('−₹2,500.00')).toBeInTheDocument();
     // Credit: +₹15,000.00
     expect(screen.getByText('+₹15,000.00')).toBeInTheDocument();
     // Neutral Transfer: ₹5,000.00 (without + or -)
@@ -425,7 +425,7 @@ describe('TransactionsScreen', () => {
     fireEvent.click(screen.getByTestId('tab-planned'));
 
     expect(screen.getByText('Expected Monthly Salary')).toBeInTheDocument();
-    expect(screen.getAllByText('Sat, Nov 28').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('Sat, 28 Nov').length).toBeGreaterThanOrEqual(1);
     // Does not show a planned debit amount, displays dash/spotting indicator
     expect(screen.getByText('—')).toBeInTheDocument();
   });
@@ -469,7 +469,7 @@ describe('groupByDay', () => {
       { id: 'd', date: '2026-11-05' },
     ];
     const groups = groupByDay(list, (t) => t.date, '2026-11-23', { pinOverdue: true });
-    expect(groups.map((g) => g.label)).toEqual(['Overdue', 'Today · Mon 23', 'Yesterday · Sun 22', 'Thu, Nov 5']);
+    expect(groups.map((g) => g.label)).toEqual(['Overdue', 'Today · Mon 23', 'Yesterday · Sun 22', 'Thu, 5 Nov']);
     expect(groups[2].items.map((t) => t.id)).toEqual(['b']);
     expect(dayLabel('2026-11-24', '2026-11-23')).toBe('Tomorrow · Tue 24');
   });

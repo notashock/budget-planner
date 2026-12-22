@@ -71,7 +71,7 @@ describe('AllowancePaceMeter', () => {
     expect(screen.getByText('Unplanned allowance')).toBeInTheDocument();
     expect(screen.getByText('Over pace')).toBeInTheDocument();
     expect(screen.getByText('₹6,200')).toBeInTheDocument();
-    expect(screen.getByText(/₹1,200.00 ahead of an even pace for day 15/)).toBeInTheDocument();
+    expect(screen.getByText(/₹1,200 ahead of an even pace for day 15/)).toBeInTheDocument();
     expect(screen.getByRole('meter')).toHaveAttribute('aria-valuenow', '620000');
   });
 
@@ -136,7 +136,7 @@ describe('TimelineList day grouping', () => {
     expect(headers[0]).toHaveTextContent('2 entries');
     expect(headers[0]).toHaveTextContent('+₹10,000.00');
     expect(headers[1]).toHaveTextContent('1 entry');
-    expect(headers[1]).toHaveTextContent('-₹450.00');
+    expect(headers[1]).toHaveTextContent('−₹450.00');
   });
 });
 
@@ -148,7 +148,7 @@ describe('Irregular income view', () => {
     expect(screen.getByText('Emergency runway')).toBeInTheDocument();
     expect(screen.getByText('4.2')).toBeInTheDocument();
     expect(screen.getByText('3–6 months')).toBeInTheDocument();
-    expect(screen.getByText(/₹42,000.00 covers 4.2 months of average spending \(₹10,000.00\/mo\)/)).toBeInTheDocument();
+    expect(screen.getByText(/₹42,000 covers 4.2 months of average spending \(₹10,000\/mo\)/)).toBeInTheDocument();
     expect(screen.getByRole('meter')).toHaveAttribute('aria-valuenow', '4.2');
     expect(screen.queryByText(/Based on/)).not.toBeInTheDocument();
   });
@@ -178,7 +178,7 @@ describe('Irregular income view', () => {
     );
     expect(screen.getByText('Savings rate')).toBeInTheDocument();
     expect(screen.getByText('40%')).toBeInTheDocument();
-    expect(screen.getByText('+₹72,000.00 kept over 12 months')).toBeInTheDocument();
+    expect(screen.getByText('+₹72,000 kept over 12 months')).toBeInTheDocument();
   });
 
   it('draws quarterly bars above the accessible table', () => {
@@ -193,6 +193,6 @@ describe('Irregular income view', () => {
     );
     expect(container.querySelectorAll('.qbar-row')).toHaveLength(2);
     expect(screen.getByRole('table')).toBeInTheDocument();
-    expect(screen.getAllByText('-₹3,500.00').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('−₹3,500.00').length).toBeGreaterThanOrEqual(1);
   });
 });

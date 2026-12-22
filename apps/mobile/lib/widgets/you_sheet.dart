@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -140,7 +141,9 @@ class YouSheet extends StatelessWidget {
                 value: updates.status == UpdateStatus.available
                     ? 'New version'
                     : (updates.autoUpdate ? 'Auto' : 'Manual')),
-          row('server', Icons.settings_ethernet, 'Server settings',
+          // A developer tool; on a released app the sign-in screen's Advanced has it
+          if (!kReleaseMode)
+            row('server', Icons.settings_ethernet, 'Server settings',
               () => then((c) => showDialog(context: c, builder: (_) => const ServerSettingsDialog()))),
           const Divider(height: 1),
           row('signOut', Icons.logout, 'Sign out', () {

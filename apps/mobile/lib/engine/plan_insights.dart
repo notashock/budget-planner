@@ -83,7 +83,7 @@ class MonthVerdict {
 MonthVerdict getMonthVerdict({required int lowestBalance, required int safetyFloor, String paceStatus = '', int safeRate = 0}) {
   final status = getHeadroom(lowestBalance, safetyFloor).status;
   final pace = paceStatus.toLowerCase();
-  if (status == 'breached') return const MonthVerdict('critical', 'Below floor');
+  if (status == 'breached') return const MonthVerdict('critical', 'Below minimum');
   if (status == 'warning' || pace.contains('contract') || pace.contains('crit') || safeRate <= 0) {
     return const MonthVerdict('tight', 'Tight month');
   }

@@ -158,7 +158,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
       final action = await showDialog<String>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('Cancel Scheduled Goal'),
+          title: const Text('Cancel this planned goal?'),
           content: Text.rich(TextSpan(children: [
             const TextSpan(text: 'This planned transaction is linked to your goal '),
             TextSpan(text: tx.name, style: const TextStyle(fontWeight: FontWeight.bold)),
@@ -169,12 +169,12 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
             FilledButton(
               key: const ValueKey('goal-cancel-return'),
               onPressed: () => Navigator.pop(ctx, 'return_to_logged'),
-              child: const Text('Return to Logged (Keep goal active to schedule later)', textAlign: TextAlign.center),
+              child: const Text('Keep the goal, plan it later', textAlign: TextAlign.center),
             ),
             TextButton(
               key: const ValueKey('goal-cancel-drop'),
               onPressed: () => Navigator.pop(ctx, 'dropped'),
-              child: Text('Mark as Dropped (Cancel the goal)', style: TextStyle(color: context.palette.badInk)),
+              child: Text('Drop the goal', style: TextStyle(color: context.palette.badInk)),
             ),
           ],
         ),
@@ -194,9 +194,9 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
       await budget.cancelTransaction(tx.id, goalAction: goalAction);
       messenger.showSnackBar(SnackBar(
         content: Text(switch (goalAction) {
-          'return_to_logged' => 'Commitment cancelled; Goal returned to logged',
-          'dropped' => 'Commitment cancelled; Goal dropped',
-          _ => 'Commitment cancelled',
+          'return_to_logged' => 'Payment cancelled. The goal is kept.',
+          'dropped' => 'Payment cancelled and goal dropped.',
+          _ => 'Payment cancelled',
         }),
       ));
     } catch (e) {
@@ -832,7 +832,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
               _tag('Refund for ${original?.name ?? 'an earlier spend'}', p.textMuted, p.surfaceSubtle),
           ],
           caption: caption,
-          amount: Text(isTransfer ? amount : '${isCredit ? '+' : '-'}$amount',
+          amount: Text(isTransfer ? amount : '${isCredit ? '+' : '−'}$amount',
               style: AppTypography.inter(
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
@@ -936,7 +936,7 @@ String dayLabel(String date, String today) {
     0 => 'Today · $short',
     -1 => 'Yesterday · $short',
     1 => 'Tomorrow · $short',
-    _ => '$wd, ${_monthsShort[d.month - 1]} ${d.day}',
+    _ => '$wd, ${d.day} ${_monthsShort[d.month - 1]}',
   };
 }
 

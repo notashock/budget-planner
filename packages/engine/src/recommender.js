@@ -17,7 +17,7 @@ function money(minor, symbol = '₹', scale = 100) {
   const major = Math.round((Number(minor) || 0) / (Number(scale) || 100));
   // Lakh/crore grouping for rupees, thousands grouping otherwise
   const locale = symbol === '₹' ? 'en-IN' : 'en-US';
-  return `${major < 0 ? '-' : ''}${symbol}${Math.abs(major).toLocaleString(locale)}`;
+  return `${major < 0 ? '−' : ''}${symbol}${Math.abs(major).toLocaleString(locale)}`;
 }
 
 /** Day-to-day (unplanned) spends in a period's transactions, in minor units. */

@@ -122,7 +122,7 @@ void main() {
     final budget = (await tester.runAsync(load))!;
     await pump(tester, budget);
 
-    expect(amountIn(tester, 'Groceries'), startsWith('-₹'));
+    expect(amountIn(tester, 'Groceries'), startsWith('−₹'));
     expect(amountIn(tester, 'Freelance'), startsWith('+₹'));
     expect(amountIn(tester, 'Groceries refund'), '+₹500.00', reason: 'no double minus');
     expect(amountIn(tester, 'Holding for Ravi'), startsWith('+₹'));

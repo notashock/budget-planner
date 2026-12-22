@@ -1,5 +1,5 @@
 import React from 'react';
-import { formatCurrency } from '@budget/engine';
+import { formatCurrencyWhole } from '@budget/engine';
 
 /**
  * Three nested rings on the Accounts screen: share of money in banks, share in
@@ -71,7 +71,7 @@ export function ConcentricActivityRings({
           className={`apple-ring-pill banks ${activeSegment === 'banks' ? 'active' : ''}`}
         >
           <span className="apple-ring-dot accounts-box" />
-          <span className="tabular-nums">{formatCurrency(totalBankBalance, currencySymbol)}</span>
+          <span className="tabular-nums">{formatCurrencyWhole(totalBankBalance, currencySymbol)}</span>
         </button>
 
         <button
@@ -82,7 +82,7 @@ export function ConcentricActivityRings({
           className={`apple-ring-pill wallets ${activeSegment === 'wallets' ? 'active' : ''}`}
         >
           <span className="apple-ring-dot accounts-box-2" />
-          <span className="tabular-nums">{formatCurrency(totalWalletBalance, currencySymbol)}</span>
+          <span className="tabular-nums">{formatCurrencyWhole(totalWalletBalance, currencySymbol)}</span>
         </button>
 
         <button

@@ -34,7 +34,7 @@ function renderEntry(props = {}) {
   );
 }
 
-const openRefund = () => fireEvent.click(screen.getByRole('button', { name: 'Type: Expense Debit' }));
+const openRefund = () => fireEvent.click(screen.getByRole('button', { name: 'Type: Spend' }));
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -85,7 +85,7 @@ describe('Refunds can be linked to the spend they reverse', () => {
     openRefund();
     fireEvent.click(screen.getByRole('button', { name: /Refund for/ }));
     fireEvent.click(screen.getByText('Tea'));
-    fireEvent.click(screen.getByRole('button', { name: /Credit \/ Refund/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Type: Refund/ }));
     fireEvent.change(screen.getByPlaceholderText('0.00'), { target: { value: '40' } });
     fillPlace();
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));

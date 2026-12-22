@@ -1,5 +1,5 @@
 import React from 'react';
-import { formatCurrency, getRunwayBand } from '@budget/engine';
+import { formatCurrencyWhole, getRunwayBand } from '@budget/engine';
 import { CheckCircleIcon, AlertTriangleIcon, ShieldAlertIcon } from './Icons.jsx';
 
 const BAND_ICON = {
@@ -74,7 +74,7 @@ export function RunwayGauge({
       <p className="pic-note">
         {months === null
           ? 'No spending recorded yet, so balances are not being drawn down.'
-          : <>{formatCurrency(currentBalance, currencySymbol)} covers {months.toFixed(1)} months of average spending ({formatCurrency(avgMonthlySpending, currencySymbol)}/mo). {BAND_NOTE[band.key]}</>}
+          : <>{formatCurrencyWhole(currentBalance, currencySymbol)} covers {months.toFixed(1)} months of average spending ({formatCurrencyWhole(avgMonthlySpending, currencySymbol)}/mo). {BAND_NOTE[band.key]}</>}
       </p>
       {monthsOfHistory !== null && (
         <p className="pic-note runway-basis">

@@ -136,7 +136,7 @@ export function getSalaryWindowStatus(month, currentDate) {
   const endStr = formatDate(windowEnd.getUTCFullYear(), windowEnd.getUTCMonth() + 1, windowEnd.getUTCDate());
 
   const monthsShort = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  const formatFriendly = (d) => `${monthsShort[d.getUTCMonth()]} ${d.getUTCDate()}`;
+  const formatFriendly = (d) => `${d.getUTCDate()} ${monthsShort[d.getUTCMonth()]}`;
 
   const friendlyStart = formatFriendly(windowStart);
   const friendlyEnd = formatFriendly(windowEnd);
