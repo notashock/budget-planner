@@ -29,6 +29,7 @@ export function GoalsScreen({
   wallets = [],
   isReviewMode = false,
   onCreateGoal,
+  onPlanPurchase,
   onConvertGoalToItem,
   onDeferGoal,
   onReactivateGoal,
@@ -236,7 +237,7 @@ export function GoalsScreen({
             title="Goals"
             actions={(
               <>
-                {!isReviewMode && (
+                {!isReviewMode && month && (
                   <IconButton tone="tinted" label="New goal" onClick={() => { setGoalError(''); setNewOpen(true); }}>
                     <PlusIcon size={16} />
                   </IconButton>
@@ -272,7 +273,15 @@ export function GoalsScreen({
           {goalList('Later', groups.later)}
           {showPast && goalList('Past goals', groups.past)}
 
-          {!hasCurrent && !(showPast && groups.past.length) && (
+          {!month && (
+            <div className="acct-inset acct-empty goal-no-month">
+              <strong>Goals need a monthly salary</strong>
+              <p>A goal is checked against one month&rsquo;s salary and bills. Your income is variable, so plan the purchase as a payment instead.</p>
+              <button type="button" className="acct-empty-add" onClick={() => onPlanPurchase?.()}>+ Plan a purchase</button>
+            </div>
+          )}
+
+          {month && !hasCurrent && !(showPast && groups.past.length) && (
             <div className="acct-inset acct-empty">
               {isReviewMode ? <span>No purchase goals this month</span> : (
                 <button type="button" className="acct-empty-add" onClick={() => { setGoalError(''); setNewOpen(true); }}>+ Add something you want to buy</button>
