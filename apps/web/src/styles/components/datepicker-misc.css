@@ -386,7 +386,7 @@
   padding: 10px 12px 10px 16px;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: var(--radius-lg, 10px);
+  border-radius: var(--radius-lg);
 }
 
 .load-error-banner-text {
@@ -410,7 +410,7 @@
   padding: 12px 18px;
   background: linear-gradient(135deg, rgba(99, 102, 241, 0.12), rgba(79, 70, 229, 0.06));
   border: 1px solid rgba(99, 102, 241, 0.35);
-  border-radius: var(--radius-lg, 10px);
+  border-radius: var(--radius-lg);
   display: flex;
   align-items: center;
   justify-content: space-between;
