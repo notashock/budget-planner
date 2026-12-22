@@ -21,6 +21,13 @@ import java.util.TimeZone
 import java.util.concurrent.TimeUnit
 
 /**
+ * Answers that say nothing about the entry itself: too many requests, or the
+ * first send is still being worked on. Taken as a verdict they would drop it.
+ */
+internal fun isTryAgainLater(code: Int, errorCode: String?): Boolean =
+    code == 408 || code == 429 || (code == 409 && errorCode == "IDEMPOTENCY_IN_PROGRESS")
+
+/**
  * Sends the native queue to the server when there is a network (plan rule 3):
  * new detections in batches (POST /api/v1/detections), then the answers given
  * from notifications (POST /api/v1/detections/:id/confirm or /ignore). The
@@ -131,6 +138,7 @@ class CaptureSendWorker(context: Context, params: WorkerParameters) : Worker(con
             } catch (_: Exception) {
                 null
             }
+            if (isTryAgainLater(code, json?.optJSONObject("error")?.optString("code"))) throw IOException("Try later: $code")
             return HttpResult(code, json)
         } finally {
             conn.disconnect()
