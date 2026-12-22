@@ -676,6 +676,34 @@ export const BudgetExecution = {
   },
 
   /**
+   * Marks a bill as paid and, when `remainder` is sent, keeps what is still owed as a
+   * planned bill. Both are saved together: as two calls, a failed second one lost the rest.
+   */
+  async payWithRemainder(userId, txId, { remainder, ...payment } = {}) {
+    const paid = await this.markTransactionPaid(userId, txId, payment);
+    // A card bill is settled as a transfer, which already keeps its own rest planned
+    if (!remainder || paid.origin === 'transfer') return paid;
+
+    const amount = Math.round(Number(remainder.amount));
+    if (!Number.isSafeInteger(amount) || amount <= 0) throw new ValidationError('The amount still owed must be more than zero');
+    const rest = {
+      name: String(remainder.name || `${paid.name} (remainder)`).trim(),
+      amount,
+      date: remainder.date || paid.plannedDate || paid.date,
+      category: remainder.category || paid.category,
+      accountId: remainder.accountId || paid.accountId,
+      origin: 'planned',
+      status: 'planned',
+      isIncome: Boolean(paid.isIncome)
+    };
+    const month = paid.monthId ? await db.query.months.findFirst({ where: eq(s.months.id, paid.monthId) }) : null;
+    const kept = month
+      ? await this.recordTransaction(userId, month.year, month.month, rest)
+      : await this.recordGlobalTransaction(userId, rest);
+    return { ...paid, remainder: kept?.transaction || kept };
+  },
+
+  /**
    * Settles a planned payment into another account, such as a card bill. The money has to
    * arrive there too: recorded as a plain spend, the bank went down but the card still
    * owed the full bill. A part payment keeps the rest planned.
@@ -937,6 +965,13 @@ export const BudgetExecution = {
         updates.status = payload.status;
       }
 
+      // Plan and "Mark as paid" read a planned entry's plannedAmount, so it follows an edited amount.
+      // Once paid it stays, to compare with what was really paid.
+      if (updates.amount !== undefined && updates.plannedAmount === undefined
+        && ['planned', 'scheduled'].includes(tx.status) && (updates.status || tx.status) !== 'successful') {
+        updates.plannedAmount = updates.amount;
+      }
+
       // Only a date that changes is checked: an overdue plan can still be edited
       if (tx.origin !== 'transfer' && !isPassThrough(tx.origin) && updates.date && updates.date !== tx.date) {
         assertEntryDate({ status: updates.status || tx.status, date: updates.date });
@@ -1092,6 +1127,7 @@ export const BudgetExecution = {
       const [uTx] = await db.update(s.transactions).set({
         name: updatedItem.name,
         amount: updatedItem.amount,
+        ...(ltx.status === 'planned' ? { plannedAmount: updatedItem.amount } : {}),
         date: updatedItem.date,
         monthId: updatedItem.monthId,
         category: updatedItem.category,
@@ -1654,6 +1690,7 @@ export const BudgetExecution = {
 transactional(BudgetExecution, [
   'recordTransaction',
   'markTransactionPaid',
+  'payWithRemainder',
   'undoPayment',
   'cancelTransaction',
   'updateTransaction',
