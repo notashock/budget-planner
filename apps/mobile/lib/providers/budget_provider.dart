@@ -200,6 +200,10 @@ class BudgetProvider with ChangeNotifier {
   /// True only when the server said the selected month does not exist (404).
   bool get monthMissing => _monthMissing;
 
+  /// Variable income: the user has no months at all, so entries are kept
+  /// outside one and every entry is listed (web's "no current month").
+  bool get hasNoMonths => _monthMissing && _months.isEmpty;
+
   /// A write is queued or in flight; forms should not allow a second submit.
   bool get isSaving => _pendingWrites > 0;
 
@@ -477,10 +481,16 @@ class BudgetProvider with ChangeNotifier {
     final missing = detail == null;
 
     final List<dynamic> banks, wallets, transfers, goals;
+    var entries = const <dynamic>[];
     if (missing) {
-      final accounts = await Future.wait([_api.getBankAccounts(), _api.getWallets()]);
-      banks = accounts[0];
-      wallets = accounts[1];
+      final parts = await Future.wait([
+        _api.getBankAccounts(),
+        _api.getWallets(),
+        if (_months.isEmpty) _api.getAllTransactions(),
+      ]);
+      banks = parts[0];
+      wallets = parts[1];
+      if (parts.length > 2) entries = parts[2];
       transfers = const [];
       goals = const [];
     } else {
@@ -492,7 +502,7 @@ class BudgetProvider with ChangeNotifier {
 
     if (generation != _loadGeneration) return;
 
-    _apply(detail, goals: goals, banks: banks, wallets: wallets, transfers: transfers);
+    _apply(detail, goals: goals, banks: banks, wallets: wallets, transfers: transfers, entries: entries);
     _recordLoadSuccess();
     if (detail != null) _saveCache(year, month, detail, goals, owner);
   }
@@ -506,6 +516,7 @@ class BudgetProvider with ChangeNotifier {
     required List<dynamic> banks,
     required List<dynamic> wallets,
     required List<dynamic> transfers,
+    List<dynamic> entries = const [],
   }) {
     final missing = detail == null;
     _dataVersion++;
@@ -514,7 +525,9 @@ class BudgetProvider with ChangeNotifier {
     final List<Account> walletModels;
     final List<Goal> goalModels;
     final List<Transfer> transferModels;
+    final List<Transaction> entryModels;
     try {
+      entryModels = List.unmodifiable(entries.map(Transaction.fromJson));
       monthInfo = missing ? null : MonthInfo.fromJson(_monthOf(detail));
       bankModels = List.unmodifiable(banks.map((a) => Account.fromJson(a, fallbackKind: AccountKind.bank)));
       walletModels = List.unmodifiable(wallets.map((a) => Account.fromJson(a, fallbackKind: AccountKind.wallet)));
@@ -528,7 +541,8 @@ class BudgetProvider with ChangeNotifier {
       _monthMissing = true;
       _activeMonthDetail = null;
       _items = [];
-      _transactions = [];
+      _transactions = entries;
+      _seed('transactions', entries, entryModels);
       _goals = [];
       _evaluatedGoals = [];
       _monthInfo = null;
@@ -773,7 +787,7 @@ class BudgetProvider with ChangeNotifier {
     final amount = num.tryParse('${tx['amount']}')?.round().abs() ?? 0;
     return _capture(
       kind: isIncome ? OutboxKind.income : OutboxKind.spend,
-      path: ApiService.createTransactionPath(_currentYear, _currentMonth),
+      path: hasNoMonths ? ApiService.allTransactionsPath : ApiService.createTransactionPath(_currentYear, _currentMonth),
       body: tx,
       label: '${tx['description'] ?? tx['name'] ?? tx['category'] ?? (isIncome ? 'Income' : 'Spend')}',
       amount: amount,
@@ -910,13 +924,16 @@ class BudgetProvider with ChangeNotifier {
   // Legacy item aliases for backwards compatibility
   // A planned bill is not captured offline (ADR 0071): it waits for the server.
   Future<void> addItem(Map<String, dynamic> item) => _write(() async {
-        await _api.createTransaction(_currentYear, _currentMonth, {
+        final entry = {
           ...item,
           'status': item['isPaid'] == true ? 'successful' : 'planned',
           'origin': 'planned',
           'plannedAmount': item['plannedAmount'] ?? item['amount'],
           'plannedDate': item['plannedDate'] ?? item['date'],
-        });
+        };
+        await (hasNoMonths
+            ? _api.createGlobalTransaction(entry)
+            : _api.createTransaction(_currentYear, _currentMonth, entry));
       });
 
   Future<void> updateItem(String id, Map<String, dynamic> updates) => updateTransaction(id, updates);

@@ -139,6 +139,19 @@ async function assertRefundFits(userId, targetTx, refundAmount, excludeId) {
   }
 }
 
+/** The next date falling on this day of the month, today included; undefined without a day. */
+function nextDayOfMonth(day) {
+  const wanted = Math.round(Number(day));
+  if (!(wanted >= 1 && wanted <= 31)) return undefined;
+  const now = localNow();
+  for (const add of [0, 1]) {
+    const last = new Date(now.getFullYear(), now.getMonth() + add + 1, 0);
+    const d = Math.min(wanted, last.getDate());
+    if (add || d >= now.getDate()) return `${last.getFullYear()}-${pad(last.getMonth() + 1)}-${pad(d)}`;
+  }
+  return undefined;
+}
+
 export const BudgetExecution = {
   /**
    * Lists transactions for a specific month with status/origin filtering and derived status attribution.
@@ -1444,6 +1457,14 @@ export const BudgetExecution = {
    * If a budget month covers the transaction date, links it optionally.
    */
   async recordGlobalTransaction(userId, payload) {
+    // The same field names the month routes take
+    payload = {
+      ...payload,
+      name: payload.name || payload.title || payload.description,
+      category: payload.category || payload.tag,
+      accountId: payload.accountId || payload.bankAccountId || payload.walletId,
+      date: payload.date || payload.plannedDate || nextDayOfMonth(payload.dayOfMonth)
+    };
     const { amount, name, note, date, plannedDate, origin, status, accountId, category, isIncome } = payload;
     if (isPassThrough(origin)) return recordPassThrough(userId, payload);
     await assertRefundTargetExists(userId, payload);

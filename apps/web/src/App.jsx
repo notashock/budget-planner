@@ -850,15 +850,8 @@ export default function App() {
         result = await api.createItem(currentMonth.year, currentMonth.month, itemData);
       } else {
         const txData = {
-          title: itemData.name || itemData.title,
-          amount: itemData.amount,
-          direction: itemData.direction || (itemData.isIncome ? 'income' : 'expense'),
-          status: 'planned',
-          date: itemData.date || new Date().toISOString().split('T')[0],
-          accountType: itemData.accountType || 'bank',
-          bankAccountId: itemData.bankAccountId,
-          walletId: itemData.walletId,
-          category: itemData.category || itemData.name
+          ...itemData,
+          status: 'planned'
         };
         result = await api.createGlobalTransaction(txData);
         const globalTxs = await api.getGlobalTransactions();
@@ -966,6 +959,7 @@ export default function App() {
   };
 
   const handleCreateGoal = async (data) => {
+    if (!currentMonth) return; // GoalsScreen offers no new goal without a month
     try {
       await api.createGoal(currentMonth.year, currentMonth.month, data);
       await loadGoals(currentMonth.year, currentMonth.month);
@@ -1560,6 +1554,7 @@ export default function App() {
               wallets={wallets}
               isReviewMode={isReviewMode}
               onCreateGoal={handleCreateGoal}
+              onPlanPurchase={() => handleOpenUnifiedEntry('plan')}
               onConvertGoalToItem={handleScheduleGoal}
               onScheduleGoal={handleScheduleGoal}
               onDeferGoal={handleDeferGoal}

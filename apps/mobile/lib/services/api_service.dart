@@ -379,6 +379,18 @@ class ApiService {
     return Map<String, dynamic>.from(data);
   }
 
+  Future<Map<String, dynamic>> createGlobalTransaction(Map<String, dynamic> tx) async {
+    final data = await _request('POST', allTransactionsPath, body: tx);
+    return Map<String, dynamic>.from(data);
+  }
+
+  /// Entries of every period, newest first: what a user without months has.
+  Future<List<dynamic>> getAllTransactions() async {
+    final data = await _request('GET', allTransactionsPath);
+    return data is List ? data : [];
+  }
+
+  static const String allTransactionsPath = '$_v1/transactions';
   static String createTransactionPath(int year, int month) => '$_v1/periods/$year/$month/transactions';
   static String payTransactionPath(String id) => '$_v1/transactions/$id/pay';
 
