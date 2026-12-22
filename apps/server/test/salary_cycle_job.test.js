@@ -80,7 +80,7 @@ describe('SalaryCycleJob & Expected Salary Spotting Suite', () => {
     expect(activeMonth.incomeAmount).toBe(8500000);
   });
 
-  it('keeps a cycle open when its salary lands mid-cycle, and closes it once the period ends', async () => {
+  it('keeps a salary cycle open past its end date until the next salary is logged', async () => {
     const monthsRes = await request(app)
       .get('/api/months')
       .set('Authorization', `Bearer ${authToken}`);
@@ -106,20 +106,28 @@ describe('SalaryCycleJob & Expected Salary Spotting Suite', () => {
     const stillOpen = await db.query.months.findFirst({ where: eq(s.months.id, activeMonth.id) });
     expect(stillOpen.isClosed).toBe(false);
 
-    // The day after the period ends, the job closes it and opens the next cycle right after it
+    // The day after the period ends, the next salary is not logged yet: the job waits and books nothing
     const [y, m, d] = activeMonth.endDate.split('-').map(Number);
-    vi.setSystemTime(new Date(Date.UTC(y, m - 1, d + 1, 6)));
-    const advanced = await SalaryCycleJob.processUserSalaryCycles(testUser.id);
-
-    const closedMonth = await db.query.months.findFirst({ where: eq(s.months.id, activeMonth.id) });
-    expect(closedMonth.isClosed).toBe(true);
-
-    const nextMonth = await db.query.months.findFirst({
-      where: and(eq(s.months.userId, testUser.id), eq(s.months.isClosed, false))
+    const payday = new Date(Date.UTC(y, m - 1, d + 1, 6));
+    vi.setSystemTime(payday);
+    const salaries = () => db.query.transactions.findMany({
+      where: and(eq(s.transactions.userId, testUser.id), eq(s.transactions.isIncome, true))
     });
-    expect(nextMonth).toBeDefined();
-    expect(advanced?.id).toBe(nextMonth.id);
-    const dayAfterClose = new Date(Date.parse(`${closedMonth.endDate}T00:00:00Z`) + 864e5).toISOString().slice(0, 10);
-    expect(nextMonth.startDate).toBe(dayAfterClose);
+    const before = (await salaries()).length;
+    expect(await SalaryCycleJob.processUserSalaryCycles(testUser.id)).toBeNull();
+    expect((await salaries()).length).toBe(before);
+    const waiting = await db.query.months.findFirst({ where: eq(s.months.id, activeMonth.id) });
+    expect(waiting.isClosed).toBe(false);
+    expect(waiting.endDate).toBe(activeMonth.endDate);
+
+    // Logging it is what opens the next cycle, from the day it was logged for
+    // (signed in again: the clock moved past the first sign-in's 30 days)
+    const login = await request(app).post('/api/auth/login').send({ email: testUser.email, password: 'Password123!' });
+    const credited = await request(app)
+      .post(`/api/v1/periods/${activeMonth.year}/${activeMonth.month}/credit-salary`)
+      .set('Authorization', `Bearer ${login.body.data.token}`)
+      .send({ amount: 8500000, date: payday.toISOString().slice(0, 10) });
+    expect(credited.status).toBe(200);
+    expect(credited.body.data.advancedMonth?.startDate).toBe(payday.toISOString().slice(0, 10));
   });
 });
