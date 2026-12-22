@@ -4,6 +4,7 @@ import 'package:budget_mobile/modals/unified_entry_modal.dart';
 import 'package:budget_mobile/providers/budget_provider.dart';
 import 'package:budget_mobile/screens/transactions_screen.dart';
 import 'package:budget_mobile/services/storage_service.dart';
+import 'package:budget_mobile/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -26,7 +27,7 @@ void main() {
     });
     await tester.pumpWidget(ChangeNotifierProvider<BudgetProvider>.value(
       value: budget,
-      child: const MaterialApp(home: Scaffold(body: TransactionsScreen())),
+      child: MaterialApp(theme: AppTheme.darkTheme, home: const Scaffold(body: TransactionsScreen())),
     ));
     await tester.pump();
     return (fb, budget);
@@ -57,7 +58,9 @@ void main() {
     await tester.drag(find.text('Rent'), const Offset(300, 0));
     await settle(tester);
     expect(find.text('Marked “Rent” paid'), findsOneWidget);
-    expect(find.text('Details'), findsOneWidget);
+    final details = tester.widget<TextButton>(find.widgetWithText(TextButton, 'Details'));
+    final bar = Theme.of(tester.element(find.text('Rent').first)).snackBarTheme;
+    expect(details.style!.foregroundColor!.resolve({}), bar.actionTextColor, reason: 'as readable as Undo');
 
     final body = jsonDecode(pays(fb).single) as Map;
     expect(body['amount'], rent.displayAmount);

@@ -134,8 +134,8 @@ void main() {
 
       expect(find.text('Add wallet'), findsOneWidget);
       expect(find.text('Primary wallet'), findsOneWidget);
-      // Wallet type is a tap-to-cycle button: Cash Envelope → Digital Wallet.
-      expect(find.text('Cash Envelope'), findsOneWidget);
+      // Wallet type is a tap-to-cycle button: Cash Wallet → Digital Wallet.
+      expect(find.text('Cash Wallet'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('account-type-select')));
       await tester.pumpAndSettle();
       expect(find.text('Digital Wallet'), findsOneWidget);

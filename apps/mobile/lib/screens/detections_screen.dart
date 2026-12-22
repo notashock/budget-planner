@@ -464,7 +464,7 @@ class _DetectionCard extends StatelessWidget {
     final own = accountName(d['accountId']);
     final where = [
       own ?? [if (bank.isNotEmpty) bank, if (last4.isNotEmpty) '··$last4'].join(' '),
-      '${d['txnDate'] ?? ''}',
+      formatDisplayDate('${d['txnDate'] ?? ''}', includeWeekday: false),
     ].where((s) => s.trim().isNotEmpty).join(' · ');
     final snippet = '${d['snippet'] ?? ''}';
     final foreign = '${d['currency'] ?? 'INR'}' != 'INR';

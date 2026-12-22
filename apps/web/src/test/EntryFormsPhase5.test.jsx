@@ -136,21 +136,22 @@ describe('Phase 5: expected repayment date', () => {
 describe('Phase 5: change type', () => {
   it('offers the other types and hands the values over', async () => {
     const onConvertEntry = vi.fn();
-    const spend = { _id: 't1', id: 't1', origin: 'spot', status: 'successful', title: 'Cash to Ravi', amount: 300000, date: '2026-11-10', category: 'Other', accountId: 'b1' };
+    const spend = { _id: 't1', id: 't1', origin: 'spot', status: 'successful', title: 'Cash to Ravi', amount: 300000, date: '2026-11-10', category: 'Other', accountId: 'b1', location: 'MG Road' };
     renderEntry({ initialItem: spend, initialMode: 'log', onConvertEntry, onDeleteEntry: vi.fn() });
     fireEvent.click(await screen.findByRole('button', { name: 'Change type' }));
     const menu = screen.getByTestId('convert-menu');
     expect(within(menu).queryByRole('button', { name: 'Spend' })).not.toBeInTheDocument();
     fireEvent.click(within(menu).getByRole('button', { name: 'Move' }));
     expect(onConvertEntry).toHaveBeenCalledWith(spend, 'transfer', expect.objectContaining({
-      amount: 300000, date: '2026-11-10', note: 'Cash to Ravi', accountId: 'b1'
+      amount: 300000, date: '2026-11-10', note: 'Cash to Ravi', accountId: 'b1', place: expect.objectContaining({ name: 'MG Road' })
     }));
   });
 
   it('the new tab opens with the carried values', () => {
-    renderEntry({ initialMode: 'income', initialPreset: { carry: { amount: 300000, date: '2026-11-10', note: 'Refund', accountId: 'w1' }, replaces: { id: 't1' } } });
+    renderEntry({ initialMode: 'income', initialPreset: { carry: { amount: 300000, date: '2026-11-10', note: 'Refund', accountId: 'w1', place: { name: 'MG Road', lat: null, lng: null } }, replaces: { id: 't1' } } });
     expect(screen.getByPlaceholderText('0.00')).toHaveValue(3000);
     expect(screen.getByPlaceholderText(/Salary payout/i)).toHaveValue('Refund');
+    expect(screen.getByLabelText('Place')).toHaveValue('MG Road');
     expect(document.body.querySelector('[data-testid="entry-account-chips"] [aria-checked="true"]')).toHaveTextContent('Cash Wallet');
   });
 });

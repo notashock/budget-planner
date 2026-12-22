@@ -569,6 +569,7 @@ export function UnifiedEntryModal({
           if (hl.amount) setAmount(String(Math.abs(Number(hl.amount)) / 100));
           if (hl.date) setDate(hl.date);
           if (hl.note) setDescription(hl.note);
+          if (hl.place) setPlace(hl.place);
           if (hl.category && SPEND_CATEGORIES.includes(hl.category)) {
             setTag(hl.category);
             setCategoryTouched(true);
@@ -2424,6 +2425,7 @@ export function UnifiedEntryModal({
                               amount: Math.round(Math.abs(Number(amount) || 0) * 100),
                               date,
                               note: description.trim(),
+                              place,
                               accountId,
                               category: tag
                             });
