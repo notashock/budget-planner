@@ -147,7 +147,7 @@
 }
 
 .apple-segmented-tab.tx-section-tab.active {
-  background: var(--surface);
+  background: color-mix(in srgb, var(--surface) 86%, white); /* lighter than its track in dark mode too */
   color: var(--text);
   font-weight: 600;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
