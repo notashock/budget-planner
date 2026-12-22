@@ -26,17 +26,19 @@ GoalKind goalKind(Goal g) {
 
 String _money(int minor) => formatCurrencyWhole(minor);
 
-String goalCaption(Goal g) {
+/// [noMonth]: variable income, where the server checks a goal against the money there is today.
+String goalCaption(Goal g, {bool noMonth = false}) {
   final rec = g.recommendation;
   return switch (goalKind(g)) {
+    GoalKind.ready when noMonth => 'Fits what you have now',
     GoalKind.ready => '${rec!.status == 'tight' ? 'Tight' : 'Safe'} from ${formatDisplayDate(rec.recommendedDate!)}',
     // Not evaluated is not the same as not affordable: say which.
     GoalKind.saving => rec == null
         ? 'No safe purchase date checked yet'
         : rec.projectedFloorDeficit != null
-            ? '${_money(rec.projectedFloorDeficit!.abs())} short this month'
-            : "Doesn't fit this month",
-    GoalKind.scheduled => 'In this month’s plan',
+            ? '${_money(rec.projectedFloorDeficit!.abs())} short ${noMonth ? 'right now' : 'this month'}'
+            : "Doesn't fit ${noMonth ? 'right now' : 'this month'}",
+    GoalKind.scheduled => noMonth ? 'Planned' : 'In this month’s plan',
     GoalKind.later => 'Deferred to next month',
     GoalKind.past => g.status == GoalStatus.dropped ? 'Dropped' : 'Bought',
   };
@@ -71,7 +73,6 @@ class GoalsHeaderActions extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    if (context.select<BudgetProvider, bool>((b) => b.hasNoMonths)) return const SizedBox.shrink();
     final hasPast = context.select<BudgetProvider, bool>((b) => b.goalModels.any((g) => g.isClosed));
     return Row(mainAxisSize: MainAxisSize.min, children: [
       MinTap(
@@ -121,7 +122,7 @@ class GoalsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     // Only the goals: other provider changes do not rebuild this screen.
     final goals = context.select<BudgetProvider, List<Goal>>((b) => b.goalModels);
-    if (context.select<BudgetProvider, bool>((b) => b.hasNoMonths)) return const _NoMonthGoals();
+    final noMonth = context.select<BudgetProvider, bool>((b) => b.hasNoMonths);
     return ValueListenableBuilder<bool>(
       valueListenable: goalsShowPast,
       builder: (context, showPast, _) {
@@ -141,7 +142,7 @@ class GoalsScreen extends StatelessWidget {
                 AcctRow(
                   key: ValueKey('goal-${g.id}'),
                   title: g.name.isEmpty ? 'Purchase Goal' : g.name,
-                  caption: goalCaption(g),
+                  caption: goalCaption(g, noMonth: noMonth),
                   amount: _money(g.targetAmount),
                   onTap: () => GoalPage.open(context, g.id),
                 ),
@@ -155,7 +156,7 @@ class GoalsScreen extends StatelessWidget {
             padding: EdgeInsets.fromLTRB(14, 4, 14, MediaQuery.paddingOf(context).bottom + 16), // clears the dock
             children: [...staggerIn([
               if (groups[GoalKind.ready]!.isNotEmpty)
-                AcctSection(title: 'Ready to buy', child: _Shelf(groups[GoalKind.ready]!)),
+                AcctSection(title: 'Ready to buy', child: _Shelf(groups[GoalKind.ready]!, noMonth: noMonth)),
               list('Saving', GoalKind.saving),
               list('Scheduled', GoalKind.scheduled),
               list('Later', GoalKind.later),
@@ -170,51 +171,11 @@ class GoalsScreen extends StatelessWidget {
   }
 }
 
-/// Goals are checked against one month's income and bills, so a user with
-/// variable income and no month plans the purchase as a payment instead.
-class _NoMonthGoals extends StatelessWidget {
-  const _NoMonthGoals();
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    return Scaffold(
-      body: ListView(
-        padding: EdgeInsets.fromLTRB(14, 4, 14, MediaQuery.paddingOf(context).bottom + 16),
-        children: [
-          AcctInset(children: [
-            Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Goals need a monthly salary',
-                    style: AppTypography.inter(fontSize: 15, fontWeight: FontWeight.w600, color: p.text)),
-                const SizedBox(height: 4),
-                Text(
-                  'A goal is checked against one month’s salary and bills. Your income is variable, so plan the purchase as a payment instead.',
-                  style: AppTypography.inter(fontSize: 13, color: p.textMuted),
-                ),
-              ]),
-            ),
-            InkWell(
-              key: const ValueKey('goals-plan-purchase'),
-              onTap: () => _sheet(context, const UnifiedEntryModal(initialType: EntryType.item)),
-              child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: Text('+ Plan a purchase',
-                    style: AppTypography.inter(fontSize: 15, fontWeight: FontWeight.w600, color: p.indigo)),
-              ),
-            ),
-          ]),
-        ],
-      ),
-    );
-  }
-}
-
 /// Web's .goal-shelf: cards about half the width, scrolling sideways.
 class _Shelf extends StatelessWidget {
-  const _Shelf(this.goals);
+  const _Shelf(this.goals, {required this.noMonth});
   final List<Goal> goals;
+  final bool noMonth;
 
   @override
   Widget build(BuildContext context) {
@@ -245,7 +206,7 @@ class _Shelf extends StatelessWidget {
                     Text(_money(g.targetAmount),
                         style: AppTypography.inter(fontSize: 20, fontWeight: FontWeight.w700, color: p.text)),
                     const SizedBox(height: 4),
-                    Text(goalCaption(g), style: AppTypography.inter(fontSize: 12, color: p.good)),
+                    Text(goalCaption(g, noMonth: noMonth), style: AppTypography.inter(fontSize: 12, color: p.good)),
                   ]),
                 ),
               ),
@@ -287,10 +248,12 @@ class _GoalPageState extends State<GoalPage> {
     if (g == null) return const Scaffold(body: SizedBox.shrink());
     final name = g.name.isEmpty ? 'Purchase Goal' : g.name;
     final kind = goalKind(g);
+    final noMonth = budget.hasNoMonths;
     final rec = g.recommendation;
 
     final (String label, Future<void> Function() fn)? action = switch (kind) {
       GoalKind.ready => (_busy ? 'Scheduling…' : 'Schedule', () => budget.convertGoalToTransaction(g.id)),
+      GoalKind.saving when noMonth => null, // no next month to defer to
       GoalKind.saving => (_busy ? 'Deferring…' : 'Defer to next month', () => budget.deferGoal(g.id)),
       GoalKind.later => (_busy ? 'Reactivating…' : 'Reactivate', () => budget.reactivateGoal(g.id)),
       _ => null,
@@ -299,9 +262,13 @@ class _GoalPageState extends State<GoalPage> {
     final bold = AppTypography.inter(fontSize: 14, fontWeight: FontWeight.w700, color: p.text);
     final (WebIconData icon, Color iconColor, List<InlineSpan> verdict) = switch (kind) {
       GoalKind.ready => (WebIcons.calendar, p.good, [
-          const TextSpan(text: 'Fits this month. Safe to buy from '),
-          TextSpan(text: formatDisplayDate(rec!.recommendedDate!), style: bold),
-          if (rec.savingsBuffer != null && rec.savingsBuffer! > 0) ...[
+          if (noMonth)
+            const TextSpan(text: 'Fits what you have now')
+          else ...[
+            const TextSpan(text: 'Fits this month. Safe to buy from '),
+            TextSpan(text: formatDisplayDate(rec!.recommendedDate!), style: bold),
+          ],
+          if (rec!.savingsBuffer != null && rec.savingsBuffer! > 0) ...[
             const TextSpan(text: ', keeping '),
             TextSpan(text: _money(rec.savingsBuffer!), style: bold),
             const TextSpan(text: ' spare'),
@@ -312,7 +279,7 @@ class _GoalPageState extends State<GoalPage> {
           if (rec == null)
             const TextSpan(text: 'No safe purchase date checked yet.')
           else ...[
-            const TextSpan(text: 'Doesn’t fit this month'),
+            TextSpan(text: 'Doesn’t fit ${noMonth ? 'right now' : 'this month'}'),
             if (rec.projectedFloorDeficit != null) ...[
               const TextSpan(text: ': it would take you '),
               TextSpan(text: _money(rec.projectedFloorDeficit!.abs()), style: bold),
@@ -323,7 +290,7 @@ class _GoalPageState extends State<GoalPage> {
             const TextSpan(text: '.'),
           ],
         ]),
-      GoalKind.scheduled => (WebIcons.checkCircle, p.good, [const TextSpan(text: 'Scheduled in this month’s plan.')]),
+      GoalKind.scheduled => (WebIcons.checkCircle, p.good, [TextSpan(text: noMonth ? 'Planned as a payment.' : 'Scheduled in this month’s plan.')]),
       GoalKind.later => (WebIcons.alertTriangle, p.textMuted, [const TextSpan(text: 'Deferred to next month.')]),
       GoalKind.past => (WebIcons.checkCircle, p.textMuted, [TextSpan(text: '${goalCaption(g)}.')]),
     };

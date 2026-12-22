@@ -320,7 +320,6 @@ export default function App() {
       } else {
         setCurrentMonth(null);
         setItems([]);
-        setGoals([]);
         await loadHistory();
         setLoadError(null);
       }
@@ -333,10 +332,11 @@ export default function App() {
   };
 
   // Without a month (variable income) the newest entries are listed, and the dashboard's
-  // totals come from the server, so the whole history is never downloaded.
+  // totals come from the server, so the whole history is never downloaded. Goals are checked
+  // against today's money (ADR 0082), so they are read again with it.
   const loadHistory = async () => {
     const limit = historyLimitRef.current;
-    const [list, report] = await Promise.all([api.getGlobalTransactions({ limit }), api.getIrregularReports()]);
+    const [list, report] = await Promise.all([api.getGlobalTransactions({ limit }), api.getIrregularReports(), loadGoals()]);
     setTransactions(list || []);
     setIrregularReport(report || null);
     setHasEarlier((list || []).filter((t) => t.status !== 'planned').length >= limit);
@@ -353,6 +353,7 @@ export default function App() {
     }
   };
 
+  // Without a year and month: the goals of a user who has no months
   const loadGoals = async (year, monthNum) => {
     try {
       const list = await api.getGoals(year, monthNum);
@@ -880,8 +881,7 @@ export default function App() {
           status: 'planned'
         };
         result = await api.createGlobalTransaction({ ...txData, replaces });
-        const globalTxs = await api.getGlobalTransactions();
-        setTransactions(globalTxs || []);
+        await loadHistory();
       }
       if (!options.keepOpen) {
         setUnifiedEntryOpen(false);
@@ -939,10 +939,9 @@ export default function App() {
   };
 
   const handleCreateGoal = async (data) => {
-    if (!currentMonth) return; // GoalsScreen offers no new goal without a month
     try {
-      await api.createGoal(currentMonth.year, currentMonth.month, data);
-      await loadGoals(currentMonth.year, currentMonth.month);
+      await api.createGoal(currentMonth?.year, currentMonth?.month, data);
+      await loadGoals(currentMonth?.year, currentMonth?.month);
     } catch (err) {
       alert(err.message || 'Failed to create goal');
     }
@@ -955,6 +954,8 @@ export default function App() {
         await loadMonthDetails(currentMonth.year, currentMonth.month);
         await loadAccounts();
         await loadGoals(currentMonth.year, currentMonth.month);
+      } else {
+        await loadHistory();
       }
     } catch (err) {
       alert(err.message || 'Failed to schedule goal');
@@ -969,7 +970,7 @@ export default function App() {
   const handleDeferGoal = async (goalId) => {
     try {
       await api.deferGoal(goalId);
-      await loadGoals(currentMonth.year, currentMonth.month);
+      await loadGoals(currentMonth?.year, currentMonth?.month);
     } catch (err) {
       alert(err.message || 'Failed to defer goal');
     }
@@ -978,7 +979,7 @@ export default function App() {
   const handleReactivateGoal = async (goalId) => {
     try {
       await api.reactivateGoal(goalId);
-      await loadGoals(currentMonth.year, currentMonth.month);
+      await loadGoals(currentMonth?.year, currentMonth?.month);
     } catch (err) {
       alert(err.message || 'Failed to reactivate goal');
     }
@@ -987,14 +988,14 @@ export default function App() {
   // Edit a goal: name, price, priority, funding account. Throws so the form can show the error.
   const handleUpdateGoal = async (goalId, updates) => {
     await api.updateGoal(goalId, updates);
-    if (currentMonth) await loadGoals(currentMonth.year, currentMonth.month);
+    await loadGoals(currentMonth?.year, currentMonth?.month);
     setToast({ id: Date.now(), message: 'Goal updated' });
   };
 
   const handleDeleteGoal = async (goalId) => {
     try {
       await api.deleteGoal(goalId);
-      await loadGoals(currentMonth.year, currentMonth.month);
+      await loadGoals(currentMonth?.year, currentMonth?.month);
     } catch (err) {
       alert(err.message || 'Failed to delete goal');
     }
@@ -1529,7 +1530,6 @@ export default function App() {
               wallets={wallets}
               isReviewMode={isReviewMode}
               onCreateGoal={handleCreateGoal}
-              onPlanPurchase={() => handleOpenUnifiedEntry('plan')}
               onConvertGoalToItem={handleScheduleGoal}
               onScheduleGoal={handleScheduleGoal}
               onDeferGoal={handleDeferGoal}

@@ -10,7 +10,7 @@ import { CardService } from './cardService.js';
 import { NotFoundError, ConflictError, ValidationError } from '../utils/errors.js';
 import { serialize } from '../utils/serializer.js';
 import { loadAccountTypeMap, attachAccountTypes } from '../utils/accountTypes.js';
-import { pad, getTodayIso, isHistoricalPastMonth, attachAccountOpeningsToMonth, salaryTxCondition, isNextCycleCredit, resolveCurrentDay, openingsAfter } from './monthHelpers.js';
+import { pad, getTodayIso, isHistoricalPastMonth, attachAccountOpeningsToMonth, salaryTxCondition, isNextCycleCredit, resolveCurrentDay, openingsAfter, adoptGoalsWithoutMonth } from './monthHelpers.js';
 import { MonthTransitions } from './monthTransitions.js';
 import { localNow } from '../utils/clock.js';
 
@@ -423,6 +423,8 @@ export const MonthLifecycle = {
         amount: op.amount
       });
     }
+
+    await adoptGoalsWithoutMonth(userId, newMonth);
 
     const fullMonth = await attachAccountOpeningsToMonth(newMonth);
     return serialize(fullMonth);

@@ -3,6 +3,9 @@ import React from 'react';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { GoalsScreen } from '../screens/GoalsScreen.jsx';
 
+// The layout tests give each goal its verdict; the engine has its own tests
+vi.mock('@budget/engine', async (original) => ({ ...(await original()), evaluateGoalsWithReservation: ({ goals }) => goals }));
+
 describe('GoalsScreen', () => {
   const mockMonth = {
     _id: 'month-1',
@@ -15,13 +18,27 @@ describe('GoalsScreen', () => {
     currencySymbol: '₹'
   };
 
-  it('without a month, explains and offers a planned payment instead of a goal that cannot be saved', () => {
-    const plan = vi.fn();
-    render(<GoalsScreen month={null} goals={[]} onCreateGoal={vi.fn()} onPlanPurchase={plan} />);
-    expect(screen.getByText('Goals need a monthly salary')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'New goal' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: '+ Plan a purchase' }));
-    expect(plan).toHaveBeenCalled();
+  it('without a month, says what fits now and takes a new goal', async () => {
+    const create = vi.fn().mockResolvedValue({});
+    const goals = [
+      { id: 'a', name: 'Phone', targetAmount: 600000, priority: 0, status: 'logged', monthId: null, recommendation: { feasible: true, status: 'safe', recommendedDate: '2026-12-22', savingsBuffer: 300000 } },
+      { id: 'b', name: 'Desk', targetAmount: 500000, priority: 1, status: 'logged', monthId: null, recommendation: { feasible: false, projectedFloorDeficit: 200000 } },
+      { id: 'c', name: 'Trip', targetAmount: 500000, priority: 1, status: 'scheduled', monthId: null, recommendation: null }
+    ];
+    render(<GoalsScreen month={null} goals={goals} onCreateGoal={create} onDeferGoal={vi.fn()} onConvertGoalToItem={vi.fn()} />);
+    expect(within(screen.getByRole('region', { name: 'Ready to buy' })).getByText('Fits what you have now')).toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: 'Scheduled' })).getByText('Planned')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Desk/ }));
+    expect(screen.getByRole('note')).toHaveTextContent('Doesn’t fit right now: it would take you ₹2,000 below your minimum.');
+    expect(screen.queryByRole('button', { name: 'Defer to next month' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '‹ Goals' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'New goal' }));
+    fireEvent.change(await screen.findByLabelText('Goal'), { target: { value: 'Lamp' } });
+    fireEvent.change(screen.getByPlaceholderText('0.00'), { target: { value: '500' } });
+    fireEvent.click(screen.getByRole('button', { name: /Set purchase goal/i }));
+    await waitFor(() => expect(create).toHaveBeenCalledWith(expect.objectContaining({ name: 'Lamp', targetAmount: 50000 })));
   });
 
   it('renders GoalsScreen and submits a new purchase goal without reference errors', async () => {
@@ -76,7 +93,7 @@ describe('GoalsScreen layout (Phase D)', () => {
     { _id: 'g5', name: 'Old phone', targetAmount: 900000, priority: 2, status: 'achieved' }
   ];
   const renderGoals = (props = {}) => render(
-    <GoalsScreen goals={goals} onConvertGoalToItem={vi.fn()} onDeferGoal={vi.fn()} onReactivateGoal={vi.fn()}
+    <GoalsScreen month={{ year: 2026, month: 11 }} goals={goals} onConvertGoalToItem={vi.fn()} onDeferGoal={vi.fn()} onReactivateGoal={vi.fn()}
       onDeleteGoal={vi.fn()} onUpdateGoal={vi.fn()} {...props} />
   );
 

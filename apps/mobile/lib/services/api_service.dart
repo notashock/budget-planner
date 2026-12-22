@@ -492,13 +492,16 @@ class ApiService {
   }
 
   // Goals
-  Future<List<dynamic>> getGoals(int year, int month) async {
-    final data = await _request('GET', '$_v1/periods/$year/$month/goals');
+  // A null year and month: the goals of a user without months (variable income).
+  String _goalsPath(int? year, int? month) => year == null ? '$_v1/goals' : '$_v1/periods/$year/$month/goals';
+
+  Future<List<dynamic>> getGoals([int? year, int? month]) async {
+    final data = await _request('GET', _goalsPath(year, month));
     return data is List ? data : [];
   }
 
-  Future<Map<String, dynamic>> createGoal(int year, int month, Map<String, dynamic> goal) async {
-    final data = await _request('POST', '$_v1/periods/$year/$month/goals', body: goal);
+  Future<Map<String, dynamic>> createGoal(int? year, int? month, Map<String, dynamic> goal) async {
+    final data = await _request('POST', _goalsPath(year, month), body: goal);
     return Map<String, dynamic>.from(data);
   }
 

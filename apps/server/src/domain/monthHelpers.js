@@ -1,4 +1,4 @@
-import { and, eq, ne, or, lt } from 'drizzle-orm';
+import { and, eq, gte, inArray, isNull, lte, ne, or, lt } from 'drizzle-orm';
 import { db } from '../db/index.js';
 import * as s from '../db/schema.js';
 import { LedgerService, settledEffect } from './ledgerService.js';
@@ -182,3 +182,27 @@ export const salaryTxCondition = () => or(
   eq(s.transactions.name, 'Expected Monthly Salary'),
   and(eq(s.transactions.note, 'Monthly Salary'), eq(s.transactions.isIncome, true))
 );
+
+/**
+ * Goals saved while the user had no month (ADR 0082) join the first month they get,
+ * together with their planned payments dated in it.
+ */
+export async function adoptGoalsWithoutMonth(userId, month) {
+  const adopted = await db.update(s.goals)
+    .set({ monthId: month.id, updatedAt: new Date() })
+    .where(and(eq(s.goals.userId, userId), isNull(s.goals.monthId)))
+    .returning({ id: s.goals.id });
+  if (adopted.length === 0) return;
+
+  const key = `${month.year}-${pad(month.month)}`;
+  await db.update(s.transactions)
+    .set({ monthId: month.id, updatedAt: new Date() })
+    .where(and(
+      eq(s.transactions.userId, userId),
+      eq(s.transactions.status, 'planned'),
+      isNull(s.transactions.monthId),
+      inArray(s.transactions.goalId, adopted.map((g) => g.id)),
+      gte(s.transactions.date, month.startDate || `${key}-01`),
+      lte(s.transactions.date, month.endDate || `${key}-31`)
+    ));
+}
