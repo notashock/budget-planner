@@ -10,6 +10,9 @@ export function errorHandler(err, req, res, next) {
     return next(err);
   }
 
+  // Drizzle wraps the Postgres error, so its code is on the cause
+  const dbCode = err.code ?? err.cause?.code;
+
   let statusCode = 500;
   let code = 'INTERNAL_SERVER_ERROR';
   let message = 'An unexpected server error occurred';
@@ -23,21 +26,26 @@ export function errorHandler(err, req, res, next) {
     details = err.details;
   }
   // 2. PostgreSQL / Drizzle Error Codes
-  else if (err.code === '23505') {
+  else if (dbCode === '23505') {
     // Unique violation
     statusCode = 409;
     code = 'UNIQUE_CONSTRAINT_VIOLATION';
     message = 'A record with this identifier or unique property already exists';
-  } else if (err.code === '23503') {
+  } else if (dbCode === '23503') {
     // Foreign key violation
     statusCode = 400;
     code = 'FOREIGN_KEY_VIOLATION';
     message = 'Referenced entity does not exist or has dependent relationships';
-  } else if (err.code === '22P02') {
+  } else if (dbCode === '22P02') {
     // Invalid text representation (e.g. invalid UUID)
     statusCode = 400;
     code = 'INVALID_IDENTIFIER_FORMAT';
     message = 'Provided identifier has an invalid format';
+  } else if (typeof dbCode === 'string' && /^(22|23)[0-9A-Z]{3}$/.test(dbCode)) {
+    // Any other value the database can't store: out of range, a bad date, a missing field
+    statusCode = 400;
+    code = 'INVALID_VALUE';
+    message = 'One of the values sent is not valid';
   } else if (err.type === 'entity.parse.failed') {
     // Malformed JSON payload
     statusCode = 400;
@@ -49,7 +57,7 @@ export function errorHandler(err, req, res, next) {
     code = 'PAYLOAD_TOO_LARGE';
     message = 'Request body exceeds the maximum permitted size (100KB)';
   } else if (
-    ['ECONNREFUSED', 'ENOTFOUND', 'ETIMEDOUT', '57P01', '57P03', '53300'].includes(err.code)
+    ['ECONNREFUSED', 'ENOTFOUND', 'ETIMEDOUT', '57P01', '57P03', '53300'].includes(dbCode)
   ) {
     statusCode = 503;
     code = 'DATABASE_UNAVAILABLE';

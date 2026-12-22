@@ -1116,8 +1116,12 @@ export function UnifiedEntryModal({
   const handleTransactionSubmit = async (e, again = false) => {
     if (e && e.preventDefault) e.preventDefault();
     if (isSubmittingRef.current) return;
-    if (!amount || isNaN(Number(amount))) return;
     setFormError('');
+    // A refund is chosen with its own switch, never with a minus sign
+    if (!(Math.round(Number(amount) * 100) > 0)) {
+      setFormError('Enter an amount above zero.');
+      return;
+    }
 
     if (!accountId) {
       setFormError('Choose the account you paid from.');
@@ -1183,7 +1187,7 @@ export function UnifiedEntryModal({
     if (e && e.preventDefault) e.preventDefault();
     if (isSubmittingRef.current) return;
     setFormError('');
-    if (!amount || isNaN(Number(amount)) || Number(amount) <= 0) {
+    if (!(Math.round(Number(amount) * 100) > 0)) {
       setFormError('Enter an amount above zero.');
       return;
     }
@@ -1324,8 +1328,12 @@ export function UnifiedEntryModal({
     if (isSubmittingRef.current) return;
     setTransferError('');
 
-    if (!amount || Number(amount) <= 0) {
+    if (!(Math.round(Number(amount) * 100) > 0)) {
       setTransferError('Please enter a valid transfer amount.');
+      return;
+    }
+    if (date > todayStr) {
+      setTransferError("A transfer can't be dated in the future.");
       return;
     }
 

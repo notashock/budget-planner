@@ -22,3 +22,8 @@ export function assertEntryDate({ status, date, today = todayIso() }) {
     throw new ValidationError("A spend or income can't be dated in the future.");
   }
 }
+
+/** A transfer moves the money as soon as it is saved, so it can't be dated ahead. */
+export function assertTransferDate(date, today = todayIso()) {
+  if (date && String(date).slice(0, 10) > shiftDays(today, 1)) throw new ValidationError("A transfer can't be dated in the future.");
+}

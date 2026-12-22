@@ -74,7 +74,7 @@ export function SettleForm({
   const [leftover, setLeftover] = useState('release'); // 'release' | 'keep'
   const [localError, setLocalError] = useState('');
 
-  const entered = Math.round(Math.abs(Number(amount) || 0) * 100);
+  const entered = Math.max(0, Math.round((Number(amount) || 0) * 100));
   const difference = planned - entered; // > 0: paid less than planned
   const floorCheck = useMemo(
     () => checkFloor(findCashAccount(accountId, bankAccounts, wallets), entered, { simulation }),
