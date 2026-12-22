@@ -17,6 +17,8 @@ import { DashboardSkeleton } from './components/DashboardSkeleton.jsx';
 import { AnimatedLogo } from './components/AnimatedLogo.jsx';
 import { EyeIcon, ZapIcon, BanknoteIcon } from './components/Icons.jsx';
 import { useThemeMode } from './hooks/useThemeMode.js';
+import { useBackLayer } from './hooks/useBackLayer.js';
+import { claimEntryDraft, clearEntryDraft, holdEntryDraft } from './utils/entryDraft.js';
 import { useConfirm } from './components/ui/ConfirmDialog.jsx';
 import {
   clearUserScopedStorage,
@@ -140,7 +142,19 @@ export default function App() {
   const [transfers, setTransfers] = useState([]);
   // Credit cards with what is owed and the payability score, from the server simulation
   const [creditCards, setCreditCards] = useState([]);
-  const [activeTab, setActiveTab] = useState('plan');
+  const [activeTab, setTab] = useState('plan');
+  // Back returns to the tab you came from; each tab is remembered once
+  const [pastTabs, setPastTabs] = useState([]);
+  const setActiveTab = (tab) => {
+    if (tab === activeTab) return;
+    setPastTabs((past) => [...past.filter((t) => t !== tab && t !== activeTab), activeTab]);
+    setTab(tab);
+  };
+  useBackLayer(pastTabs.length > 0, () => {
+    setTab(pastTabs[pastTabs.length - 1]);
+    setPastTabs(pastTabs.slice(0, -1));
+    return pastTabs.length === 1; // more tabs to go back through: keep catching Back
+  });
 
 
   // Modals state
@@ -455,6 +469,7 @@ export default function App() {
   useEffect(() => {
     setUnauthorizedHandler(() => {
       if (!userIdRef.current) return;
+      holdEntryDraft(userIdRef.current);
       clearUserScopedStorage();
       userIdRef.current = null;
       setUser(null);
@@ -517,9 +532,18 @@ export default function App() {
   }, [serverSimulation, currentMonth, items, transactions, goals, transfers, bankAccounts, wallets]);
 
   // Auth actions
+  // A sheet left open when the login ended comes back only for the same person
+  const reopenEntryFor = (id) => {
+    if (claimEntryDraft(id)) return;
+    setUnifiedEntryOpen(false);
+    setEditingItem(null);
+    setUnifiedEntryPreset(null);
+  };
+
   const handleLogin = async (email, password) => {
     setSessionNotice('');
     const res = await api.login(email, password);
+    reopenEntryFor(res.user?.id);
     setUser(res.user);
     const s = await api.getSettings();
     setSettings(s);
@@ -528,6 +552,7 @@ export default function App() {
   const handleRegister = async (email, password) => {
     setSessionNotice('');
     const res = await api.register(email, password);
+    reopenEntryFor(res.user?.id);
     setUser(res.user);
     const s = await api.getSettings();
     setSettings(s);
@@ -559,6 +584,7 @@ export default function App() {
     await api.logout();
     // Nothing of this user's stays in memory or in this browser for the next one
     clearUserScopedStorage();
+    clearEntryDraft();
     userIdRef.current = null;
     setUser(null);
     resetUserData();

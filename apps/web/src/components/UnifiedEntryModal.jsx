@@ -55,6 +55,8 @@ import { SearchableItemPicker } from './SearchableItemPicker.jsx';
 import { AccountChips } from './AccountChips.jsx';
 import { PlaceField } from './PlaceField.jsx';
 import { recentPlaces } from '../utils/places.js';
+import { clearEntryDraft, readEntryDraft, releaseEntryDraft, rememberEntryDraft } from '../utils/entryDraft.js';
+import { useBackLayer } from '../hooks/useBackLayer.js';
 import { api } from '../api.js';
 
 /** Spend and plan categories (the pills; also what suggestions may pick). */
@@ -326,6 +328,37 @@ export function UnifiedEntryModal({
   // A touch that starts inside an open dropdown list scrolls that list, never the sheet
   const touchInDropdown = useRef(false);
 
+  // What is typed survives signing in again and data arriving while the sheet is open
+  const draftKey = `${initialItem ? (initialItem.id || initialItem._id) : 'new'}|${initialMode}`;
+  const typed = Boolean(initialItem) || String(amount || '').trim() !== '' || description.trim() !== '' || place.name.trim() !== '';
+  const skipRememberRef = useRef(false);
+  const restoreDraft = () => {
+    const d = readEntryDraft(draftKey);
+    if (!d) return;
+    setMode(d.mode);
+    setMoveTarget(d.moveTarget);
+    setAmount(d.amount);
+    setDescription(d.description);
+    setDate(d.date);
+    setPlace(d.place);
+    if (d.accountId) { setAccountType(d.accountType); setAccountId(d.accountId); }
+    if (d.destAccountId) { setDestAccountType(d.destAccountType); setDestAccountId(d.destAccountId); }
+    if (d.cardId) setCardId(d.cardId);
+    setTag(d.tag);
+    setIncomeTag(d.incomeTag);
+    setOtherOpen(d.otherOpen);
+    setCustomCategory(d.customCategory);
+    setCategoryTouched(d.categoryTouched);
+    setIsRefund(d.isRefund);
+    setRefundTargetId(d.refundTargetId);
+    setMatchedItemId(d.matchedItemId);
+    setItemType(d.itemType);
+    setDayOfMonth(d.dayOfMonth);
+    setPriority(d.priority);
+    setIsFixed(d.isFixed);
+    setIsPaid(d.isPaid);
+  };
+
   // Initialize or reset state on open / initialItem change
   useEffect(() => {
     if (isOpen) {
@@ -544,8 +577,11 @@ export function UnifiedEntryModal({
         setIsPaid(false);
         setDayOfMonth(now.getDate() || 1);
         setShowVariableInfo(false);
+        restoreDraft();
       }
+      skipRememberRef.current = true; // this render still holds the values from before
     } else {
+      clearEntryDraft();
       triggerExit();
     }
   }, [isOpen, initialItem, initialMode, initialPreset, month, bankAccounts, wallets, todayStr]);
@@ -568,7 +604,26 @@ export function UnifiedEntryModal({
       isFixed, isPaid, isRefund, place: place.name.trim()
     });
     setSnapshotPending(false);
+    restoreDraft();
+    skipRememberRef.current = true;
   }, [snapshotPending]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (skipRememberRef.current) {
+      skipRememberRef.current = false;
+      return;
+    }
+    if (!isOpen || isClosingRef.current || snapshotPending) return;
+    if (!typed) {
+      clearEntryDraft();
+      return;
+    }
+    rememberEntryDraft(draftKey, {
+      mode, moveTarget, amount, description, date, place, accountType, accountId, destAccountType, destAccountId, cardId,
+      tag, incomeTag, otherOpen, customCategory, categoryTouched, isRefund, refundTargetId, matchedItemId,
+      itemType, dayOfMonth, priority, isFixed, isPaid
+    });
+  });
 
   // Click outside and escape key to dismiss variable info popover
   useEffect(() => {
@@ -621,6 +676,7 @@ export function UnifiedEntryModal({
         setShouldRender(false);
         isClosingRef.current = false;
         setIsExpanded(false);
+        clearEntryDraft();
         if (typeof onDone === 'function') onDone();
         onClose?.();
       }
@@ -805,6 +861,17 @@ export function UnifiedEntryModal({
     triggerExit();
   };
 
+  // Back steps out of a picker first, then asks about unsaved input, then closes
+  useBackLayer(isOpen && shouldRender, () => {
+    if (picker) {
+      setPicker(null);
+      return false;
+    }
+    const asks = isDirty && !confirmDiscard;
+    requestClose();
+    return !asks;
+  });
+
   // Keyboard Escape listener
   useEffect(() => {
     if (!shouldRender) return;
@@ -830,6 +897,7 @@ export function UnifiedEntryModal({
   // Clean up GSAP tweens on unmount
   useEffect(() => {
     return () => {
+      releaseEntryDraft();
       if (contentRef.current) gsap.killTweensOf(contentRef.current);
       if (overlayRef.current) gsap.killTweensOf(overlayRef.current);
       if (indicatorRef.current) gsap.killTweensOf(indicatorRef.current);
