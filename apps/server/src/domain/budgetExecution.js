@@ -554,6 +554,9 @@ export const BudgetExecution = {
       status: 'successful',
       amount: actualAmount,
       date: actualDate,
+      // Kept so undoPayment can bring the plan back as it was
+      plannedAmount: tx.plannedAmount ?? tx.amount,
+      plannedDate: tx.plannedDate ?? tx.date,
       accountId: finalAccountId,
       updatedAt: new Date()
     }).where(eq(s.transactions.id, tx.id)).returning();
@@ -673,6 +676,77 @@ export const BudgetExecution = {
     }
 
     return serialize(updatedTx);
+  },
+
+  /**
+   * Takes back a "mark as paid": the entry is a plan again, with its planned amount and
+   * date. payload.accountId puts it back on the account it was planned on.
+   */
+  async undoPayment(userId, txId, payload = {}) {
+    if (!txId || !isValidUuid(txId)) {
+      throw new NotFoundError('Transaction not found');
+    }
+    const tx = await db.query.transactions.findFirst({
+      where: and(
+        or(
+          eq(s.transactions.id, txId),
+          eq(s.transactions.legacyItemId, txId),
+          eq(s.transactions.plannedItemId, txId)
+        ),
+        eq(s.transactions.userId, userId)
+      )
+    });
+    if (!tx) throw new NotFoundError('Transaction not found');
+
+    const month = tx.monthId ? await db.query.months.findFirst({ where: eq(s.months.id, tx.monthId) }) : null;
+    if (month?.isClosed) {
+      throw new ValidationError('Cannot modify transactions in a closed review period. Review periods are strictly read-only.');
+    }
+    if (tx.status !== 'successful' || tx.plannedAmount === null) {
+      throw new ValidationError('This entry is not a planned payment that was marked as paid.');
+    }
+    // A salary can have opened a new cycle, and a transfer has a second side
+    if (tx.origin === 'salary' || (tx.category === 'Salary' && tx.isIncome) || tx.origin === 'transfer' || tx.transferId) {
+      throw new ValidationError('This payment can\'t be undone here. Edit or delete the entry instead.');
+    }
+    const refund = await db.query.transactions.findFirst({
+      where: and(
+        eq(s.transactions.userId, userId),
+        eq(s.transactions.refundTargetTransactionId, tx.id),
+        eq(s.transactions.status, 'successful')
+      )
+    });
+    if (refund) throw new ValidationError('This payment has a refund. Delete the refund first.');
+
+    let accountId = tx.accountId;
+    if (payload.accountId) {
+      if (!await validateUserAccount({ userId, accountId: payload.accountId })) {
+        throw new ValidationError('Specified account is invalid');
+      }
+      accountId = payload.accountId;
+    }
+
+    const [plan] = await db.update(s.transactions).set({
+      status: 'planned',
+      amount: tx.plannedAmount,
+      date: tx.plannedDate ?? tx.date,
+      accountId,
+      updatedAt: new Date()
+    }).where(eq(s.transactions.id, tx.id)).returning();
+
+    const linkedItemId = tx.plannedItemId || tx.legacyItemId;
+    if (linkedItemId && isValidUuid(linkedItemId)) {
+      await db.update(s.items).set({ isPaid: false, updatedAt: new Date() })
+        .where(and(eq(s.items.id, linkedItemId), eq(s.items.userId, userId)));
+    }
+    if (tx.goalId) {
+      await db.update(s.goals).set({ status: 'scheduled', updatedAt: new Date() })
+        .where(and(eq(s.goals.id, tx.goalId), eq(s.goals.userId, userId)));
+    }
+    if (tx.personFundId) await PersonFundService.refreshStatus(tx.personFundId);
+    if (month) await this._reEvaluateAndReviveGoals(userId, month);
+
+    return serialize(plan);
   },
 
   /**
@@ -1415,6 +1489,7 @@ export const BudgetExecution = {
 transactional(BudgetExecution, [
   'recordTransaction',
   'markTransactionPaid',
+  'undoPayment',
   'cancelTransaction',
   'updateTransaction',
   'deleteTransaction',

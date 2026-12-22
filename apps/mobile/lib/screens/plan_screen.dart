@@ -12,7 +12,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_typography.dart';
 import '../engine/plan_insights.dart';
-import '../services/outbox.dart' show WriteResult;
+import '../modals/pay_with_undo.dart';
 import '../modals/transaction_detail_modal.dart' show canEditTransaction, openEditTransaction;
 import '../widgets/plan_glance.dart';
 import '../widgets/irregular_dashboard.dart';
@@ -30,21 +30,14 @@ class PlanScreen extends StatefulWidget {
 class _PlanScreenState extends State<PlanScreen> {
   String _selectedAccountId = 'all';
 
-  Future<void> _payUpcoming(BuildContext context, BudgetProvider budget, TimelineEvent e, String today, String? scopeAccountId) async {
-    final messenger = ScaffoldMessenger.of(context);
-    final id = e.transactionId ?? e.id;
-    final name = e.name.isEmpty ? 'Payment' : e.name;
-    try {
-      final result = await budget.payTransaction(id, accountId: e.accountId ?? scopeAccountId, amount: -e.amount, date: today);
-      messenger.showSnackBar(SnackBar(
-        content: Text(result == WriteResult.queued
-            ? 'No connection. The payment is saved on this phone and will sync.'
-            : 'Marked “$name” paid'),
-      ));
-    } catch (err) {
-      messenger.showSnackBar(SnackBar(content: Text('Couldn’t mark “$name” paid: $err')));
-    }
-  }
+  void _payUpcoming(BuildContext context, TimelineEvent e, String today, String? scopeAccountId) => payWithUndo(
+        context,
+        id: e.transactionId ?? e.id,
+        name: e.name.isEmpty ? 'Payment' : e.name,
+        amount: e.amount.abs(),
+        date: today,
+        accountId: e.accountId ?? scopeAccountId,
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -218,7 +211,7 @@ class _PlanScreenState extends State<PlanScreen> {
                   events: activeSimulation.allEvents,
                   today: upcomingToday,
                   currencySymbol: currencySymbol,
-                  onPay: (e) => _payUpcoming(context, budget, e, realToday, selectedAccount?.id),
+                  onPay: (e) => _payUpcoming(context, e, realToday, selectedAccount?.id),
                 ),
               ],
               const SizedBox(height: 12),
@@ -245,7 +238,7 @@ class _PlanScreenState extends State<PlanScreen> {
                 accountNames: {for (final a in [...budget.bankAccountModels, ...budget.walletModels]) a.id: a.name},
                 accountName: isFilteringAccount ? selectedAccount!.name : null,
                 accountIsWallet: selectedAccount?.kind == AccountKind.wallet,
-                onPay: (e) => _payUpcoming(context, budget, e, realToday, selectedAccount?.id),
+                onPay: (e) => _payUpcoming(context, e, realToday, selectedAccount?.id),
                 onEdit: (e) {
                   for (final t in budget.transactionModels) {
                     if (t.id == e.transactionId && canEditTransaction(t)) {

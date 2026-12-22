@@ -10,6 +10,7 @@ import { TransactionsScreen } from './screens/TransactionsScreen.jsx';
 import { GoalsScreen } from './screens/GoalsScreen.jsx';
 import { AccountsScreen } from './screens/AccountsScreen.jsx';
 import { AppToast } from './components/AppToast.jsx';
+import { SettleSheet, needsPayDetails } from './components/SettleSheet.jsx';
 import { AuthScreen } from './components/AuthScreen.jsx';
 import { ErrorBoundary } from './components/ErrorBoundary.jsx';
 import { LoadErrorScreen, LoadErrorBanner } from './components/LoadError.jsx';
@@ -165,6 +166,9 @@ export default function App() {
   const [unifiedEntryPreset, setUnifiedEntryPreset] = useState(null);
   // "Saved ... Undo" confirmation after an entry is saved
   const [toast, setToast] = useState(null);
+  // The planned payment whose details are open from Plan
+  const [payDetailsTx, setPayDetailsTx] = useState(null);
+  const payingIdsRef = useRef(new Set());
   const [autoOpenAddBank, setAutoOpenAddBank] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [reviewAccountId, setReviewAccountId] = useState('all');
@@ -620,10 +624,11 @@ export default function App() {
     }
   };
 
-  const showSavedToast = (message, undo) => {
+  const showSavedToast = (message, undo, onDetails) => {
     setToast({
       id: Date.now(),
       message,
+      onDetails,
       onUndo: undo
         ? async () => {
             try {
@@ -750,17 +755,33 @@ export default function App() {
         ]);
         setTransactions(globalTxs || []);
       }
+      return res;
     } catch (err) {
       throw err;
     }
   };
 
-  // Plan has no form that could show a failed payment, so it is reported here
-  const handlePayFromPlan = async (txId, payData) => {
+  // One tap pays a plan on every screen, with Undo and Details in the message.
+  // The tap has no form that could show a failure, so that is reported here too.
+  const handleQuickPay = async (txId, payData) => {
+    const plan = transactions.find((t) => String(t.id || t._id) === String(txId));
+    if (needsPayDetails(plan)) {
+      setPayDetailsTx(plan);
+      return;
+    }
+    if (payingIdsRef.current.has(txId)) return;
+    payingIdsRef.current.add(txId);
     try {
-      await handlePayTransaction(txId, payData);
+      const paid = await handlePayTransaction(txId, payData);
+      showSavedToast(
+        `Paid ${paid?.name || plan?.name || 'the bill'}`,
+        paid?.transferId ? null : () => api.undoPayment(txId, plan?.accountId ? { accountId: plan.accountId } : {}),
+        paid?.id && !paid.transferId ? () => handleEditItem(paid) : undefined
+      );
     } catch (err) {
       setToast({ id: Date.now(), message: `Not marked as paid. ${err?.message || 'Please try again.'}` });
+    } finally {
+      payingIdsRef.current.delete(txId);
     }
   };
 
@@ -1458,7 +1479,7 @@ export default function App() {
                   setReviewAccountId(accId || 'all');
                   setReviewOpen(true);
                 }}
-                onPayTransaction={handlePayFromPlan}
+                onPayTransaction={handleQuickPay}
                 onEditTransaction={handleEditItem}
               />
             )
@@ -1474,6 +1495,7 @@ export default function App() {
               onOpenUnifiedEntry={handleOpenUnifiedEntry}
               onEditTransaction={handleEditItem}
               onPayTransaction={handlePayTransaction}
+              onQuickPay={handleQuickPay}
               onCancelTransaction={handleCancelTransaction}
               onDeleteTransaction={handleDeleteTransaction}
               onHeldLentChanged={handleHeldLentChanged}
@@ -1595,6 +1617,16 @@ export default function App() {
         />
       </OnceOpened>
 
+      <SettleSheet
+        bill={payDetailsTx}
+        onClose={() => setPayDetailsTx(null)}
+        onPay={handlePayTransaction}
+        bankAccounts={bankAccounts}
+        wallets={wallets}
+        creditCards={creditCards}
+        currencySymbol={currentMonth?.currencySymbol || settings?.currencySymbol || '₹'}
+        simulation={activeSimulation}
+      />
       <AppToast toast={toast} onDismiss={() => setToast(null)} />
 
       {/* Month-End Review Modal */}
