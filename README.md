@@ -46,6 +46,7 @@ cp apps/web/.env.example apps/web/.env
 | `JWT_SECRET` | _(generated per machine in development)_ | Secret for signing login tokens; required in production (`SESSION_SECRET` is accepted as a fallback name) |
 | `SESSION_MAX_AGE_DAYS` | `14` | Login lifetime in days |
 | `CORS_ORIGIN` | `http://localhost:3000` | Allowed origins, comma-separated. `*` is refused in production |
+| `DATABASE_CA_CERT` | _(empty)_ | The database provider's CA certificate (PEM). When set, the server checks that it is talking to the real database |
 | `GEMINI_API_KEY` | _(empty)_ | Optional Google Gemini API key for assistant features |
 
 ### Web Client Variables (`apps/web/.env`)

@@ -146,6 +146,7 @@ export const SalaryCycleJob = {
     // below queries through the pool, and on serverless the pool has one connection,
     // so holding it here would leave the job waiting on itself.
     const client = new pg.Client(connectionOptions);
+    client.on('error', (err) => console.warn('[SalaryCycleJob] Database connection lost:', err.message));
     await client.connect();
     try {
       await client.query('BEGIN');

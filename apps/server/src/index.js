@@ -2,15 +2,9 @@ import { config } from './config.js';
 import { runMigrations, ensureDatabaseInitialized } from './db/index.js';
 import { createApp } from './app.js';
 import { SalaryCycleJob } from './services/salaryCycleJob.js';
+import { installProcessErrorHandlers } from './utils/processErrors.js';
 
-// Process-level crash shields for unhandled rejections and exceptions
-process.on('unhandledRejection', (reason, promise) => {
-  console.warn('[Process Shield] Unhandled Rejection intercepted:', reason?.message || reason);
-});
-
-process.on('uncaughtException', (err) => {
-  console.error('[Process Shield] Uncaught Exception intercepted:', err?.message || err);
-});
+installProcessErrorHandlers();
 
 // Resolve port strictly from process.env.PORT as required by Vercel / Cloud PaaS
 const PORT = process.env.PORT ? Number(process.env.PORT) : (config.port || 4000);
