@@ -7,6 +7,7 @@ import 'package:budget_mobile/services/storage_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
 
 import 'helpers/fixture_budget.dart';
@@ -101,6 +102,18 @@ void main() {
     expect(budget.pendingEntries, isEmpty);
     expect(find.text('Rent'), findsOneWidget);
     expect(undos(fb), isEmpty);
+    budget.dispose();
+  });
+
+  testWidgets('with an expired login, the message says the payment waits for the next sign-in', (tester) async {
+    final (fb, budget) = await pump(tester);
+    await openPlanned(tester);
+    fb.onWrite = (_) async => http.Response('{"error":"Authentication required"}', 401);
+    await tester.drag(find.text('Rent'), const Offset(300, 0));
+    await settle(tester);
+    expect(find.textContaining('Your login expired. The payment is saved on this phone'), findsOneWidget);
+    expect(find.text('Marked “Rent” paid'), findsNothing);
+    expect(budget.pendingEntries, hasLength(1));
     budget.dispose();
   });
 

@@ -643,7 +643,15 @@ export default function App() {
   };
 
   const handleLogout = async () => {
-    await api.logout();
+    try {
+      await api.logout();
+    } catch (err) {
+      // Only the server can clear the login cookie, so this browser is still signed in
+      alert(!err?.status
+        ? "You're still signed in: the server couldn't be reached. Check your connection and sign out again."
+        : `You're still signed in: ${err.message || 'signing out failed'}. Please try again.`);
+      return;
+    }
     leaveAccount();
   };
 

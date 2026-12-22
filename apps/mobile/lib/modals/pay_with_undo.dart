@@ -65,7 +65,7 @@ Future<void> payWithUndo(
 
   Future<void> details() async {
     try {
-      if (await payment == WriteResult.queued) return;
+      if (await payment != WriteResult.saved) return;
     } catch (_) {
       return;
     }
@@ -94,9 +94,8 @@ Future<void> payWithUndo(
 
   offerUndo('Marked “$name” paid');
   try {
-    if (await payment == WriteResult.queued && budget.isPaymentPending(id)) {
-      offerUndo('No connection. The payment is saved on this phone and will sync.', withDetails: false);
-    }
+    final kept = (await payment).keptNote('The payment');
+    if (kept != null && budget.isPaymentPending(id)) offerUndo(kept, withDetails: false);
   } catch (e) {
     say('Couldn’t mark “$name” paid: $e');
   }

@@ -71,6 +71,9 @@ class AuthProvider with ChangeNotifier {
         _settings = me['settings'] is Map ? Map<String, dynamic>.from(me['settings'] as Map) : null;
         _isAuthenticated = true;
         await StorageService.setUser(_user);
+        // A login in regular use is renewed by the server before it runs out
+        final renewed = me['token'];
+        if (renewed is String && renewed.isNotEmpty) await StorageService.setToken(renewed);
       } else {
         // The server no longer knows this token's user: sign out.
         await _signOutLocally(knownUser != null);

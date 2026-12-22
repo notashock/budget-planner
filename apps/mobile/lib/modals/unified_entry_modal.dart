@@ -20,7 +20,6 @@ import '../services/place_service.dart';
 import 'mark_paid_modal.dart';
 import 'salary_safeline_modal.dart';
 import '../services/entry_memory.dart';
-import '../services/outbox.dart';
 import '../widgets/sheet_header.dart';
 import '../widgets/choice_rail.dart';
 import '../widgets/glass.dart';
@@ -540,19 +539,14 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
     final messenger = ScaffoldMessenger.of(context);
     if (widget.replaces != null) {
       // Waits for the answer, so a refusal shows here with the values still in place
-      if (await budget.addTransaction(_withReplaced(payload)) == WriteResult.queued) {
-        messenger.showSnackBar(SnackBar(
-          content: Text('No connection. The change to \u201c$label\u201d is saved on this phone and will sync.'),
-        ));
-      }
+      final result = await budget.addTransaction(_withReplaced(payload));
+      final kept = result.keptNote('The change to \u201c$label\u201d');
+      if (kept != null) messenger.showSnackBar(SnackBar(content: Text(kept)));
       return;
     }
     unawaited(budget.addTransaction(payload).then((result) {
-      if (result == WriteResult.queued) {
-        messenger.showSnackBar(SnackBar(
-          content: Text('No connection. \u201c$label\u201d is saved on this phone and will sync.'),
-        ));
-      }
+      final kept = result.keptNote('\u201c$label\u201d');
+      if (kept != null) messenger.showSnackBar(SnackBar(content: Text(kept)));
     }, onError: (Object e) {
       messenger.showSnackBar(SnackBar(content: Text('Couldn\u2019t save \u201c$label\u201d: $e')));
     }));

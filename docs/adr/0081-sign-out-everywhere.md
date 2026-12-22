@@ -1,7 +1,7 @@
 # 0081: Sign Out Everywhere
 
 ## Context
-A login is a signed token (14 days) in the web cookie or on the phone. The server
+A login is a signed token (14 days, renewed while in use) in the web cookie or on the phone. The server
 keeps no list of logins, so signing out only made one device forget its token. A
 token on a lost phone, or a copied one, worked until it expired.
 

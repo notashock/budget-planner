@@ -33,7 +33,7 @@ export function signToken(payload, secret, expiresInDays = 14) {
   const fullPayload = {
     ...payload,
     iat: nowSec,
-    exp: nowSec + (expiresInDays * 24 * 60 * 60)
+    exp: nowSec + Math.floor(expiresInDays * 24 * 60 * 60)
   };
 
   const headerB64 = toBase64Url(header);

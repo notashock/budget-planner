@@ -44,7 +44,8 @@ cp apps/web/.env.example apps/web/.env
 | `NODE_ENV` | `development` | Runtime environment (`development`, `production`, `test`) |
 | `DATABASE_URL` | `postgresql://postgres:postgrespassword@127.0.0.1:5432/budget_planner` (development only) | PostgreSQL connection string; required in production |
 | `JWT_SECRET` | _(generated per machine in development)_ | Secret for signing login tokens; required in production (`SESSION_SECRET` is accepted as a fallback name) |
-| `SESSION_MAX_AGE_DAYS` | `14` | Login lifetime in days |
+| `SESSION_MAX_AGE_DAYS` | `14` | Login lifetime in days; a login in use is renewed |
+| `SESSION_RENEWAL_LIMIT_DAYS` | `90` | Days after which the password must be typed again, however often the login was renewed |
 | `CORS_ORIGIN` | `http://localhost:3000` | Allowed origins, comma-separated. `*` is refused in production |
 | `DATABASE_CA_CERT` | _(empty)_ | The database provider's CA certificate (PEM). When set, the server checks that it is talking to the real database |
 | `GEMINI_API_KEY` | _(empty)_ | Optional Google Gemini API key for assistant features |

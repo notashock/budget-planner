@@ -13,6 +13,17 @@ enum WriteResult {
 
   /// Kept on the phone; it is sent when the server can be reached.
   queued,
+
+  /// Kept on the phone; the login ran out, so it is sent after the next sign-in.
+  signInNeeded;
+
+  /// What to tell the user about an entry kept on the phone, or null once the
+  /// server has it. [subject] starts the sentence: 'The payment', '“Tea”'.
+  String? keptNote(String subject) => switch (this) {
+        saved => null,
+        queued => 'No connection. $subject is saved on this phone and will sync.',
+        signInNeeded => 'Your login expired. $subject is saved on this phone and will sync after you sign in.',
+      };
 }
 
 /// A write saved on the phone before it is sent (ADR 0071). It is sent with

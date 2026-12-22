@@ -696,6 +696,9 @@ class BudgetProvider with ChangeNotifier {
       try {
         await op();
         await (reload ?? refresh)();
+      } on ApiException catch (e) {
+        if (e.kind == ApiErrorKind.unauthorized) _recordLoadFailure(e); // back to sign-in
+        rethrow;
       } finally {
         _pendingWrites--;
         notifyListeners();
@@ -780,8 +783,9 @@ class BudgetProvider with ChangeNotifier {
 
   // Unified Transactions
   /// A spend, refund or income. Captured on the phone first (ADR 0071): it
-  /// returns [WriteResult.queued] when the server can't be reached, and
-  /// throws only when the server refuses it.
+  /// returns [WriteResult.queued] when the server can't be reached,
+  /// [WriteResult.signInNeeded] when the login ran out, and throws only when
+  /// the server refuses it.
   Future<WriteResult> addTransaction(Map<String, dynamic> tx) {
     final isIncome = tx['isIncome'] == true || tx['type'] == 'income';
     final amount = num.tryParse('${tx['amount']}')?.round().abs() ?? 0;
@@ -1124,7 +1128,15 @@ class BudgetProvider with ChangeNotifier {
           result = WriteResult.saved;
           _replace(key, null);
         } on ApiException catch (e) {
-          if (_worthRetrying(e)) return; // stays in the outbox
+          if (_worthRetrying(e)) {
+            // Stays in the outbox. An expired login goes to the sign-in screen now,
+            // not at the next load.
+            if (e.kind == ApiErrorKind.unauthorized) {
+              result = WriteResult.signInNeeded;
+              _recordLoadFailure(e);
+            }
+            return;
+          }
           _replace(key, null); // refused: nothing to send again
           rethrow;
         } finally {
