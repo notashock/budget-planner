@@ -622,7 +622,7 @@ export function AccountsScreen({
                     />
                   </div>
                   <div className="sheet-row">
-                    <label className="sheet-row-label" htmlFor="bank-min-balance-input">Min balance ({currencySymbol})</label>
+                    <label className="sheet-row-label" htmlFor="bank-min-balance-input">Minimum balance ({currencySymbol})</label>
                     <input autoComplete="off"
                       id="bank-min-balance-input"
                       type="number"
@@ -635,7 +635,7 @@ export function AccountsScreen({
                   </div>
                 </div>
                 {historyWarning(editingBank, bankOpeningBalance)}
-                <p className="acct-form-note">Min balance is the floor this account should stay above; the plan warns before it drops below.</p>
+                <p className="acct-form-note">The plan warns you before this account drops below its minimum balance.</p>
               </div>
 
               <div>
@@ -720,7 +720,7 @@ export function AccountsScreen({
                     />
                   </div>
                   <div className="sheet-row">
-                    <label className="sheet-row-label" htmlFor="wallet-min-balance-input">Min balance ({currencySymbol})</label>
+                    <label className="sheet-row-label" htmlFor="wallet-min-balance-input">Minimum balance ({currencySymbol})</label>
                     <input autoComplete="off"
                       id="wallet-min-balance-input"
                       type="number"
