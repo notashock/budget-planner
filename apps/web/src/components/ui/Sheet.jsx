@@ -62,9 +62,6 @@ export function Sheet({
   // A sheet removed from the page mid-exit has nothing left to finish
   useEffect(() => () => clearTimeout(exitTimerRef.current), []);
 
-  // Back closes the sheet
-  useBackLayer(mounted && phase !== 'closing', () => requestClose());
-
   // Open: mount, then flip to "open" on the next frame so the CSS transition runs.
   useEffect(() => {
     if (isOpen) {
@@ -93,6 +90,9 @@ export function Sheet({
     return undefined;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen]);
+
+  // Back closes the sheet
+  useBackLayer(mounted && phase !== 'closing', () => requestClose());
 
   // Escape closes; focus moves into the sheet and back to where it was afterwards.
   useEffect(() => {
