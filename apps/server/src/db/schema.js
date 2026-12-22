@@ -302,8 +302,7 @@ export const goals = pgTable(
       .references(() => users.id, { onDelete: 'cascade' })
       .notNull(),
     monthId: uuid('month_id')
-      .references(() => months.id, { onDelete: 'cascade' })
-      .notNull(),
+      .references(() => months.id, { onDelete: 'cascade' }), // empty for a user without months (ADR 0082)
     name: text('name').notNull(),
     targetAmount: bigint('target_amount', { mode: 'number' }).notNull(),
     targetDate: text('target_date'),

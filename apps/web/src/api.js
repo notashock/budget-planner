@@ -186,6 +186,8 @@ async function request(url, options = {}) {
   return reqPromise;
 }
 
+const goalsPath = (year, month) => (year == null ? `${V1}/goals` : `${V1}/periods/${year}/${month}/goals`);
+
 export const api = {
   clearCache: clearApiCache,
   // Auth
@@ -275,8 +277,9 @@ export const api = {
   recommendPurchaseDate: (year, month, amount, currentDay = new Date().getDate()) => request(`${V1}/periods/${year}/${month}/recommend-purchase-date`, { method: 'POST', body: JSON.stringify({ amount, currentDay }) }),
 
   // Goals (Purchase Goals & Safe Date Recommendation)
-  getGoals: (year, month) => request(`${V1}/periods/${year}/${month}/goals`),
-  createGoal: (year, month, goal) => request(`${V1}/periods/${year}/${month}/goals`, { method: 'POST', body: JSON.stringify(goal) }),
+  // Without a year and month: the goals of a user who has no months (variable income)
+  getGoals: (year, month) => request(goalsPath(year, month)),
+  createGoal: (year, month, goal) => request(goalsPath(year, month), { method: 'POST', body: JSON.stringify(goal) }),
   scheduleGoal: (id, payload = {}) => request(`${V1}/goals/${id}/schedule`, { method: 'POST', body: JSON.stringify(payload) }),
   convertGoalToItem: (id, payload = {}) => request(`${V1}/goals/${id}/schedule`, { method: 'POST', body: JSON.stringify(payload) }),
   updateGoal: (id, updates) => request(`${V1}/goals/${id}`, { method: 'PATCH', body: JSON.stringify(updates) }),

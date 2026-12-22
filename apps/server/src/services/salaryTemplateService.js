@@ -12,6 +12,7 @@ import { validateUserAccount } from './accountValidation.js';
 import { ValidationError, NotFoundError } from '../utils/errors.js';
 import { serialize } from '../utils/serializer.js';
 import { isHistoricalPastMonth } from '../domain/monthLifecycle.js';
+import { adoptGoalsWithoutMonth } from '../domain/monthHelpers.js';
 import { carryPlansIntoCycle } from '../domain/recurringPlans.js';
 import { localNow } from '../utils/clock.js';
 
@@ -319,6 +320,7 @@ export const SalaryTemplateService = {
           amount: op.amount
         });
       }
+      await adoptGoalsWithoutMonth(userId, newMonth);
     } else {
       // Update boundaries if missing
       if (!month.startDate || !month.endDate) {

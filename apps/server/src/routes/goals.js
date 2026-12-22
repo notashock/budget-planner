@@ -13,6 +13,8 @@ goalsRouter.use(requireAuth);
 export const goalHandlers = {
   listForMonth: route(async (req, res) => res.success(await BudgetExecution.listGoals(req.userId, ...yearMonth(req)))),
   createForMonth: route(async (req, res) => res.success(await BudgetExecution.createGoal(req.userId, ...yearMonth(req), req.body), 201)),
+  listWithoutMonth: route(async (req, res) => res.success(await BudgetExecution.listGoalsWithoutMonth(req.userId))),
+  createWithoutMonth: route(async (req, res) => res.success(await BudgetExecution.createGoal(req.userId, null, null, req.body), 201)),
   recommendDate: route(async (req, res) => {
     const amount = req.body.amount || req.body.targetAmount;
     const fundingSource = req.body.fundingSource || req.body.fundingAccountId;
@@ -28,6 +30,8 @@ export const goalHandlers = {
 goalsRouter.get('/months/:year/:month/goals', goalHandlers.listForMonth);
 goalsRouter.post('/months/:year/:month/goals', goalHandlers.createForMonth);
 goalsRouter.post('/months/:year/:month/goals/recommend-date', goalHandlers.recommendDate);
+goalsRouter.get('/goals', goalHandlers.listWithoutMonth);
+goalsRouter.post('/goals', goalHandlers.createWithoutMonth);
 goalsRouter.post('/goals/:id/schedule', goalHandlers.schedule);
 goalsRouter.post('/goals/:id/convert-to-item', goalHandlers.schedule); // legacy alias
 goalsRouter.put('/goals/:id', goalHandlers.update);

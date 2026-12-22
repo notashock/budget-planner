@@ -18,6 +18,12 @@ void main() {
       prefs: const {StorageService.keyUser: '{"id":"user-a"}'},
       edit: (f) {
         if (noMonths) f['periods'] = [];
+        f['/api/v1/goals'] = [
+          {'id': 'g1', 'name': 'Phone', 'targetAmount': 600000, 'priority': 0, 'status': 'logged', 'monthId': null,
+            'recommendation': {'feasible': true, 'status': 'safe', 'recommendedDate': '2026-12-22', 'savingsBuffer': 300000}},
+          {'id': 'g2', 'name': 'Desk', 'targetAmount': 500000, 'priority': 1, 'status': 'logged', 'monthId': null,
+            'recommendation': {'feasible': false, 'status': 'infeasible', 'projectedFloorDeficit': 200000}},
+        ];
         f['/api/v1/transactions'] = [
           {'id': 't1', 'name': 'Freelance design', 'status': 'successful', 'amount': 900000, 'isIncome': true, 'date': '2026-11-01'},
         ];
@@ -43,10 +49,34 @@ void main() {
     expect(budget.monthMissing, isTrue);
     expect(budget.hasNoMonths, isFalse);
     expect(budget.transactionModels, isEmpty);
+    expect(budget.goalModels, isEmpty);
+  });
+
+  test('a new goal is saved without a month', () async {
+    final (fb, budget) = await load();
+    await budget.addGoal({'name': 'Lamp', 'targetAmount': 50000});
+    expect(fb.writes, ['POST /api/v1/goals']);
+  });
+
+  testWidgets('Goals say what fits now, and there is no next month to defer to', (tester) async {
+    late BudgetProvider budget;
+    await tester.runAsync(() async => budget = (await load()).$2);
+    await tester.pumpWidget(ChangeNotifierProvider<BudgetProvider>.value(
+      value: budget,
+      child: const MaterialApp(home: Scaffold(body: Column(children: [GoalsHeaderActions(), Expanded(child: GoalsScreen())]))),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('goals-add')), findsOneWidget);
+    expect(find.text('Fits what you have now'), findsOneWidget);
+    expect(find.textContaining('short right now'), findsOneWidget);
+
+    await tester.tap(find.text('Desk'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Doesn’t fit right now'), findsOneWidget);
+    expect(find.text('Defer to next month'), findsNothing);
   });
 
   for (final (name, screen, text) in [
-    ('Goals explains why there are none', const GoalsScreen(), 'Goals need a monthly salary'),
     ('Transactions shows the entries', const TransactionsScreen(), 'Freelance design'),
   ]) {
     testWidgets(name, (tester) async {

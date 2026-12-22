@@ -1,16 +1,39 @@
-import { eq, and, asc } from 'drizzle-orm';
+import { eq, and, asc, isNull } from 'drizzle-orm';
 import { db, transactional, savepoint } from '../db/index.js';
 import * as s from '../db/schema.js';
-import { recommendPurchaseDate, evaluateGoalsWithReservation } from '@budget/engine';
+import { recommendPurchaseDate, evaluateGoalsWithReservation, passThroughDeltas } from '@budget/engine';
 import { validateUserAccount } from '../services/accountValidation.js';
 import { serialize } from '../utils/serializer.js';
 import { NotFoundError, ValidationError } from '../utils/errors.js';
 import { localNow } from '../utils/clock.js';
-import { resolveCurrentDay } from './monthHelpers.js';
+import { getTodayIso, resolveCurrentDay } from './monthHelpers.js';
 import { loadRecommenderInputs } from './simulationService.js';
 
 function pad(n) {
   return String(n).padStart(2, '0');
+}
+
+/**
+ * Money a user without months can spend today: bank and wallet balances, less what
+ * is held for other people, unpaid plans paid from those accounts, and the minimum balance.
+ */
+async function spendableNow(userId) {
+  const [accounts, transactions, settings] = await Promise.all([
+    db.query.accounts.findMany({ where: eq(s.accounts.userId, userId) }),
+    db.query.transactions.findMany({ where: eq(s.transactions.userId, userId) }),
+    db.query.settings.findFirst({ where: eq(s.settings.userId, userId) })
+  ]);
+  const cash = accounts.filter((a) => !a.isArchived && a.type !== 'credit_card');
+  const cardIds = new Set(accounts.filter((a) => a.type === 'credit_card').map((a) => a.id));
+
+  let held = 0;
+  let planned = 0;
+  for (const t of transactions) {
+    if (t.status === 'successful') held += passThroughDeltas(t.origin, t.amount).held;
+    if (t.status === 'planned' && !t.isIncome && !cardIds.has(t.accountId)) planned += t.plannedAmount ?? t.amount;
+  }
+  return cash.reduce((sum, a) => sum + a.currentBalance, 0)
+    - Math.max(0, held) - planned - (settings?.defaultSafetyFloor ?? 0);
 }
 
 /**
@@ -57,7 +80,33 @@ export const GoalExecution = {
   },
 
   /**
-   * Creates a new purchase goal.
+   * Goals of a user without months (variable income, ADR 0082), each checked against
+   * the money there is today. A goal that fits keeps its price from the ones after it.
+   */
+  async listGoalsWithoutMonth(userId) {
+    const [goals, spendable] = await Promise.all([
+      db.query.goals.findMany({
+        where: and(eq(s.goals.userId, userId), isNull(s.goals.monthId)),
+        orderBy: [asc(s.goals.priority), asc(s.goals.createdAt)]
+      }),
+      spendableNow(userId)
+    ]);
+
+    let left = spendable;
+    return serialize(goals.map((goal) => {
+      if (!['logged', 'active', 'evaluating'].includes(goal.status)) return { ...goal, recommendation: null };
+      const after = left - goal.targetAmount;
+      if (after < 0) {
+        return { ...goal, recommendation: { feasible: false, status: 'infeasible', recommendedDate: null, projectedFloorDeficit: -after } };
+      }
+      left = after;
+      return { ...goal, recommendation: { feasible: true, status: 'safe', recommendedDate: getTodayIso(), savingsBuffer: after } };
+    }));
+  },
+
+  /**
+   * Creates a new purchase goal. Without a year and month, the goal has no month:
+   * only for a user who has none.
    */
   async createGoal(userId, year, monthNum, payload) {
     const { name, targetAmount, priority = 0 } = payload;
@@ -66,15 +115,21 @@ export const GoalExecution = {
       throw new ValidationError('Valid goal name and target amount required');
     }
 
+    const withoutMonth = year == null;
     const month = await db.query.months.findFirst({
-      where: and(
-        eq(s.months.userId, userId),
-        eq(s.months.year, year),
-        eq(s.months.month, monthNum)
-      )
+      where: withoutMonth
+        ? eq(s.months.userId, userId)
+        : and(
+          eq(s.months.userId, userId),
+          eq(s.months.year, year),
+          eq(s.months.month, monthNum)
+        )
     });
 
-    if (!month) {
+    if (withoutMonth && month) {
+      throw new ValidationError('Choose the month this goal belongs to');
+    }
+    if (!withoutMonth && !month) {
       throw new NotFoundError(`Month ${year}-${monthNum} not found`);
     }
 
@@ -101,7 +156,7 @@ export const GoalExecution = {
 
     const [goal] = await db.insert(s.goals).values({
       userId,
-      monthId: month.id,
+      monthId: month?.id ?? null,
       name: name.trim(),
       targetAmount: Math.round(Number(targetAmount)),
       targetDate: payload.targetDate ? String(payload.targetDate).trim() : null,
@@ -110,7 +165,9 @@ export const GoalExecution = {
       fundingAccountId: fundingAccountId || null
     }).returning();
 
-    const evaluatedGoals = await this.listGoals(userId, year, monthNum);
+    const evaluatedGoals = withoutMonth
+      ? await this.listGoalsWithoutMonth(userId)
+      : await this.listGoals(userId, year, monthNum);
     const targetGoal = evaluatedGoals.find((g) => String(g._id || g.id) === String(goal.id)) || {
       ...serialize(goal),
       recommendation: null
@@ -131,14 +188,15 @@ export const GoalExecution = {
       throw new NotFoundError('Goal not found');
     }
 
-    const month = await db.query.months.findFirst({
-      where: eq(s.months.id, goal.monthId)
-    });
-    if (!month) {
+    const month = goal.monthId
+      ? await db.query.months.findFirst({ where: eq(s.months.id, goal.monthId) })
+      : null;
+    if (goal.monthId && !month) {
       throw new NotFoundError('Associated month not found');
     }
 
     let scheduledDate = payload.date || payload.plannedDate || goal.targetDate;
+    if (!scheduledDate && !month) scheduledDate = getTodayIso();
     if (!scheduledDate) {
       try {
         const rec = await savepoint(() => this.recommendGoalDate(userId, month.year, month.month, goal.targetAmount, goal.fundingAccountId));
@@ -162,7 +220,7 @@ export const GoalExecution = {
 
     const [transaction] = await db.insert(s.transactions).values({
       userId,
-      monthId: month.id,
+      monthId: month?.id ?? null,
       name: goal.name,
       status: 'planned',
       origin: 'goal',
@@ -241,6 +299,10 @@ export const GoalExecution = {
 
     if (!goal) {
       throw new NotFoundError('Goal not found');
+    }
+
+    if (!goal.monthId) {
+      throw new ValidationError('This goal has no month, so it cannot move to the next one');
     }
 
     const currentMonth = await db.query.months.findFirst({

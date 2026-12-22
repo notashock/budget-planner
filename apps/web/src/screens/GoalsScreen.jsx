@@ -17,7 +17,8 @@ const priorityLabel = (p) => (p === 0 ? 'High' : p === 1 ? 'Medium' : 'Low');
 /**
  * Goals (redesign §4.4): a "Ready to buy" shelf (fits this month without dropping below the
  * minimum), then Saving, Scheduled and Later lists. ＋ opens the new-goal sheet; a row opens
- * the goal's own page with its one action.
+ * the goal's own page with its one action. Without a month (variable income, ADR 0082) each
+ * goal is checked by the server against the money there is today.
  */
 export function GoalsScreen({
   month,
@@ -29,7 +30,6 @@ export function GoalsScreen({
   wallets = [],
   isReviewMode = false,
   onCreateGoal,
-  onPlanPurchase,
   onConvertGoalToItem,
   onDeferGoal,
   onReactivateGoal,
@@ -105,9 +105,9 @@ export function GoalsScreen({
   const captionFor = (g) => {
     const rec = g.recommendation;
     switch (kindOf(g)) {
-      case 'ready': return `${rec.status === 'tight' ? 'Tight' : 'Safe'} from ${formatDisplayDate(rec.recommendedDate, true)}`;
-      case 'saving': return rec?.projectedFloorDeficit ? `${money(Math.abs(rec.projectedFloorDeficit))} short this month` : "Doesn't fit this month";
-      case 'scheduled': return 'In this month’s plan';
+      case 'ready': return !month ? 'Fits what you have now' : `${rec.status === 'tight' ? 'Tight' : 'Safe'} from ${formatDisplayDate(rec.recommendedDate, true)}`;
+      case 'saving': return rec?.projectedFloorDeficit ? `${money(Math.abs(rec.projectedFloorDeficit))} short ${month ? 'this month' : 'right now'}` : `Doesn't fit ${month ? 'this month' : 'right now'}`;
+      case 'scheduled': return month ? 'In this month’s plan' : 'Planned';
       case 'later': return g.deferredReason || 'Deferred to next month';
       default: return g.status === 'dropped' || g.status === 'cancelled' ? 'Dropped' : 'Bought';
     }
@@ -181,7 +181,7 @@ export function GoalsScreen({
     const notes = recommendationNotes(rec, { money, date: (d) => formatDisplayDate(d, true) });
     const primaryAction = isReviewMode ? null
       : kind === 'ready' ? { label: busy ? 'Scheduling…' : 'Schedule', fn: onConvertGoalToItem }
-        : kind === 'saving' ? { label: busy ? 'Deferring…' : 'Defer to next month', fn: onDeferGoal }
+        : kind === 'saving' && month ? { label: busy ? 'Deferring…' : 'Defer to next month', fn: onDeferGoal }
           : kind === 'later' && onReactivateGoal ? { label: busy ? 'Reactivating…' : 'Reactivate', fn: onReactivateGoal }
             : null;
     const menu = [];
@@ -200,9 +200,9 @@ export function GoalsScreen({
         </section>
 
         <div className={`goal-verdict goal-verdict-${kind}`} role="note">
-          {kind === 'ready' && <><CalendarIcon size={14} /><span>Fits this month. Safe to buy from <strong>{formatDisplayDate(rec.recommendedDate, true)}</strong>{rec.savingsBuffer ? <>, keeping <strong className="tabular-nums">{money(rec.savingsBuffer)}</strong> spare</> : null}.</span></>}
-          {kind === 'saving' && <><AlertTriangleIcon size={14} /><span>Doesn&rsquo;t fit this month{rec?.projectedFloorDeficit ? <>: it would take you <strong className="tabular-nums">{money(Math.abs(rec.projectedFloorDeficit))}</strong> below your minimum{rec.lowestDate ? ` on ${formatDisplayDate(rec.lowestDate, true)}` : ''}</> : null}.</span></>}
-          {kind === 'scheduled' && <><CheckCircleIcon size={14} /><span>Scheduled in this month&rsquo;s plan.</span></>}
+          {kind === 'ready' && <><CalendarIcon size={14} /><span>{month ? <>Fits this month. Safe to buy from <strong>{formatDisplayDate(rec.recommendedDate, true)}</strong></> : 'Fits what you have now'}{rec.savingsBuffer ? <>, keeping <strong className="tabular-nums">{money(rec.savingsBuffer)}</strong> spare</> : null}.</span></>}
+          {kind === 'saving' && <><AlertTriangleIcon size={14} /><span>Doesn&rsquo;t fit {month ? 'this month' : 'right now'}{rec?.projectedFloorDeficit ? <>: it would take you <strong className="tabular-nums">{money(Math.abs(rec.projectedFloorDeficit))}</strong> below your minimum{rec.lowestDate ? ` on ${formatDisplayDate(rec.lowestDate, true)}` : ''}</> : null}.</span></>}
+          {kind === 'scheduled' && <><CheckCircleIcon size={14} /><span>{month ? 'Scheduled in this month’s plan.' : 'Planned as a payment.'}</span></>}
           {kind === 'later' && <><AlertTriangleIcon size={14} /><span>{g.deferredReason || 'Deferred to next month.'}</span></>}
           {kind === 'past' && <><CheckCircleIcon size={14} /><span>{captionFor(g)}.</span></>}
         </div>
@@ -237,7 +237,7 @@ export function GoalsScreen({
             title="Goals"
             actions={(
               <>
-                {!isReviewMode && month && (
+                {!isReviewMode && (
                   <IconButton tone="tinted" label="New goal" onClick={() => { setGoalError(''); setNewOpen(true); }}>
                     <PlusIcon size={16} />
                   </IconButton>
@@ -273,15 +273,7 @@ export function GoalsScreen({
           {goalList('Later', groups.later)}
           {showPast && goalList('Past goals', groups.past)}
 
-          {!month && (
-            <div className="acct-inset acct-empty goal-no-month">
-              <strong>Goals need a monthly salary</strong>
-              <p>A goal is checked against one month&rsquo;s salary and bills. Your income is variable, so plan the purchase as a payment instead.</p>
-              <button type="button" className="acct-empty-add" onClick={() => onPlanPurchase?.()}>+ Plan a purchase</button>
-            </div>
-          )}
-
-          {month && !hasCurrent && !(showPast && groups.past.length) && (
+          {!hasCurrent && !(showPast && groups.past.length) && (
             <div className="acct-inset acct-empty">
               {isReviewMode ? <span>No purchase goals this month</span> : (
                 <button type="button" className="acct-empty-add" onClick={() => { setGoalError(''); setNewOpen(true); }}>+ Add something you want to buy</button>

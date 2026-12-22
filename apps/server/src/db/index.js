@@ -387,6 +387,11 @@ export async function syncEntryLocationSchema() {
   `);
 }
 
+/** A goal may have no month (ADR 0082). Only drops a constraint, so no row changes. Idempotent. */
+export async function syncGoalWithoutMonthSchema() {
+  await pool.query(`ALTER TABLE "goals" ALTER COLUMN "month_id" DROP NOT NULL;`);
+}
+
 /** Transfer hints and the alert-time location on detections. Nullable or defaulted: metadata-only. Idempotent. */
 export async function syncDetectionTransferSchema() {
   await pool.query(`
@@ -685,6 +690,7 @@ export async function runMigrations() {
     await syncEntryLocationSchema();
     await syncCaptureSchema();
     await syncDetectionTransferSchema();
+    await syncGoalWithoutMonthSchema();
     await syncPlannedItemsToTransactions();
     await syncDatabaseNormalFormsAndConstraints();
     await migrateLedgerAndMaterializedBalances();
@@ -739,6 +745,7 @@ export async function readSchemaState() {
       EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'transactions' AND column_name = 'location_lng') AS has_location_column,
       EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'capture_tokens') AS has_capture_tables,
       EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'detections' AND column_name = 'location_lng') AS has_detection_transfer_columns,
+      EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'goals' AND column_name = 'month_id' AND is_nullable = 'NO') AS goal_month_required,
       EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'trg_transactions_sync_balance') AS has_balance_trigger,
       EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = $1) AS has_opening_trigger,
       EXISTS (
@@ -811,6 +818,10 @@ export async function ensureDatabaseInitialized() {
         if (!state.has_detection_transfer_columns) {
           console.log('[DevOps Auto-Init] Adding detection transfer and location columns...');
           await syncDetectionTransferSchema();
+        }
+        if (state.goal_month_required) {
+          console.log('[DevOps Auto-Init] Allowing goals without a month...');
+          await syncGoalWithoutMonthSchema();
         }
         if (!state.has_balance_trigger) await ensureBalanceTrigger();
         if (!state.has_opening_trigger) await ensureOpeningCarryTrigger(pool);

@@ -482,13 +482,13 @@ class BudgetProvider with ChangeNotifier {
       final parts = await Future.wait([
         _api.getBankAccounts(),
         _api.getWallets(),
-        if (_months.isEmpty) _api.getAllTransactions(),
+        if (_months.isEmpty) ...[_api.getAllTransactions(), _api.getGoals()],
       ]);
       banks = parts[0];
       wallets = parts[1];
       if (parts.length > 2) entries = parts[2];
       transfers = const [];
-      goals = const [];
+      goals = parts.length > 3 ? parts[3] : const [];
     } else {
       banks = _listIn(detail, 'bankAccounts');
       wallets = _listIn(detail, 'wallets');
@@ -539,8 +539,8 @@ class BudgetProvider with ChangeNotifier {
       _items = [];
       _transactions = entries;
       _seed('transactions', entries, entryModels);
-      _goals = [];
-      _evaluatedGoals = [];
+      _goals = goals;
+      _evaluatedGoals = goals;
       _monthInfo = null;
       _simulation = null;
       _accountSimulations = {};
@@ -917,7 +917,7 @@ class BudgetProvider with ChangeNotifier {
 
   // Goals
   Future<void> addGoal(Map<String, dynamic> goal) => _write(() async {
-      await _api.createGoal(_currentYear, _currentMonth, goal);
+      await _api.createGoal(hasNoMonths ? null : _currentYear, hasNoMonths ? null : _currentMonth, goal);
   });
 
   Future<void> convertGoalToTransaction(String id) => _write(() async {

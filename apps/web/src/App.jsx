@@ -296,7 +296,7 @@ export default function App() {
       } else {
         setCurrentMonth(null);
         setItems([]);
-        setGoals([]);
+        loadGoals();
         try {
           const globalTxs = await api.getGlobalTransactions();
           setTransactions(globalTxs || []);
@@ -312,6 +312,7 @@ export default function App() {
     return false;
   };
 
+  // Without a year and month: the goals of a user who has no months
   const loadGoals = async (year, monthNum) => {
     try {
       const list = await api.getGoals(year, monthNum);
@@ -571,7 +572,7 @@ export default function App() {
     if (currentMonth) {
       await Promise.all([loadMonthDetails(currentMonth.year, currentMonth.month), loadAccounts()]);
     } else {
-      const [globalTxs] = await Promise.all([api.getGlobalTransactions(), loadAccounts()]);
+      const [globalTxs] = await Promise.all([api.getGlobalTransactions(), loadAccounts(), loadGoals()]);
       setTransactions(globalTxs || []);
     }
   };
@@ -666,7 +667,8 @@ export default function App() {
       } else {
         const [globalTxs] = await Promise.all([
           api.getGlobalTransactions(),
-          loadAccounts()
+          loadAccounts(),
+          loadGoals()
         ]);
         setTransactions(globalTxs || []);
       }
@@ -709,7 +711,8 @@ export default function App() {
       } else {
         const [globalTxs] = await Promise.all([
           api.getGlobalTransactions(),
-          loadAccounts()
+          loadAccounts(),
+          loadGoals()
         ]);
         setTransactions(globalTxs || []);
       }
@@ -730,7 +733,8 @@ export default function App() {
       } else {
         const [globalTxs] = await Promise.all([
           api.getGlobalTransactions(),
-          loadAccounts()
+          loadAccounts(),
+          loadGoals()
         ]);
         setTransactions(globalTxs || []);
       }
@@ -759,7 +763,7 @@ export default function App() {
           status: 'planned'
         };
         result = await api.createGlobalTransaction(txData);
-        const globalTxs = await api.getGlobalTransactions();
+        const [globalTxs] = await Promise.all([api.getGlobalTransactions(), loadGoals()]);
         setTransactions(globalTxs || []);
       }
       if (!options.keepOpen) {
@@ -864,10 +868,9 @@ export default function App() {
   };
 
   const handleCreateGoal = async (data) => {
-    if (!currentMonth) return; // GoalsScreen offers no new goal without a month
     try {
-      await api.createGoal(currentMonth.year, currentMonth.month, data);
-      await loadGoals(currentMonth.year, currentMonth.month);
+      await api.createGoal(currentMonth?.year, currentMonth?.month, data);
+      await loadGoals(currentMonth?.year, currentMonth?.month);
     } catch (err) {
       alert(err.message || 'Failed to create goal');
     }
@@ -880,6 +883,9 @@ export default function App() {
         await loadMonthDetails(currentMonth.year, currentMonth.month);
         await loadAccounts();
         await loadGoals(currentMonth.year, currentMonth.month);
+      } else {
+        const [globalTxs] = await Promise.all([api.getGlobalTransactions(), loadGoals()]);
+        setTransactions(globalTxs || []);
       }
     } catch (err) {
       alert(err.message || 'Failed to schedule goal');
@@ -894,7 +900,7 @@ export default function App() {
   const handleDeferGoal = async (goalId) => {
     try {
       await api.deferGoal(goalId);
-      await loadGoals(currentMonth.year, currentMonth.month);
+      await loadGoals(currentMonth?.year, currentMonth?.month);
     } catch (err) {
       alert(err.message || 'Failed to defer goal');
     }
@@ -903,7 +909,7 @@ export default function App() {
   const handleReactivateGoal = async (goalId) => {
     try {
       await api.reactivateGoal(goalId);
-      await loadGoals(currentMonth.year, currentMonth.month);
+      await loadGoals(currentMonth?.year, currentMonth?.month);
     } catch (err) {
       alert(err.message || 'Failed to reactivate goal');
     }
@@ -912,14 +918,14 @@ export default function App() {
   // Edit a goal: name, price, priority, funding account. Throws so the form can show the error.
   const handleUpdateGoal = async (goalId, updates) => {
     await api.updateGoal(goalId, updates);
-    if (currentMonth) await loadGoals(currentMonth.year, currentMonth.month);
+    await loadGoals(currentMonth?.year, currentMonth?.month);
     setToast({ id: Date.now(), message: 'Goal updated' });
   };
 
   const handleDeleteGoal = async (goalId) => {
     try {
       await api.deleteGoal(goalId);
-      await loadGoals(currentMonth.year, currentMonth.month);
+      await loadGoals(currentMonth?.year, currentMonth?.month);
     } catch (err) {
       alert(err.message || 'Failed to delete goal');
     }
@@ -1420,7 +1426,6 @@ export default function App() {
               wallets={wallets}
               isReviewMode={isReviewMode}
               onCreateGoal={handleCreateGoal}
-              onPlanPurchase={() => handleOpenUnifiedEntry('plan')}
               onConvertGoalToItem={handleScheduleGoal}
               onScheduleGoal={handleScheduleGoal}
               onDeferGoal={handleDeferGoal}
