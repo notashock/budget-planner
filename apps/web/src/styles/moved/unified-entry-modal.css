@@ -1382,6 +1382,7 @@
   flex: none;
   width: 32px;
   height: 32px;
+  padding: 0; /* the shared button padding left the pin 4px wide */
   border: none;
   border-radius: 999px;
   background: transparent;

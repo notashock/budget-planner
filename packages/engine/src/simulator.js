@@ -701,7 +701,11 @@ export function simulate(
     }
 
     const labelPrefix = txAmount < 0 ? 'Refund: ' : (isIncomeTx ? 'Income: ' : '');
-    const eventLabel = tx.note
+    // The entry's own name, as on Transactions; note and category only when it has none
+    const txName = String(tx.name || tx.title || '').trim();
+    const eventLabel = txName
+      ? `${labelPrefix}${txName}`
+      : tx.note
       ? `${labelPrefix}${tx.note} (${tx.tag || (isIncomeTx ? 'Income' : 'Expense')})`
       : `${labelPrefix}${tx.tag || (txAmount < 0 ? 'Refund' : (isIncomeTx ? 'Income' : 'Unplanned expense'))}`;
 
@@ -718,7 +722,7 @@ export function simulate(
       day: txDay,
       date: txDate,
       label: eventLabel,
-      name: tx.note || tx.description || tx.name || eventLabel,
+      name: txName || tx.note || tx.description || eventLabel,
       category: tx.category || tx.tag || (isIncomeTx ? 'Income' : 'General'),
       tag: tx.tag || tx.category || (isIncomeTx ? 'Income' : 'General'),
       description: tx.note || tx.description || tx.name || eventLabel,
@@ -1061,6 +1065,8 @@ export function simulate(
       day: evt.day,
       originalDay: evt.originalDay ?? evt.day,
       originalDate: evt.originalDate ?? evt.date,
+      // When it was due: an overdue payment's `date` is the day the forecast expects it
+      dueDate: evt.originalDate ?? evt.date,
       label: evt.label,
       name: evt.name || evt.label || '',
       description: evt.description || evt.note || evt.label || '',

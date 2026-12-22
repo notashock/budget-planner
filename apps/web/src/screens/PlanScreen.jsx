@@ -926,6 +926,7 @@ export function PlanScreen({
             selectedAccount={selectedAccount}
             bankAccounts={bankAccounts}
             wallets={wallets}
+            creditCards={simulation?.cards || []}
             onTogglePaid={onTogglePaid}
             onPayTransaction={onPayTransaction}
             onEditTransaction={onEditTransaction}
