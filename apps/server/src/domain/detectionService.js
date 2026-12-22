@@ -338,13 +338,13 @@ export const DetectionService = {
   },
 
   /** Logs a pending detection as a spend, income, refund, transfer or mark-paid. Safe to retry. */
-  async confirm(userId, id, body = {}) {
+  async confirm(userId, id, body = {}, place = {}) {
     const det = await getOwned(userId, id);
     if (det.status === 'confirmed' && det.transactionId) return { detection: serialize(det), transaction: null, alreadyConfirmed: true };
     if (det.status !== 'pending') throw conflict(det);
     const plan = ledgerPayload(det, body);
     const as = body.as || (det.direction === 'debit' ? 'spend' : 'income');
-    if (PLACE_KINDS.includes(as)) Object.assign(plan.payload, await placeFor(det, body));
+    if (PLACE_KINDS.includes(as)) Object.assign(plan.payload, place);
 
     const claimed = await claim(userId, det, 'confirmed');
     if (!claimed) throw conflict(await getOwned(userId, id));
@@ -425,3 +425,17 @@ export const DetectionService = {
 
 // Claim + ledger write + link commit together or not at all (db/index.js withTransaction).
 transactional(DetectionService, ['confirm', 'link', 'saveBanks']);
+
+// Naming the place asks a map service, which can take seconds: done before the
+// transaction opens, so no database connection or lock waits for it.
+const confirmInTransaction = DetectionService.confirm;
+DetectionService.confirm = async (userId, id, body = {}) => {
+  const det = await getOwned(userId, id);
+  const as = body.as || (det.direction === 'debit' ? 'spend' : 'income');
+  let place = {};
+  if (det.status === 'pending' && PLACE_KINDS.includes(as)) {
+    ledgerPayload(det, body); // a choice that can't be saved is refused without the lookup
+    place = await placeFor(det, body);
+  }
+  return confirmInTransaction(userId, id, body, place);
+};

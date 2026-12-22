@@ -11,7 +11,6 @@ import {
   ArrowRightLeftIcon,
   PlusIcon,
   AlertTriangleIcon,
-  XIcon,
   EyeIcon
 } from '../components/Icons.jsx';
 import { ActionMenu } from '../components/ActionMenu.jsx';
@@ -20,6 +19,7 @@ import { api } from '../api.js';
 import { PeoplePanel } from '../components/PeoplePanel.jsx';
 import { CardsPanel } from '../components/CardsPanel.jsx';
 import { liveBalance } from '../utils/liveBalance.js';
+import { useBackLayer } from '../hooks/useBackLayer.js';
 
 
 const walletLabel = (type) => ({ digital: 'Digital wallet', other: 'Wallet' })[type] || 'Cash wallet';
@@ -290,6 +290,7 @@ export function AccountsScreen({
   const bankRows = bankAccounts.map((b) => rowFor(b, 'bank'));
   const walletRows = wallets.map((w) => rowFor(w, 'wallet'));
   const openRow = openId ? [...bankRows, ...walletRows].find((r) => String(r.id) === String(openId)) : null;
+  useBackLayer(Boolean(openRow), () => setOpenId(null));
 
   const recentFor = (id) => transactions
     .filter((t) => t && t.status === 'successful'
@@ -550,17 +551,10 @@ export function AccountsScreen({
         onClose={() => setBankModalOpen(false)}
         maxWidth="440px"
         dataTestId="bank-account-modal"
-        className="ui-sheet-glass acct-sheet"
+        title={editingBank ? 'Edit bank account' : 'Add bank account'}
       >
         {({ requestClose }) => (
           <>
-            <div className="accounts-row-10">
-              <h3 className="accounts-heading acct-sheet-title">{editingBank ? 'Edit Bank Account' : 'Add Bank Account'}</h3>
-              <button type="button" className="btn-icon" onClick={() => requestClose()} title="Close" aria-label="Close">
-                <XIcon size={14} />
-              </button>
-            </div>
-
             <form autoComplete="off" className="accounts-stack acct-form" onSubmit={(e) => handleSaveBank(e, requestClose)}>
               <div className="sheet-group" role="group" aria-label="Account">
                 <div className="sheet-row">
@@ -633,7 +627,7 @@ export function AccountsScreen({
                     />
                   </div>
                   <div className="sheet-row">
-                    <label className="sheet-row-label" htmlFor="bank-min-balance-input">Min balance ({currencySymbol})</label>
+                    <label className="sheet-row-label" htmlFor="bank-min-balance-input">Minimum balance ({currencySymbol})</label>
                     <input autoComplete="off"
                       id="bank-min-balance-input"
                       type="number"
@@ -646,7 +640,7 @@ export function AccountsScreen({
                   </div>
                 </div>
                 {historyWarning(editingBank, bankOpeningBalance)}
-                <p className="acct-form-note">Min balance is the floor this account should stay above; the plan warns before it drops below.</p>
+                <p className="acct-form-note">The plan warns you before this account drops below its minimum balance.</p>
               </div>
 
               <div>
@@ -663,12 +657,9 @@ export function AccountsScreen({
 
               {bankError && <div className="form-error" role="alert">{bankError}</div>}
 
-              <div className="accounts-row-12">
-                <button type="button" className="btn-secondary" onClick={() => requestClose()}>
-                  Cancel
-                </button>
+              <div className="sheet-actions">
                 <button type="submit" className="btn-primary" disabled={isSubmittingBank}>
-                  {isSubmittingBank ? 'Saving...' : (editingBank ? 'Save Changes' : 'Create Account')}
+                  {isSubmittingBank ? 'Saving…' : (editingBank ? 'Save changes' : 'Create account')}
                 </button>
               </div>
             </form>
@@ -680,19 +671,12 @@ export function AccountsScreen({
       <AnimatedModal
         isOpen={walletModalOpen}
         onClose={() => setWalletModalOpen(false)}
-        maxWidth="400px"
+        maxWidth="440px"
         dataTestId="wallet-modal"
-        className="ui-sheet-glass acct-sheet"
+        title={editingWallet ? 'Edit wallet' : 'Add wallet'}
       >
         {({ requestClose }) => (
           <>
-            <div className="accounts-row-10">
-              <h3 className="accounts-heading acct-sheet-title">{editingWallet ? 'Edit Wallet' : 'Add Wallet'}</h3>
-              <button type="button" className="btn-icon" onClick={() => requestClose()} title="Close" aria-label="Close">
-                <XIcon size={14} />
-              </button>
-            </div>
-
             <form autoComplete="off" className="accounts-stack acct-form" onSubmit={(e) => handleSaveWallet(e, requestClose)}>
               <div className="sheet-group" role="group" aria-label="Wallet">
                 <div className="sheet-row">
@@ -741,7 +725,7 @@ export function AccountsScreen({
                     />
                   </div>
                   <div className="sheet-row">
-                    <label className="sheet-row-label" htmlFor="wallet-min-balance-input">Min balance ({currencySymbol})</label>
+                    <label className="sheet-row-label" htmlFor="wallet-min-balance-input">Minimum balance ({currencySymbol})</label>
                     <input autoComplete="off"
                       id="wallet-min-balance-input"
                       type="number"
@@ -770,12 +754,9 @@ export function AccountsScreen({
 
               {walletError && <div className="form-error" role="alert">{walletError}</div>}
 
-              <div className="accounts-row-12">
-                <button type="button" className="btn-secondary" onClick={() => requestClose()}>
-                  Cancel
-                </button>
+              <div className="sheet-actions">
                 <button type="submit" className="btn-primary" disabled={isSubmittingWallet}>
-                  {isSubmittingWallet ? 'Saving...' : (editingWallet ? 'Save Changes' : 'Create Wallet')}
+                  {isSubmittingWallet ? 'Saving…' : (editingWallet ? 'Save changes' : 'Create wallet')}
                 </button>
               </div>
             </form>

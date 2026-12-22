@@ -40,6 +40,18 @@ function renderEntry(props = {}) {
   );
 }
 
+describe('Amounts that are not a spend', () => {
+  it.each(['0', '0.001', '-50'])('refuses %s with a message', async (value) => {
+    const onLogTransaction = vi.fn();
+    const { container } = renderEntry({ onLogTransaction });
+    fireEvent.change(screen.getByPlaceholderText('0.00'), { target: { value } });
+    fillPlace();
+    fireEvent.submit(container.querySelector('form') || document.querySelector('form'));
+    expect(await screen.findByText('Enter an amount above zero.')).toBeInTheDocument();
+    expect(onLogTransaction).not.toHaveBeenCalled();
+  });
+});
+
 describe('Phase 2: one settlement flow', () => {
   it('a new spend that matches a planned bill opens the Settle form and settles the bill', async () => {
     const onSettleTransaction = vi.fn().mockResolvedValue({});
@@ -206,5 +218,29 @@ describe('a place is required on spends and income', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
     await waitFor(() => expect(onLogTransaction).toHaveBeenCalled());
     expect(onLogTransaction.mock.calls[0][0]).toMatchObject({ location: 'Blue Tokai' });
+  });
+});
+
+describe('missing fields say so next to the field', () => {
+  it('shows the amount error under the amount and clears it on typing', async () => {
+    const onLogTransaction = vi.fn().mockResolvedValue({});
+    renderEntry({ onLogTransaction });
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    const amount = screen.getByPlaceholderText('0.00');
+    expect(await screen.findByText('Enter an amount.')).toHaveAttribute('id', 'entry-amount-error');
+    expect(amount).toHaveAttribute('aria-invalid', 'true');
+    expect(amount).toHaveFocus();
+    fireEvent.change(amount, { target: { value: '250' } });
+    expect(screen.queryByText('Enter an amount.')).not.toBeInTheDocument();
+    expect(onLogTransaction).not.toHaveBeenCalled();
+  });
+
+  it('puts the place error under Place and moves there', async () => {
+    renderEntry({ onLogTransaction: vi.fn() });
+    fireEvent.change(screen.getByPlaceholderText('0.00'), { target: { value: '250' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    const field = await screen.findByTestId('place-field');
+    expect(within(field).getByRole('alert')).toHaveTextContent(/Add a place/);
+    expect(document.getElementById('entry-place')).toHaveFocus();
   });
 });

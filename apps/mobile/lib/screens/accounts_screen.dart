@@ -98,8 +98,8 @@ class AccountsAddMenu extends StatelessWidget {
           width: 32,
           height: 34,
           alignment: Alignment.center,
-          decoration: BoxDecoration(color: p.indigo.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(17)),
-          child: WebIcon(WebIcons.plus, size: 16, color: p.indigo),
+          decoration: BoxDecoration(color: p.accent.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(17)),
+          child: WebIcon(WebIcons.plus, size: 16, color: p.accent),
         ),
       ),
     );
@@ -276,8 +276,8 @@ class AccountPage extends StatelessWidget {
               TextButton(
                 key: const ValueKey('account-back'),
                 onPressed: () => Navigator.of(context).pop(),
-                style: TextButton.styleFrom(foregroundColor: p.indigo, padding: const EdgeInsets.symmetric(horizontal: 4), minimumSize: const Size(48, 48)),
-                child: Text('‹ Accounts', style: AppTypography.inter(fontSize: 15, fontWeight: FontWeight.w500, color: p.indigo)),
+                style: TextButton.styleFrom(foregroundColor: p.accent, padding: const EdgeInsets.symmetric(horizontal: 4), minimumSize: const Size(48, 48)),
+                child: Text('‹ Accounts', style: AppTypography.inter(fontSize: 15, fontWeight: FontWeight.w500, color: p.accent)),
               ),
             ]),
             Row(children: [

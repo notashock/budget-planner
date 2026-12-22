@@ -5,8 +5,8 @@ import '../engine/engine.dart';
 import '../models/person_fund.dart';
 import '../models/transaction.dart';
 import '../providers/budget_provider.dart';
-import '../theme/app_form.dart';
 import '../theme/app_palette.dart';
+import 'card_modals.dart';
 
 /// Web's rule: a goal, salary, transfer or held/lent row can't be moved.
 bool canMoveToHeldLent(Transaction t) =>
@@ -85,83 +85,66 @@ class _ReclassifyHeldLentSheetState extends State<ReclassifyHeldLentSheet> {
     final matching = _funds.where((f) => f.direction == _direction).toList();
     final fundId = matching.any((f) => f.id == _fundId) ? _fundId : _newPerson;
 
-    return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-      child: Container(
-        padding: AppForm.sheetPadding,
-        decoration: BoxDecoration(
-          color: p.surface,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-        ),
-        child: SingleChildScrollView(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-            Text('Move to Held & Lent', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: p.text)),
-            const SizedBox(height: 8),
-            Text(
-              '${t.name.isEmpty ? 'This entry' : t.name} (${formatCurrency(t.displayAmount.abs())}) will stop counting as '
-              '${_cashIn ? 'income' : 'spending'}. Your balance stays the same.',
-              style: TextStyle(fontSize: 13, color: p.textSecondary),
-            ),
-            const SizedBox(height: 12),
-            Semantics(
-              label: 'What was it',
-              child: RadioGroup<FundDirection>(
-                groupValue: _direction,
-                onChanged: (v) {
-                  if (v != null) setState(() => _direction = v);
-                },
-                child: Column(children: [
-                  for (final d in FundDirection.values)
-                    RadioListTile<FundDirection>(
-                      key: ValueKey('rc-${d.name}'),
-                      contentPadding: EdgeInsets.zero,
-                      value: d,
-                      title: Text(_meaning(d), style: TextStyle(fontSize: 13, color: p.text)),
-                    ),
-                ]),
+    return AppSheet(title: 'Move to Held & Lent', children: [
+      const SizedBox(height: 8),
+      Text(
+        '${t.name.isEmpty ? 'This entry' : t.name} (${formatCurrency(t.displayAmount.abs())}) will stop counting as '
+        '${_cashIn ? 'income' : 'spending'}. Your balance stays the same.',
+        style: TextStyle(fontSize: 13, color: p.textSecondary),
+      ),
+      const SizedBox(height: 12),
+      Semantics(
+        label: 'What was it',
+        child: RadioGroup<FundDirection>(
+          groupValue: _direction,
+          onChanged: (v) {
+            if (v != null) setState(() => _direction = v);
+          },
+          child: Column(children: [
+            for (final d in FundDirection.values)
+              RadioListTile<FundDirection>(
+                key: ValueKey('rc-${d.name}'),
+                contentPadding: EdgeInsets.zero,
+                value: d,
+                title: Text(_meaning(d), style: TextStyle(fontSize: 13, color: p.text)),
               ),
-            ),
-            const SizedBox(height: 8),
-            DropdownButtonFormField<String>(
-              borderRadius: AppMenu.radius,
-              dropdownColor: AppMenu.dropdownColor(context),
-              menuMaxHeight: AppMenu.maxHeight,
-              key: ValueKey('rc-person-$_direction'),
-              initialValue: fundId,
-              decoration: const InputDecoration(labelText: 'Person'),
-              items: [
-                for (final f in matching) DropdownMenuItem(value: f.id, child: Text(f.personName)),
-                const DropdownMenuItem(value: _newPerson, child: Text('+ New person')),
-              ],
-              onChanged: (v) => setState(() => _fundId = v ?? _newPerson),
-            ),
-            if (fundId == _newPerson) ...[
-              const SizedBox(height: 10),
-              TextField(
-                key: const ValueKey('rc-person-name'),
-                controller: _name,
-                maxLength: 80,
-                decoration: const InputDecoration(hintText: 'Name', labelText: 'Person name'),
-              ),
-            ],
-            if (_error.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text(_error, style: TextStyle(fontSize: 12, color: p.badInk)),
-              ),
-            const SizedBox(height: 14),
-            Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-              TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-              const SizedBox(width: 8),
-              FilledButton(
-                key: const ValueKey('rc-submit'),
-                onPressed: _saving ? null : _submit,
-                child: Text(_saving ? 'Moving…' : 'Move'),
-              ),
-            ]),
           ]),
         ),
       ),
-    );
+      const SizedBox(height: 8),
+      DropdownButtonFormField<String>(
+        borderRadius: AppMenu.radius,
+        dropdownColor: AppMenu.dropdownColor(context),
+        menuMaxHeight: AppMenu.maxHeight,
+        key: ValueKey('rc-person-$_direction'),
+        initialValue: fundId,
+        decoration: const InputDecoration(labelText: 'Person'),
+        items: [
+          for (final f in matching) DropdownMenuItem(value: f.id, child: Text(f.personName)),
+          const DropdownMenuItem(value: _newPerson, child: Text('+ New person')),
+        ],
+        onChanged: (v) => setState(() => _fundId = v ?? _newPerson),
+      ),
+      if (fundId == _newPerson) ...[
+        const SizedBox(height: 10),
+        TextField(
+          key: const ValueKey('rc-person-name'),
+          controller: _name,
+          maxLength: 80,
+          decoration: const InputDecoration(hintText: 'Name', labelText: 'Person name'),
+        ),
+      ],
+      if (_error.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text(_error, style: TextStyle(fontSize: 12, color: p.badInk)),
+        ),
+      const SizedBox(height: 14),
+      ElevatedButton(
+        key: const ValueKey('rc-submit'),
+        onPressed: _saving ? null : _submit,
+        child: Text(_saving ? 'Moving…' : 'Move'),
+      ),
+    ]);
   }
 }

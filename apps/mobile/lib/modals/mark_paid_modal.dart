@@ -31,6 +31,9 @@ class _MarkPaidModalState extends State<MarkPaidModal> {
   String? _selectedAccountId;
   bool _submitting = false;
 
+  /// Shown in the sheet: a snackbar would be drawn on the page under it.
+  String? _error;
+
   @override
   void initState() {
     super.initState();
@@ -60,13 +63,14 @@ class _MarkPaidModalState extends State<MarkPaidModal> {
   Future<void> _submit() async {
     final double? parsed = double.tryParse(_amountCtrl.text.trim());
     if (parsed == null || parsed <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter a valid payment amount')),
-      );
+      setState(() => _error = 'Enter an amount above zero.');
       return;
     }
 
-    setState(() => _submitting = true);
+    setState(() {
+      _submitting = true;
+      _error = null;
+    });
     final budget = context.read<BudgetProvider>();
     final txId = widget.transaction.id;
     final amountInCents = (parsed * 100).round();
@@ -89,10 +93,10 @@ class _MarkPaidModalState extends State<MarkPaidModal> {
       }
     } catch (e) {
       if (mounted) {
-        setState(() => _submitting = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to mark paid: $e')),
-        );
+        setState(() {
+          _submitting = false;
+          _error = 'Couldn\u2019t mark this paid: $e';
+        });
       }
     }
   }
@@ -254,6 +258,14 @@ class _MarkPaidModalState extends State<MarkPaidModal> {
               ),
               FloorBreachNotice(amountController: _amountCtrl, accountId: _selectedAccountId),
               const SizedBox(height: 24),
+              if (_error != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Text(_error!, key: const ValueKey('mark-paid-error'), style: TextStyle(fontSize: 13, color: context.palette.badInk)),
+                  ),
+                ),
 
               // Confirm Button
               ElevatedButton.icon(

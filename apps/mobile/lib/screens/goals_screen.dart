@@ -71,6 +71,7 @@ class GoalsHeaderActions extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    if (context.select<BudgetProvider, bool>((b) => b.hasNoMonths)) return const SizedBox.shrink();
     final hasPast = context.select<BudgetProvider, bool>((b) => b.goalModels.any((g) => g.isClosed));
     return Row(mainAxisSize: MainAxisSize.min, children: [
       MinTap(
@@ -84,8 +85,8 @@ class GoalsHeaderActions extends StatelessWidget {
               width: 32,
               height: 34,
               alignment: Alignment.center,
-              decoration: BoxDecoration(color: p.indigo.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(17)),
-              child: WebIcon(WebIcons.plus, size: 16, color: p.indigo, semanticLabel: 'New goal'),
+              decoration: BoxDecoration(color: p.accent.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(17)),
+              child: WebIcon(WebIcons.plus, size: 16, color: p.accent, semanticLabel: 'New goal'),
             ),
           ),
         ),
@@ -120,6 +121,7 @@ class GoalsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     // Only the goals: other provider changes do not rebuild this screen.
     final goals = context.select<BudgetProvider, List<Goal>>((b) => b.goalModels);
+    if (context.select<BudgetProvider, bool>((b) => b.hasNoMonths)) return const _NoMonthGoals();
     return ValueListenableBuilder<bool>(
       valueListenable: goalsShowPast,
       builder: (context, showPast, _) {
@@ -164,6 +166,47 @@ class GoalsScreen extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+/// Goals are checked against one month's income and bills, so a user with
+/// variable income and no month plans the purchase as a payment instead.
+class _NoMonthGoals extends StatelessWidget {
+  const _NoMonthGoals();
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Scaffold(
+      body: ListView(
+        padding: EdgeInsets.fromLTRB(14, 4, 14, MediaQuery.paddingOf(context).bottom + 16),
+        children: [
+          AcctInset(children: [
+            Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Goals need a monthly salary',
+                    style: AppTypography.inter(fontSize: 15, fontWeight: FontWeight.w600, color: p.text)),
+                const SizedBox(height: 4),
+                Text(
+                  'A goal is checked against one month’s salary and bills. Your income is variable, so plan the purchase as a payment instead.',
+                  style: AppTypography.inter(fontSize: 13, color: p.textMuted),
+                ),
+              ]),
+            ),
+            InkWell(
+              key: const ValueKey('goals-plan-purchase'),
+              onTap: () => _sheet(context, const UnifiedEntryModal(initialType: EntryType.item)),
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Text('+ Plan a purchase',
+                    style: AppTypography.inter(fontSize: 15, fontWeight: FontWeight.w600, color: p.indigo)),
+              ),
+            ),
+          ]),
+        ],
+      ),
     );
   }
 }
@@ -317,8 +360,8 @@ class _GoalPageState extends State<GoalPage> {
               TextButton(
                 key: const ValueKey('goal-back'),
                 onPressed: () => Navigator.of(context).pop(),
-                style: TextButton.styleFrom(foregroundColor: p.indigo, padding: const EdgeInsets.symmetric(horizontal: 4), minimumSize: const Size(48, 48)),
-                child: Text('‹ Goals', style: AppTypography.inter(fontSize: 15, fontWeight: FontWeight.w500, color: p.indigo)),
+                style: TextButton.styleFrom(foregroundColor: p.accent, padding: const EdgeInsets.symmetric(horizontal: 4), minimumSize: const Size(48, 48)),
+                child: Text('‹ Goals', style: AppTypography.inter(fontSize: 15, fontWeight: FontWeight.w500, color: p.accent)),
               ),
             ]),
             Row(children: [

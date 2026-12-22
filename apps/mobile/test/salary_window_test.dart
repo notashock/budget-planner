@@ -20,12 +20,12 @@ void main() {
     final before = getSalaryWindowStatus(month, DateTime.utc(2026, 10, 26, 12));
     expect(before.status, 'before_window');
     expect(before.isLocked, isTrue);
-    expect(before.reason, contains('Unlocks on Oct 27'));
+    expect(before.reason, contains('Unlocks on 27 Oct'));
     for (final d in [DateTime.utc(2026, 10, 27), DateTime.utc(2026, 11, 1, 10), DateTime.utc(2026, 11, 5, 20)]) {
       expect(getSalaryWindowStatus(month, d).status, 'in_window', reason: '$d');
     }
     final after = getSalaryWindowStatus(month, DateTime.utc(2026, 11, 6, 1));
     expect(after.status, 'after_window');
-    expect(after.reason, contains('Window closed on Nov 5'));
+    expect(after.reason, contains('Window closed on 5 Nov'));
   });
 }

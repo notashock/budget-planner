@@ -24,7 +24,8 @@ class AppTypography {
     double fontSize = 13.0,
     FontWeight fontWeight = FontWeight.normal,
     Color? color,
-    double? letterSpacing,
+    // Not null: a null would inherit Material's wider default spacing
+    double letterSpacing = 0,
     double? height,
   }) {
     return GoogleFonts.inter(
@@ -41,7 +42,8 @@ class AppTypography {
     double fontSize = 13.0,
     FontWeight fontWeight = FontWeight.normal,
     Color? color,
-    double? letterSpacing,
+    // Not null: a null would inherit Material's wider default spacing
+    double letterSpacing = 0,
     double? height,
   }) {
     return GoogleFonts.inter(

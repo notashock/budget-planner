@@ -482,9 +482,9 @@ describe('Phase 5: Multi-Account Frontend Integration', () => {
       );
 
       fireEvent.click(screen.getByRole('button', { name: 'New goal' }));
-      expect(await screen.findByText(/Funding Account \*/i)).toBeInTheDocument();
+      expect(await screen.findByRole('radiogroup', { name: 'Pay from' })).toBeInTheDocument();
 
-      fireEvent.change(screen.getByPlaceholderText(/e\.g\. Noise Cancelling Headphones, Laptop/i), {
+      fireEvent.change(screen.getByLabelText('Goal'), {
         target: { value: 'MacBook Pro M3' }
       });
       fireEvent.change(screen.getByPlaceholderText('0.00'), {

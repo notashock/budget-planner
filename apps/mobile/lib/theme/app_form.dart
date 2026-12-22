@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'app_colors.dart';
 import 'app_palette.dart';
+import 'app_typography.dart';
 
 /// Form sizing and spacing shared by every entry and edit sheet. Mirrors the web
 /// tokens in apps/web/src/styles/tokens.css (--control-h, --field-radius, ...)
@@ -44,19 +45,19 @@ class AppForm {
       contentPadding: fieldPadding,
       constraints: const BoxConstraints(minHeight: controlHeight),
       floatingLabelBehavior: FloatingLabelBehavior.always,
-      labelStyle: TextStyle(
+      labelStyle: AppTypography.inter(
         fontSize: 13,
         fontWeight: FontWeight.w500,
         color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
       ),
-      floatingLabelStyle: TextStyle(
+      floatingLabelStyle: AppTypography.inter(
         fontSize: 13,
         fontWeight: FontWeight.w600,
         color: focus,
       ),
-      hintStyle: TextStyle(color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted),
-      helperStyle: TextStyle(fontSize: 12, color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary),
-      errorStyle: TextStyle(fontSize: 12, color: palette.bad),
+      hintStyle: AppTypography.inter(fontSize: 14, color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted),
+      helperStyle: AppTypography.inter(fontSize: 12, color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary),
+      errorStyle: AppTypography.inter(fontSize: 12, color: palette.bad),
       border: outline(border),
       enabledBorder: outline(border),
       focusedBorder: outline(focus, 1.5),
@@ -75,8 +76,8 @@ class AppForm {
       // default label style, colour included, and a chip label with no colour
       // paints white (unselected chips were blank on the phone).
       // Selected chips sit on the accent: [onSelected] is the text colour that
-      // reads on it (white on light indigo, near-black on the dark theme's #8B85FF).
-      labelStyle: TextStyle(
+      // reads on it (white on the light green, dark ink on the dark theme's).
+      labelStyle: AppTypography.inter(
         fontSize: 13,
         fontWeight: FontWeight.w600,
         color: WidgetStateColor.resolveWith((states) {

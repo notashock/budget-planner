@@ -74,7 +74,7 @@ class RowInput extends StatelessWidget {
     this.keyboardType,
     this.words = false,
     this.onChanged,
-    this.prefix,
+    this.enabled = true,
   });
 
   final TextEditingController controller;
@@ -84,21 +84,21 @@ class RowInput extends StatelessWidget {
   final bool words;
   final ValueChanged<String>? onChanged;
 
-  /// Shown before the value (a currency symbol, say).
-  final String? prefix;
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
     return TextField(
       controller: controller,
+      enabled: enabled,
       autofillHints: const <String>[],
       textAlign: TextAlign.end,
       keyboardType: keyboardType,
       onChanged: onChanged,
       textCapitalization: words ? TextCapitalization.words : TextCapitalization.sentences,
       inputFormatters: [if (maxLength != null) LengthLimitingTextInputFormatter(maxLength)],
-      style: AppTypography.inter(fontSize: 16, color: p.text),
+      style: AppTypography.inter(fontSize: 16, color: enabled ? p.text : p.textMuted),
       decoration: InputDecoration.collapsed(
         hintText: hint,
         hintStyle: AppTypography.inter(fontSize: 16, color: p.textMuted),
@@ -108,8 +108,7 @@ class RowInput extends StatelessWidget {
         filled: false,
         focusedBorder: InputBorder.none,
         enabledBorder: InputBorder.none,
-        prefixText: prefix,
-        prefixStyle: AppTypography.inter(fontSize: 16, color: p.textMuted),
+        disabledBorder: InputBorder.none,
       ),
     );
   }

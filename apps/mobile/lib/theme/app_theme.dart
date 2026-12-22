@@ -6,6 +6,7 @@ import '../widgets/glass.dart';
 import 'app_form.dart';
 import 'app_palette.dart';
 import 'app_tokens.dart';
+import 'app_typography.dart';
 
 /// Material 3 themes built from the shared design tokens (upgrade plan 3.1).
 class AppTheme {
@@ -65,8 +66,8 @@ class AppTheme {
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(20))),
-        titleTextStyle: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: p.text),
-        contentTextStyle: TextStyle(fontSize: 14, height: 1.4, color: p.textSecondary),
+        titleTextStyle: AppTypography.inter(fontSize: 17, fontWeight: FontWeight.w600, color: p.text),
+        contentTextStyle: AppTypography.inter(fontSize: 14, height: 1.4, color: p.textSecondary),
       ),
       // Apple-style switch: white thumb, accent track when on, no outline.
       switchTheme: SwitchThemeData(
@@ -111,7 +112,7 @@ class AppTheme {
         elevation: 0,
         shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(14))),
         backgroundColor: isDark ? p.surfaceHover : p.text,
-        contentTextStyle: TextStyle(color: isDark ? p.text : p.bg),
+        contentTextStyle: AppTypography.inter(fontSize: 14, color: isDark ? p.text : p.bg),
         actionTextColor: accent ?? (isDark ? p.goodInk : const Color(0xFF6EE7B7)),
       ),
       // Web's buttons (base.css): 8px radius, .btn-primary brand fill at 600,
@@ -127,7 +128,7 @@ class AppTheme {
         style: TextButton.styleFrom(
           foregroundColor: p.text,
           shape: RoundedRectangleBorder(borderRadius: AppForm.radius),
-          textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+          textStyle: AppTypography.inter(fontSize: 14, fontWeight: FontWeight.w500),
         ),
       ),
       // One menu look (AppMenu): surface panel, 12px corners, hairline edge, opens under its trigger.
@@ -145,8 +146,26 @@ class AppTheme {
       ),
       inputDecorationTheme: AppForm.inputTheme(isDark: isDark, accent: p.accent),
       chipTheme: AppForm.chipTheme(isDark: isDark, onSelected: onAccent),
-      textTheme: GoogleFonts.interTextTheme((isDark ? ThemeData.dark() : ThemeData.light()).textTheme)
-          .apply(bodyColor: p.text, displayColor: p.text),
+      textTheme: _textTheme(p, isDark: isDark),
+    );
+  }
+
+  /// Inter everywhere, at its own spacing: Material's type scale widens body
+  /// text and labels, which web does not.
+  static TextTheme _textTheme(AppPalette p, {required bool isDark}) {
+    final t = GoogleFonts.interTextTheme((isDark ? ThemeData.dark() : ThemeData.light()).textTheme)
+        .apply(bodyColor: p.text, displayColor: p.text);
+    TextStyle? tight(TextStyle? s) => s?.copyWith(letterSpacing: 0);
+    return t.copyWith(
+      titleLarge: tight(t.titleLarge),
+      titleMedium: tight(t.titleMedium),
+      titleSmall: tight(t.titleSmall),
+      bodyLarge: tight(t.bodyLarge),
+      bodyMedium: tight(t.bodyMedium),
+      bodySmall: tight(t.bodySmall),
+      labelLarge: tight(t.labelLarge),
+      labelMedium: tight(t.labelMedium),
+      labelSmall: tight(t.labelSmall),
     );
   }
 
@@ -158,6 +177,6 @@ class AppTheme {
         minimumSize: const Size(0, AppForm.controlHeight),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         shape: RoundedRectangleBorder(borderRadius: AppForm.radius),
-        textStyle: TextStyle(fontSize: 14, fontWeight: weight),
+        textStyle: AppTypography.inter(fontSize: 14, fontWeight: weight),
       );
 }

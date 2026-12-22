@@ -447,8 +447,7 @@ export function HeldLentForm({
 
       {error && <div className="hl-error" role="alert">{error}</div>}
 
-      <div className="hl-footer">
-        {onCancel && <Button variant="ghost" onClick={onCancel}>Cancel</Button>}
+      <div className="sheet-actions">
         <Button variant="primary" type="submit" disabled={saving || noAccounts}>
           {saving ? 'Saving…' : anywayLabel(current.label, floorCheck)}
         </Button>

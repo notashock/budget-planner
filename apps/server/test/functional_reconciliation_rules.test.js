@@ -138,7 +138,7 @@ describe('Functional Reconciliation Rules Test Suite', () => {
     expect(migratedTx.status).toBe('planned');
   });
 
-  it('Rule 2 (TC-LFC-03): SalaryCycleJob autonomously advances cycle when linked salary date arrives', async () => {
+  it('Rule 2 (TC-LFC-03): SalaryCycleJob waits for the salary to be logged, then advances the finished month', async () => {
     const [activeMonth] = await db.query.months.findMany({
       where: and(eq(s.months.userId, testUser.id), eq(s.months.isClosed, false)),
       orderBy: [desc(s.months.year), desc(s.months.month)]
@@ -157,16 +157,31 @@ describe('Functional Reconciliation Rules Test Suite', () => {
       })
       .where(eq(s.months.id, activeMonth.id));
 
+    const salaryRows = () => db.query.transactions.findMany({
+      where: and(eq(s.transactions.userId, testUser.id), eq(s.transactions.monthId, activeMonth.id), eq(s.transactions.origin, 'salary'))
+    });
     const [y, m, d] = salaryDate.split('-').map(Number);
     vi.useFakeTimers({ toFake: ['Date'], now: new Date(Date.UTC(y, m - 1, d + 1, 6)), shouldAdvanceTime: true });
     let advanced;
     try {
+      // Nothing logged, then only a planned salary: the job books nothing and leaves the month open
+      expect(await SalaryCycleJob.processUserSalaryCycles(testUser.id)).toBeNull();
+      expect(await salaryRows()).toEqual([]);
+      const [planned] = await db.insert(s.transactions).values({
+        userId: testUser.id, monthId: activeMonth.id, accountId: primaryAccountId, name: 'Monthly Salary',
+        amount: 8000000, date: salaryDate, status: 'planned', origin: 'salary', isIncome: true
+      }).returning();
+      expect(await SalaryCycleJob.processUserSalaryCycles(testUser.id)).toBeNull();
+      expect((await salaryRows()).map((t) => t.status)).toEqual(['planned']);
+
+      await db.update(s.transactions).set({ status: 'successful' }).where(eq(s.transactions.id, planned.id));
       advanced = await SalaryCycleJob.processUserSalaryCycles(testUser.id);
     } finally {
       vi.useRealTimers();
     }
     expect(advanced).toBeDefined();
     expect(advanced.id).not.toBe(activeMonth.id);
+    expect(await salaryRows()).toHaveLength(1);
 
     // Verify activeMonth is now closed
     const checkClosed = await db.query.months.findFirst({

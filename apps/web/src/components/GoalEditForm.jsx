@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { CycleButton } from './ui/CycleButton.jsx';
-import { AccountSelect } from './AccountSelect.jsx';
+import { AccountChips } from './AccountChips.jsx';
 
 const PRIORITIES = [
   { value: 0, label: 'High' },
@@ -57,32 +57,36 @@ export function GoalEditForm({ goal, bankAccounts = [], wallets = [], currencySy
 
   return (
     <form autoComplete="off" className="form-stack" onSubmit={handleSubmit} data-testid="goal-edit-form">
-      <h3 className="settle-modal-title">Edit goal</h3>
-      <div className="form-group">
-        <label className="form-label" htmlFor="goal-edit-price">Price ({currencySymbol})</label>
-        <div className="modal-amount-dock">
-          <span className="modal-amount-prefix">{currencySymbol}</span>
-          <input autoComplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other"
-            id="goal-edit-price"
-            className="tabular-nums modal-amount-input entry-text"
-            type="number"
-            inputMode="decimal"
-            min="0"
-            step="0.01"
-            value={price}
-            onChange={(e) => setPrice(e.target.value)}
-          />
-        </div>
+      <div className="modal-amount-dock">
+        <span className="modal-amount-prefix">{currencySymbol}</span>
+        <input autoComplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other"
+          id="goal-edit-price"
+          className="tabular-nums modal-amount-input entry-text"
+          type="number"
+          inputMode="decimal"
+          min="0"
+          step="0.01"
+          value={price}
+          onChange={(e) => setPrice(e.target.value)}
+          aria-label={`Price (${currencySymbol})`}
+        />
       </div>
       <div className="sheet-group" role="group" aria-label="Details">
         <div className="sheet-row">
           <label className="sheet-row-label" htmlFor="goal-edit-name">Goal</label>
           <input autoComplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" id="goal-edit-name" className="sheet-row-input" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} />
         </div>
-        <div className="sheet-row sheet-row-stack">
-          <span className="sheet-row-label">Paid from</span>
+        <div className="sheet-row">
+          <span className="sheet-row-label">Priority</span>
           <div className="sheet-row-value">
-            <AccountSelect
+            <CycleButton label="Priority" options={PRIORITIES} value={priority} onChange={setPriority} />
+          </div>
+        </div>
+        <div className="sheet-row sheet-row-stack">
+          <span className="sheet-row-label">Pay from</span>
+          <div className="sheet-row-value">
+            <AccountChips
+              label="Pay from"
               accountType={accountType}
               accountId={accountId}
               onChange={({ accountType: t, accountId: id }) => {
@@ -96,13 +100,8 @@ export function GoalEditForm({ goal, bankAccounts = [], wallets = [], currencySy
           </div>
         </div>
       </div>
-      <div className="form-group">
-        <span className="form-label">Priority</span>
-        <CycleButton label="Priority" options={PRIORITIES} value={priority} onChange={setPriority} />
-      </div>
       {error && <div className="form-error" role="alert">{error}</div>}
-      <div className="form-footer">
-        <button type="button" className="btn-subtle" onClick={onCancel}>Cancel</button>
+      <div className="sheet-actions">
         <button type="submit" className="btn-primary" disabled={saving}>{saving ? 'Saving…' : 'Save changes'}</button>
       </div>
     </form>

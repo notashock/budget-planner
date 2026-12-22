@@ -5,6 +5,7 @@ import { backfillUnassignedTransactions } from '../services/accountMigration.js'
 import { LedgerService } from './ledgerService.js';
 import { NotFoundError, ValidationError } from '../utils/errors.js';
 import { serialize } from '../utils/serializer.js';
+import { moneyValue } from '../middleware/inputRules.js';
 import { localNow } from '../utils/clock.js';
 
 const ACCOUNT_TYPES = ['bank', 'wallet', 'cash', 'credit_card'];
@@ -17,10 +18,10 @@ const WALLET_SUBTYPES = ['cash', 'digital', 'other'];
  */
 export function parseCurrencyInt(val) {
   if (val === undefined || val === null || val === '') return undefined;
-  if (typeof val === 'number') return isNaN(val) ? 0 : Math.round(val);
-  const clean = String(val).replace(/[^0-9.-]+/g, '');
-  const parsed = Number(clean);
-  return isNaN(parsed) ? 0 : Math.round(parsed);
+  const parsed = moneyValue(val);
+  // Never read as 0: that would wipe the figure it was meant to change
+  if (!Number.isFinite(parsed)) throw new ValidationError('Balances and limits must be numbers');
+  return Math.round(parsed);
 }
 
 function isIsoDate(value) {

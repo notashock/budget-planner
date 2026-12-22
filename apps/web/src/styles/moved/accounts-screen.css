@@ -249,12 +249,6 @@
   gap: var(--space-4);
 }
 
-.acct-sheet-title {
-  font-size: 20px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-}
-
 .acct-form .sheet-row-label {
   white-space: normal;
 }

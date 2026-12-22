@@ -69,6 +69,17 @@ textarea:focus-visible,
   outline-offset: 2px;
 }
 
+/* Fields inside a box (amount, search, grouped rows): the box or the row marks
+   the focus, so the field itself draws no second ring */
+.modal-amount-input:focus-visible,
+.sheet-row-input:focus-visible,
+.apple-search-input:focus-visible,
+.tx-search-input:focus-visible,
+.ob-input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
 html {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -211,13 +222,13 @@ p, .card p, .form-label, .summary-label {
 
 :where(input:focus), :where(textarea:focus) {
   outline: none;
-  border-color: var(--text);
+  border-color: var(--brand);
   box-shadow: var(--focus-ring);
 }
 
 :where(select:focus) {
   outline: none;
-  border-color: var(--text);
+  border-color: var(--brand);
   box-shadow: var(--focus-ring);
 }
 

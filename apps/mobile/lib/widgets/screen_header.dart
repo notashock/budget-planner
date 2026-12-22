@@ -83,3 +83,55 @@ class _HeaderBar extends StatelessWidget {
     );
   }
 }
+
+/// A page opened over a tab (Goals, Assistant, Bank SMS): the "‹" link the
+/// account and goal pages use, then the same bold title with [actions] beside it.
+class SubPage extends StatelessWidget {
+  const SubPage({super.key, required this.title, this.backLabel = 'Back', this.actions = const [], required this.child});
+
+  final String title;
+  final String backLabel;
+  final List<Widget> actions;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Scaffold(
+      body: SafeArea(
+        bottom: false,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 4, 14, 0),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                key: const ValueKey('page-back'),
+                onPressed: () => Navigator.of(context).pop(),
+                style: TextButton.styleFrom(
+                    foregroundColor: p.accent, padding: const EdgeInsets.symmetric(horizontal: 4), minimumSize: const Size(48, 48)),
+                child: Text('‹ $backLabel', style: AppTypography.inter(fontSize: 15, fontWeight: FontWeight.w500, color: p.accent)),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 0, 14, 8),
+            child: Row(children: [
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  child: Text(title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.inter(fontSize: 28, fontWeight: FontWeight.w700, letterSpacing: -0.5, color: p.text)),
+                ),
+              ),
+              ...actions,
+            ]),
+          ),
+          Expanded(child: child),
+        ]),
+      ),
+    );
+  }
+}

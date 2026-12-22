@@ -194,7 +194,9 @@ void main() {
     await tapKey(tester, 'entry-primary');
     expect(budget.created.single['isIncome'], isTrue);
     expect(budget.created.single['amount'], 2000);
-    expect(budget.deleted, ['t1']);
+    // The server deletes the original in the same step, never the phone in a second one
+    expect(budget.created.single['replaces'], {'transactionId': 't1'});
+    expect(budget.deleted, isEmpty);
   });
 
   testWidgets('editing a plan: the Payment pending switch marks it paid', (tester) async {

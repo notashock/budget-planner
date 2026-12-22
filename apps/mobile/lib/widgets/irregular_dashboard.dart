@@ -11,7 +11,7 @@ import 'web_icons.dart';
 import 'glass.dart';
 
 TextStyle _inter(double size, FontWeight weight, Color color, {double? letterSpacing}) =>
-    AppTypography.inter(fontSize: size, fontWeight: weight, color: color, letterSpacing: letterSpacing);
+    AppTypography.inter(fontSize: size, fontWeight: weight, color: color, letterSpacing: letterSpacing ?? 0);
 
 String _months(int n) => '$n month${n == 1 ? '' : 's'}';
 
