@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { formatCurrency, formatDisplayDate, formatEntryTime, toMinorUnits } from '@budget/engine';
 import { api } from '../api.js';
+import { localTodayIso } from '../utils/localDate.js';
 import { HeldLentForm } from './HeldLentForm.jsx';
 import { AnimatedModal } from './AnimatedModal.jsx';
 import { DatePicker } from './DatePicker.jsx';
@@ -205,7 +206,7 @@ export function PeoplePanel({
   const open = data.funds.filter((f) => f.status !== 'settled');
   const settled = data.funds.filter((f) => f.status === 'settled');
   const visible = showSettled ? data.funds : open;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localTodayIso();
   const totals = [
     data.totals.held > 0 && `You hold ${money(data.totals.held)} for others (kept out of Safe-to-Spend)`,
     data.totals.lent > 0 && `others owe you ${money(data.totals.lent)}`,

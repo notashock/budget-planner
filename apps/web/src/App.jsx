@@ -30,6 +30,7 @@ import {
   writeCachedSimulation,
   writeCachedAccountSimulations
 } from './utils/userScope.js';
+import { localTodayIso } from './utils/localDate.js';
 
 // Code that the first screen does not need loads in its own chunk: the entry
 // sheet, the other sheets, first-run setup and the assistant tab. Each is
@@ -963,55 +964,6 @@ export default function App() {
     }
   };
 
-  const handleDeleteMonth = async (delYear, delMonth, force = false) => {
-    try {
-      await api.deleteMonth(delYear, delMonth, force);
-      const remaining = months.filter((m) => !(m.year === delYear && m.month === delMonth));
-      setMonths(remaining);
-
-      // If deleted month was currently viewed, transition to nearest remaining month
-      if (currentMonth && currentMonth.year === delYear && currentMonth.month === delMonth) {
-        if (remaining.length > 0) {
-          // Prefer current calendar month, else remaining[0]
-          const currentCal = remaining.find((m) => m.year === now.getFullYear() && m.month === (now.getMonth() + 1));
-          const target = currentCal || remaining[0];
-          await loadMonthDetails(target.year, target.month);
-        } else {
-          setCurrentMonth(null);
-          setItems([]);
-          setTransactions([]);
-          setTransfers([]);
-          setGoals([]);
-        }
-      }
-    } catch (err) {
-      console.error('Failed to delete month:', err);
-      alert(err.message || 'Failed to delete month');
-    }
-  };
-
-  const handleSaveMonthSettings = async (updates) => {
-    try {
-      const res = await api.updateMonth(currentMonth.year, currentMonth.month, updates);
-      if (updates.salaryBankAccountId !== undefined) {
-        api.updateSettings({ defaultSalaryBankAccountId: updates.salaryBankAccountId }).catch(() => {});
-      }
-      await loadMonthDetails(res.month.year, res.month.month);
-      await loadAccounts();
-    } catch (err) {
-      alert(err.message || 'Failed to update month settings');
-    }
-  };
-
-  const handleSaveDefaults = async (updates) => {
-    try {
-      const updated = await api.updateSettings(updates);
-      setSettings(updated);
-    } catch (err) {
-      alert(err.message || 'Failed to update defaults');
-    }
-  };
-
   const handleCreateGoal = async (data) => {
     if (!currentMonth) return; // GoalsScreen offers no new goal without a month
     try {
@@ -1325,7 +1277,7 @@ export default function App() {
     try {
       await handlePayTransaction(tx._id || tx.id, {
         amount: tx.amount,
-        actualDate: new Date().toISOString().split('T')[0],
+        actualDate: localTodayIso(),
         destinationAccountId: tx.bankAccountId || tx.accountId
       });
     } catch (err) {
