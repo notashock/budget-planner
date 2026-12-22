@@ -180,7 +180,12 @@ export const TransferService = {
     const effectiveDate = date ? String(date).trim() : existing.date;
     const effectiveNote = note !== undefined ? String(note).trim() : (description !== undefined ? String(description).trim() : existing.note);
 
+    // A new date moves the transfer to the cycle that covers it, as for any other entry
+    const targetMonth = effectiveDate !== existing.date ? await resolveMonth(userId, { date: effectiveDate }) : null;
+    const monthId = targetMonth ? targetMonth.id : existing.monthId;
+
     const [updated] = await db.update(s.transfers).set({
+      monthId,
       sourceAccountId,
       destinationAccountId,
       amount: effectiveAmount,
@@ -194,6 +199,7 @@ export const TransferService = {
     });
     if (existingTx) {
       const [updatedTx] = await db.update(s.transactions).set({
+        monthId,
         accountId: sourceAccountId,
         destinationAccountId,
         amount: effectiveAmount,

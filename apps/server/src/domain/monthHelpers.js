@@ -1,7 +1,7 @@
 import { and, eq, ne, or, lt } from 'drizzle-orm';
 import { db } from '../db/index.js';
 import * as s from '../db/schema.js';
-import { LedgerService } from './ledgerService.js';
+import { LedgerService, settledEffect } from './ledgerService.js';
 import { localNow } from '../utils/clock.js';
 
 export function pad(n) {
@@ -118,6 +118,33 @@ export async function attachAccountOpeningsToMonth(month) {
       ...missing.map(accountId => ({ accountId, amount: ledger[accountId] ?? 0 }))
     ]
   };
+}
+
+/**
+ * What the next month opens with: this month's openings plus what was really paid and received.
+ *
+ * Bills still unpaid, or a salary still to come, are not counted: they move into the next
+ * month, or shift its opening once settled (trg_transactions_carry_openings). Counting them
+ * here as well took them off twice.
+ * @returns {Promise<{ total: number, accounts: { accountId: string, amount: number }[] }>}
+ */
+export async function openingsAfter(userId, rawMonth) {
+  const month = rawMonth.accountOpeningBalances ? rawMonth : await attachAccountOpeningsToMonth(rawMonth);
+  const [transactions, accounts] = await Promise.all([
+    db.query.transactions.findMany({ where: and(eq(s.transactions.userId, userId), eq(s.transactions.monthId, month.id)) }),
+    db.query.accounts.findMany({
+      where: and(eq(s.accounts.userId, userId), eq(s.accounts.isArchived, false), ne(s.accounts.type, 'credit_card')),
+      columns: { id: true }
+    })
+  ]);
+  const openings = new Map(month.accountOpeningBalances.map((o) => [o.accountId, Number(o.amount) || 0]));
+  const carried = accounts.map(({ id }) => ({
+    accountId: id,
+    amount: transactions.reduce((sum, t) => sum + settledEffect(t, id), openings.get(id) || 0)
+  }));
+  // Money in the month's opening that belongs to no account
+  const unassigned = Math.max(0, (Number(month.openingBalance) || 0) - [...openings.values()].reduce((a, b) => a + b, 0));
+  return { total: carried.reduce((sum, o) => sum + o.amount, unassigned), accounts: carried };
 }
 
 // The month's salary row (cycle job, credit-salary, month edit). Never matched by category alone:

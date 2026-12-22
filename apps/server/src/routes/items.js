@@ -1,6 +1,6 @@
 import express from 'express';
 import { eq, and, or } from 'drizzle-orm';
-import { db } from '../db/index.js';
+import { db, withUserTransaction } from '../db/index.js';
 import * as s from '../db/schema.js';
 import { requireAuth } from '../middleware/auth.js';
 import { validateUserAccount } from '../services/accountValidation.js';
@@ -93,7 +93,7 @@ itemsRouter.post('/months/:year/:month/items', async (req, res) => {
     const isPaid = typeof req.body.isPaid === 'boolean' ? req.body.isPaid : false;
     const numAmount = Math.round(Number(amount) || 0);
 
-    const [tx] = await db.insert(s.transactions).values({
+    const [tx] = await withUserTransaction(userId, () => db.insert(s.transactions).values({
       userId,
       monthId: month.id,
       name: name.trim(),
@@ -108,7 +108,7 @@ itemsRouter.post('/months/:year/:month/items', async (req, res) => {
       isIncome: typeof req.body.isIncome === 'boolean' ? req.body.isIncome : false,
       recurrence: resolvedType === 'recurring' ? 'monthly' : null,
       accountId: resolvedAccountId
-    }).returning();
+    }).returning());
 
     return res.success(serialize({
       ...tx,

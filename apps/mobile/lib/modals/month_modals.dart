@@ -175,7 +175,7 @@ class _RolloverModalState extends State<RolloverModal> {
               const SizedBox(height: 12),
               option('rollover-unpaid', _rolloverUnpaid, (v) => setState(() => _rolloverUnpaid = v),
                   'Roll over unpaid planned items',
-                  'Carries forward unfulfilled one-time expenses and re-adjusts initial balances.'),
+                  "Moves one-time payments you haven't made yet into $target."),
               option('carry-balance', _carryBalance, (v) => setState(() => _carryBalance = v),
                   'Carry forward ending account balances',
                   'Snapshots closing balances as new opening balances for $target.'),

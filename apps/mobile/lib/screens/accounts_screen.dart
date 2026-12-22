@@ -221,7 +221,36 @@ class AccountPage extends StatelessWidget {
         .toList()
       ..sort((a, b) => b.date.compareTo(a.date));
 
+    void openTransfer({int? amount}) => showModalBottomSheet(
+          context: context,
+          isScrollControlled: true,
+          backgroundColor: Colors.transparent,
+          builder: (_) => UnifiedEntryModal(
+              initialType: EntryType.transfer, initialSourceAccountId: acc.id, initialAmount: amount),
+        );
+
     Future<void> archive() async {
+      // Archiving takes an account out of Plan and the totals, so the money in it is moved first
+      final balance = acc.currentBalance ?? 0;
+      if (balance != 0) {
+        final overdrawn = balance < 0;
+        final money = formatCurrency(balance.abs());
+        final move = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: Text(overdrawn ? '$name is overdrawn by $money' : 'Move $money out first'),
+            content: Text(overdrawn
+                ? 'Bring it back to zero, then archive it.'
+                : '$name still holds money. Move it to another account, then archive it.'),
+            actions: [
+              TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: Text(overdrawn ? 'OK' : 'Cancel')),
+              if (!overdrawn) TextButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Move money')),
+            ],
+          ),
+        );
+        if (move == true && context.mounted) openTransfer(amount: balance);
+        return;
+      }
       final ok = await confirmDestructive(
         context,
         title: 'Archive $name?',
@@ -260,12 +289,7 @@ class AccountPage extends StatelessWidget {
               ),
               AcctButton('Transfer',
                   icon: WebIcons.arrowRightLeft,
-                  onPressed: () => showModalBottomSheet(
-                        context: context,
-                        isScrollControlled: true,
-                        backgroundColor: Colors.transparent,
-                        builder: (_) => UnifiedEntryModal(initialType: EntryType.transfer, initialSourceAccountId: acc.id),
-                      )),
+                  onPressed: openTransfer),
               const SizedBox(width: 8),
               PopupMenuButton<VoidCallback>(
                 key: ValueKey('account-menu-${acc.id}'),

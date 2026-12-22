@@ -1,15 +1,15 @@
 import { eq, and, desc, asc } from 'drizzle-orm';
-import { db, transactional, savepoint } from '../db/index.js';
+import { db, transactional } from '../db/index.js';
 import * as s from '../db/schema.js';
 import { simulate, getSalaryWindowStatus } from '@budget/engine';
 import { SalaryTemplateService } from '../services/salaryTemplateService.js';
 import { loadGoalsForUser } from './simulationService.js';
 import { NotFoundError, ValidationError } from '../utils/errors.js';
 import { serialize } from '../utils/serializer.js';
-import { pad, attachAccountOpeningsToMonth, salaryTxCondition, isNextCycleCredit } from './monthHelpers.js';
+import { pad, attachAccountOpeningsToMonth, salaryTxCondition, isNextCycleCredit, openingsAfter } from './monthHelpers.js';
 import { validateUserAccount } from '../services/accountValidation.js';
 import { getSalaryWindow, assertInWindow, expectedPayday, addDays } from './salaryWindow.js';
-import { carryPlansIntoCycle } from './recurringPlans.js';
+import { carryPlansIntoCycle, moveUnpaidPlans, repeatMonthlyPlans } from './recurringPlans.js';
 import { localNow } from '../utils/clock.js';
 
 /**
@@ -38,13 +38,7 @@ export const MonthTransitions = {
 
     // Snapshot ending balances from the previous cycle for carryover (keep prior month open
     // if it is still within its calendar period so edits/backdated entries remain allowed).
-    let predSim = null;
-    try {
-      const predDetails = await savepoint(() => this.getMonthDetails(userId, month.year, month.month));
-      predSim = predDetails?.simulation || null;
-    } catch {
-      predSim = null;
-    }
+    const carriedOver = await openingsAfter(userId, month);
 
     const prevDay = addDays(date, -1);
     const prevEndDate = (!month.startDate || prevDay >= month.startDate) ? prevDay : (month.endDate || date);
@@ -68,21 +62,14 @@ export const MonthTransitions = {
         carryoverBalance: true
       });
       next = await findNext();
-    } else if (predSim) {
+    } else {
       // Carry over balances into existing unpopulated next month
-      const carriedOpening = Math.round(Number(predSim.endingBalance || 0));
       await db.update(s.months)
-        .set({ openingBalance: carriedOpening, updatedAt: new Date() })
+        .set({ openingBalance: carriedOver.total, updatedAt: new Date() })
         .where(eq(s.months.id, next.id));
-      if (Array.isArray(predSim.accountSummaries)) {
-        await db.delete(s.monthAccountOpenings).where(eq(s.monthAccountOpenings.monthId, next.id));
-        for (const sm of predSim.accountSummaries) {
-          await db.insert(s.monthAccountOpenings).values({
-            monthId: next.id,
-            accountId: sm.id,
-            amount: Math.round(Number(sm.endingBalance || 0))
-          });
-        }
+      await db.delete(s.monthAccountOpenings).where(eq(s.monthAccountOpenings.monthId, next.id));
+      for (const op of carriedOver.accounts) {
+        await db.insert(s.monthAccountOpenings).values({ monthId: next.id, accountId: op.accountId, amount: op.amount });
       }
     }
     if (next.isClosed) {
@@ -395,7 +382,7 @@ export const MonthTransitions = {
   },
 
   /**
-   * Rollover handler carrying forward ending balances and copying fixed items.
+   * Starts the next month: account balances, unpaid one-time plans (if asked) and monthly plans carry over.
    */
   async rolloverMonth(userId, currentYear, currentMonthNum, options = {}) {
     const rawCurrentMonth = await db.query.months.findFirst({
@@ -412,10 +399,9 @@ export const MonthTransitions = {
 
     const currentMonth = await attachAccountOpeningsToMonth(rawCurrentMonth);
 
-    const [currentItems, currentTransactions, currentTransfers, allAccounts] = await Promise.all([
+    const [currentItems, currentTransactions, allAccounts] = await Promise.all([
       db.query.items.findMany({ where: and(eq(s.items.userId, userId), eq(s.items.monthId, currentMonth.id)) }),
       db.query.transactions.findMany({ where: and(eq(s.transactions.userId, userId), eq(s.transactions.monthId, currentMonth.id)) }),
-      db.query.transfers.findMany({ where: and(eq(s.transfers.userId, userId), eq(s.transfers.monthId, currentMonth.id)) }),
       db.query.accounts.findMany({ where: and(eq(s.accounts.userId, userId), eq(s.accounts.isArchived, false)) })
     ]);
 
@@ -423,26 +409,6 @@ export const MonthTransitions = {
     const wallets = allAccounts.filter(a => a.type === 'wallet');
 
     const rolloverGoals = await loadGoalsForUser(userId);
-    const currentSimulation = simulate(
-      {
-        openingBalance: currentMonth.openingBalance,
-        incomeAmount: currentMonth.incomeAmount,
-        incomeCreditDate: currentMonth.incomeCreditDate,
-        incomeCreditDay: currentMonth.incomeCreditDate ? parseInt(currentMonth.incomeCreditDate.split('-')[2], 10) : 1,
-        salaryBankAccountId: currentMonth.salaryAccountId,
-        safetyFloor: currentMonth.safetyFloor,
-        unplannedAllowance: currentMonth.unplannedAllowance || 0,
-        scale: 100,
-        accounts: { bankAccounts: serialize(bankAccounts), wallets: serialize(wallets) },
-        accountOpeningBalances: currentMonth.accountOpeningBalances || [],
-        transfers: serialize(currentTransfers)
-      },
-      serialize(currentItems),
-      { year: currentYear, month: currentMonthNum },
-      serialize(currentTransactions),
-      rolloverGoals,
-      serialize(currentTransfers)
-    );
 
     let nextYear = currentYear;
     let nextMonthNum = currentMonthNum + 1;
@@ -462,32 +428,9 @@ export const MonthTransitions = {
     const carryBalance = Boolean(options.carryBalance);
     const rolloverUnpaidItems = Boolean(options.rolloverUnpaidOneTimeItems);
 
-    // Rollover Opening Balance Reconciliation:
-    // If unpaid one-time items are rolling forward into the next month, add back their amounts so they aren't double-deducted
-    const unpaidOneTimeItems = rolloverUnpaidItems
-      ? currentItems.filter((i) => i.type === 'one-time' && i.isPaid === false)
-      : [];
-
-    const unpaidTotalAddBack = unpaidOneTimeItems.reduce((acc, it) => acc + Number(it.amount || 0), 0);
-    const unpaidAccountAddBack = {};
-    for (const it of unpaidOneTimeItems) {
-      if (it.accountId) {
-        unpaidAccountAddBack[it.accountId] = (unpaidAccountAddBack[it.accountId] || 0) + Number(it.amount || 0);
-      }
-    }
-
-    const baseEndingBalance = Number(currentSimulation.endingBalance || 0);
-    const newOpeningBalance = carryBalance ? (baseEndingBalance + unpaidTotalAddBack) : 0;
-
-    const nextAccountOpeningBalances = (carryBalance && Array.isArray(currentSimulation.accountSummaries))
-      ? currentSimulation.accountSummaries.map((sm) => {
-          const addBack = unpaidAccountAddBack[sm.id] || 0;
-          return {
-            accountId: sm.id,
-            amount: Number(sm.endingBalance || 0) + addBack
-          };
-        })
-      : [];
+    const carried = carryBalance ? await openingsAfter(userId, currentMonth) : { total: 0, accounts: [] };
+    const newOpeningBalance = carried.total;
+    const nextAccountOpeningBalances = carried.accounts;
 
     let nextIncomeCreditDate = null;
     if (currentMonth.incomeCreditDate) {
@@ -538,11 +481,27 @@ export const MonthTransitions = {
           amount: op.amount
         });
       }
-      nextMonth = await attachAccountOpeningsToMonth(nextMonth);
+      nextMonth = await attachAccountOpeningsToMonth({ ...nextMonth, openingBalance: newOpeningBalance });
     }
 
+    // Plans live in transactions; an items row is an older plan, or the older copy of one
+    const plannedAs = new Map();
+    for (const t of currentTransactions) {
+      for (const id of [t.plannedItemId, t.legacyItemId]) if (id) plannedAs.set(id, t);
+    }
+    const itemsById = new Map(currentItems.map((i) => [i.id, i]));
+    if (rolloverUnpaidItems) {
+      const isMonthly = (t) => Boolean(t.recurrence) || itemsById.get(t.plannedItemId || t.legacyItemId)?.type === 'recurring';
+      await moveUnpaidPlans(userId, currentTransactions.filter((t) => t.status === 'planned' && !isMonthly(t)), nextMonth);
+    }
+    const lastDay = new Date(Date.UTC(nextYear, nextMonthNum, 0)).getUTCDate();
+    await repeatMonthlyPlans(userId, nextMonth, {
+      start: nextMonth.startDate || `${nextYear}-${pad(nextMonthNum)}-01`,
+      end: nextMonth.endDate || `${nextYear}-${pad(nextMonthNum)}-${pad(lastDay)}`
+    });
+
     // Copy FIXED recurring items
-    const recurringItems = currentItems.filter((i) => i.type === 'recurring' && i.isFixed === true);
+    const recurringItems = currentItems.filter((i) => i.type === 'recurring' && i.isFixed === true && !plannedAs.get(i.id)?.recurrence);
     const existingNextItems = await db.query.items.findMany({
       where: and(
         eq(s.items.userId, userId),
@@ -574,8 +533,8 @@ export const MonthTransitions = {
     }
 
     // Rollover unpaid one-time items if requested
-    if (Boolean(options.rolloverUnpaidOneTimeItems)) {
-      const unpaidOneTimeItems = currentItems.filter((i) => i.type === 'one-time' && i.isPaid === false);
+    if (rolloverUnpaidItems) {
+      const unpaidOneTimeItems = currentItems.filter((i) => i.type === 'one-time' && i.isPaid === false && !plannedAs.has(i.id));
       for (const item of unpaidOneTimeItems) {
         const dayPart = item.date ? item.date.split('-')[2] : '01';
         const nextDate = `${nextYear}-${pad(nextMonthNum)}-${pad(Math.min(28, parseInt(dayPart, 10) || 1))}`;
@@ -594,9 +553,10 @@ export const MonthTransitions = {
       }
     }
 
-    const allNextItems = await db.query.items.findMany({
-      where: and(eq(s.items.userId, userId), eq(s.items.monthId, nextMonth.id))
-    });
+    const [allNextItems, nextTransactions] = await Promise.all([
+      db.query.items.findMany({ where: and(eq(s.items.userId, userId), eq(s.items.monthId, nextMonth.id)) }),
+      db.query.transactions.findMany({ where: and(eq(s.transactions.userId, userId), eq(s.transactions.monthId, nextMonth.id)) })
+    ]);
 
     const nextSimulation = simulate(
       {
@@ -614,7 +574,7 @@ export const MonthTransitions = {
       },
       serialize(allNextItems),
       { year: nextYear, month: nextMonthNum },
-      [],
+      serialize(nextTransactions),
       rolloverGoals,
       []
     );
@@ -622,6 +582,7 @@ export const MonthTransitions = {
     return {
       month: serialize(nextMonth),
       items: serialize(allNextItems),
+      transactions: serialize(nextTransactions),
       simulation: nextSimulation
     };
   }

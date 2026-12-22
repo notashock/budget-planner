@@ -11,12 +11,61 @@ import { LedgerService } from './ledgerService.js';
 import { isValidUuid } from '../middleware/auth.js';
 import { GoalExecution } from './goalExecution.js';
 import { ReportsExecution } from './reportsExecution.js';
-import { PersonFundService } from './personFundService.js';
+import { PersonFundService, resolveCoveringMonth } from './personFundService.js';
+import { CardService, todayIso } from './cardService.js';
+import { TransferService } from './transferService.js';
 import { newRecurringPlan } from './recurringPlans.js';
 import { localNow } from '../utils/clock.js';
 import { locationFields } from './entryLocation.js';
-import { monthAfterSalary } from './monthHelpers.js';
+import { monthAfterSalary, salaryTxCondition } from './monthHelpers.js';
 import { loadRecommenderInputs } from './simulationService.js';
+
+/** The goal, transfer and month an entry names must be the user's own. Returns the month, if named. */
+async function assertOwnedLinks(userId, { goalId, transferId, monthId }) {
+  const owned = async (table, id, label) => {
+    if (!id) return null;
+    const row = isValidUuid(String(id))
+      ? await db.query[table].findFirst({ where: and(eq(s[table].id, id), eq(s[table].userId, userId)) })
+      : null;
+    if (!row) throw new ValidationError(`${label} is invalid or not owned by user`);
+    return row;
+  };
+  await owned('goals', goalId, 'Linked goal');
+  await owned('transfers', transferId, 'Linked transfer');
+  return owned('months', monthId, 'Linked month');
+}
+
+/** An account id sent in an edit, checked to be the user's own. Empty clears the link. */
+async function ownedAccountId(userId, accountId) {
+  if (!accountId) return null;
+  const account = await validateUserAccount({ userId, accountId });
+  if (!account) throw new ValidationError('Linked Account is invalid or not owned by user');
+  return account.id;
+}
+
+/**
+ * The spend a refund is linked to, once checked that the refund fits in what is left of it.
+ * Null when the entry isn't a refund or the spend no longer exists.
+ */
+async function verifyRefundTarget(userId, targetId, amount) {
+  if (!targetId || !isValidUuid(String(targetId))) return null;
+  const targetTx = await db.query.transactions.findFirst({
+    where: and(eq(s.transactions.id, targetId), eq(s.transactions.userId, userId))
+  });
+  if (!targetTx) return null;
+  await assertRefundFits(userId, targetTx, amount);
+  return targetTx.id;
+}
+
+/**
+ * The month an entry moves to when its date changes: the cycle covering the new date, like a
+ * new entry. Cycles follow the salary, so the date's calendar month can be a different cycle.
+ * Null when no month covers the date, and the entry stays where it is.
+ */
+async function monthForNewDate(userId, newDate, oldDate) {
+  if (!newDate || newDate === oldDate) return null;
+  return resolveCoveringMonth(userId, newDate);
+}
 
 /** Goals in priority order (0 = high), oldest first within a priority. */
 const byPriority = (goals) => [...goals].sort((a, b) =>
@@ -186,6 +235,8 @@ export const BudgetExecution = {
       throw new ValidationError('Cannot create transactions in a closed review period. Review periods are strictly read-only.');
     }
 
+    await assertOwnedLinks(userId, { goalId: payload.goalId, transferId: payload.transferId });
+
     // Dated on/after next month's salary: it belongs to next month
     const todayDate = localNow();
     const month = await monthAfterSalary(userId, viewedMonth,
@@ -309,16 +360,7 @@ export const BudgetExecution = {
 
     let verifiedRefundTargetId = null;
     if (refundTargetTransactionId && isCreditOrRefund) {
-      const targetTx = await db.query.transactions.findFirst({
-        where: and(
-          eq(s.transactions.id, refundTargetTransactionId),
-          eq(s.transactions.userId, userId)
-        )
-      });
-      if (targetTx) {
-        await assertRefundFits(userId, targetTx, numAmount);
-        verifiedRefundTargetId = targetTx.id;
-      }
+      verifiedRefundTargetId = await verifyRefundTarget(userId, refundTargetTransactionId, numAmount);
     }
 
     const incomingCategory = (payload.category || tag || 'Other').trim();
@@ -403,7 +445,7 @@ export const BudgetExecution = {
       await db.update(s.goals).set({
         status: 'scheduled',
         updatedAt: new Date()
-      }).where(eq(s.goals.id, payload.goalId));
+      }).where(and(eq(s.goals.id, payload.goalId), eq(s.goals.userId, userId)));
     }
 
     if (transaction.status === 'successful') {
@@ -550,6 +592,10 @@ export const BudgetExecution = {
     const actualDate = rawDate ? String(rawDate).trim() : (tx.plannedDate || tx.date);
     const finalAccountId = await resolveValidAccountId(requestedAccountId || tx.accountId);
 
+    if (tx.destinationAccountId) {
+      return this._settlePlannedTransfer(userId, tx, { amount: actualAmount, date: rawDate, fromAccountId: finalAccountId });
+    }
+
     const [updatedTx] = await db.update(s.transactions).set({
       status: 'successful',
       amount: actualAmount,
@@ -564,14 +610,14 @@ export const BudgetExecution = {
       await db.update(s.items).set({
         isPaid: true,
         updatedAt: new Date()
-      }).where(eq(s.items.id, linkedItemId));
+      }).where(and(eq(s.items.id, linkedItemId), eq(s.items.userId, userId)));
     }
 
     if (tx.goalId) {
       await db.update(s.goals).set({
         status: 'achieved',
         updatedAt: new Date()
-      }).where(eq(s.goals.id, tx.goalId));
+      }).where(and(eq(s.goals.id, tx.goalId), eq(s.goals.userId, userId)));
     }
 
     try {
@@ -599,6 +645,51 @@ export const BudgetExecution = {
       resObj.advancedMonth = serialize(advancedMonth);
     }
     return resObj;
+  },
+
+  /**
+   * Settles a planned payment into another account, such as a card bill. The money has to
+   * arrive there too: recorded as a plain spend, the bank went down but the card still
+   * owed the full bill. A part payment keeps the rest planned.
+   */
+  async _settlePlannedTransfer(userId, tx, { amount, date, fromAccountId }) {
+    const today = todayIso();
+    const plannedFor = tx.plannedDate || tx.date;
+    const payment = {
+      amount,
+      // Paid now, not on a due date still ahead
+      date: date ? String(date).trim() : (plannedFor < today ? plannedFor : today),
+      fromAccountId: String(fromAccountId) === String(tx.destinationAccountId) ? tx.accountId : fromAccountId
+    };
+
+    const statementId = String(tx.note || '').startsWith('card_statement:') ? tx.note.slice('card_statement:'.length) : null;
+    const statement = statementId && isValidUuid(statementId)
+      ? await db.query.cardStatements.findFirst({ where: and(eq(s.cardStatements.id, statementId), eq(s.cardStatements.userId, userId)) })
+      : null;
+
+    let transferId;
+    if (statement) {
+      ({ transfer: { id: transferId } } = await CardService.payStatement(userId, statement.id, payment));
+    } else {
+      ({ transfer: { id: transferId } } = await TransferService.createTransfer(userId, {
+        sourceAccountId: payment.fromAccountId,
+        destinationAccountId: tx.destinationAccountId,
+        amount: payment.amount,
+        date: payment.date,
+        note: tx.name
+      }));
+      const left = Math.max(0, (tx.plannedAmount ?? tx.amount) - payment.amount);
+      await db.update(s.transactions)
+        .set(left > 0
+          ? { amount: left, plannedAmount: left, updatedAt: new Date() }
+          : { status: 'cancelled', updatedAt: new Date() })
+        .where(eq(s.transactions.id, tx.id));
+    }
+
+    const paid = await db.query.transactions.findFirst({
+      where: and(eq(s.transactions.userId, userId), eq(s.transactions.transferId, transferId))
+    });
+    return serialize({ ...paid, isPaid: true });
   },
 
   /**
@@ -661,7 +752,7 @@ export const BudgetExecution = {
 
     const linkedItemId = tx.plannedItemId || tx.legacyItemId;
     if (linkedItemId && isValidUuid(linkedItemId)) {
-      await db.delete(s.items).where(eq(s.items.id, linkedItemId));
+      await db.delete(s.items).where(and(eq(s.items.id, linkedItemId), eq(s.items.userId, userId)));
     }
 
     if (tx.goalId) {
@@ -669,7 +760,7 @@ export const BudgetExecution = {
       await db.update(s.goals).set({
         status: destinationGoalStatus,
         updatedAt: new Date()
-      }).where(eq(s.goals.id, tx.goalId));
+      }).where(and(eq(s.goals.id, tx.goalId), eq(s.goals.userId, userId)));
     }
 
     return serialize(updatedTx);
@@ -717,19 +808,12 @@ export const BudgetExecution = {
       if (payload.amount !== undefined) updates.amount = Math.round(Number(payload.amount));
       if (payload.date) {
         updates.date = String(payload.date).trim();
-        // If date moved to another month period, dynamically re-link monthId
-        const parts = updates.date.split('-');
-        if (parts.length >= 2) {
-          const yr = Number(parts[0]);
-          const mo = Number(parts[1]);
-          if (!isNaN(yr) && !isNaN(mo)) {
-            const targetMonth = await db.query.months.findFirst({
-              where: and(eq(s.months.userId, userId), eq(s.months.year, yr), eq(s.months.month, mo))
-            });
-            if (targetMonth) {
-              updates.monthId = targetMonth.id;
-            }
-          }
+        // A salary stays with the cycle it pays, even when it lands a few days before it
+        const targetMonth = tx.origin === 'salary' ? null : await monthForNewDate(userId, updates.date, tx.date);
+        if (targetMonth) {
+          updates.monthId = targetMonth.id;
+          // A first occurrence held for a later cycle, now dated in one that exists
+          if (tx.status === 'scheduled') updates.status = 'planned';
         }
       }
       if (payload.plannedAmount !== undefined) updates.plannedAmount = Math.round(Number(payload.plannedAmount));
@@ -737,8 +821,8 @@ export const BudgetExecution = {
       if (payload.category) updates.category = String(payload.category).trim();
       if (payload.note !== undefined) updates.note = String(payload.note).trim();
       Object.assign(updates, locationFields(payload));
-      if (payload.accountId !== undefined) updates.accountId = payload.accountId;
-      if (payload.destinationAccountId !== undefined) updates.destinationAccountId = payload.destinationAccountId;
+      if (payload.accountId !== undefined) updates.accountId = await ownedAccountId(userId, payload.accountId);
+      if (payload.destinationAccountId !== undefined) updates.destinationAccountId = await ownedAccountId(userId, payload.destinationAccountId);
       if (payload.isIncome !== undefined) updates.isIncome = Boolean(payload.isIncome);
       if (payload.recurrence !== undefined) updates.recurrence = payload.recurrence;
       if (payload.type === 'recurring' || payload.type === 'one-time') updates.recurrence = payload.type === 'recurring' ? 'monthly' : null;
@@ -756,6 +840,15 @@ export const BudgetExecution = {
         assertEntryDate({ status: updates.status || tx.status, date: updates.date });
       }
 
+      // Ticking a card bill as paid moves the money into the card, like "Mark as paid"
+      if (tx.status === 'planned' && updates.status === 'successful' && tx.destinationAccountId && tx.origin !== 'transfer') {
+        return this._settlePlannedTransfer(userId, tx, {
+          amount: updates.amount ?? tx.plannedAmount ?? tx.amount,
+          date: updates.date !== tx.date ? updates.date : undefined,
+          fromAccountId: updates.accountId || tx.accountId
+        });
+      }
+
       const [updated] = await db.update(s.transactions)
         .set(updates)
         .where(eq(s.transactions.id, tx.id))
@@ -771,13 +864,14 @@ export const BudgetExecution = {
       // If linked to a transfer, update the transfer record
       if (tx.transferId) {
         await db.update(s.transfers).set({
+          monthId: updates.monthId || tx.monthId,
           sourceAccountId: updates.accountId || tx.accountId,
           destinationAccountId: updates.destinationAccountId || tx.destinationAccountId,
           amount: updates.amount !== undefined ? updates.amount : tx.amount,
           date: updates.date || tx.date,
           note: updates.note !== undefined ? updates.note : tx.note,
           updatedAt: new Date()
-        }).where(eq(s.transfers.id, tx.transferId));
+        }).where(and(eq(s.transfers.id, tx.transferId), eq(s.transfers.userId, userId)));
       }
 
       // If linked to an item in items table, synchronize it
@@ -787,6 +881,7 @@ export const BudgetExecution = {
           name: updates.name !== undefined ? updates.name : tx.name,
           amount: updates.amount !== undefined ? updates.amount : tx.amount,
           date: updates.date || tx.date,
+          monthId: updates.monthId || tx.monthId,
           category: updates.category || tx.category,
           accountId: updates.accountId !== undefined ? updates.accountId : tx.accountId,
           updatedAt: new Date()
@@ -863,22 +958,11 @@ export const BudgetExecution = {
     if (payload.amount !== undefined) itemUpdates.amount = Math.round(Number(payload.amount));
     if (payload.date) {
       itemUpdates.date = String(payload.date).trim();
-      const parts = itemUpdates.date.split('-');
-      if (parts.length >= 2) {
-        const yr = Number(parts[0]);
-        const mo = Number(parts[1]);
-        if (!isNaN(yr) && !isNaN(mo)) {
-          const targetMonth = await db.query.months.findFirst({
-            where: and(eq(s.months.userId, userId), eq(s.months.year, yr), eq(s.months.month, mo))
-          });
-          if (targetMonth) {
-            itemUpdates.monthId = targetMonth.id;
-          }
-        }
-      }
+      const targetMonth = await monthForNewDate(userId, itemUpdates.date, item.date);
+      if (targetMonth) itemUpdates.monthId = targetMonth.id;
     }
     if (payload.category) itemUpdates.category = String(payload.category).trim();
-    if (payload.accountId !== undefined) itemUpdates.accountId = payload.accountId;
+    if (payload.accountId !== undefined) itemUpdates.accountId = await ownedAccountId(userId, payload.accountId);
     if (payload.isIncome !== undefined) itemUpdates.isIncome = Boolean(payload.isIncome);
     if (payload.type !== undefined) itemUpdates.type = payload.type;
     if (payload.isPaid !== undefined) itemUpdates.isPaid = Boolean(payload.isPaid);
@@ -1067,7 +1151,7 @@ export const BudgetExecution = {
       }
 
       if (existing.transferId) {
-        await db.delete(s.transfers).where(eq(s.transfers.id, existing.transferId));
+        await db.delete(s.transfers).where(and(eq(s.transfers.id, existing.transferId), eq(s.transfers.userId, userId)));
       } else if (existing.origin === 'transfer') {
         await db.delete(s.transfers).where(
           and(
@@ -1089,6 +1173,8 @@ export const BudgetExecution = {
 
       // Delete the transaction
       await db.delete(s.transactions).where(eq(s.transactions.id, txId));
+
+      if (existing.monthId) await this._uncreditDeletedSalary(userId, existing);
 
       // Cascade delete any corresponding planned item in items table
       const linkedItemId = existing.plannedItemId || existing.legacyItemId;
@@ -1140,7 +1226,7 @@ export const BudgetExecution = {
 
       for (const linkedTx of linkedTransactions) {
         if (linkedTx.transferId) {
-          await db.delete(s.transfers).where(eq(s.transfers.id, linkedTx.transferId));
+          await db.delete(s.transfers).where(and(eq(s.transfers.id, linkedTx.transferId), eq(s.transfers.userId, userId)));
         }
         if (linkedTx.status === 'successful') {
           try {
@@ -1150,6 +1236,7 @@ export const BudgetExecution = {
           }
         }
         await db.delete(s.transactions).where(eq(s.transactions.id, linkedTx.id));
+        if (linkedTx.monthId) await this._uncreditDeletedSalary(userId, linkedTx);
       }
 
       // Delete the item itself
@@ -1167,6 +1254,30 @@ export const BudgetExecution = {
 
     // 3. Idempotent success: record is already deleted
     return { message: 'Transaction already removed' };
+  },
+
+  /**
+   * With a month's salary entry deleted, the month is no longer marked as credited, or
+   * Plan would go on counting the salary the account no longer holds.
+   */
+  async _uncreditDeletedSalary(userId, deleted) {
+    if (!deleted.isIncome || deleted.status !== 'successful') return;
+    const isSalary = deleted.origin === 'salary'
+      || ['Monthly Salary', 'Expected Monthly Salary'].includes(deleted.name)
+      || deleted.note === 'Monthly Salary';
+    if (!isSalary) return;
+    const another = await db.query.transactions.findFirst({
+      where: and(
+        eq(s.transactions.userId, userId),
+        eq(s.transactions.monthId, deleted.monthId),
+        eq(s.transactions.status, 'successful'),
+        salaryTxCondition()
+      )
+    });
+    if (another) return;
+    await db.update(s.months)
+      .set({ isSalaryCredited: false, salaryCreditedDate: null, updatedAt: new Date() })
+      .where(and(eq(s.months.id, deleted.monthId), eq(s.months.userId, userId)));
   },
 
   /**
@@ -1264,7 +1375,10 @@ export const BudgetExecution = {
     const txDate = date || plannedDate || defaultToday;
 
     // Attempt to link covering month if one exists for txDate
-    let linkedMonthId = payload.monthId || null;
+    const namedMonth = await assertOwnedLinks(userId, {
+      goalId: payload.goalId, transferId: payload.transferId, monthId: payload.monthId
+    });
+    let linkedMonthId = namedMonth?.id || null;
     if (!linkedMonthId && txDate) {
       const coveringMonth = await db.query.months.findFirst({
         where: and(
@@ -1287,11 +1401,8 @@ export const BudgetExecution = {
         }
         linkedMonthId = linkedMonth.id;
       }
-    } else if (linkedMonthId) {
-      const targetMonth = await db.query.months.findFirst({ where: eq(s.months.id, linkedMonthId) });
-      if (targetMonth && targetMonth.isClosed) {
-        throw new ValidationError('Cannot log transactions in a closed review period. Review periods are strictly read-only.');
-      }
+    } else if (namedMonth?.isClosed) {
+      throw new ValidationError('Cannot log transactions in a closed review period. Review periods are strictly read-only.');
     }
 
     if (resolvedOrigin === 'transfer') {
@@ -1376,9 +1487,14 @@ export const BudgetExecution = {
       }
     }
 
+    const refundTargetId = numAmount < 0
+      ? await verifyRefundTarget(userId, payload.refundTargetTransactionId, numAmount)
+      : null;
+
     const [transaction] = await db.insert(s.transactions).values({
       userId,
       monthId: linkedMonthId,
+      refundTargetTransactionId: refundTargetId,
       name: (name || note || (Boolean(isIncome) ? 'Income' : 'Expense')).trim(),
       status: resolvedStatus,
       origin: resolvedOrigin,
