@@ -117,6 +117,27 @@ async function demotePrimary(userId, type) {
 }
 
 /**
+ * An archived account leaves Plan and the totals, so money still in it (or owed on a card)
+ * would vanish with it. The user moves it first.
+ */
+function assertEmptyToArchive(account) {
+  const balance = Number(account.currentBalance) || 0;
+  if (account.isArchived || balance === 0) return;
+  const amount = (Math.abs(balance) / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  let message;
+  if (account.type === 'credit_card') {
+    message = balance < 0
+      ? `${account.name} still has ${amount} to pay. Pay it off, then archive the card.`
+      : `${account.name} is overpaid by ${amount}. Move it to another account, then archive the card.`;
+  } else {
+    message = balance > 0
+      ? `${account.name} still holds ${amount}. Move the money to another account, then archive it.`
+      : `${account.name} is overdrawn by ${amount}. Bring it back to zero, then archive it.`;
+  }
+  throw new ValidationError(message, { reason: 'ACCOUNT_NOT_EMPTY', balance });
+}
+
+/**
  * Account lifecycle shared by the legacy /api/bank-accounts and /api/wallets
  * routers and by /api/v1/accounts, so both surfaces behave identically.
  */
@@ -238,6 +259,7 @@ export const AccountService = {
     if (minimumBalance !== undefined) updates.minimumBalance = minimumBalance;
 
     if (typeof isArchived === 'boolean') {
+      if (isArchived) assertEmptyToArchive(account);
       updates.isArchived = isArchived;
       if (isArchived) updates.isPrimary = false;
     }
@@ -271,9 +293,10 @@ export const AccountService = {
     return serialize(updated);
   },
 
-  /** Soft-archives an account; history stays intact. */
+  /** Soft-archives an account with nothing left in it; history stays intact. */
   async archiveAccount(userId, accountId, { expectedType = null, notFoundMessage = 'Account not found' } = {}) {
     const account = await findOwnedAccount(userId, accountId, expectedType, notFoundMessage);
+    assertEmptyToArchive(account);
     const [updated] = await db.update(s.accounts)
       .set({ isArchived: true, isPrimary: false, updatedAt: new Date() })
       .where(eq(s.accounts.id, account.id))

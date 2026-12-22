@@ -91,3 +91,20 @@ String formatDisplayDate(String? dateStr, {bool includeWeekday = true}) {
   final pattern = includeWeekday ? 'EEE, d MMM' : 'd MMM';
   return DateFormat(pattern, 'en_US').format(date);
 }
+
+/// Web's formatEntryTime: '8:34 AM' when the entry was logged on its date, 'logged 23 Nov, 3:05 PM'
+/// when it was added on a later day, else ''. In the phone's time zone.
+String formatEntryTime(String date, DateTime? loggedAt) {
+  if (loggedAt == null || date.isEmpty) return '';
+  final at = loggedAt.toLocal();
+  final day = DateFormat('yyyy-MM-dd', 'en_US').format(at);
+  if (day.compareTo(date) < 0) return '';
+  final time = DateFormat('h:mm a', 'en_US').format(at);
+  return day == date ? time : 'logged ${formatDisplayDate(day, includeWeekday: false)}, $time';
+}
+
+/// [date] with the entry's time after it, when known: 'Mon, 30 Nov, 8:34 AM'.
+String formatEntryDate(String date, DateTime? loggedAt, {bool includeWeekday = true}) =>
+    [formatDisplayDate(date, includeWeekday: includeWeekday), formatEntryTime(date, loggedAt)]
+        .where((s) => s.isNotEmpty)
+        .join(', ');

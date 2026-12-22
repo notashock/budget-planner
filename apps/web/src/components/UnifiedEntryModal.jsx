@@ -559,6 +559,7 @@ export function UnifiedEntryModal({
           const srcIsWallet = (wallets || []).some((w) => String(w._id || w.id) === sid);
           setAccountType(srcIsWallet ? 'wallet' : 'bank');
           setAccountId(sid);
+          if (initialPreset.amount > 0) setAmount((initialPreset.amount / 100).toString());
           const other = [...bankAccounts.map((b) => ({ t: 'bank', id: b._id || b.id })), ...wallets.map((w) => ({ t: 'wallet', id: w._id || w.id }))]
             .find((a) => String(a.id) !== sid && (srcIsWallet ? a.t === 'bank' : a.t === 'wallet'))
             || [...bankAccounts.map((b) => ({ t: 'bank', id: b._id || b.id })), ...wallets.map((w) => ({ t: 'wallet', id: w._id || w.id }))]

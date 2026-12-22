@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { formatCurrency, formatDisplayDate } from '@budget/engine';
+import { formatCurrency, formatDisplayDate, formatEntryTime } from '@budget/engine';
 import { AnimatedModal } from '../components/AnimatedModal.jsx';
 import { formatAmount } from '../components/ui/Amount.jsx';
 import { CycleButton } from '../components/ui/CycleButton.jsx';
@@ -435,7 +435,7 @@ export function AccountsScreen({
                   <li key={t._id || t.id} className="acct-kv">
                     <span className="acct-row-main">
                       <span className="acct-row-title">{t.name || t.category || 'Transaction'}</span>
-                      <span className="acct-row-caption tabular-nums">{formatDisplayDate(t.date, true)}</span>
+                      <span className="acct-row-caption tabular-nums">{[formatDisplayDate(t.date, true), formatEntryTime(t)].filter(Boolean).join(', ')}</span>
                     </span>
                     <span className={`tabular-nums acct-amount${incoming ? ' positive' : ''}`}>
                       {incoming ? '+' : '−'}{formatCurrency(Math.abs(Number(t.amount) || 0), currencySymbol)}

@@ -157,7 +157,7 @@ export function MonthRolloverModal({
                 allAccounts.map((acc) => {
                   const closing = month.closingBalances?.[acc._id || acc.id]?.closingBalance;
                   const balance = carryBalance
-                    ? (closing !== undefined ? closing : (acc.openingBalance || 0))
+                    ? (closing !== undefined ? closing : (acc.currentBalance ?? acc.openingBalance ?? 0))
                     : 0;
                   const Icon = acc.accountCategory === 'bank' ? BuildingLibraryIcon : WalletIcon;
 
@@ -207,7 +207,7 @@ export function MonthRolloverModal({
               <div>
                 <strong>Roll over unpaid planned items</strong>
                 <div style={{ fontSize: 'var(--fs-2xs)', color: 'var(--text-muted)' }}>
-                  Carries forward unfulfilled one-time expenses and re-adjusts initial balances.
+                  Moves one-time payments you haven't made yet into {targetLabel}.
                 </div>
               </div>
             </label>

@@ -57,7 +57,7 @@ async function resolveMonth(userId, body) {
   if (month?.isClosed) {
     throw new ValidationError(`Cannot record a transfer in closed review period ${month.year}-${month.month}. Review periods are strictly read-only.`);
   }
-  return monthAfterSalary(userId, month, date);
+  return monthAfterSalary(userId, month, date, { settled: true, loggedAt: body.loggedAt });
 }
 
 async function findOwnedTransfer(userId, transferId) {
@@ -112,7 +112,7 @@ export const TransferService = {
       throw new ValidationError('Source or destination account is invalid or not owned by user');
     }
 
-    const month = await resolveMonth(userId, body);
+    const month = await resolveMonth(userId, { ...body, loggedAt: null });
     const monthId = month ? month.id : null;
 
     const note = noteFrom(body);
@@ -180,7 +180,12 @@ export const TransferService = {
     const effectiveDate = date ? String(date).trim() : existing.date;
     const effectiveNote = note !== undefined ? String(note).trim() : (description !== undefined ? String(description).trim() : existing.note);
 
+    // A new date moves the transfer to the cycle that covers it, as for any other entry
+    const targetMonth = effectiveDate !== existing.date ? await resolveMonth(userId, { date: effectiveDate, loggedAt: existing.createdAt }) : null;
+    const monthId = targetMonth ? targetMonth.id : existing.monthId;
+
     const [updated] = await db.update(s.transfers).set({
+      monthId,
       sourceAccountId,
       destinationAccountId,
       amount: effectiveAmount,
@@ -194,6 +199,7 @@ export const TransferService = {
     });
     if (existingTx) {
       const [updatedTx] = await db.update(s.transactions).set({
+        monthId,
         accountId: sourceAccountId,
         destinationAccountId,
         amount: effectiveAmount,

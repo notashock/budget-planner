@@ -287,9 +287,9 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     list.sort((a, b) => switch (_sort) {
           TxSort.amountDesc => b.displayAmount - a.displayAmount,
           TxSort.amountAsc => a.displayAmount - b.displayAmount,
-          TxSort.oldest => date(a).compareTo(date(b)),
+          TxSort.oldest => date(a) != date(b) ? date(a).compareTo(date(b)) : compareLoggedAt(a, b),
           TxSort.recent when planned => rank(a) != rank(b) ? rank(a) - rank(b) : date(a).compareTo(date(b)),
-          TxSort.recent => date(b).compareTo(date(a)),
+          TxSort.recent => date(a) != date(b) ? date(b).compareTo(date(a)) : compareLoggedAt(b, a),
         });
   }
 
@@ -797,10 +797,13 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     final categoryText = isTransfer
         ? 'Transfer'
         : passTag ?? (tx.isIncome ? 'Income' : (tx.category.isEmpty ? 'Uncategorised' : tx.category));
+    // First in the line, so a narrow row never cuts it off
+    final time = formatEntryTime(tx.date, tx.loggedAt);
+    final when = [if (!grouped) formatDisplayDate(tx.date), if (time.isNotEmpty) time].join(', ');
     final caption = [
+      if (when.isNotEmpty) when,
       accountText,
       categoryText,
-      if (!grouped) formatDisplayDate(tx.date),
       if (tx.location != null) '📍 ${tx.location}',
       if (tx.note.isNotEmpty && tx.note != tx.name) tx.note,
     ].join(' · ');

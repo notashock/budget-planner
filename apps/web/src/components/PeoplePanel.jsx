@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { formatCurrency, formatDisplayDate, toMinorUnits } from '@budget/engine';
+import { formatCurrency, formatDisplayDate, formatEntryTime, toMinorUnits } from '@budget/engine';
 import { api } from '../api.js';
 import { HeldLentForm } from './HeldLentForm.jsx';
 import { AnimatedModal } from './AnimatedModal.jsx';
@@ -291,7 +291,7 @@ export function PeoplePanel({
                         <li key={t.id} className="hl-entry">
                           <span className="hl-entry-main">
                             <span>{VERB[t.origin] || t.name}{t.status === 'planned' ? ' (planned)' : ''}</span>
-                            <span className="hl-entry-date">{formatDisplayDate(t.date, false)}</span>
+                            <span className="hl-entry-date">{[formatDisplayDate(t.date, false), formatEntryTime(t)].filter(Boolean).join(', ')}</span>
                           </span>
                           <span className="tabular-nums">{isIn(t) ? '+' : '−'}{money(Math.abs(t.amount))}</span>
                           {!isReviewMode && (

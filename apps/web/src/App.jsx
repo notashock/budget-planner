@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef, lazy, Suspense } from 'react';
+import { moveMoneyFirstPrompt } from './utils/archiveAccount.js';
 import { api, setUnauthorizedHandler } from './api.js';
 import { simulate, formatCurrency, isFuturePeriod } from '@budget/engine';
 import { MonthMenu } from './components/MonthMenu.jsx';
@@ -708,7 +709,8 @@ export default function App() {
     try {
       const { remainder, ...payment } = payData || {};
       const res = await api.payTransaction(txId, payment);
-      const remainderItem = buildRemainderItem(remainder, { bankAccounts, wallets });
+      // A card bill is settled as a transfer, and the server keeps what is left of it planned
+      const remainderItem = res?.origin === 'transfer' ? null : buildRemainderItem(remainder, { bankAccounts, wallets });
       if (remainderItem && currentMonth) {
         await api.createItem(currentMonth.year, currentMonth.month, remainderItem);
       }
@@ -976,7 +978,21 @@ export default function App() {
     }
   };
 
+  // Archiving takes an account out of Plan and the totals, so the money in it is moved first.
+  // Returns true when there is nothing left in the account.
+  const checkEmptyToArchive = async (account) => {
+    const prompt = moveMoneyFirstPrompt(account, entryMoney);
+    if (!prompt) return true;
+    const { canMove, ...dialog } = prompt;
+    const agreed = await confirm(dialog);
+    if (agreed && canMove) {
+      handleOpenUnifiedEntry('transfer', { sourceAccountId: account.id || account._id, amount: Number(account.currentBalance) });
+    }
+    return false;
+  };
+
   const handleArchiveBankAccount = async (id) => {
+    if (!(await checkEmptyToArchive(bankAccounts.find((a) => String(a.id || a._id) === String(id))))) return;
     if (!(await confirm({ title: 'Archive this bank account?', message: 'Its past transactions are kept.', confirmLabel: 'Archive', danger: true }))) return;
     try {
       await api.deleteBankAccount(id);
@@ -1009,6 +1025,7 @@ export default function App() {
   };
 
   const handleArchiveWallet = async (id) => {
+    if (!(await checkEmptyToArchive(wallets.find((a) => String(a.id || a._id) === String(id))))) return;
     if (!(await confirm({ title: 'Archive this wallet?', message: 'Its past transactions are kept.', confirmLabel: 'Archive', danger: true }))) return;
     try {
       await api.deleteWallet(id);
