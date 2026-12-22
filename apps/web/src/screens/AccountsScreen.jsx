@@ -454,7 +454,7 @@ export function AccountsScreen({
     : [];
 
   return (
-    <div className="screen-content">
+    <div className={`screen-content${openRow ? '' : ' acct-overview'}`}>
       {openRow ? renderAccountPage(openRow) : (
         <>
           <ScreenHeader
@@ -506,13 +506,15 @@ export function AccountsScreen({
             </div>
           )}
 
-          {rowList('Bank accounts', bankRows, 'Add a bank account', handleOpenAddBank)}
-          {rowList('Wallets', walletRows, 'Add a wallet', handleOpenAddWallet)}
+          <div className="acct-col">
+            {rowList('Bank accounts', bankRows, 'Add a bank account', handleOpenAddBank)}
+            {rowList('Wallets', walletRows, 'Add a wallet', handleOpenAddWallet)}
+          </div>
         </>
       )}
 
       {/* Kept mounted on the account page so the ＋ menu and their data stay ready */}
-      <div hidden={Boolean(openRow)}>
+      <div className="acct-col" hidden={Boolean(openRow)}>
       {/* Credit cards: what is owed, bills to confirm or pay, and the payability score */}
       <CardsPanel
         bankAccounts={bankAccounts}

@@ -54,7 +54,7 @@
   min-height: 34px;
   padding: 6px 30px 6px 10px;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--radius-control);
   background: transparent;
   color: var(--text);
   font: inherit;
@@ -109,7 +109,7 @@
 }
 
 .app-dropdown-item.danger {
-  color: var(--bad);
+  color: var(--bad-ink);
 }
 
 .app-dropdown-item:disabled,

@@ -239,7 +239,7 @@ select option {
   width: 18px;
   height: 18px;
   border: 1.5px solid var(--border-strong);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background-color: var(--surface);
   cursor: pointer;
   display: inline-grid;

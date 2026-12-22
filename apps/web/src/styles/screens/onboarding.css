@@ -85,7 +85,7 @@
   width: 72px;
   height: 72px;
   margin-bottom: 20px;
-  border-radius: 18px;
+  border-radius: var(--radius-xl);
   background: var(--brand);
   color: var(--brand-contrast);
   box-shadow: 0 8px 24px var(--brand-subtle);
@@ -113,7 +113,7 @@
   display: flex;
   flex-direction: column;
   overflow: visible;
-  border-radius: 12px;
+  border-radius: var(--radius-card);
   background: var(--surface);
 }
 
@@ -134,7 +134,7 @@
   min-height: 34px;
   padding: 4px 10px;
   border: none;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   background: var(--surface-subtle);
   color: var(--text);
 }
@@ -158,8 +158,8 @@
 
 /* Choice rows with a trailing checkmark */
 .ob-choice { width: 100%; min-height: 60px; padding: 10px 16px; border: none; border-radius: 0; background: none; color: inherit; font: inherit; justify-content: space-between; }
-.ob-group > .ob-choice:first-child { border-radius: 12px 12px 0 0; }
-.ob-group > .ob-choice:last-child { border-radius: 0 0 12px 12px; }
+.ob-group > .ob-choice:first-child { border-radius: var(--radius-card) var(--radius-card) 0 0; }
+.ob-group > .ob-choice:last-child { border-radius: 0 0 var(--radius-card) var(--radius-card); }
 .ob-choice:hover { background: var(--surface-hover, var(--surface-subtle)); }
 .ob-choice-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .ob-choice-label { font-size: var(--fs-input); font-weight: 500; }
@@ -172,7 +172,7 @@
   gap: 2px;
   margin-bottom: 16px;
   padding: 2px;
-  border-radius: 9px;
+  border-radius: var(--radius-md);
   background: var(--border-subtle);
 }
 .ob-segment {
@@ -184,7 +184,7 @@
   min-height: 36px;
   padding: 0 8px;
   border: none;
-  border-radius: 7px;
+  border-radius: var(--radius-control);
   background: transparent;
   color: var(--text);
   font-size: var(--fs-sm);
@@ -194,14 +194,14 @@
 .ob-segment:disabled { opacity: 0.55; }
 
 .ob-footnote { margin: 8px 16px 20px; font-size: var(--fs-sm); line-height: 1.4; color: var(--text-muted); }
-.ob-error { margin: 0 0 12px; padding: 10px 14px; border-radius: 10px; background: var(--bad-subtle, rgba(239, 68, 68, 0.1)); color: var(--bad); font-size: var(--fs-sm); }
+.ob-error { margin: 0 0 12px; padding: 10px 14px; border-radius: var(--radius-md); background: var(--bad-subtle, rgba(239, 68, 68, 0.1)); color: var(--bad-ink); font-size: var(--fs-sm); }
 
 .ob-footer { margin-top: auto; padding-top: 24px; width: 100%; display: flex; flex-direction: column; gap: 8px; }
 .ob-primary {
   width: 100%;
   min-height: 50px;
   border: none;
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   background: var(--brand);
   color: var(--brand-contrast);
   font-size: var(--fs-input);
@@ -218,7 +218,7 @@
 .ob-auth .ob-row-label { min-width: 84px; }
 
 @media (min-width: 768px) {
-  .ob-card { min-height: auto; margin: 6vh 0; padding: 20px 32px 28px; border-radius: 20px; background: var(--bg); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.12); }
+  .ob-card { min-height: auto; margin: 6vh 0; padding: 20px 32px 28px; border-radius: var(--radius-sheet); background: var(--bg); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.12); }
   .ob-screen { align-items: flex-start; }
   .ob-page { min-height: 520px; }
 }

@@ -145,7 +145,7 @@
   gap: 8px;
   padding: 10px;
   background: var(--surface-subtle);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   margin: 8px 0;
 }
 
@@ -163,7 +163,7 @@
 .accounts-note-10 {
   font-size: var(--fs-xs);
   font-weight: 600;
-  color: var(--good);
+  color: var(--good-ink);
 }
 
 .accounts-note-11 {
@@ -176,7 +176,7 @@
   align-items: center;
   gap: 6px;
   padding: 5px 10px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--text);
   color: var(--bg);
   font-size: var(--fs-2xs);
@@ -250,7 +250,7 @@
 }
 
 .acct-sheet-title {
-  font-size: 20px;
+  font-size: var(--fs-title);
   font-weight: 700;
   letter-spacing: -0.02em;
 }
@@ -261,7 +261,7 @@
 
 .acct-form-note {
   margin: 6px 14px 0;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   line-height: 1.35;
   color: var(--text-muted);
 }
@@ -309,7 +309,7 @@
 
 .accounts-note-14 {
   padding: 8px 12px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--text);
   color: var(--bg);
   font-size: var(--fs-xs);
@@ -319,7 +319,7 @@
 
 .accounts-box-4 {
   padding: 10px;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   border: 1px solid var(--border);
   background: var(--surface-hover);
 }

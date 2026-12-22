@@ -100,7 +100,7 @@
   height: 18px;
   background: var(--surface-subtle);
   border: 1px solid var(--border-strong);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   position: relative;
   transition: background-color 0.18s ease, border-color 0.18s ease;
 }
@@ -133,7 +133,7 @@
   letter-spacing: 0.5px;
   text-transform: uppercase;
   padding: 1px 5px;
-  border-radius: 9999px;
+  border-radius: var(--radius-pill);
   background: var(--surface-subtle);
   color: var(--text-secondary);
   border: 1px solid var(--border);
@@ -228,7 +228,7 @@ select.input-field {
 .floor-breach-notice svg {
   flex-shrink: 0;
   margin-top: 1px;
-  color: var(--bad);
+  color: var(--bad-ink);
 }
 
 /* Unified Select Trigger (CustomSelect, AccountSelect) */
@@ -868,7 +868,7 @@ select.input-field {
   height: 26px;
   padding: 0;
   border: none;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--surface-hover);
   cursor: pointer;
   transition: background-color var(--dur-base) var(--ease-out);

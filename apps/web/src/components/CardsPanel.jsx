@@ -505,7 +505,7 @@ export function CardsPanel({
             return (
               <li key={card.id} className="cc-card">
                 <button type="button" className="acct-row" aria-expanded={isOpen} onClick={() => setExpanded(isOpen ? null : card.id)}>
-                  <span className="acct-row-icon card" aria-hidden="true"><CreditCardIcon size={16} /></span>
+                  <span className="acct-row-icon credit" aria-hidden="true"><CreditCardIcon size={16} /></span>
                   <span className="acct-row-main">
                     <span className="acct-row-title">{card.name}</span>
                     <span className="acct-row-caption"><span className={`acct-row-caption-text ${caption.tone ? `tone-${caption.tone}` : ''}`}>{caption.text}</span></span>

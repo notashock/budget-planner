@@ -47,7 +47,7 @@
   padding: 0 11px;
   font-size: var(--fs-xs);
   font-weight: 500;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--text-secondary);
@@ -126,7 +126,7 @@
   justify-content: center;
   gap: 7px;
   padding: 7px 14px;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   background: transparent;
   border: none;
   font-size: var(--fs-sm);
@@ -156,7 +156,7 @@
 .apple-segmented-tab.tx-section-tab .tx-section-tab-count {
   font-size: var(--fs-2xs);
   padding: 1.5px 6.5px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--surface-subtle);
   color: var(--text-muted);
   font-weight: 600;
@@ -173,7 +173,7 @@
   padding: 50px 20px;
   text-align: center;
   border: 1px dashed var(--border);
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   background: var(--surface-subtle);
   display: flex;
   flex-direction: column;
@@ -225,7 +225,7 @@
   .apple-tx-icon-box {
     width: 34px;
     height: 34px;
-    border-radius: 9px;
+    border-radius: var(--radius-md);
   }
 
   .apple-tx-group .tx-card-title {

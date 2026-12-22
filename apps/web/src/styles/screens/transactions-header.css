@@ -22,6 +22,12 @@
   margin-bottom: 0;
 }
 
+/* Wide screens: the menu goes to the far right, like the other tabs */
+@media (min-width: 768px) {
+  .apple-tx-title-group.tx-desktop-header { display: contents; }
+  .apple-tx-title-group .screen-header-actions { order: 3; }
+}
+
 .apple-tx-row1-actions {
   display: flex;
   align-items: center;
@@ -38,7 +44,7 @@
   align-items: center;
   background: var(--surface-subtle);
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   height: 34px;
   padding: 0 4px 0 32px;
   max-width: 360px;
@@ -123,7 +129,7 @@
   min-height: 0;
   padding: 0 8px;
   border: none;
-  border-radius: 7px;
+  border-radius: var(--radius-control);
   background: transparent;
   color: var(--text-secondary);
   font-family: inherit;
@@ -165,7 +171,7 @@
   list-style: none;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-card);
   box-shadow: var(--shadow-lg);
   outline: none;
   animation: sortMenuIn 0.14s var(--ease-spring);
@@ -195,7 +201,7 @@
   justify-content: space-between;
   gap: 12px;
   padding: 8px 10px;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   font-size: var(--fs-sm);
   color: var(--text);
   cursor: pointer;
@@ -221,7 +227,7 @@
 .apple-tx-add-btn {
   height: 34px;
   padding: 0 14px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   font-size: var(--fs-sm);
   font-weight: 600;
   display: inline-flex;

@@ -720,7 +720,7 @@ export function TransactionsScreen({
                 type="button"
                 className="btn-subtle"
                 onClick={() => handleConfirmCancelGoal('dropped')}
-                style={{ justifyContent: 'center', padding: '10px', fontSize: 'var(--fs-sm)', color: 'var(--bad)' }}
+                style={{ justifyContent: 'center', padding: '10px', fontSize: 'var(--fs-sm)', color: 'var(--bad-ink)' }}
               >
                 Mark as Dropped (Cancel the goal)
               </button>

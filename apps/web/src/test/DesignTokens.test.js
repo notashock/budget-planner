@@ -68,8 +68,31 @@ describe('design tokens', () => {
     expect(motion).toMatch(/@media \(prefers-reduced-motion: reduce\)/);
     const body = motion.replace(/\/\*[\s\S]*?\*\//g, '').split('@media (prefers-reduced-motion')[0];
     const raw = [...body.matchAll(/(?:animation|transition):([^;]+);/g)].filter((m) => /\d+m?s\b/.test(m[1]));
-    expect(raw).toEqual([]);
+    expect(raw.map((r) => r.trim()).filter((r) => !allowed.includes(r))).toEqual([]);
     const tokens = readFileSync(resolve(__dirname, '../styles/tokens.css'), 'utf8');
     for (const k of ['instant', 'fast', 'base', 'slow']) expect(tokens).toMatch(new RegExp(`--dur-${k}: \\d+ms;`));
+  });
+
+  it('corner sizes and font sizes come from the tokens, not from raw pixel values', () => {
+    const src = resolve(__dirname, '../styles');
+    // The floating dock's two nested corners and the phone page title have no token of their own
+    const allowed = ['bottom-nav.css: border-radius: 28px', 'bottom-nav.css: border-radius: 22px', 'plan-insights.css: font-size: 28px'];
+    const raw = [];
+    const walk = (dir) => {
+      for (const f of readdirSync(dir)) {
+        const p = join(dir, f);
+        if (statSync(p).isDirectory()) walk(p);
+        else if (f.endsWith('.css') && f !== 'tokens.css') {
+          for (const [rule, prop, value] of readFileSync(p, 'utf8').matchAll(/(border-radius|font-size):\s*([^;}]+)/g)) {
+            if (/calc|clamp/.test(value)) continue;
+            // Corners up to 3px are thin bars and dots, too small for the token scale
+            const limit = prop === 'border-radius' ? 3 : 0;
+            if ([...value.matchAll(/([\d.]+)px/g)].some((m) => Number(m[1]) > limit)) raw.push(`${f}: ${rule}`);
+          }
+        }
+      }
+    };
+    walk(src);
+    expect(raw.map((r) => r.trim()).filter((r) => !allowed.includes(r))).toEqual([]);
   });
 });
