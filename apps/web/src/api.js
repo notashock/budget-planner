@@ -119,8 +119,8 @@ async function request(url, options = {}) {
     return pendingRequests.get(cacheKey);
   }
 
-  const writesAtStart = writesFinished;
   const executeRequest = async () => {
+    const writesAtStart = writesFinished;
     const headers = {
       'Content-Type': 'application/json',
       // Required by the server's CSRF guard for cookie-authenticated writes
