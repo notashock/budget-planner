@@ -39,8 +39,8 @@ describe('StepLineChart component', () => {
     expect(screen.getByText('Daily balance timeline')).toBeInTheDocument();
     expect(screen.getByText('Balance')).toBeInTheDocument();
     expect(screen.queryByText('Expenses')).not.toBeInTheDocument();
-    expect(screen.getByText(/^Floor: ₹1,000.00$/i)).toBeInTheDocument();
-    expect(screen.getByText(/^Safety floor: ₹1,000.00$/i)).toBeInTheDocument();
+    expect(screen.getByText(/^Minimum: ₹1,000$/i)).toBeInTheDocument();
+    expect(screen.getByText(/^Minimum balance: ₹1,000$/i)).toBeInTheDocument();
   });
 
   it('handles touch gestures (onTouchStart, onTouchMove, onTouchEnd) without throwing handleTouch errors', () => {
@@ -132,9 +132,9 @@ describe('StepLineChart component', () => {
       />
     );
 
-    // Day 2 has a single transaction: Groceries (-₹5.00), closing ₹45.00
+    // Day 2 has a single transaction: Groceries (−₹5.00), closing ₹45.00
     expect(panel().getByText('Groceries')).toBeInTheDocument();
-    expect(within(document.querySelector('.di-events')).getByText('-₹5.00')).toBeInTheDocument();
+    expect(within(document.querySelector('.di-events')).getByText('−₹5.00')).toBeInTheDocument();
     expect(panel().getByText('₹45.00')).toBeInTheDocument();
     expect(panel().getByText('Opened at ₹50.00')).toBeInTheDocument();
 
@@ -218,7 +218,7 @@ describe('StepLineChart component', () => {
       expect(screen.queryByText(/₹20.6k/i)).not.toBeInTheDocument();
 
       // Floor should be formatted correctly
-      expect(screen.getByText(/^Floor: ₹2,000.00$/i)).toBeInTheDocument();
+      expect(screen.getByText(/^Minimum balance: ₹2,000$/i)).toBeInTheDocument();
     });
 
     it('renders accurate account balance in tooltip on day selection without leaking global balance', () => {
@@ -235,9 +235,9 @@ describe('StepLineChart component', () => {
         />
       );
 
-      // Day 2 has 'Grocery Store' (-₹500.00). Balance on Bank A should be ₹11,500.00, NOT ₹20,600.00!
+      // Day 2 has 'Grocery Store' (−₹500.00). Balance on Bank A should be ₹11,500.00, NOT ₹20,600.00!
       expect(panel().getByText('Grocery Store')).toBeInTheDocument();
-      expect(within(document.querySelector('.di-events')).getByText('-₹500.00')).toBeInTheDocument();
+      expect(within(document.querySelector('.di-events')).getByText('−₹500.00')).toBeInTheDocument();
       expect(screen.getAllByText('₹11,500.00').length).toBeGreaterThanOrEqual(1);
       expect(screen.queryByText('₹20,600.00')).not.toBeInTheDocument();
     });
@@ -315,7 +315,7 @@ describe('StepLineChart component', () => {
         <StepLineChart dailyBalances={days} events={[]} safetyFloor={100000} currencySymbol="₹" currentDay={2}
           upcomingLow={{ balance: 150000, date: '2026-11-03' }} />
       );
-      expect(container.querySelector('.bc-low text')).toHaveTextContent('Low ₹1,500 · Nov 3');
+      expect(container.querySelector('.bc-low text')).toHaveTextContent('Low ₹1,500 · 3 Nov');
       expect(screen.getByText('Lowest from today')).toBeInTheDocument();
     });
 
@@ -324,7 +324,7 @@ describe('StepLineChart component', () => {
         <StepLineChart dailyBalances={days} events={[]} safetyFloor={200000} currencySymbol="₹" currentDay={2}
           upcomingLow={{ balance: 150000, date: '2026-11-03' }} />
       );
-      expect(container.querySelector('.bc-low.under text')).toHaveTextContent('₹500 under floor · Nov 3');
+      expect(container.querySelector('.bc-low.under text')).toHaveTextContent('₹500 below minimum · 3 Nov');
       expect(container.querySelectorAll('.bc-breach-band')).toHaveLength(1);
     });
 
@@ -353,11 +353,11 @@ describe('StepLineChart component', () => {
       expect(plot).toHaveAttribute('tabindex', '0');
 
       fireEvent.keyDown(plot, { key: 'ArrowRight' });
-      expect(container.querySelector('.di-date')).toHaveTextContent('Oct 3');
+      expect(container.querySelector('.di-date')).toHaveTextContent('3 Oct');
       fireEvent.keyDown(plot, { key: 'End' });
-      expect(container.querySelector('.di-date')).toHaveTextContent('Oct 5');
+      expect(container.querySelector('.di-date')).toHaveTextContent('5 Oct');
       fireEvent.keyDown(plot, { key: 'Home' });
-      expect(container.querySelector('.di-date')).toHaveTextContent('Oct 1');
+      expect(container.querySelector('.di-date')).toHaveTextContent('1 Oct');
       fireEvent.keyDown(plot, { key: 'Enter' });
       expect(onSelectDay).toHaveBeenLastCalledWith(1);
       fireEvent.keyDown(plot, { key: 'Escape' });
@@ -372,7 +372,7 @@ describe('StepLineChart component', () => {
       vi.spyOn(plot, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, width: 600, height: 300, right: 600, bottom: 300 });
       fireEvent.mouseMove(plot, { clientX: 599, clientY: 100 });
       const tip = container.querySelector('.chart-tooltip');
-      expect(tip).toHaveTextContent('Oct 5');
+      expect(tip).toHaveTextContent('5 Oct');
       expect(tip).toHaveTextContent('₹28.00');
       expect(tip).toHaveTextContent('−₹4.00');
       // At the right edge it pins to the card edge, above or below the point, never beside it
@@ -389,7 +389,7 @@ describe('StepLineChart component', () => {
       const rows = within(table).getAllByRole('row');
       expect(rows).toHaveLength(mockDailyBalances.length + 1);
       expect(within(rows[2]).getByText('₹45.00')).toBeInTheDocument();
-      expect(within(rows[2]).getByText('-₹5.00')).toBeInTheDocument();
+      expect(within(rows[2]).getByText('−₹5.00')).toBeInTheDocument();
       expect(within(rows[5]).getByText('₹2.00 under')).toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: 'Hide table' }));
       expect(screen.queryByRole('table')).toBeNull();
@@ -421,8 +421,8 @@ describe('StepLineChart component', () => {
     });
 
     it('correctly handles negative values', () => {
-      expect(formatChartTick(-2500000, '₹')).toBe('-₹25k');
-      expect(formatChartTick(-50000, '₹')).toBe('-₹500');
+      expect(formatChartTick(-2500000, '₹')).toBe('−₹25k');
+      expect(formatChartTick(-50000, '₹')).toBe('−₹500');
     });
   });
 });
@@ -439,9 +439,9 @@ describe('Details numbers count your own cash only', () => {
       <StepLineChart dailyBalances={held} events={[]} safetyFloor={800000} currencySymbol="₹" currentDay={1} selectedDay={1} />
     );
     // Own money is ₹6,000, ₹2,000 under the floor (the old label said "Low ₹10,000" with no breach)
-    expect(container.querySelector('.bc-low.under text')).toHaveTextContent('₹2,000 under floor');
+    expect(container.querySelector('.bc-low.under text')).toHaveTextContent('₹2,000 below minimum');
     expect(container.querySelectorAll('.bc-breach-band')).toHaveLength(1);
-    expect(panel().getByText('-₹2,000.00')).toBeInTheDocument();
+    expect(panel().getByText('−₹2,000.00')).toBeInTheDocument();
   });
 
   it('a card swipe moves no cash: not in Money out, and the day opens where it closes', () => {
@@ -452,6 +452,6 @@ describe('Details numbers count your own cash only', () => {
     const swipe = { day: 1, date: '2026-11-01', amount: -200000, name: 'Swipe', isCardSpend: true, itemType: 'unplanned-transaction' };
     render(<StepLineChart dailyBalances={days} events={[swipe]} safetyFloor={0} currencySymbol="₹" selectedDay={1} />);
     expect(panel().getByText('Opened at ₹10,000.00')).toBeInTheDocument();
-    expect(panel().getByText('-₹0.00')).toBeInTheDocument();
+    expect(panel().getByText('−₹0.00')).toBeInTheDocument();
   });
 });

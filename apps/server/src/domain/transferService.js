@@ -3,6 +3,8 @@ import { db, transactional } from '../db/index.js';
 import * as s from '../db/schema.js';
 import { validateUserAccount } from '../services/accountValidation.js';
 import { LedgerService } from './ledgerService.js';
+import { assertMonthOpen } from './entryGuards.js';
+import { assertTransferDate } from './entryDateRules.js';
 import { NotFoundError, ValidationError } from '../utils/errors.js';
 import { serialize } from '../utils/serializer.js';
 import { loadAccountTypeMap, attachAccountTypes } from '../utils/accountTypes.js';
@@ -57,7 +59,7 @@ async function resolveMonth(userId, body) {
   if (month?.isClosed) {
     throw new ValidationError(`Cannot record a transfer in closed review period ${month.year}-${month.month}. Review periods are strictly read-only.`);
   }
-  return monthAfterSalary(userId, month, date);
+  return monthAfterSalary(userId, month, date, { settled: true, loggedAt: body.loggedAt });
 }
 
 async function findOwnedTransfer(userId, transferId) {
@@ -94,6 +96,7 @@ export const TransferService = {
     if (!date || !amount || isNaN(numAmount) || numAmount <= 0) {
       throw new ValidationError('Valid date and positive amount are required');
     }
+    assertTransferDate(date);
 
     const sourceAccountId = sourceIdFrom(body);
     const destinationAccountId = destinationIdFrom(body);
@@ -112,7 +115,7 @@ export const TransferService = {
       throw new ValidationError('Source or destination account is invalid or not owned by user');
     }
 
-    const month = await resolveMonth(userId, body);
+    const month = await resolveMonth(userId, { ...body, loggedAt: null });
     const monthId = month ? month.id : null;
 
     const note = noteFrom(body);
@@ -154,6 +157,7 @@ export const TransferService = {
 
   async updateTransfer(userId, transferId, body = {}) {
     const existing = await findOwnedTransfer(userId, transferId);
+    await assertMonthOpen(userId, existing.monthId, 'change a transfer');
     const requestedSource = sourceIdFrom(body);
     const requestedDest = destinationIdFrom(body);
 
@@ -170,6 +174,7 @@ export const TransferService = {
     }
 
     const { amount, date, note, description } = body;
+    if (date && String(date).trim() !== existing.date) assertTransferDate(date);
     let effectiveAmount = existing.amount;
     if (amount !== undefined) {
       effectiveAmount = Math.round(Number(amount));
@@ -180,7 +185,12 @@ export const TransferService = {
     const effectiveDate = date ? String(date).trim() : existing.date;
     const effectiveNote = note !== undefined ? String(note).trim() : (description !== undefined ? String(description).trim() : existing.note);
 
+    // A new date moves the transfer to the cycle that covers it, as for any other entry
+    const targetMonth = effectiveDate !== existing.date ? await resolveMonth(userId, { date: effectiveDate, loggedAt: existing.createdAt }) : null;
+    const monthId = targetMonth ? targetMonth.id : existing.monthId;
+
     const [updated] = await db.update(s.transfers).set({
+      monthId,
       sourceAccountId,
       destinationAccountId,
       amount: effectiveAmount,
@@ -194,6 +204,7 @@ export const TransferService = {
     });
     if (existingTx) {
       const [updatedTx] = await db.update(s.transactions).set({
+        monthId,
         accountId: sourceAccountId,
         destinationAccountId,
         amount: effectiveAmount,
@@ -211,6 +222,7 @@ export const TransferService = {
   /** Deletes the transfer and its mirror transaction, reversing the balance movement. */
   async deleteTransfer(userId, transferId) {
     const existing = await findOwnedTransfer(userId, transferId);
+    await assertMonthOpen(userId, existing.monthId, 'delete a transfer');
     const mirrors = await db.delete(s.transactions)
       .where(and(eq(s.transactions.userId, userId), eq(s.transactions.transferId, existing.id)))
       .returning();

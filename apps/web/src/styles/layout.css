@@ -66,7 +66,7 @@
   min-height: 36px;
   padding: 6px 10px;
   border: none;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   background: transparent;
   color: var(--text-secondary);
   font-size: var(--fs-body);
@@ -107,7 +107,7 @@
   justify-content: center;
   flex: 0 0 22px;
   height: 22px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--surface);
   border: 1px solid var(--border);
   font-size: var(--fs-caption);
@@ -149,20 +149,17 @@
   flex: 1;
 }
 
-/* The You menu opens upward from the sidebar foot and the dock */
-.you-menu .app-dropdown-menu {
+/* The You menu floats over the page (YouMenu.jsx places it above its button) */
+.you-menu-panel.app-dropdown-menu {
+  position: fixed;
   top: auto;
-  bottom: 100%;
-  margin: 0 0 8px;
+  margin: 0;
+  min-width: 210px;
+  max-width: min(280px, calc(100vw - 16px));
 }
 
-.app-sidebar .you-menu .app-dropdown-menu {
-  left: 0;
-}
-
-.bottom-dock .you-menu .app-dropdown-menu {
-  left: auto;
-  right: 0;
+.you-menu-panel .app-dropdown-item {
+  justify-content: flex-start;
 }
 
 /* 768–1023px: icons only */
@@ -397,15 +394,15 @@ main {
 }
 
 .account-filter-pill.active {
-  background: var(--text);
-  color: var(--bg);
-  border-color: var(--text);
+  background: var(--brand);
+  color: var(--brand-contrast);
+  border-color: var(--brand);
   font-weight: 600;
 }
 
 .account-filter-pill.breached {
   border-color: var(--bad-border);
-  color: var(--bad);
+  color: var(--bad-ink);
 }
 
 .account-filter-pill.active.breached {

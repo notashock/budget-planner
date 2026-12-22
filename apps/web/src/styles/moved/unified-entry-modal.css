@@ -60,12 +60,12 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
 }
 
 .entry-note-2 {
   padding: 8px 12px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--text);
   color: var(--bg);
   font-size: var(--fs-xs);
@@ -108,9 +108,9 @@
   font-size: var(--fs-2xs);
   font-weight: 600;
   padding: 3px 8px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--good-subtle, rgba(34, 197, 94, 0.12));
-  color: var(--good);
+  color: var(--good-ink);
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -118,7 +118,7 @@
 
 .entry-row-6 {
   display: inline-flex;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   border: 1px solid var(--border);
   overflow: hidden;
 }
@@ -127,7 +127,7 @@
   font-size: var(--fs-2xs);
   font-weight: 600;
   padding: 3px 8px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--surface-subtle);
   color: var(--text-secondary);
   display: inline-flex;
@@ -143,7 +143,7 @@
 
 .entry-box-4 {
   padding: 12px 14px;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   background: var(--surface-subtle);
   border: 1px solid var(--border);
   margin-bottom: 4px;
@@ -206,7 +206,7 @@
   margin-bottom: 8px;
   background: var(--brand-subtle);
   border: 1px solid color-mix(in srgb, var(--brand) 25%, transparent);
-  border-radius: var(--radius, 8px);
+  border-radius: var(--radius);
   font-size: var(--fs-xs);
   gap: 8px;
 }
@@ -238,7 +238,7 @@
 
 .entry-stack-2 {
   padding: 10px 12px;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   background: var(--surface-subtle);
   border: 1px solid var(--border);
   margin-top: 8px;
@@ -265,7 +265,7 @@
   font-size: var(--fs-sm);
   font-weight: 700;
   color: var(--good);
-  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
 
 .entry-row-12 {
@@ -374,7 +374,7 @@
   width: 100%;
   background: var(--surface);
   border: 1px solid var(--bad-border);
-  border-radius: 12px;
+  border-radius: var(--radius-card);
   padding: 20px;
   box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5);
 }
@@ -401,7 +401,7 @@
 }
 
 .entry-text-6 {
-  color: var(--bad);
+  color: var(--bad-ink);
 }
 
 .entry-row-16 {
@@ -427,7 +427,7 @@
   width: 100%;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-card);
   padding: 20px;
   box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5);
 }
@@ -457,7 +457,7 @@
 }
 
 .entry-text-8 {
-  color: var(--good);
+  color: var(--good-ink);
 }
 
 .entry-stack-4 {
@@ -642,7 +642,7 @@
 .sheet-topbar-title {
   margin: 0;
   text-align: center;
-  font-size: var(--fs-base, 15px);
+  font-size: var(--fs-base);
   font-weight: 600;
   color: var(--text);
   overflow: hidden;
@@ -656,7 +656,7 @@
   background: none;
   border: none;
   font: inherit;
-  font-size: var(--fs-base, 15px);
+  font-size: var(--fs-base);
   color: var(--brand, var(--brand));
   cursor: pointer;
   justify-self: start;
@@ -680,7 +680,7 @@
 .sheet-topbar-btn:focus-visible {
   outline: 2px solid var(--brand, var(--brand));
   outline-offset: 2px;
-  border-radius: var(--radius-sm, 6px);
+  border-radius: var(--radius-sm);
 }
 
 /* Footer now holds only the paid toggle and "Add & log another" */
@@ -698,7 +698,7 @@
   flex-direction: column;
   background: var(--surface-subtle);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-card);
 }
 
 .sheet-row {
@@ -715,7 +715,7 @@
 }
 
 .sheet-row-label {
-  font-size: var(--fs-sm, 14px);
+  font-size: var(--fs-sm);
   font-weight: 500;
   color: var(--text);
   white-space: nowrap;
@@ -738,7 +738,7 @@
   border: none;
   background: transparent;
   font: inherit;
-  font-size: var(--fs-sm, 14px);
+  font-size: var(--fs-sm);
   color: var(--text);
   text-align: right;
 }
@@ -767,11 +767,24 @@
   justify-content: flex-end;
 }
 
+/* A date on the right of its row, not stretched across it */
+.sheet-row-value > .datepicker-container.compact {
+  width: auto;
+  height: auto;
+  margin-left: auto;
+}
+
+.sheet-row-value > .datepicker-container.compact .datepicker-trigger.compact {
+  min-height: 40px;
+  padding-right: 0;
+}
+
 @container (max-width: 400px) {
   .sheet-row-stack {
     grid-template-columns: minmax(0, 1fr);
-    gap: 0;
+    gap: 6px;
     padding-top: 10px;
+    padding-bottom: 10px;
   }
 }
 
@@ -908,7 +921,7 @@
   gap: var(--space-2);
   padding: var(--space-3);
   border: 1px solid var(--border);
-  border-radius: var(--field-radius, 12px);
+  border-radius: var(--field-radius);
   background: color-mix(in srgb, var(--surface-subtle) 65%, transparent);
 }
 
@@ -923,7 +936,7 @@
   background: none;
   color: var(--text-secondary);
   font: inherit;
-  font-size: var(--fs-xs, 12px);
+  font-size: var(--fs-xs);
   font-weight: 600;
   letter-spacing: 0.02em;
   text-transform: uppercase;
@@ -1070,10 +1083,10 @@
 .entry-kbd-hint {
   display: none;
   font-family: inherit;
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   font-weight: 600;
   padding: 1px 5px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   border: 1px solid var(--border);
   background: color-mix(in srgb, var(--surface-subtle) 80%, transparent);
   color: var(--text-muted, var(--text-secondary));
@@ -1114,12 +1127,12 @@
   justify-content: center;
   height: var(--control-h-sm, 32px);
   padding: 0 12px;
-  border-radius: var(--radius-pill, 9999px);
+  border-radius: var(--radius-pill);
   border: 1px solid var(--border);
   background: var(--surface-subtle);
   color: var(--text-secondary);
   font: inherit;
-  font-size: var(--fs-xs, 12px);
+  font-size: var(--fs-xs);
   font-weight: 500;
   cursor: pointer;
   transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
@@ -1155,7 +1168,7 @@
 
 .entry-more-section {
   border: 1px solid var(--border);
-  border-radius: var(--field-radius, 8px);
+  border-radius: var(--field-radius);
   background: var(--surface-subtle);
   overflow: visible;
 }
@@ -1171,7 +1184,7 @@
   background: none;
   color: var(--text-secondary);
   font: inherit;
-  font-size: var(--fs-xs, 12px);
+  font-size: var(--fs-xs);
   font-weight: 600;
   cursor: pointer;
 }
@@ -1350,7 +1363,7 @@
 .entry-account-chip-icon { flex: 0 0 auto; opacity: 0.8; }
 .entry-account-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; width: 100%; }
 .entry-account-balance {
-  font-size: var(--fs-xs, 12px);
+  font-size: var(--fs-xs);
   color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
 }
@@ -1382,8 +1395,9 @@
   flex: none;
   width: 32px;
   height: 32px;
+  padding: 0; /* the shared button padding left the pin 4px wide */
   border: none;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: transparent;
   color: var(--text-secondary);
   cursor: pointer;
@@ -1409,7 +1423,7 @@
 }
 
 .place-field-error {
-  font-size: var(--fs-xs, 12px);
+  font-size: var(--fs-xs);
   color: var(--bad-ink);
   text-align: right;
 }

@@ -86,20 +86,21 @@ describe('Month-End Salary Window (5 Days Before to 5 Days After Month-End)', ()
 
     expect(screen.getByText('Salary schedule')).toBeInTheDocument();
 
-    const salaryInput = screen.getByLabelText(/monthly salary amount/i);
-    const dateInput = screen.getByLabelText(/date of salary credit/i);
-    const creditCheckbox = screen.getByLabelText(/salary already credited for this month/i);
+    const salaryInput = screen.getByLabelText(/monthly salary/i);
+    const dateButton = screen.getByRole('button', { name: /^Salary date/ });
+    const creditCheckbox = screen.getByLabelText(/already credited this month/i);
 
     expect(salaryInput).not.toBeDisabled();
-    expect(dateInput).not.toBeDisabled();
+    expect(dateButton).not.toBeDisabled();
     expect(creditCheckbox).not.toBeDisabled();
-
-    // Verify max date allows selecting throughout the month
-    expect(dateInput).toHaveAttribute('max', '2026-11-30');
 
     // Update values to Nov 4
     fireEvent.change(salaryInput, { target: { value: '60000' } });
-    fireEvent.change(dateInput, { target: { value: '2026-11-04' } });
+    fireEvent.click(dateButton);
+    // Every day of the month can be picked, none after it
+    expect(screen.getByRole('button', { name: '30' })).not.toBeDisabled();
+    expect(screen.getAllByRole('button', { name: '4' })[1]).toBeDisabled();
+    fireEvent.click(screen.getAllByRole('button', { name: '4' })[0]);
 
     // Submit form
     const submitBtn = screen.getByRole('button', { name: /save salary schedule/i });

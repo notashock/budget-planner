@@ -150,9 +150,13 @@ class BudgetProvider with ChangeNotifier {
   List<dynamic> _bankAccounts = [];
   bool _accountsKnown = false;
 
+  // Active accounts in any month, sent with the month detail (0 from an older server).
+  int _activeAccountCount = 0;
+
   /// The server answered and the user has no bank account or wallet yet:
   /// first-run setup (web's showOnboarding).
-  bool get needsSetup => _accountsKnown && _bankAccounts.isEmpty && _wallets.isEmpty;
+  /// Not from the lists alone: an earlier month only lists the accounts it had.
+  bool get needsSetup => _accountsKnown && _activeAccountCount == 0 && _bankAccounts.isEmpty && _wallets.isEmpty;
 
   /// Setup creates accounts and settings through the API directly.
   ApiService get api => _api;
@@ -195,6 +199,10 @@ class BudgetProvider with ChangeNotifier {
 
   /// True only when the server said the selected month does not exist (404).
   bool get monthMissing => _monthMissing;
+
+  /// Variable income: the user has no months at all, so entries are kept
+  /// outside one and every entry is listed (web's "no current month").
+  bool get hasNoMonths => _monthMissing && _months.isEmpty;
 
   /// A write is queued or in flight; forms should not allow a second submit.
   bool get isSaving => _pendingWrites > 0;
@@ -473,10 +481,16 @@ class BudgetProvider with ChangeNotifier {
     final missing = detail == null;
 
     final List<dynamic> banks, wallets, transfers, goals;
+    var entries = const <dynamic>[];
     if (missing) {
-      final accounts = await Future.wait([_api.getBankAccounts(), _api.getWallets()]);
-      banks = accounts[0];
-      wallets = accounts[1];
+      final parts = await Future.wait([
+        _api.getBankAccounts(),
+        _api.getWallets(),
+        if (_months.isEmpty) _api.getAllTransactions(),
+      ]);
+      banks = parts[0];
+      wallets = parts[1];
+      if (parts.length > 2) entries = parts[2];
       transfers = const [];
       goals = const [];
     } else {
@@ -488,7 +502,7 @@ class BudgetProvider with ChangeNotifier {
 
     if (generation != _loadGeneration) return;
 
-    _apply(detail, goals: goals, banks: banks, wallets: wallets, transfers: transfers);
+    _apply(detail, goals: goals, banks: banks, wallets: wallets, transfers: transfers, entries: entries);
     _recordLoadSuccess();
     if (detail != null) _saveCache(year, month, detail, goals, owner);
   }
@@ -502,6 +516,7 @@ class BudgetProvider with ChangeNotifier {
     required List<dynamic> banks,
     required List<dynamic> wallets,
     required List<dynamic> transfers,
+    List<dynamic> entries = const [],
   }) {
     final missing = detail == null;
     _dataVersion++;
@@ -510,7 +525,9 @@ class BudgetProvider with ChangeNotifier {
     final List<Account> walletModels;
     final List<Goal> goalModels;
     final List<Transfer> transferModels;
+    final List<Transaction> entryModels;
     try {
+      entryModels = List.unmodifiable(entries.map(Transaction.fromJson));
       monthInfo = missing ? null : MonthInfo.fromJson(_monthOf(detail));
       bankModels = List.unmodifiable(banks.map((a) => Account.fromJson(a, fallbackKind: AccountKind.bank)));
       walletModels = List.unmodifiable(wallets.map((a) => Account.fromJson(a, fallbackKind: AccountKind.wallet)));
@@ -524,7 +541,8 @@ class BudgetProvider with ChangeNotifier {
       _monthMissing = true;
       _activeMonthDetail = null;
       _items = [];
-      _transactions = [];
+      _transactions = entries;
+      _seed('transactions', entries, entryModels);
       _goals = [];
       _evaluatedGoals = [];
       _monthInfo = null;
@@ -543,6 +561,8 @@ class BudgetProvider with ChangeNotifier {
     _bankAccounts = banks;
     _wallets = wallets;
     _accountsKnown = true;
+    final activeAccounts = detail?['activeAccountCount'];
+    _activeAccountCount = activeAccounts is int ? activeAccounts : 0;
     _transfers = transfers;
     _seed('goals', _evaluatedGoals, goalModels);
     _seed('banks', banks, bankModels);
@@ -676,6 +696,9 @@ class BudgetProvider with ChangeNotifier {
       try {
         await op();
         await (reload ?? refresh)();
+      } on ApiException catch (e) {
+        if (e.kind == ApiErrorKind.unauthorized) _recordLoadFailure(e); // back to sign-in
+        rethrow;
       } finally {
         _pendingWrites--;
         notifyListeners();
@@ -760,14 +783,15 @@ class BudgetProvider with ChangeNotifier {
 
   // Unified Transactions
   /// A spend, refund or income. Captured on the phone first (ADR 0071): it
-  /// returns [WriteResult.queued] when the server can't be reached, and
-  /// throws only when the server refuses it.
+  /// returns [WriteResult.queued] when the server can't be reached,
+  /// [WriteResult.signInNeeded] when the login ran out, and throws only when
+  /// the server refuses it.
   Future<WriteResult> addTransaction(Map<String, dynamic> tx) {
     final isIncome = tx['isIncome'] == true || tx['type'] == 'income';
     final amount = num.tryParse('${tx['amount']}')?.round().abs() ?? 0;
     return _capture(
       kind: isIncome ? OutboxKind.income : OutboxKind.spend,
-      path: ApiService.createTransactionPath(_currentYear, _currentMonth),
+      path: hasNoMonths ? ApiService.allTransactionsPath : ApiService.createTransactionPath(_currentYear, _currentMonth),
       body: tx,
       label: '${tx['description'] ?? tx['name'] ?? tx['category'] ?? (isIncome ? 'Income' : 'Spend')}',
       amount: amount,
@@ -791,6 +815,25 @@ class BudgetProvider with ChangeNotifier {
       label: tx?.name ?? 'Payment',
       amount: (amount ?? tx?.plannedAmount ?? tx?.amount ?? 0).round().abs(),
     );
+  }
+
+  OutboxEntry? _paymentEntry(String id) {
+    final path = ApiService.payTransactionPath(id);
+    for (final e in _outbox) {
+      if (e.owner == _owner && e.path == path && e.error == null) return e;
+    }
+    return null;
+  }
+
+  /// The payment is on its way, or waits on this phone for a connection.
+  bool isPaymentPending(String id) => _paymentEntry(id) != null;
+
+  /// Takes back [payTransaction]. A payment still waiting on this phone is
+  /// dropped; one the server has becomes a plan again, on [accountId].
+  Future<void> undoPayment(String id, {String? accountId}) async {
+    final waiting = _paymentEntry(id);
+    if (waiting != null && !isSending(waiting.key)) return discardEntry(waiting.key);
+    await _write(() => _api.undoPayment(id, accountId: accountId));
   }
 
   Future<void> cancelTransaction(String id, {String? goalAction}) => _write(() async {
@@ -885,13 +928,16 @@ class BudgetProvider with ChangeNotifier {
   // Legacy item aliases for backwards compatibility
   // A planned bill is not captured offline (ADR 0071): it waits for the server.
   Future<void> addItem(Map<String, dynamic> item) => _write(() async {
-        await _api.createTransaction(_currentYear, _currentMonth, {
+        final entry = {
           ...item,
           'status': item['isPaid'] == true ? 'successful' : 'planned',
           'origin': 'planned',
           'plannedAmount': item['plannedAmount'] ?? item['amount'],
           'plannedDate': item['plannedDate'] ?? item['date'],
-        });
+        };
+        await (hasNoMonths
+            ? _api.createGlobalTransaction(entry)
+            : _api.createTransaction(_currentYear, _currentMonth, entry));
       });
 
   Future<void> updateItem(String id, Map<String, dynamic> updates) => updateTransaction(id, updates);
@@ -1032,7 +1078,7 @@ class BudgetProvider with ChangeNotifier {
   static bool _worthRetrying(ApiException e) =>
       e.isTransient ||
       e.kind == ApiErrorKind.unauthorized ||
-      (e.statusCode == 409 && e.code == 'IDEMPOTENCY_IN_PROGRESS');
+      e.isInProgress;
 
   Future<WriteResult> _capture({
     required OutboxKind kind,
@@ -1082,7 +1128,15 @@ class BudgetProvider with ChangeNotifier {
           result = WriteResult.saved;
           _replace(key, null);
         } on ApiException catch (e) {
-          if (_worthRetrying(e)) return; // stays in the outbox
+          if (_worthRetrying(e)) {
+            // Stays in the outbox. An expired login goes to the sign-in screen now,
+            // not at the next load.
+            if (e.kind == ApiErrorKind.unauthorized) {
+              result = WriteResult.signInNeeded;
+              _recordLoadFailure(e);
+            }
+            return;
+          }
           _replace(key, null); // refused: nothing to send again
           rethrow;
         } finally {

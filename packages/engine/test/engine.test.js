@@ -60,8 +60,8 @@ describe('Engine Suite - Core & Sprint Features', () => {
 
   describe('Sprint 2: Date and Currency formatting', () => {
     it('formats ISO dates to localized readable dates', () => {
-      expect(formatDisplayDate('2026-09-18', true)).toBe('Fri, Sep 18');
-      expect(formatDisplayDate('2026-09-18', false)).toBe('Sep 18');
+      expect(formatDisplayDate('2026-09-18', true)).toBe('Fri, 18 Sep');
+      expect(formatDisplayDate('2026-09-18', false)).toBe('18 Sep');
     });
 
     it('formats currency in Indian Rupees by default', () => {

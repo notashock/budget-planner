@@ -12,6 +12,7 @@ import '../theme/app_palette.dart';
 import '../theme/app_typography.dart';
 import '../widgets/app_date_picker.dart';
 import '../widgets/place_picker_sheet.dart';
+import '../widgets/screen_header.dart';
 
 /// Detected Transactions (plan section 1.3): bank alerts not answered from the
 /// notification. Each one is logged with a category, as a transfer between
@@ -163,7 +164,7 @@ class _DetectionsScreenState extends State<DetectionsScreen> {
       }
     } on ApiException catch (e) {
       // Answered somewhere else already (the notification, the web): just drop it here.
-      if (e.statusCode == 409) {
+      if (e.statusCode == 409 && !e.isInProgress) {
         if (mounted) _drop(id);
       } else {
         messenger.showSnackBar(SnackBar(content: Text('Couldn\u2019t save: ${e.message}')));
@@ -317,10 +318,7 @@ class _DetectionsScreenState extends State<DetectionsScreen> {
       ),
     );
     if (widget.embedded) return list;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Detected transactions')),
-      body: list,
-    );
+    return SubPage(title: 'Detected transactions', child: list);
   }
 }
 

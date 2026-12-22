@@ -259,11 +259,11 @@
   align-items: center;
   gap: 6px;
   padding: 4px 10px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: var(--fs-xs);
   font-weight: 600;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
   pointer-events: none;
@@ -272,7 +272,7 @@
 .top-activity-dot {
   width: 6px;
   height: 6px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--brand, var(--text));
   animation: topActivityPulse 1s ease-in-out infinite;
 }
@@ -352,13 +352,65 @@
   100% { left: 100%; }
 }
 
+/* A load that failed: full screen when there is nothing to show, else a banner */
+.load-error-screen {
+  gap: 12px;
+  padding: 24px;
+  text-align: center;
+}
+
+.load-error-title {
+  margin: 8px 0 0;
+  font-size: var(--fs-lg);
+  font-weight: 600;
+}
+
+.load-error-message {
+  margin: 0;
+  max-width: 360px;
+  font-size: var(--fs-sm);
+  color: var(--text-secondary);
+}
+
+.load-error-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.load-error-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 12px 16px 0;
+  padding: 10px 12px 10px 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+
+.load-error-banner-text {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--fs-sm);
+}
+
+.load-error-banner-close {
+  display: inline-flex;
+  padding: 8px;
+  background: none;
+  border: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
 /* Continuous Tracking & Read-Only Review Mode Banner */
 .review-mode-banner {
   margin: 12px 16px 0 16px;
   padding: 12px 18px;
   background: linear-gradient(135deg, rgba(99, 102, 241, 0.12), rgba(79, 70, 229, 0.06));
   border: 1px solid rgba(99, 102, 241, 0.35);
-  border-radius: var(--radius-lg, 10px);
+  border-radius: var(--radius-lg);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -406,7 +458,7 @@
   font-size: var(--fs-xs);
   font-weight: 600;
   padding: 6px 14px;
-  border-radius: var(--radius, 6px);
+  border-radius: var(--radius);
   background: var(--text);
   color: var(--bg);
   border: 1px solid transparent;
@@ -426,7 +478,7 @@
   font-size: var(--fs-xs);
   font-weight: 600;
   padding: 6px 14px;
-  border-radius: var(--radius, 6px);
+  border-radius: var(--radius);
   background: var(--brand);
   color: #ffffff;
   border: 1px solid rgba(255, 255, 255, 0.15);
@@ -454,9 +506,9 @@
   text-transform: uppercase;
   letter-spacing: 0.05em;
   padding: 2px 7px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: rgba(99, 102, 241, 0.15);
-  color: #6366f1;
+  color: var(--indigo-ink);
   border: 1px solid rgba(99, 102, 241, 0.3);
 }
 
@@ -466,8 +518,8 @@
   text-transform: uppercase;
   letter-spacing: 0.05em;
   padding: 2px 7px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: rgba(16, 185, 129, 0.15);
-  color: #10b981;
+  color: var(--good-ink);
   border: 1px solid rgba(16, 185, 129, 0.3);
 }

@@ -12,7 +12,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_typography.dart';
 import '../engine/plan_insights.dart';
-import '../services/outbox.dart' show WriteResult;
+import '../modals/pay_with_undo.dart';
 import '../modals/transaction_detail_modal.dart' show canEditTransaction, openEditTransaction;
 import '../widgets/plan_glance.dart';
 import '../widgets/irregular_dashboard.dart';
@@ -30,21 +30,14 @@ class PlanScreen extends StatefulWidget {
 class _PlanScreenState extends State<PlanScreen> {
   String _selectedAccountId = 'all';
 
-  Future<void> _payUpcoming(BuildContext context, BudgetProvider budget, TimelineEvent e, String today, String? scopeAccountId) async {
-    final messenger = ScaffoldMessenger.of(context);
-    final id = e.transactionId ?? e.id;
-    final name = e.name.isEmpty ? 'Payment' : e.name;
-    try {
-      final result = await budget.payTransaction(id, accountId: e.accountId ?? scopeAccountId, amount: -e.amount, date: today);
-      messenger.showSnackBar(SnackBar(
-        content: Text(result == WriteResult.queued
-            ? 'No connection. The payment is saved on this phone and will sync.'
-            : 'Marked “$name” paid'),
-      ));
-    } catch (err) {
-      messenger.showSnackBar(SnackBar(content: Text('Couldn’t mark “$name” paid: $err')));
-    }
-  }
+  void _payUpcoming(BuildContext context, TimelineEvent e, String today, String? scopeAccountId) => payWithUndo(
+        context,
+        id: e.transactionId ?? e.id,
+        name: e.name.isEmpty ? 'Payment' : e.name,
+        amount: e.amount.abs(),
+        date: today,
+        accountId: e.accountId ?? scopeAccountId,
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -104,6 +97,18 @@ class _PlanScreenState extends State<PlanScreen> {
     final isFutureMonth = !month.isClosed && realToday.compareTo(periodStart) < 0;
     final upcomingToday = isCurrentMonth ? realToday : (isFutureMonth ? periodStart : null);
 
+    // A server per-account simulation has balances only, so its entries come from the all-accounts one.
+    final activeEvents = isFilteringAccount
+        ? eventsForAccount(
+            _unifiedSimulation(budget),
+            selectedAccount!.id,
+            isBank: selectedAccount.kind == AccountKind.bank,
+            isPrimary: selectedAccount.isPrimary,
+            isSoleBank: budget.bankAccountModels.length == 1,
+            salaryBankId: month.salaryAccountId,
+          )
+        : null;
+
     // The month in full (web's Details), shown at the top of the month review.
     void openReview() => showMonthReviewModal(
           context,
@@ -120,9 +125,7 @@ class _PlanScreenState extends State<PlanScreen> {
                 salaryCreditedDate: salaryCreditedDate,
                 // The engine's total already holds paid and planned spending (web's simulation.totalExpenses).
                 totalExpenses: activeSimulation.totalPlannedExpenses,
-                expenseOccurrencesCount: activeSimulation.allEvents.where(isSpendEvent).length,
-                todayBalance: activeSimulation.todaysBalance,
-                endingBalance: activeSimulation.closingBalance,
+                events: activeEvents ?? activeSimulation.allEvents,
                 lowestBalance: activeSimulation.lowestBalance,
                 lowestDate: activeSimulation.lowestDate ??
                     (activeSimulation.days.isNotEmpty
@@ -218,7 +221,7 @@ class _PlanScreenState extends State<PlanScreen> {
                   events: activeSimulation.allEvents,
                   today: upcomingToday,
                   currencySymbol: currencySymbol,
-                  onPay: (e) => _payUpcoming(context, budget, e, realToday, selectedAccount?.id),
+                  onPay: (e) => _payUpcoming(context, e, realToday, selectedAccount?.id),
                 ),
               ],
               const SizedBox(height: 12),
@@ -232,20 +235,14 @@ class _PlanScreenState extends State<PlanScreen> {
                 headerTrailing: _DetailsButton(onTap: openReview),
                 periodStart: periodStart,
                 periodEnd: periodEnd,
-                events: isFilteringAccount
-                    ? eventsForAccount(
-                        _unifiedSimulation(budget),
-                        selectedAccount!.id,
-                        isBank: selectedAccount.kind == AccountKind.bank,
-                        isPrimary: selectedAccount.isPrimary,
-                        isSoleBank: budget.bankAccountModels.length == 1,
-                        salaryBankId: month.salaryAccountId,
-                      )
-                    : null,
-                accountNames: {for (final a in [...budget.bankAccountModels, ...budget.walletModels]) a.id: a.name},
+                events: activeEvents,
+                accountNames: {
+                  for (final a in [...budget.bankAccountModels, ...budget.walletModels]) a.id: a.name,
+                  for (final c in budget.simulatedCards) c.account.id: c.account.name,
+                },
                 accountName: isFilteringAccount ? selectedAccount!.name : null,
                 accountIsWallet: selectedAccount?.kind == AccountKind.wallet,
-                onPay: (e) => _payUpcoming(context, budget, e, realToday, selectedAccount?.id),
+                onPay: (e) => _payUpcoming(context, e, realToday, selectedAccount?.id),
                 onEdit: (e) {
                   for (final t in budget.transactionModels) {
                     if (t.id == e.transactionId && canEditTransaction(t)) {

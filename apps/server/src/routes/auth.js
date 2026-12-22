@@ -2,16 +2,44 @@ import express from 'express';
 import { setAuthCookie, clearAuthCookie } from '../utils/authCookie.js';
 import bcrypt from 'bcryptjs';
 import { rateLimit } from 'express-rate-limit';
-import { eq } from 'drizzle-orm';
-import { db } from '../db/index.js';
+import { and, eq, isNull, sql } from 'drizzle-orm';
+import { db, withTransaction } from '../db/index.js';
 import * as s from '../db/schema.js';
 import { config } from '../config.js';
 import { signToken } from '../utils/jwt.js';
-import { resolveAuthUser, isValidUuid } from '../middleware/auth.js';
+import { resolveAuthUser, requireAuth, isValidUuid } from '../middleware/auth.js';
 import { serialize } from '../utils/serializer.js';
 import { sharedRateLimitStore } from '../middleware/rateLimitStore.js';
 
 export const authRouter = express.Router();
+
+const MIN_PASSWORD_LENGTH = 8;
+const DAY_SEC = 24 * 60 * 60;
+
+// Checked when the email has no account, so that answer takes as long as a wrong
+// password does and the timing doesn't tell which emails are registered.
+const NO_ACCOUNT_HASH = bcrypt.hashSync('no account has this password', 10);
+
+/**
+ * A fresh token for a login past half its life, so someone who uses the app every
+ * day isn't signed out every two weeks. Null when it isn't due yet, or when the
+ * password was typed longer ago than the renewal limit, so a copied login can't renew
+ * itself forever. It keeps the old login's session version, not the user's current one:
+ * a login cancelled while this runs must not come back to life.
+ */
+function renewedToken(auth, user) {
+  const nowSec = Math.floor(Date.now() / 1000);
+  if (!auth.iat || !auth.exp || nowSec < (auth.iat + auth.exp) / 2) return null;
+  const signedInAt = auth.signedInAt || auth.iat;
+  const daysLeft = (signedInAt + config.sessionRenewalLimitDays * DAY_SEC - nowSec) / DAY_SEC;
+  const days = Math.min(config.sessionMaxAgeDays, daysLeft);
+  if (nowSec + days * DAY_SEC <= auth.exp) return null;
+  return signToken(
+    { userId: user.id, email: user.email, signedInAt, sessionVersion: auth.sessionVersion ?? 0 },
+    config.jwtSecret,
+    days
+  );
+}
 
 // Counts live in Postgres (middleware/rateLimitStore.js) so every serverless
 // instance shares them. If that table can't be reached the request goes on:
@@ -69,8 +97,8 @@ authRouter.post('/register', registerLimiter, async (req, res) => {
       return res.status(400).json({ error: 'Enter a valid email address' });
     }
 
-    if (password.length < 6) {
-      return res.status(400).json({ error: 'Password must be at least 6 characters' });
+    if (password.length < MIN_PASSWORD_LENGTH) {
+      return res.status(400).json({ error: `Password must be at least ${MIN_PASSWORD_LENGTH} characters` });
     }
 
     const normalizedEmail = email.trim().toLowerCase();
@@ -100,7 +128,7 @@ authRouter.post('/register', registerLimiter, async (req, res) => {
     });
 
     const token = signToken(
-      { userId: user.id, email: user.email },
+      { userId: user.id, email: user.email, sessionVersion: user.sessionVersion },
       config.jwtSecret,
       config.sessionMaxAgeDays
     );
@@ -120,7 +148,7 @@ authRouter.post('/register', registerLimiter, async (req, res) => {
 authRouter.post('/login', loginLimiter, loginEmailLimiter, async (req, res) => {
   try {
     const { email, password } = req.body;
-    if (!email || !password) {
+    if (!email || !password || typeof email !== 'string' || typeof password !== 'string') {
       return res.status(400).json({ error: 'Email and password required' });
     }
 
@@ -128,17 +156,13 @@ authRouter.post('/login', loginLimiter, loginEmailLimiter, async (req, res) => {
     const user = await db.query.users.findFirst({
       where: eq(s.users.email, normalizedEmail)
     });
-    if (!user) {
-      return res.status(401).json({ error: 'Invalid credentials' });
-    }
-
-    const isValid = await bcrypt.compare(password, user.passwordHash);
-    if (!isValid) {
+    const isValid = await bcrypt.compare(password, user ? user.passwordHash : NO_ACCOUNT_HASH);
+    if (!user || !isValid) {
       return res.status(401).json({ error: 'Invalid credentials' });
     }
 
     const token = signToken(
-      { userId: user.id, email: user.email },
+      { userId: user.id, email: user.email, sessionVersion: user.sessionVersion },
       config.jwtSecret,
       config.sessionMaxAgeDays
     );
@@ -160,6 +184,26 @@ authRouter.post('/logout', (req, res) => {
   res.clearCookie('connect.sid');
   clearAuthCookie(res);
   return res.json({ message: 'Logged out successfully' });
+});
+
+// Sign out everywhere: cancels every login of this user, on this device too, and
+// the capture tokens of their phones. For a lost phone or a login left behind.
+authRouter.post('/logout-everywhere', requireAuth, async (req, res) => {
+  try {
+    await withTransaction(async () => {
+      await db.update(s.users)
+        .set({ sessionVersion: sql`${s.users.sessionVersion} + 1`, updatedAt: new Date() })
+        .where(eq(s.users.id, req.userId));
+      await db.update(s.captureTokens)
+        .set({ revokedAt: new Date() })
+        .where(and(eq(s.captureTokens.userId, req.userId), isNull(s.captureTokens.revokedAt)));
+    });
+    clearAuthCookie(res);
+    return res.json({ message: 'Signed out on every device' });
+  } catch (err) {
+    console.error('Sign out everywhere error:', err);
+    return res.status(500).json({ error: 'Could not sign out everywhere. Please try again.' });
+  }
 });
 
 // Current User & Settings
@@ -184,13 +228,17 @@ authRouter.get('/me', async (req, res) => {
     // One-time move of a valid Bearer token (from an older web version that kept
     // it in localStorage) into the httpOnly cookie.
     const authHeader = req.headers.authorization || '';
-    if (authHeader.startsWith('Bearer ') && req.authVia !== 'cookie') {
-      setAuthCookie(res, authHeader.slice(7).trim());
+    const viaBearer = authHeader.startsWith('Bearer ') && req.authVia !== 'cookie';
+    const renewed = renewedToken(auth, user);
+    if (viaBearer || renewed) {
+      setAuthCookie(res, renewed || authHeader.slice(7).trim());
     }
 
     return res.json({
       user: { id: user.id, _id: user.id, email: user.email },
-      settings: serialize(userSettings)
+      settings: serialize(userSettings),
+      // Only the mobile app keeps its own token; page scripts never see the cookie's
+      ...(viaBearer && renewed ? { token: renewed } : {})
     });
   } catch (err) {
     console.error('Session retrieval error:', err);

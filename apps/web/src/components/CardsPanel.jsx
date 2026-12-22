@@ -2,12 +2,12 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { formatCurrency, formatDisplayDate, toMinorUnits } from '@budget/engine';
 import { api } from '../api.js';
 import { AnimatedModal } from './AnimatedModal.jsx';
-import { AccountSelect } from './AccountSelect.jsx';
+import { AccountChips } from './AccountChips.jsx';
 import { DatePicker } from './DatePicker.jsx';
 import { Button } from './ui/Button.jsx';
 import { FloorBreachNotice, anywayLabel } from './FloorBreachNotice.jsx';
 import { checkFloor, findCashAccount } from '../utils/floorCheck.js';
-import { CreditCardIcon, EditIcon, AlertTriangleIcon, XIcon } from './Icons.jsx';
+import { CreditCardIcon, EditIcon, AlertTriangleIcon } from './Icons.jsx';
 
 const BAND_TONE = {
   comfortable: 'good',
@@ -53,7 +53,7 @@ function ScoreRing({ score, band, label }) {
 }
 
 /** Add or edit a card. The bill generation day and due day are always the user's. */
-function CardForm({ card = null, bankAccounts, wallets, currencySymbol, onSaved, onCancel }) {
+function CardForm({ card = null, bankAccounts, wallets, currencySymbol, onSaved }) {
   const isEdit = Boolean(card);
   const firstPayer = bankAccounts.find((b) => b.isPrimary) || bankAccounts[0] || wallets[0] || null;
   const [name, setName] = useState(card?.name || '');
@@ -101,52 +101,58 @@ function CardForm({ card = null, bankAccounts, wallets, currencySymbol, onSaved,
   };
 
   return (
-    <form autoComplete="off" className="hl-form" onSubmit={submit} data-testid="card-form">
-      <h3 className="hl-modal-title">{isEdit ? 'Edit card' : 'Add a credit card'}</h3>
-      <div className="form-group">
-        <label className="form-label" htmlFor="cc-name">Card name</label>
-        <input autoComplete="off" id="cc-name" className="input-field" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} placeholder="e.g. HDFC Millennia" />
-      </div>
-      <div className="hl-row">
-        <div className="form-group">
-          <label className="form-label" htmlFor="cc-limit">Credit limit ({currencySymbol})</label>
-          <input autoComplete="off" id="cc-limit" className="input-field tabular-nums" type="number" min="0" step="1" inputMode="decimal" value={limit} onChange={(e) => setLimit(e.target.value)} />
+    <form autoComplete="off" noValidate className="hl-form" onSubmit={submit} data-testid="card-form">
+      <div className="sheet-group" role="group" aria-label="Card">
+        <div className="sheet-row">
+          <label className="sheet-row-label" htmlFor="cc-name">Card name</label>
+          <input autoComplete="off" id="cc-name" className="sheet-row-input" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} placeholder="e.g. HDFC Millennia" />
         </div>
-        <div className="form-group">
-          <label className="form-label" htmlFor="cc-owed">{isEdit ? 'Owed when added' : 'Owed right now'} ({currencySymbol})</label>
-          <input autoComplete="off" id="cc-owed" className="input-field tabular-nums" type="number" min="0" step="0.01" inputMode="decimal" value={owed} onChange={(e) => setOwed(e.target.value)} placeholder="0" />
-          {owedShift !== 0 && (
-            <p className="history-warning" role="note" data-testid="card-owed-warning">
-              Changing this shifts what the card owed on every day since it was added by{' '}
-              <strong className="tabular-nums">{owedShift > 0 ? '+' : '−'}{money(Math.abs(owedShift), currencySymbol)}</strong>.
-            </p>
-          )}
+        <div className="sheet-row">
+          <label className="sheet-row-label" htmlFor="cc-limit">Credit limit ({currencySymbol})</label>
+          <input autoComplete="off" id="cc-limit" className="sheet-row-input tabular-nums" type="number" min="0" step="1" inputMode="decimal" value={limit} onChange={(e) => setLimit(e.target.value)} placeholder="0" />
+        </div>
+        <div className="sheet-row">
+          <label className="sheet-row-label" htmlFor="cc-owed">{isEdit ? 'Owed when added' : 'Owed right now'} ({currencySymbol})</label>
+          <input autoComplete="off" id="cc-owed" className="sheet-row-input tabular-nums" type="number" min="0" step="0.01" inputMode="decimal" value={owed} onChange={(e) => setOwed(e.target.value)} placeholder="0" />
         </div>
       </div>
-      <div className="hl-row">
-        <div className="form-group">
-          <label className="form-label" htmlFor="cc-sday">Bill generation day</label>
-          <input autoComplete="off" id="cc-sday" className="input-field tabular-nums" type="number" min="1" max="31" value={statementDay} onChange={(e) => setStatementDay(e.target.value)} placeholder="1-31" required />
+      {owedShift !== 0 && (
+        <p className="history-warning" role="note" data-testid="card-owed-warning">
+          Changing this shifts what the card owed on every day since it was added by{' '}
+          <strong className="tabular-nums">{owedShift > 0 ? '+' : '−'}{money(Math.abs(owedShift), currencySymbol)}</strong>.
+        </p>
+      )}
+      <div>
+        <div className="sheet-group" role="group" aria-label="Bill days">
+          <div className="sheet-row">
+            <label className="sheet-row-label" htmlFor="cc-sday">Bill generation day</label>
+            <input autoComplete="off" id="cc-sday" className="sheet-row-input tabular-nums" type="number" min="1" max="31" inputMode="numeric" value={statementDay} onChange={(e) => setStatementDay(e.target.value)} placeholder="1 to 31" />
+          </div>
+          <div className="sheet-row">
+            <label className="sheet-row-label" htmlFor="cc-dday">Payment due day</label>
+            <input autoComplete="off" id="cc-dday" className="sheet-row-input tabular-nums" type="number" min="1" max="31" inputMode="numeric" value={dueDay} onChange={(e) => setDueDay(e.target.value)} placeholder="1 to 31" />
+          </div>
         </div>
-        <div className="form-group">
-          <label className="form-label" htmlFor="cc-dday">Payment due day</label>
-          <input autoComplete="off" id="cc-dday" className="input-field tabular-nums" type="number" min="1" max="31" value={dueDay} onChange={(e) => setDueDay(e.target.value)} placeholder="1-31" required />
-        </div>
+        <p className="acct-form-note">On the bill generation day the app adds up this card&rsquo;s spending into a bill for you to confirm. If the due day comes before the bill day, it is due the next month.</p>
       </div>
-      <p className="hl-hint">On the bill generation day the app adds up this card's spending into a bill for you to confirm. If the due day comes before the bill day, it is due the next month.</p>
-      <div className="form-group">
-        <label className="form-label">Pay the bill from</label>
-        <AccountSelect
-          accountType={payType}
-          accountId={payFrom}
-          onChange={({ accountType, accountId }) => {
-            setPayType(accountType);
-            setPayFrom(accountId);
-          }}
-          bankAccounts={bankAccounts}
-          wallets={wallets}
-          currencySymbol={currencySymbol}
-        />
+      <div className="sheet-group" role="group" aria-label="Payment">
+        <div className="sheet-row sheet-row-stack">
+          <span className="sheet-row-label">Pay the bill from</span>
+          <div className="sheet-row-value">
+            <AccountChips
+              label="Pay the bill from"
+              accountType={payType}
+              accountId={payFrom}
+              onChange={({ accountType, accountId }) => {
+                setPayType(accountType);
+                setPayFrom(accountId);
+              }}
+              bankAccounts={bankAccounts}
+              wallets={wallets}
+              currencySymbol={currencySymbol}
+            />
+          </div>
+        </div>
       </div>
       {isEdit && confirmRemove && (
         <div className="inline-confirm" role="alertdialog" aria-label="Remove this card?" data-testid="card-remove-confirm">
@@ -177,19 +183,18 @@ function CardForm({ card = null, bankAccounts, wallets, currencySymbol, onSaved,
         </div>
       )}
       {error && <div className="hl-error" role="alert">{error}</div>}
-      <div className="hl-footer">
+      <div className="sheet-actions">
+        <Button variant="primary" type="submit" disabled={saving}>{saving ? 'Saving…' : (isEdit ? 'Save changes' : 'Add card')}</Button>
         {isEdit && !confirmRemove && (
-          <button type="button" className="link-btn danger card-remove-btn" onClick={() => setConfirmRemove(true)}>Remove card</button>
+          <button type="button" className="link-btn danger" onClick={() => setConfirmRemove(true)}>Remove card</button>
         )}
-        <Button variant="ghost" onClick={onCancel}>Cancel</Button>
-        <Button variant="primary" type="submit" disabled={saving}>{saving ? 'Saving…' : (isEdit ? 'Save' : 'Add card')}</Button>
       </div>
     </form>
   );
 }
 
 /** Confirm a generated bill, editing it to match the bank's statement if needed. */
-function ConfirmBillForm({ card, statement, currencySymbol, onSaved, onCancel }) {
+function ConfirmBillForm({ card, statement, currencySymbol, onSaved }) {
   const [amount, setAmount] = useState(toMajorInput(statement.amount));
   const [minimum, setMinimum] = useState(toMajorInput(statement.minimumDue));
   const [dueDate, setDueDate] = useState(statement.dueDate);
@@ -226,39 +231,46 @@ function ConfirmBillForm({ card, statement, currencySymbol, onSaved, onCancel })
 
   return (
     <form autoComplete="off" className="hl-form" onSubmit={submit} data-testid="confirm-bill-form">
-      <h3 className="hl-modal-title">Confirm {card.name} bill</h3>
       <p className="hl-hint">
         Bill for {dayLabel(statement.cycleStart)} to {dayLabel(statement.cycleEnd)}. The app worked out{' '}
         <strong className="tabular-nums">{money(statement.computedAmount, currencySymbol)}</strong> from your card entries
         ({money(statement.newSpend, currencySymbol)} spent this cycle). Change it if your bank's statement says otherwise.
       </p>
-      <div className="hl-row">
-        <div className="form-group">
-          <label className="form-label" htmlFor="cb-amount">Bill amount ({currencySymbol})</label>
-          <input autoComplete="off" id="cb-amount" className="input-field tabular-nums" type="number" min="0" step="0.01" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
-          <span className="field-hint" data-testid="bill-difference">
-            {diff === 0
-              ? `Matches what the app worked out (${money(statement.computedAmount, currencySymbol)}).`
-              : `${diff > 0 ? '+' : '−'}${money(Math.abs(diff), currencySymbol)} vs the app's ${money(statement.computedAmount, currencySymbol)} — ${diff > 0 ? 'fees or interest?' : 'cashback or a reversal?'}`}
-          </span>
+      <div>
+        <div className="sheet-group" role="group" aria-label="Bill">
+          <div className="sheet-row">
+            <label className="sheet-row-label" htmlFor="cb-amount">Bill amount ({currencySymbol})</label>
+            <input autoComplete="off" id="cb-amount" className="sheet-row-input tabular-nums" type="number" min="0" step="0.01" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
+          </div>
+          <div className="sheet-row">
+            <label className="sheet-row-label" htmlFor="cb-min">Minimum due (optional)</label>
+            <input autoComplete="off" id="cb-min" className="sheet-row-input tabular-nums" type="number" min="0" step="0.01" inputMode="decimal" value={minimum} onChange={(e) => setMinimum(e.target.value)} />
+          </div>
         </div>
-        <div className="form-group">
-          <label className="form-label" htmlFor="cb-min">Minimum due (optional)</label>
-          <input autoComplete="off" id="cb-min" className="input-field tabular-nums" type="number" min="0" step="0.01" inputMode="decimal" value={minimum} onChange={(e) => setMinimum(e.target.value)} />
-        </div>
+        <p className="acct-form-note" data-testid="bill-difference">
+          {diff === 0
+            ? `Matches what the app worked out (${money(statement.computedAmount, currencySymbol)}).`
+            : `${diff > 0 ? '+' : '−'}${money(Math.abs(diff), currencySymbol)} vs the app's ${money(statement.computedAmount, currencySymbol)}: ${diff > 0 ? 'fees or interest?' : 'cashback or a reversal?'}`}
+        </p>
       </div>
-      <div className="hl-row">
-        <div className="form-group">
-          <label className="form-label">Due date</label>
-          <DatePicker compact value={dueDate} onChange={setDueDate} minDate={statement.cycleEnd} required />
+      <div>
+        <div className="sheet-group" role="group" aria-label="Dates">
+          <div className="sheet-row">
+            <span className="sheet-row-label">Due date</span>
+            <div className="sheet-row-value">
+              <DatePicker compact value={dueDate} onChange={setDueDate} minDate={statement.cycleEnd} required />
+            </div>
+          </div>
+          <div className="sheet-row">
+            <span className="sheet-row-label">Planned payment date</span>
+            <div className="sheet-row-value">
+              <DatePicker compact value={plannedDate} onChange={setPlannedDate} minDate={statement.cycleEnd} maxDate={dueDate} required />
+            </div>
+          </div>
         </div>
-        <div className="form-group">
-          <label className="form-label">Planned payment date</label>
-          <DatePicker compact value={plannedDate} onChange={setPlannedDate} minDate={statement.cycleEnd} maxDate={dueDate} required />
-          <span className="field-hint">
-            Recommended: {dayLabel(card.openBill?.recommendedPayDate || dueDate)} (adds to Planned transactions).
-          </span>
-        </div>
+        <p className="acct-form-note">
+          Recommended: {dayLabel(card.openBill?.recommendedPayDate || dueDate)} (adds to Planned transactions).
+        </p>
       </div>
       {diff !== 0 && (
         <div className="settle-leftover" role="group" aria-label="The difference">
@@ -285,19 +297,18 @@ function ConfirmBillForm({ card, statement, currencySymbol, onSaved, onCancel })
         </div>
       )}
       {error && <div className="hl-error" role="alert">{error}</div>}
-      <div className="hl-footer">
-        <Button variant="ghost" onClick={onCancel}>Cancel</Button>
+      <div className="sheet-actions">
+        <Button variant="primary" type="submit" disabled={saving}>{saving ? 'Saving…' : 'Confirm bill'}</Button>
         <Button variant="ghost" type="submit" disabled={saving} onClick={() => { payNextRef.current = true; }}>
           Confirm &amp; pay
         </Button>
-        <Button variant="primary" type="submit" disabled={saving}>{saving ? 'Saving…' : 'Confirm bill'}</Button>
       </div>
     </form>
   );
 }
 
 /** Pay a bill in full, the minimum, or a custom amount, from a bank account or wallet. */
-function PayBillForm({ card, bill, bankAccounts, wallets, currencySymbol, simulation = null, onSaved, onCancel }) {
+function PayBillForm({ card, bill, bankAccounts, wallets, currencySymbol, simulation = null, onSaved }) {
   const [choice, setChoice] = useState('full');
   const [custom, setCustom] = useState('');
   const fallbackPayer = bankAccounts.find((b) => b.isPrimary) || bankAccounts[0] || wallets[0] || null;
@@ -338,43 +349,54 @@ function PayBillForm({ card, bill, bankAccounts, wallets, currencySymbol, simula
 
   return (
     <form autoComplete="off" className="hl-form" onSubmit={submit} data-testid="pay-bill-form">
-      <h3 className="hl-modal-title">Pay {card.name} bill</h3>
       <p className="hl-hint">Paying moves money from your bank to the card. It isn't counted as spending again: the card purchases already were.</p>
-      <div className={`hl-actions ${options.length === 2 ? 'hl-actions-2' : 'cc-actions-3'}`} role="radiogroup" aria-label="How much to pay">
-        {options.map((o) => (
-          <button key={o.key} type="button" role="radio" aria-checked={choice === o.key} className={`hl-action ${choice === o.key ? 'active' : ''}`} onClick={() => setChoice(o.key)}>
-            {o.label}
-          </button>
-        ))}
-      </div>
-      {choice === 'custom' && (
-        <div className="form-group">
-          <label className="form-label" htmlFor="pb-amount">Amount ({currencySymbol})</label>
-          <input autoComplete="off" id="pb-amount" className="input-field tabular-nums" type="number" min="0" step="0.01" inputMode="decimal" value={custom} onChange={(e) => setCustom(e.target.value)} />
+      <div className="sheet-group" role="group" aria-label="Details">
+        <div className="sheet-row sheet-row-stack">
+          <span className="sheet-row-label">Amount</span>
+          <div className="sheet-row-value">
+            <div className="entry-pill-strip" role="radiogroup" aria-label="How much to pay">
+              {options.map((o) => (
+                <button key={o.key} type="button" role="radio" aria-checked={choice === o.key} className={`entry-choice-pill ${choice === o.key ? 'is-selected' : ''}`} onClick={() => setChoice(o.key)}>
+                  {o.label}
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
-      )}
-      <div className="form-group">
-        <label className="form-label">From account</label>
-        <AccountSelect
-          accountType={payType}
-          accountId={payFrom}
-          onChange={({ accountType, accountId }) => {
-            setPayType(accountType);
-            setPayFrom(accountId);
-          }}
-          bankAccounts={bankAccounts}
-          wallets={wallets}
-          currencySymbol={currencySymbol}
-        />
-      </div>
-      <div className="form-group">
-        <label className="form-label">Date</label>
-        <DatePicker compact value={date} onChange={setDate} required />
+        {choice === 'custom' && (
+          <div className="sheet-row">
+            <label className="sheet-row-label" htmlFor="pb-amount">Other amount ({currencySymbol})</label>
+            <input autoComplete="off" id="pb-amount" className="sheet-row-input tabular-nums" type="number" min="0" step="0.01" inputMode="decimal" placeholder="0.00" value={custom} onChange={(e) => setCustom(e.target.value)} />
+          </div>
+        )}
+        <div className="sheet-row sheet-row-stack">
+          <span className="sheet-row-label">Pay from</span>
+          <div className="sheet-row-value">
+            <AccountChips
+              label="Pay from"
+              accountType={payType}
+              accountId={payFrom}
+              onChange={({ accountType, accountId }) => {
+                setPayType(accountType);
+                setPayFrom(accountId);
+              }}
+              bankAccounts={bankAccounts}
+              wallets={wallets}
+              currencySymbol={currencySymbol}
+              simulation={simulation}
+            />
+          </div>
+        </div>
+        <div className="sheet-row">
+          <span className="sheet-row-label">Date</span>
+          <div className="sheet-row-value">
+            <DatePicker compact value={date} onChange={setDate} required />
+          </div>
+        </div>
       </div>
       <FloorBreachNotice check={floorCheck} currencySymbol={currencySymbol} />
       {error && <div className="hl-error" role="alert">{error}</div>}
-      <div className="hl-footer">
-        <Button variant="ghost" onClick={onCancel}>Cancel</Button>
+      <div className="sheet-actions">
         <Button variant="primary" type="submit" disabled={saving}>{saving ? 'Saving…' : anywayLabel(`Pay ${money(amount, currencySymbol)}`, floorCheck)}</Button>
       </div>
     </form>
@@ -455,6 +477,13 @@ export function CardsPanel({
     }
   };
 
+  const modalTitle = {
+    add: 'Add credit card',
+    edit: 'Edit card',
+    confirm: `Confirm ${modal?.card?.name} bill`,
+    pay: `Pay ${modal?.card?.name} bill`
+  }[modal?.kind];
+
   // One line per card for the collapsed row: the bill state matters more than the cycle days
   const rowCaption = (card) => {
     const bill = card.openBill;
@@ -505,7 +534,7 @@ export function CardsPanel({
             return (
               <li key={card.id} className="cc-card">
                 <button type="button" className="acct-row" aria-expanded={isOpen} onClick={() => setExpanded(isOpen ? null : card.id)}>
-                  <span className="acct-row-icon card" aria-hidden="true"><CreditCardIcon size={16} /></span>
+                  <span className="acct-row-icon credit" aria-hidden="true"><CreditCardIcon size={16} /></span>
                   <span className="acct-row-main">
                     <span className="acct-row-title">{card.name}</span>
                     <span className="acct-row-caption"><span className={`acct-row-caption-text ${caption.tone ? `tone-${caption.tone}` : ''}`}>{caption.text}</span></span>
@@ -579,21 +608,18 @@ export function CardsPanel({
       )}
       <p className="acct-section-foot">Card spending counts on the day you swipe. Paying the bill moves money from your bank and isn&rsquo;t counted again.</p>
 
-      <AnimatedModal isOpen={Boolean(modal)} onClose={() => setModal(null)} dataTestId="card-modal">
-        <button type="button" className="btn-icon modal-corner-close" onClick={() => setModal(null)} aria-label="Close">
-          <XIcon size={14} />
-        </button>
+      <AnimatedModal isOpen={Boolean(modal)} onClose={() => setModal(null)} dataTestId="card-modal" title={modalTitle}>
         {modal?.kind === 'add' && (
-          <CardForm bankAccounts={bankAccounts} wallets={wallets} currencySymbol={currencySymbol} onSaved={done} onCancel={() => setModal(null)} />
+          <CardForm bankAccounts={bankAccounts} wallets={wallets} currencySymbol={currencySymbol} onSaved={done} />
         )}
         {modal?.kind === 'edit' && (
-          <CardForm card={modal.card} bankAccounts={bankAccounts} wallets={wallets} currencySymbol={currencySymbol} onSaved={done} onCancel={() => setModal(null)} />
+          <CardForm card={modal.card} bankAccounts={bankAccounts} wallets={wallets} currencySymbol={currencySymbol} onSaved={done} />
         )}
         {modal?.kind === 'confirm' && (
-          <ConfirmBillForm card={modal.card} statement={modal.statement} currencySymbol={currencySymbol} onSaved={done} onCancel={() => setModal(null)} />
+          <ConfirmBillForm card={modal.card} statement={modal.statement} currencySymbol={currencySymbol} onSaved={done} />
         )}
         {modal?.kind === 'pay' && (
-          <PayBillForm card={modal.card} bill={modal.bill} bankAccounts={bankAccounts} wallets={wallets} currencySymbol={currencySymbol} simulation={simulation} onSaved={done} onCancel={() => setModal(null)} />
+          <PayBillForm card={modal.card} bill={modal.bill} bankAccounts={bankAccounts} wallets={wallets} currencySymbol={currencySymbol} simulation={simulation} onSaved={done} />
         )}
       </AnimatedModal>
     </section>

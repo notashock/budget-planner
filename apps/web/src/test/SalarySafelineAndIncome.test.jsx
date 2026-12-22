@@ -113,8 +113,8 @@ describe('Salary Linking and Income Logging Integration', () => {
     );
 
     // Verify timeline distinguishes salary from ad-hoc income
-    expect(screen.getByText(/salary • credited/i)).toBeInTheDocument();
-    expect(screen.getByText(/income • actual credited/i)).toBeInTheDocument();
+    expect(screen.getByText(/^Salary\b/, { selector: '.timeline-event-label' })).toBeInTheDocument();
+    expect(screen.getByText(/^Income\b/, { selector: '.timeline-event-label' })).toBeInTheDocument();
   });
 
   it('updates salaryCreditedDate and isSalaryCredited when modified in SalarySafelineModal', async () => {
@@ -133,10 +133,11 @@ describe('Salary Linking and Income Logging Integration', () => {
       />
     );
 
-    const dateInput = screen.getByLabelText(/date of salary credit/i);
-    fireEvent.change(dateInput, { target: { value: '2026-11-05' } });
+    const dateButton = screen.getByRole('button', { name: /^Salary date/ });
+    fireEvent.click(dateButton);
+    fireEvent.click(screen.getAllByRole('button', { name: '5' })[0]);
 
-    const saveBtn = screen.getByRole('button', { name: /save salary schedule|update safety floor/i });
+    const saveBtn = screen.getByRole('button', { name: /save salary schedule|update minimum balance/i });
     fireEvent.click(saveBtn);
 
     await waitFor(() => {
@@ -176,20 +177,20 @@ describe('Salary Linking and Income Logging Integration', () => {
 
     // Verify lock banner
     expect(screen.getByTestId('salary-lock-banner')).toBeInTheDocument();
-    expect(screen.getByText(/safety floor can still be changed/i)).toBeInTheDocument();
+    expect(screen.getByText(/minimum balance can still be changed/i)).toBeInTheDocument();
 
     // Verify salary fields are disabled
-    expect(screen.getByLabelText(/salary credited account/i)).toBeDisabled();
-    expect(screen.getByLabelText(/monthly salary amount/i)).toBeDisabled();
-    expect(screen.getByLabelText(/date of salary credit/i)).toBeDisabled();
-    expect(screen.getByLabelText(/salary already credited for this month/i)).toBeDisabled();
+    expect(screen.getByRole('radio', { name: 'HDFC Bank' })).toBeDisabled();
+    expect(screen.getByLabelText(/monthly salary/i)).toBeDisabled();
+    expect(screen.getByRole('button', { name: /^Salary date/ })).toBeDisabled();
+    expect(screen.getByLabelText(/already credited this month/i)).toBeDisabled();
 
     // Verify safeline floor input is enabled
-    const safelineInput = screen.getByLabelText(/safety floor/i);
+    const safelineInput = screen.getByLabelText(/^minimum balance/i, { selector: 'input' });
     expect(safelineInput).toBeEnabled();
 
     // Verify submit button label
-    const submitBtn = screen.getByRole('button', { name: /update safety floor/i });
+    const submitBtn = screen.getByRole('button', { name: /update minimum balance/i });
     expect(submitBtn).toBeEnabled();
 
     // Edit safeline floor and submit
@@ -278,11 +279,10 @@ describe('Salary Linking and Income Logging Integration', () => {
     );
 
     // Verify the select has selected mockBank._id ('bank-1'), not the ghost bank ID
-    const bankSelect = screen.getByLabelText(/salary credited account/i);
-    expect(bankSelect).toHaveTextContent('HDFC Bank');
+    expect(screen.getByRole('radio', { name: 'HDFC Bank' })).toBeChecked();
 
     // Submit the form
-    const saveBtn = screen.getByRole('button', { name: /save salary schedule|update safety floor/i });
+    const saveBtn = screen.getByRole('button', { name: /save salary schedule|update minimum balance/i });
     fireEvent.click(saveBtn);
 
     await waitFor(() => {

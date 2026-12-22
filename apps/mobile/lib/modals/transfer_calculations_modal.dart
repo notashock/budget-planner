@@ -151,7 +151,7 @@ class _TransferCalculationsModalState extends State<TransferCalculationsModal> {
           ),
         );
     return AppSheet(title: 'Move your balance into an account', children: [
-      Text('Single unified migration to your bank ledger', style: TextStyle(fontSize: 12, color: p.textSecondary)),
+      Text('Your balance and entries move together, in one step', style: TextStyle(fontSize: 12, color: p.textSecondary)),
       const SizedBox(height: 12),
       if (_error != null)
         Padding(
@@ -217,18 +217,11 @@ class _TransferCalculationsModalState extends State<TransferCalculationsModal> {
         ),
       ]),
       const SizedBox(height: 16),
-      Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-        TextButton(onPressed: _loading ? null : () => Navigator.pop(context), child: const Text('Cancel')),
-        const SizedBox(width: 8),
-        Flexible(
-          child: ElevatedButton.icon(
-            key: const ValueKey('migration-submit'),
-            onPressed: _loading ? null : _submit,
-            icon: const Icon(Icons.account_balance_outlined, size: 16),
-            label: Text(_loading ? 'Transferring...' : 'Create Account & Transfer All Data'),
-          ),
-        ),
-      ]),
+      ElevatedButton(
+        key: const ValueKey('migration-submit'),
+        onPressed: _loading ? null : _submit,
+        child: Text(_loading ? 'Moving…' : 'Create account and move data'),
+      ),
     ]);
   }
 }

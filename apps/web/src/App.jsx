@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef, lazy, Suspense } from 'react';
+import { moveMoneyFirstPrompt } from './utils/archiveAccount.js';
 import { api, setUnauthorizedHandler } from './api.js';
 import { simulate, formatCurrency, isFuturePeriod } from '@budget/engine';
 import { MonthMenu } from './components/MonthMenu.jsx';
@@ -10,13 +11,17 @@ import { TransactionsScreen } from './screens/TransactionsScreen.jsx';
 import { GoalsScreen } from './screens/GoalsScreen.jsx';
 import { AccountsScreen } from './screens/AccountsScreen.jsx';
 import { AppToast } from './components/AppToast.jsx';
+import { SettleSheet, needsPayDetails } from './components/SettleSheet.jsx';
 import { AuthScreen } from './components/AuthScreen.jsx';
 import { ErrorBoundary } from './components/ErrorBoundary.jsx';
+import { LoadErrorScreen, LoadErrorBanner } from './components/LoadError.jsx';
 import { DashboardSkeleton } from './components/DashboardSkeleton.jsx';
 
 import { AnimatedLogo } from './components/AnimatedLogo.jsx';
 import { EyeIcon, ZapIcon, BanknoteIcon } from './components/Icons.jsx';
 import { useThemeMode } from './hooks/useThemeMode.js';
+import { useBackLayer } from './hooks/useBackLayer.js';
+import { claimEntryDraft, clearEntryDraft, holdEntryDraft } from './utils/entryDraft.js';
 import { useConfirm } from './components/ui/ConfirmDialog.jsx';
 import {
   clearUserScopedStorage,
@@ -25,11 +30,14 @@ import {
   writeCachedSimulation,
   writeCachedAccountSimulations
 } from './utils/userScope.js';
+import { localTodayIso } from './utils/localDate.js';
 
 // Code that the first screen does not need loads in its own chunk: the entry
 // sheet, the other sheets, first-run setup and the assistant tab. Each is
 // fetched while the browser is idle after start-up (prefetchDeferredChunks),
 // so opening one later rarely waits on the network.
+const HISTORY_PAGE = 300; // entries loaded at a time when there is no month
+
 const deferredChunks = {
   AssistantScreen: () => import('./screens/AssistantScreen.jsx'),
   UnifiedEntryModal: () => import('./components/UnifiedEntryModal.jsx'),
@@ -71,35 +79,6 @@ function OnceOpened({ open, children }) {
   return <Suspense fallback={null}>{children}</Suspense>;
 }
 
-/**
- * Planned-bill payload for the part of a bill still owed after a partial
- * payment ("Still owed — keep the rest pending" in the Settle form).
- */
-export function buildRemainderItem(remainder, { bankAccounts = [], wallets = [] } = {}) {
-  if (!remainder || !(remainder.amount > 0)) return null;
-  const isWallet = wallets.some((w) => String(w.id || w._id) === String(remainder.accountId));
-  const isBank = bankAccounts.some((b) => String(b.id || b._id) === String(remainder.accountId));
-  const accountType = isWallet ? 'wallet' : (isBank ? 'bank' : 'unassigned');
-  const day = Number(String(remainder.date || '').slice(8, 10)) || 1;
-  return {
-    type: 'one-time',
-    name: remainder.name,
-    title: remainder.name,
-    amount: Math.round(remainder.amount),
-    date: remainder.date,
-    day,
-    category: remainder.category || undefined,
-    tag: remainder.category || undefined,
-    priority: 1,
-    isFixed: false,
-    isPaid: false,
-    accountType,
-    accountId: isWallet || isBank ? remainder.accountId : undefined,
-    bankAccountId: isBank ? remainder.accountId : null,
-    walletId: isWallet ? remainder.accountId : null
-  };
-}
-
 export function resolveEntryModeFromItem(item) {
   if (!item) return 'log';
   if (item.type === 'income' || item.direction === 'income' || Boolean(item.isIncome)) {
@@ -114,6 +93,11 @@ export function resolveEntryModeFromItem(item) {
   return 'plan';
 }
 
+const MONTH_NAMES = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December'
+];
+
 export default function App() {
   const confirm = useConfirm();
   const { themeMode, cycleTheme, accentMode, cycleAccent } = useThemeMode();
@@ -122,6 +106,8 @@ export default function App() {
   const [user, setUser] = useState(null);
   const [settings, setSettings] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
+  // The session check got no answer: not the same as being signed out
+  const [sessionError, setSessionError] = useState('');
   const [dataLoading, setDataLoading] = useState(false);
 
   // Month & Items state
@@ -131,16 +117,37 @@ export default function App() {
   currentMonthRef.current = currentMonth;
   const [items, setItems] = useState([]);
   const [transactions, setTransactions] = useState([]);
+  const historyLimitRef = useRef(HISTORY_PAGE);
+  const [hasEarlier, setHasEarlier] = useState(false);
+  const [irregularReport, setIrregularReport] = useState(null);
   const [goals, setGoals] = useState([]);
   const [bankAccounts, setBankAccounts] = useState([]);
   const [wallets, setWallets] = useState([]);
   // Shared by the sidebar's account list and the Plan account pills
   const [planAccountId, setPlanAccountId] = useState('all');
   const [accountsLoaded, setAccountsLoaded] = useState(false);
+  // How many active accounts the user has, in any month (null: not known yet)
+  const [accountTotal, setAccountTotal] = useState(null);
+  // The last load that failed: { message, retry }, shown with a Retry button
+  const [loadError, setLoadError] = useState(null);
+  // Numbers the month loads, so a slow older reply never replaces a newer one
+  const monthLoadRef = useRef(0);
   const [transfers, setTransfers] = useState([]);
   // Credit cards with what is owed and the payability score, from the server simulation
   const [creditCards, setCreditCards] = useState([]);
-  const [activeTab, setActiveTab] = useState('plan');
+  const [activeTab, setTab] = useState('plan');
+  // Back returns to the tab you came from; each tab is remembered once
+  const [pastTabs, setPastTabs] = useState([]);
+  const setActiveTab = (tab) => {
+    if (tab === activeTab) return;
+    setPastTabs((past) => [...past.filter((t) => t !== tab && t !== activeTab), activeTab]);
+    setTab(tab);
+  };
+  useBackLayer(pastTabs.length > 0, () => {
+    setTab(pastTabs[pastTabs.length - 1]);
+    setPastTabs(pastTabs.slice(0, -1));
+    return pastTabs.length === 1; // more tabs to go back through: keep catching Back
+  });
 
 
   // Modals state
@@ -151,6 +158,9 @@ export default function App() {
   const [unifiedEntryPreset, setUnifiedEntryPreset] = useState(null);
   // "Saved ... Undo" confirmation after an entry is saved
   const [toast, setToast] = useState(null);
+  // The planned payment whose details are open from Plan
+  const [payDetailsTx, setPayDetailsTx] = useState(null);
+  const payingIdsRef = useRef(new Set());
   const [autoOpenAddBank, setAutoOpenAddBank] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [reviewAccountId, setReviewAccountId] = useState('all');
@@ -234,17 +244,31 @@ export default function App() {
   const [migrationStats, setMigrationStats] = useState(null);
 
   // Initial user session fetch
-  useEffect(() => {
-    api.getMe()
+  const checkSession = () => {
+    setAuthLoading(true);
+    setSessionError('');
+    return api.getMe()
       .then((res) => {
         if (res.user) {
           setUser(res.user);
           setSettings(res.settings);
         }
       })
-      .catch(() => {})
+      .catch((err) => {
+        if (err?.status !== 401) setSessionError(err?.message || 'Could not reach the server.');
+      })
       .finally(() => setAuthLoading(false));
+  };
+  useEffect(() => {
+    checkSession();
   }, []);
+
+  // A 401 already leads to the sign-in screen, so it is not reported here
+  const reportLoadError = (what, err, retry) => {
+    console.error(`Failed to load ${what}:`, err);
+    if (err?.status === 401) return;
+    setLoadError({ message: `Could not load ${what}. ${err?.message || ''}`.trim(), retry });
+  };
 
   // Fetch months when user logs in
   const loadMonths = async (selectYear = null, selectMonth = null) => {
@@ -297,19 +321,36 @@ export default function App() {
         setCurrentMonth(null);
         setItems([]);
         setGoals([]);
-        try {
-          const globalTxs = await api.getGlobalTransactions();
-          setTransactions(globalTxs || []);
-        } catch (_) {
-          setTransactions([]);
-        }
+        await loadHistory();
+        setLoadError(null);
       }
     } catch (err) {
-      console.error('Failed to load months:', err);
+      reportLoadError('your months', err, () => startLoad());
     } finally {
       setDataLoading(false);
     }
     return false;
+  };
+
+  // Without a month (variable income) the newest entries are listed, and the dashboard's
+  // totals come from the server, so the whole history is never downloaded.
+  const loadHistory = async () => {
+    const limit = historyLimitRef.current;
+    const [list, report] = await Promise.all([api.getGlobalTransactions({ limit }), api.getIrregularReports()]);
+    setTransactions(list || []);
+    setIrregularReport(report || null);
+    setHasEarlier((list || []).filter((t) => t.status !== 'planned').length >= limit);
+  };
+
+  const loadEarlier = async () => {
+    const before = historyLimitRef.current;
+    historyLimitRef.current = Math.max(before, transactions.length) + HISTORY_PAGE;
+    try {
+      await loadHistory();
+    } catch (err) {
+      historyLimitRef.current = before;
+      setToast({ id: Date.now(), message: `Could not load earlier entries. ${err?.message || ''}`.trim() });
+    }
   };
 
   const loadGoals = async (year, monthNum) => {
@@ -317,7 +358,7 @@ export default function App() {
       const list = await api.getGoals(year, monthNum);
       setGoals(list);
     } catch (err) {
-      console.error('Failed to load goals:', err);
+      reportLoadError('your goals', err, () => loadMonthDetails(year, monthNum));
     }
   };
 
@@ -340,13 +381,20 @@ export default function App() {
   }, [user?.id]);
 
   const loadMonthDetails = async (year, monthNum) => {
+    const loadNumber = ++monthLoadRef.current;
+    const isLatest = () => loadNumber === monthLoadRef.current;
+    let goalsFailure = null;
     setDataLoading(true);
     try {
       // Parallelize month details and goals query to minimize network roundtrip latency
       const [res, goalsList] = await Promise.all([
         api.getMonthDetail(year, monthNum),
-        api.getGoals(year, monthNum).catch(() => [])
+        api.getGoals(year, monthNum).catch((err) => {
+          goalsFailure = err;
+          return null;
+        })
       ]);
+      if (!isLatest()) return true; // another month was picked meanwhile
 
       setCurrentMonth(res.month);
       setItems(res.items);
@@ -355,7 +403,11 @@ export default function App() {
       setCreditCards(Array.isArray(res.simulation?.cards) && res.simulation.cards.length > 0 ? res.simulation.cards : (res.creditCards || []));
       setBankAccounts(res.bankAccounts || []);
       setWallets(res.wallets || []);
+      setAccountTotal(res.activeAccountCount ?? ((res.bankAccounts || []).length + (res.wallets || []).length));
+      setAccountsLoaded(true);
       setGoals(goalsList || []);
+      setLoadError(null);
+      if (goalsFailure) reportLoadError('your goals', goalsFailure, () => loadMonthDetails(year, monthNum));
 
       if (res.simulation) {
         setServerSimulation(res.simulation);
@@ -367,24 +419,30 @@ export default function App() {
       }
       return true;
     } catch (err) {
-      console.error('Failed to load month details:', err);
+      if (isLatest()) reportLoadError(`${MONTH_NAMES[monthNum - 1]} ${year}`, err, () => loadMonthDetails(year, monthNum));
       return false;
     } finally {
-      setDataLoading(false);
+      if (isLatest()) setDataLoading(false);
     }
   };
 
   const loadAccounts = async () => {
+    // An open month carries its accounts: fetching them here was thrown away
+    if (currentMonthRef.current) {
+      setAccountsLoaded(true);
+      return;
+    }
     try {
-      // High-performance single-hop account fetch (fallback when no cycle is loaded yet)
       const accountsRes = await api.getAllAccounts();
       if (!currentMonthRef.current) {
         if (accountsRes && (accountsRes.bankAccounts || accountsRes.wallets)) {
           setBankAccounts(accountsRes.bankAccounts || []);
           setWallets(accountsRes.wallets || []);
+          setAccountTotal((accountsRes.bankAccounts || []).length + (accountsRes.wallets || []).length);
         } else if (Array.isArray(accountsRes)) {
           setBankAccounts(accountsRes.filter((a) => a.type === 'bank'));
           setWallets(accountsRes.filter((a) => a.type === 'wallet'));
+          setAccountTotal(accountsRes.length);
         } else {
           const [banks, wals] = await Promise.all([
             api.getBankAccounts(),
@@ -392,12 +450,13 @@ export default function App() {
           ]);
           setBankAccounts(banks || []);
           setWallets(wals || []);
+          setAccountTotal((banks || []).length + (wals || []).length);
         }
       }
       setAccountsLoaded(true);
     } catch (err) {
-      console.error('Failed to load accounts:', err);
-      setAccountsLoaded(true);
+      // Not "no accounts": a failed load must never open first-run setup
+      reportLoadError('your accounts', err, () => startLoad());
     }
   };
 
@@ -435,17 +494,19 @@ export default function App() {
     }
   };
 
+  // Everything the first screen needs; also what Retry runs after a failed start
+  const startLoad = async () => {
+    const startedFor = userIdRef.current;
+    // Month detail already carries the bank accounts and wallets, so the
+    // separate accounts call is only needed when no month could be loaded.
+    const monthLoaded = await loadMonths();
+    if (userIdRef.current !== startedFor) return; // signed out meanwhile
+    if (!monthLoaded) await loadAccounts();
+  };
+
   useEffect(() => {
     if (!user) return;
-    const startedFor = userIdRef.current;
-    (async () => {
-      // Month detail already carries the bank accounts and wallets, so the
-      // separate accounts call is only needed when no month could be loaded.
-      const monthLoaded = await loadMonths();
-      if (userIdRef.current !== startedFor) return; // signed out meanwhile
-      if (monthLoaded) setAccountsLoaded(true);
-      else await loadAccounts();
-    })();
+    startLoad();
     prefetchDeferredChunks();
   }, [user]);
 
@@ -455,6 +516,7 @@ export default function App() {
   useEffect(() => {
     setUnauthorizedHandler(() => {
       if (!userIdRef.current) return;
+      holdEntryDraft(userIdRef.current);
       clearUserScopedStorage();
       userIdRef.current = null;
       setUser(null);
@@ -517,9 +579,18 @@ export default function App() {
   }, [serverSimulation, currentMonth, items, transactions, goals, transfers, bankAccounts, wallets]);
 
   // Auth actions
+  // A sheet left open when the login ended comes back only for the same person
+  const reopenEntryFor = (id) => {
+    if (claimEntryDraft(id)) return;
+    setUnifiedEntryOpen(false);
+    setEditingItem(null);
+    setUnifiedEntryPreset(null);
+  };
+
   const handleLogin = async (email, password) => {
     setSessionNotice('');
     const res = await api.login(email, password);
+    reopenEntryFor(res.user?.id);
     setUser(res.user);
     const s = await api.getSettings();
     setSettings(s);
@@ -528,6 +599,7 @@ export default function App() {
   const handleRegister = async (email, password) => {
     setSessionNotice('');
     const res = await api.register(email, password);
+    reopenEntryFor(res.user?.id);
     setUser(res.user);
     const s = await api.getSettings();
     setSettings(s);
@@ -540,9 +612,15 @@ export default function App() {
     setMonths([]);
     setItems([]);
     setTransactions([]);
+    setIrregularReport(null);
+    setHasEarlier(false);
+    historyLimitRef.current = HISTORY_PAGE;
     setBankAccounts([]);
     setWallets([]);
     setAccountsLoaded(false);
+    setAccountTotal(null);
+    setLoadError(null);
+    monthLoadRef.current += 1; // replies still on their way belong to the last user
     setGoals([]);
     setTransfers([]);
     setCreditCards([]);
@@ -555,13 +633,42 @@ export default function App() {
     setMigrationModalOpen(false);
   };
 
-  const handleLogout = async () => {
-    await api.logout();
+  const leaveAccount = () => {
     // Nothing of this user's stays in memory or in this browser for the next one
     clearUserScopedStorage();
+    clearEntryDraft();
     userIdRef.current = null;
     setUser(null);
     resetUserData();
+  };
+
+  const handleLogout = async () => {
+    try {
+      await api.logout();
+    } catch (err) {
+      // Only the server can clear the login cookie, so this browser is still signed in
+      alert(!err?.status
+        ? "You're still signed in: the server couldn't be reached. Check your connection and sign out again."
+        : `You're still signed in: ${err.message || 'signing out failed'}. Please try again.`);
+      return;
+    }
+    leaveAccount();
+  };
+
+  const handleLogoutEverywhere = async () => {
+    if (!(await confirm({
+      title: 'Sign out everywhere?',
+      message: "Every phone and browser signed in to your account is signed out, including this one. You'll need your email and password to sign back in.",
+      confirmLabel: 'Sign out everywhere',
+      danger: true
+    }))) return;
+    try {
+      await api.logoutEverywhere();
+    } catch (err) {
+      setToast({ id: Date.now(), message: err?.message || 'Could not sign out everywhere.' });
+      return;
+    }
+    leaveAccount();
   };
 
 
@@ -571,15 +678,15 @@ export default function App() {
     if (currentMonth) {
       await Promise.all([loadMonthDetails(currentMonth.year, currentMonth.month), loadAccounts()]);
     } else {
-      const [globalTxs] = await Promise.all([api.getGlobalTransactions(), loadAccounts()]);
-      setTransactions(globalTxs || []);
+      await Promise.all([loadHistory(), loadAccounts()]);
     }
   };
 
-  const showSavedToast = (message, undo) => {
+  const showSavedToast = (message, undo, onDetails) => {
     setToast({
       id: Date.now(),
       message,
+      onDetails,
       onUndo: undo
         ? async () => {
             try {
@@ -595,9 +702,20 @@ export default function App() {
 
   const entryMoney = (minor) => formatCurrency(Math.abs(Number(minor) || 0), currentMonth?.currencySymbol || settings?.currencySymbol || '₹');
 
+  // What a new entry replaces ("Change type"), as the server takes it; undefined for a plain save
+  const replacedEntry = () => {
+    const replaced = unifiedEntryPreset?.replaces;
+    if (!replaced) return undefined;
+    const id = replaced.id || replaced._id;
+    return replaced.origin === 'transfer' || replaced.isTransfer
+      ? { transferId: replaced.transferId || id }
+      : { transactionId: id };
+  };
+
   // options.keepOpen: "Save & add another" keeps the entry sheet open
   const handleLogTransaction = async (txData, options = {}) => {
     const wasEditing = Boolean(editingItem);
+    const replaces = wasEditing ? undefined : replacedEntry();
     try {
       let created;
       if (editingItem) {
@@ -606,10 +724,10 @@ export default function App() {
         setTransactions((prev) => prev.map((t) => ((t.id || t._id) === editingId ? { ...t, ...created } : t)));
         setItems((prev) => prev.map((i) => ((i.id || i._id) === editingId ? { ...i, ...created } : i)));
       } else if (currentMonth) {
-        created = await api.createTransaction(currentMonth.year, currentMonth.month, txData);
+        created = await api.createTransaction(currentMonth.year, currentMonth.month, { ...txData, replaces });
         setTransactions((prev) => [...prev, created]);
       } else {
-        created = await api.createGlobalTransaction(txData);
+        created = await api.createGlobalTransaction({ ...txData, replaces });
         setTransactions((prev) => [...prev, created]);
       }
 
@@ -617,14 +735,14 @@ export default function App() {
         setItems((prev) => prev.map((i) => (i._id === txData.plannedItemId ? { ...i, isPaid: true } : i)));
       }
 
-      const replaced = !wasEditing && (await deleteReplacedEntry());
+      if (replaces) setUnifiedEntryPreset(null);
       if (!options.keepOpen) {
         setUnifiedEntryOpen(false);
         setEditingItem(null);
       }
       await refreshAfterEntry();
       const createdId = created?.id || created?._id;
-      if (replaced) {
+      if (replaces) {
         showSavedToast(`Changed to ${txData.isIncome ? 'income' : 'spend'}`);
       } else if (wasEditing) {
         showSavedToast('Changes saved');
@@ -664,11 +782,7 @@ export default function App() {
           loadAccounts()
         ]);
       } else {
-        const [globalTxs] = await Promise.all([
-          api.getGlobalTransactions(),
-          loadAccounts()
-        ]);
-        setTransactions(globalTxs || []);
+        await Promise.all([loadHistory(), loadAccounts()]);
       }
     } catch (err) {
       alert(err.message || 'Failed to delete transaction');
@@ -680,41 +794,51 @@ export default function App() {
 
   const handlePayTransaction = async (txId, payData) => {
     try {
-      const { remainder, ...payment } = payData || {};
-      const res = await api.payTransaction(txId, payment);
-      const remainderItem = buildRemainderItem(remainder, { bankAccounts, wallets });
-      if (remainderItem && currentMonth) {
-        await api.createItem(currentMonth.year, currentMonth.month, remainderItem);
-      }
-      
+      // payData.remainder is what is still owed: the server keeps it planned in the same step
+      const res = await api.payTransaction(txId, payData || {});
+
       // Reload months to reflect any cycle advancement
       const list = await api.getMonths();
       setMonths(list || []);
 
-      const advanced = res?.advancedMonth || (res?.data?.advancedMonth);
-      const targetMonth = advanced || (list && list.find((m) => !m.isClosed));
+      // Stay on the month being viewed, unless paying the salary opened a new cycle
+      const targetMonth = res?.advancedMonth || res?.data?.advancedMonth || currentMonth;
 
       if (targetMonth) {
         await Promise.all([
           loadMonthDetails(targetMonth.year, targetMonth.month),
-          loadGoals(targetMonth.year, targetMonth.month),
-          loadAccounts()
-        ]);
-      } else if (currentMonth) {
-        await Promise.all([
-          loadMonthDetails(currentMonth.year, currentMonth.month),
-          loadGoals(currentMonth.year, currentMonth.month),
           loadAccounts()
         ]);
       } else {
-        const [globalTxs] = await Promise.all([
-          api.getGlobalTransactions(),
-          loadAccounts()
-        ]);
-        setTransactions(globalTxs || []);
+        await Promise.all([loadHistory(), loadAccounts()]);
       }
+      return res;
     } catch (err) {
       throw err;
+    }
+  };
+
+  // One tap pays a plan on every screen, with Undo and Details in the message.
+  // The tap has no form that could show a failure, so that is reported here too.
+  const handleQuickPay = async (txId, payData) => {
+    const plan = transactions.find((t) => String(t.id || t._id) === String(txId));
+    if (needsPayDetails(plan)) {
+      setPayDetailsTx(plan);
+      return;
+    }
+    if (payingIdsRef.current.has(txId)) return;
+    payingIdsRef.current.add(txId);
+    try {
+      const paid = await handlePayTransaction(txId, payData);
+      showSavedToast(
+        `Paid ${paid?.name || plan?.name || 'the bill'}`,
+        paid?.transferId ? null : () => api.undoPayment(txId, plan?.accountId ? { accountId: plan.accountId } : {}),
+        paid?.id && !paid.transferId ? () => handleEditItem(paid) : undefined
+      );
+    } catch (err) {
+      setToast({ id: Date.now(), message: `Not marked as paid. ${err?.message || 'Please try again.'}` });
+    } finally {
+      payingIdsRef.current.delete(txId);
     }
   };
 
@@ -728,11 +852,7 @@ export default function App() {
           loadAccounts()
         ]);
       } else {
-        const [globalTxs] = await Promise.all([
-          api.getGlobalTransactions(),
-          loadAccounts()
-        ]);
-        setTransactions(globalTxs || []);
+        await Promise.all([loadHistory(), loadAccounts()]);
       }
     } catch (err) {
       alert(err.message || 'Failed to cancel transaction');
@@ -743,6 +863,7 @@ export default function App() {
   // Item actions
   const handleSaveItem = async (itemData, options = {}) => {
     const wasEditing = Boolean(editingItem);
+    const replaces = wasEditing ? undefined : replacedEntry();
     try {
       let result;
       if (editingItem) {
@@ -752,20 +873,13 @@ export default function App() {
         setItems((prev) => prev.map((i) => ((i.id || i._id) === editingId ? { ...i, ...result } : i)));
         await loadAccounts();
       } else if (currentMonth) {
-        result = await api.createItem(currentMonth.year, currentMonth.month, itemData);
+        result = await api.createItem(currentMonth.year, currentMonth.month, { ...itemData, replaces });
       } else {
         const txData = {
-          title: itemData.name || itemData.title,
-          amount: itemData.amount,
-          direction: itemData.direction || (itemData.isIncome ? 'income' : 'expense'),
-          status: 'planned',
-          date: itemData.date || new Date().toISOString().split('T')[0],
-          accountType: itemData.accountType || 'bank',
-          bankAccountId: itemData.bankAccountId,
-          walletId: itemData.walletId,
-          category: itemData.category || itemData.name
+          ...itemData,
+          status: 'planned'
         };
-        result = await api.createGlobalTransaction(txData);
+        result = await api.createGlobalTransaction({ ...txData, replaces });
         const globalTxs = await api.getGlobalTransactions();
         setTransactions(globalTxs || []);
       }
@@ -777,7 +891,10 @@ export default function App() {
         await loadMonthDetails(currentMonth.year, currentMonth.month);
       }
       const resultId = result?.id || result?._id;
-      if (wasEditing) {
+      if (replaces) {
+        setUnifiedEntryPreset(null);
+        showSavedToast('Changed to a plan');
+      } else if (wasEditing) {
         showSavedToast('Changes saved');
       } else {
         showSavedToast(
@@ -821,56 +938,8 @@ export default function App() {
     }
   };
 
-  const handleDeleteMonth = async (delYear, delMonth, force = false) => {
-    try {
-      await api.deleteMonth(delYear, delMonth, force);
-      const remaining = months.filter((m) => !(m.year === delYear && m.month === delMonth));
-      setMonths(remaining);
-
-      // If deleted month was currently viewed, transition to nearest remaining month
-      if (currentMonth && currentMonth.year === delYear && currentMonth.month === delMonth) {
-        if (remaining.length > 0) {
-          // Prefer current calendar month, else remaining[0]
-          const currentCal = remaining.find((m) => m.year === now.getFullYear() && m.month === (now.getMonth() + 1));
-          const target = currentCal || remaining[0];
-          await loadMonthDetails(target.year, target.month);
-        } else {
-          setCurrentMonth(null);
-          setItems([]);
-          setTransactions([]);
-          setTransfers([]);
-          setGoals([]);
-        }
-      }
-    } catch (err) {
-      console.error('Failed to delete month:', err);
-      alert(err.message || 'Failed to delete month');
-    }
-  };
-
-  const handleSaveMonthSettings = async (updates) => {
-    try {
-      const res = await api.updateMonth(currentMonth.year, currentMonth.month, updates);
-      if (updates.salaryBankAccountId !== undefined) {
-        api.updateSettings({ defaultSalaryBankAccountId: updates.salaryBankAccountId }).catch(() => {});
-      }
-      await loadMonthDetails(res.month.year, res.month.month);
-      await loadAccounts();
-    } catch (err) {
-      alert(err.message || 'Failed to update month settings');
-    }
-  };
-
-  const handleSaveDefaults = async (updates) => {
-    try {
-      const updated = await api.updateSettings(updates);
-      setSettings(updated);
-    } catch (err) {
-      alert(err.message || 'Failed to update defaults');
-    }
-  };
-
   const handleCreateGoal = async (data) => {
+    if (!currentMonth) return; // GoalsScreen offers no new goal without a month
     try {
       await api.createGoal(currentMonth.year, currentMonth.month, data);
       await loadGoals(currentMonth.year, currentMonth.month);
@@ -881,7 +950,7 @@ export default function App() {
 
   const handleScheduleGoal = async (goalId, scheduledDate) => {
     try {
-      await api.scheduleGoal(goalId, scheduledDate ? { scheduledDate } : {});
+      await api.scheduleGoal(goalId, scheduledDate ? { date: scheduledDate } : {});
       if (currentMonth) {
         await loadMonthDetails(currentMonth.year, currentMonth.month);
         await loadAccounts();
@@ -950,7 +1019,21 @@ export default function App() {
     }
   };
 
+  // Archiving takes an account out of Plan and the totals, so the money in it is moved first.
+  // Returns true when there is nothing left in the account.
+  const checkEmptyToArchive = async (account) => {
+    const prompt = moveMoneyFirstPrompt(account, entryMoney);
+    if (!prompt) return true;
+    const { canMove, ...dialog } = prompt;
+    const agreed = await confirm(dialog);
+    if (agreed && canMove) {
+      handleOpenUnifiedEntry('transfer', { sourceAccountId: account.id || account._id, amount: Number(account.currentBalance) });
+    }
+    return false;
+  };
+
   const handleArchiveBankAccount = async (id) => {
+    if (!(await checkEmptyToArchive(bankAccounts.find((a) => String(a.id || a._id) === String(id))))) return;
     if (!(await confirm({ title: 'Archive this bank account?', message: 'Its past transactions are kept.', confirmLabel: 'Archive', danger: true }))) return;
     try {
       await api.deleteBankAccount(id);
@@ -983,6 +1066,7 @@ export default function App() {
   };
 
   const handleArchiveWallet = async (id) => {
+    if (!(await checkEmptyToArchive(wallets.find((a) => String(a.id || a._id) === String(id))))) return;
     if (!(await confirm({ title: 'Archive this wallet?', message: 'Its past transactions are kept.', confirmLabel: 'Archive', danger: true }))) return;
     try {
       await api.deleteWallet(id);
@@ -998,6 +1082,7 @@ export default function App() {
   // Transfer handlers
   const handleCreateTransfer = async (transferData) => {
     const wasEditing = Boolean(editingItem);
+    const replaces = wasEditing ? undefined : replacedEntry();
     try {
       let res;
       if (editingItem) {
@@ -1010,10 +1095,11 @@ export default function App() {
       } else {
         res = await api.createTransfer({
           ...transferData,
+          replaces,
           monthId: currentMonth?._id || currentMonth?.id
         });
       }
-      const replaced = !wasEditing && (await deleteReplacedEntry());
+      if (replaces) setUnifiedEntryPreset(null);
       setUnifiedEntryOpen(false);
       setEditingItem(null);
       await loadAccounts();
@@ -1021,7 +1107,7 @@ export default function App() {
         await loadMonthDetails(currentMonth.year, currentMonth.month);
       }
       const transferId = res?.transfer?.id || res?.transfer?._id || res?.id || res?._id;
-      if (replaced) {
+      if (replaces) {
         showSavedToast('Changed to a transfer');
       } else if (wasEditing) {
         showSavedToast('Changes saved');
@@ -1039,22 +1125,12 @@ export default function App() {
 
   // Delete from inside the edit form (the form asks to confirm inline, so no confirm sheet here)
   // Change an entry's type (spend <-> income <-> move): reopen the sheet on the new
-  // tab with the same values; the original is deleted only after the new entry saves.
+  // tab with the same values. The server deletes the original in the same step as it saves
+  // the new entry, so a dropped connection never loses it or keeps both.
   const handleConvertEntry = (item, targetMode, carry) => {
     setEditingItem(null);
     setUnifiedEntryPreset({ carry, replaces: item });
     setUnifiedEntryMode(targetMode);
-  };
-
-  const deleteReplacedEntry = async () => {
-    const replaced = unifiedEntryPreset?.replaces;
-    if (!replaced) return false;
-    const isTransfer = replaced.origin === 'transfer' || Boolean(replaced.isTransfer);
-    const id = isTransfer ? (replaced.transferId || replaced.id || replaced._id) : (replaced.id || replaced._id);
-    if (isTransfer) await api.deleteTransfer(id);
-    else await api.deleteTransaction(id);
-    setUnifiedEntryPreset(null);
-    return true;
   };
 
   const handleDeleteFromEditor = async (item) => {
@@ -1157,12 +1233,8 @@ export default function App() {
       const list = await api.getMonths();
       setMonths(list || []);
 
-      const targetMonth = updated.advancedMonth || (list && list.find((m) => !m.isClosed));
-      if (targetMonth) {
-        await loadMonthDetails(targetMonth.year, targetMonth.month);
-      } else {
-        await loadMonthDetails(currentMonth.year, currentMonth.month);
-      }
+      const targetMonth = updated.advancedMonth || currentMonth;
+      await loadMonthDetails(targetMonth.year, targetMonth.month);
       await loadAccounts();
     } catch (err) {
       alert(err.message || 'Failed to update salary details');
@@ -1179,15 +1251,16 @@ export default function App() {
     try {
       await handlePayTransaction(tx._id || tx.id, {
         amount: tx.amount,
-        actualDate: new Date().toISOString().split('T')[0],
+        actualDate: localTodayIso(),
         destinationAccountId: tx.bankAccountId || tx.accountId
       });
     } catch (err) {
-      console.error('Failed to confirm salary:', err);
+      setToast({ id: Date.now(), message: `Salary not confirmed. ${err?.message || 'Please try again.'}` });
     }
   };
 
-  const hasAccounts = (bankAccounts && bankAccounts.length > 0) || (wallets && wallets.length > 0);
+  // Not from the lists alone: an earlier month only lists the accounts it had
+  const hasAccounts = accountTotal > 0 || bankAccounts.length > 0 || wallets.length > 0;
 
   // Only a user with no accounts can have legacy data to move (the server's
   // migration-status gate), so the check is skipped for everyone else.
@@ -1212,6 +1285,16 @@ export default function App() {
     );
   }
 
+  if (!user && sessionError) {
+    return (
+      <LoadErrorScreen
+        title="Can't reach the server"
+        message={sessionError}
+        onRetry={checkSession}
+      />
+    );
+  }
+
   if (!user) {
     return <AuthScreen onLogin={handleLogin} onRegister={handleRegister} notice={sessionNotice} />;
   }
@@ -1231,6 +1314,18 @@ export default function App() {
           />
         </Suspense>
       </div>
+    );
+  }
+
+  // Nothing to show yet and the load failed: say so, instead of an empty or wrong dashboard
+  if (loadError && !currentMonth && !dataLoading) {
+    return (
+      <LoadErrorScreen
+        title="Your data could not be loaded"
+        message={loadError.message}
+        onRetry={loadError.retry}
+        onSignOut={handleLogout}
+      />
     );
   }
 
@@ -1264,6 +1359,7 @@ export default function App() {
       currentMonth={currentMonth}
       onOpenSalarySafeline={() => setIsSalarySafelineOpen(true)}
       onLogout={handleLogout}
+      onLogoutEverywhere={handleLogoutEverywhere}
       themeMode={themeMode}
       onCycleTheme={cycleTheme}
       accentMode={accentMode}
@@ -1339,7 +1435,7 @@ export default function App() {
             className="salary-scheduled-banner app-row-2"
           >
             <div className="app-row-3">
-              <BanknoteIcon size={20} style={{ flexShrink: 0, color: 'var(--good)' }} />
+              <BanknoteIcon size={20} style={{ flexShrink: 0, color: 'var(--good-ink)' }} />
               <div className="app-box-2">
                 <div className="app-text">
                   Salary Deposit Scheduled: {pendingSalaryTx.title} ({currentMonth?.currencySymbol || settings?.currencySymbol || '₹'}{pendingSalaryTx.amount})
@@ -1360,6 +1456,10 @@ export default function App() {
             </div>
           </div>
         )}
+
+      {loadError && (
+        <LoadErrorBanner message={loadError.message} onRetry={loadError.retry} onDismiss={() => setLoadError(null)} />
+      )}
 
       <main className="app-box-3">
         <ErrorBoundary title="Screen rendering error">
@@ -1383,13 +1483,14 @@ export default function App() {
                 isReviewMode={isReviewMode}
                 onOpenMigration={() => setMigrationModalOpen(true)}
                 onOpenUnifiedEntry={handleOpenUnifiedEntry}
+                irregularReport={currentMonth ? null : irregularReport}
                 onTogglePaid={handleTogglePaid}
                 onOpenSalarySafeline={() => setIsSalarySafelineOpen(true)}
                 onOpenReview={(accId) => {
                   setReviewAccountId(accId || 'all');
                   setReviewOpen(true);
                 }}
-                onPayTransaction={handlePayTransaction}
+                onPayTransaction={handleQuickPay}
                 onEditTransaction={handleEditItem}
               />
             )
@@ -1402,9 +1503,11 @@ export default function App() {
               bankAccounts={bankAccounts}
               wallets={wallets}
               isReviewMode={isReviewMode}
+              onLoadEarlier={!currentMonth && hasEarlier ? loadEarlier : undefined}
               onOpenUnifiedEntry={handleOpenUnifiedEntry}
               onEditTransaction={handleEditItem}
               onPayTransaction={handlePayTransaction}
+              onQuickPay={handleQuickPay}
               onCancelTransaction={handleCancelTransaction}
               onDeleteTransaction={handleDeleteTransaction}
               onHeldLentChanged={handleHeldLentChanged}
@@ -1426,6 +1529,7 @@ export default function App() {
               wallets={wallets}
               isReviewMode={isReviewMode}
               onCreateGoal={handleCreateGoal}
+              onPlanPurchase={() => handleOpenUnifiedEntry('plan')}
               onConvertGoalToItem={handleScheduleGoal}
               onScheduleGoal={handleScheduleGoal}
               onDeferGoal={handleDeferGoal}
@@ -1464,6 +1568,7 @@ export default function App() {
             <Suspense fallback={<DashboardSkeleton />}>
               <AssistantScreen
                 settings={settings}
+                onBack={() => setActiveTab('plan')}
                 onToggleAi={handleToggleAi}
                 simulation={activeSimulation}
                 month={currentMonth}
@@ -1526,6 +1631,16 @@ export default function App() {
         />
       </OnceOpened>
 
+      <SettleSheet
+        bill={payDetailsTx}
+        onClose={() => setPayDetailsTx(null)}
+        onPay={handlePayTransaction}
+        bankAccounts={bankAccounts}
+        wallets={wallets}
+        creditCards={creditCards}
+        currencySymbol={currentMonth?.currencySymbol || settings?.currencySymbol || '₹'}
+        simulation={activeSimulation}
+      />
       <AppToast toast={toast} onDismiss={() => setToast(null)} />
 
       {/* Month-End Review Modal */}

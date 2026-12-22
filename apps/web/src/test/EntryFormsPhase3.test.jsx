@@ -190,10 +190,10 @@ describe('Phase 3: consequence line', () => {
     fillPlace();
     const line = screen.getByTestId('consequence-line');
     expect(line).toHaveTextContent('Main Bank');
-    expect(line).toHaveTextContent('above floor');
+    expect(line).toHaveTextContent('above minimum');
     fireEvent.change(amountInput(), { target: { value: '45000' } });
     fillPlace();
-    expect(screen.getByTestId('consequence-line')).toHaveTextContent('below your floor');
+    expect(screen.getByTestId('consequence-line')).toHaveTextContent('below minimum');
     expect(screen.getByTestId('consequence-line')).toHaveClass('tone-bad');
   });
 

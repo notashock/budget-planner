@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:budget_mobile/providers/budget_provider.dart';
+import 'package:budget_mobile/engine/currency.dart';
 import 'package:budget_mobile/models/transaction.dart';
 import 'package:budget_mobile/screens/transactions_screen.dart';
 import 'package:budget_mobile/widgets/swipe_row.dart';
@@ -29,7 +30,7 @@ void main() {
         headers: {'content-type': 'application/json; charset=utf-8'},
       );
 
-  Future<BudgetProvider> load() async {
+  Future<BudgetProvider> load({String Function(String date)? loggedAt}) async {
     SharedPreferences.setMockInitialValues({});
     final detail = fixture('month_detail') as Map<String, dynamic>;
     final groceries = (detail['transactions'] as List).firstWhere((t) => t['name'] == 'Groceries') as Map;
@@ -41,6 +42,12 @@ void main() {
       'amount': -50000,
       'refundTargetTransactionId': groceries['id'],
     });
+
+    if (loggedAt != null) {
+      for (final t in detail['transactions'] as List) {
+        if (t['status'] == 'successful') t['loggedAt'] = loggedAt('${t['date']}');
+      }
+    }
 
     final api = ApiService()
       ..updateBaseUrl('http://api.test')
@@ -92,6 +99,20 @@ void main() {
     expect(find.text(dayLabel(first, '1900-01-01').toUpperCase()), findsWidgets);
   });
 
+  test('formatEntryTime: the time on the same day, the logged date after it, nothing for older rows', () {
+    expect(formatEntryTime('2026-11-30', DateTime(2026, 11, 30, 8, 34)), '8:34 AM');
+    expect(formatEntryTime('2026-10-30', DateTime(2026, 11, 23, 15, 5)), 'logged 23 Nov, 3:05 PM');
+    expect(formatEntryTime('2026-11-30', DateTime(2026, 11, 2, 9)), '');
+    expect(formatEntryTime('2026-11-30', null), '');
+    expect(formatEntryDate('2026-11-30', DateTime(2026, 11, 30, 8, 34)), 'Mon, 30 Nov, 8:34 AM');
+  });
+
+  testWidgets('a paid row starts its caption with the time it was logged', (tester) async {
+    final budget = await load(loggedAt: (date) => '${date}T08:34:00');
+    await pump(tester, budget);
+    expect(find.textContaining(RegExp(r'^8:34 AM · ')), findsWidgets);
+  });
+
   testWidgets('search keeps rows whose name, category or account match every word', (tester) async {
     final budget = (await tester.runAsync(load))!;
     await pump(tester, budget);
@@ -122,7 +143,7 @@ void main() {
     final budget = (await tester.runAsync(load))!;
     await pump(tester, budget);
 
-    expect(amountIn(tester, 'Groceries'), startsWith('-₹'));
+    expect(amountIn(tester, 'Groceries'), startsWith('−₹'));
     expect(amountIn(tester, 'Freelance'), startsWith('+₹'));
     expect(amountIn(tester, 'Groceries refund'), '+₹500.00', reason: 'no double minus');
     expect(amountIn(tester, 'Holding for Ravi'), startsWith('+₹'));

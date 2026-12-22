@@ -32,6 +32,7 @@ abstract final class AppTokens {
   static const lightIndigo = Color(0xFF6366F1);
   static const lightIndigoSubtle = Color(0x146366F1);
   static const lightIndigoBorder = Color(0x386366F1);
+  static const lightIndigoInk = Color(0xFF4F46E5);
   static const lightGoal = Color(0xFFEA580C);
   static const lightCatGreen = Color(0xFF10B981);
   static const lightCatIndigo = Color(0xFF6366F1);
@@ -41,7 +42,7 @@ abstract final class AppTokens {
   static const lightCatPink = Color(0xFFEC4899);
   static const lightCatBlue = Color(0xFF3B82F6);
   static const lightGlass = Color(0xB8FFFFFF);
-  static const lightGlassSheet = Color(0xCCFFFFFF);
+  static const lightGlassSheet = Color(0xF0F8F9FA);
   static const lightGlassEdge = Color(0x0F000000);
   static const lightScrim = Color(0x99000000);
   static const lightScrimLight = Color(0x47000000);
@@ -73,6 +74,7 @@ abstract final class AppTokens {
   static const darkIndigo = Color(0xFF818CF8);
   static const darkIndigoSubtle = Color(0x1A818CF8);
   static const darkIndigoBorder = Color(0x40818CF8);
+  static const darkIndigoInk = Color(0xFFA5B4FC);
   static const darkGoal = Color(0xFFFB923C);
   static const darkCatGreen = Color(0xFF34D399);
   static const darkCatIndigo = Color(0xFF818CF8);
@@ -82,7 +84,7 @@ abstract final class AppTokens {
   static const darkCatPink = Color(0xFFF472B6);
   static const darkCatBlue = Color(0xFF60A5FA);
   static const darkGlass = Color(0xB818181C);
-  static const darkGlassSheet = Color(0xCC18181C);
+  static const darkGlassSheet = Color(0xE018181C);
   static const darkGlassEdge = Color(0x14FFFFFF);
   static const darkScrim = Color(0x99000000);
   static const darkScrimLight = Color(0x73000000);

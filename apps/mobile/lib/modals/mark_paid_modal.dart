@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/budget_provider.dart';
 import '../providers/budget_view.dart';
-import '../services/outbox.dart';
 import '../engine/engine.dart';
 import '../models/transaction.dart';
 import '../theme/app_form.dart';
@@ -30,6 +29,9 @@ class _MarkPaidModalState extends State<MarkPaidModal> {
   String _accountType = 'bank';
   String? _selectedAccountId;
   bool _submitting = false;
+
+  /// Shown in the sheet: a snackbar would be drawn on the page under it.
+  String? _error;
 
   @override
   void initState() {
@@ -60,13 +62,14 @@ class _MarkPaidModalState extends State<MarkPaidModal> {
   Future<void> _submit() async {
     final double? parsed = double.tryParse(_amountCtrl.text.trim());
     if (parsed == null || parsed <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter a valid payment amount')),
-      );
+      setState(() => _error = 'Enter an amount above zero.');
       return;
     }
 
-    setState(() => _submitting = true);
+    setState(() {
+      _submitting = true;
+      _error = null;
+    });
     final budget = context.read<BudgetProvider>();
     final txId = widget.transaction.id;
     final amountInCents = (parsed * 100).round();
@@ -82,17 +85,15 @@ class _MarkPaidModalState extends State<MarkPaidModal> {
       if (mounted) {
         Navigator.of(context).pop(true);
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(result == WriteResult.queued
-              ? 'No connection. The payment is saved on this phone and will sync.'
-              : 'Transaction successfully marked as paid'),
+          content: Text(result.keptNote('The payment') ?? 'Transaction successfully marked as paid'),
         ));
       }
     } catch (e) {
       if (mounted) {
-        setState(() => _submitting = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to mark paid: $e')),
-        );
+        setState(() {
+          _submitting = false;
+          _error = 'Couldn\u2019t mark this paid: $e';
+        });
       }
     }
   }
@@ -128,7 +129,7 @@ class _MarkPaidModalState extends State<MarkPaidModal> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Mark as Paid',
+                          'Mark as paid',
                           style: TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.w700,
@@ -168,7 +169,7 @@ class _MarkPaidModalState extends State<MarkPaidModal> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      'Planned Commitment',
+                      'Planned',
                       style: TextStyle(
                         fontSize: 12,
                         color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
@@ -189,7 +190,7 @@ class _MarkPaidModalState extends State<MarkPaidModal> {
 
               // Actual Amount Input
               Text(
-                'Actual Amount Paid *',
+                'Amount paid',
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
@@ -231,7 +232,7 @@ class _MarkPaidModalState extends State<MarkPaidModal> {
 
               // Payment Date Picker
               AppDatePickerField(
-                label: 'Payment Date *',
+                label: 'Paid on',
                 selectedDate: _selectedDate,
                 onDateSelected: (newDate) => setState(() => _selectedDate = newDate),
               ),
@@ -254,6 +255,14 @@ class _MarkPaidModalState extends State<MarkPaidModal> {
               ),
               FloorBreachNotice(amountController: _amountCtrl, accountId: _selectedAccountId),
               const SizedBox(height: 24),
+              if (_error != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Text(_error!, key: const ValueKey('mark-paid-error'), style: TextStyle(fontSize: 13, color: context.palette.badInk)),
+                  ),
+                ),
 
               // Confirm Button
               ElevatedButton.icon(

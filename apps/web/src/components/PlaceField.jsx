@@ -9,7 +9,7 @@ import { coordsLabel, currentPosition } from '../utils/places.js';
  *
  * value: { name, lat, lng }  (lat/lng null when typed)
  */
-export function PlaceField({ value, onChange, recent = [], required = false }) {
+export function PlaceField({ value, onChange, recent = [], required = false, missing = '' }) {
   const [locating, setLocating] = useState(false);
   const [error, setError] = useState('');
   const name = value?.name || '';
@@ -46,6 +46,7 @@ export function PlaceField({ value, onChange, recent = [], required = false }) {
           className="sheet-row-input"
           placeholder={required ? 'Required: shop, area or Online' : 'Optional: shop, area…'}
           aria-required={required}
+          aria-invalid={Boolean(missing) || undefined}
           maxLength={80}
           value={name}
           // Typing over a GPS name drops its coordinates: they would no longer match
@@ -67,6 +68,7 @@ export function PlaceField({ value, onChange, recent = [], required = false }) {
           <MapPinIcon size={15} className={locating ? 'sparkle-spin-icon' : ''} />
         </button>
       </div>
+      {missing && !error && <div className="place-field-error" role="alert">{missing}</div>}
       {chips.length > 0 && (
         <div className="entry-pill-strip place-field-recent" aria-label="Recent places">
           {chips.map((p) => (

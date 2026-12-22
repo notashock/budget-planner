@@ -11,7 +11,7 @@
   display: inline-flex;
   background: var(--surface-subtle);
   padding: 3px;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   border: 1px solid var(--border);
 }
 
@@ -62,7 +62,7 @@
 .plan-box-2 {
   padding: 16px;
   background: var(--surface-subtle);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--border);
 }
 
@@ -70,13 +70,13 @@
   font-size: var(--fs-2xs);
   text-transform: uppercase;
   color: var(--text-secondary);
-  font-family: monospace;
+  font-variant-numeric: tabular-nums;
 }
 
 .plan-text-2 {
   font-size: var(--fs-xl);
   font-weight: 700;
-  color: var(--good);
+  color: var(--good-ink);
   margin: 6px 0;
   font-variant-numeric: tabular-nums;
 }
@@ -126,7 +126,7 @@
 
 .plan-text-6 {
   padding: 10px 14px;
-  color: var(--good);
+  color: var(--good-ink);
 }
 
 .plan-row-5 {

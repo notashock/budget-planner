@@ -73,7 +73,7 @@ export function DetailedKpiGrid({
         iconTone="expense"
         value={formatCurrencyWhole(totalOutflow, currencySymbol)}
         subtext={paid + planned > 0
-          ? <>{formatCurrency(paid, currencySymbol)} paid · {formatCurrency(planned, currencySymbol)} planned</>
+          ? <>{formatCurrencyWhole(paid, currencySymbol)} paid · {formatCurrencyWhole(planned, currencySymbol)} planned</>
           : 'Nothing planned yet'}
       />
 
@@ -101,7 +101,7 @@ export function DetailedKpiGrid({
         valueClassName={floorBreached ? 'text-breached' : ''}
         value={formatCurrencyWhole(lowestBalance, currencySymbol)}
         chips={floorBreached
-          ? <Chip tone="critical">Below floor</Chip>
+          ? <Chip tone="critical">Below minimum</Chip>
           : pastBreach
             ? (
               <Chip tone="warning" title={`Dropped to ${formatCurrency(pastBreach.balance, currencySymbol)}`}>
@@ -114,7 +114,7 @@ export function DetailedKpiGrid({
           {safetyFloor > 0 && (
             <>
               {' · '}
-              {formatCurrency(Math.abs(headroom.amount), currencySymbol)} {floorBreached ? 'under' : 'above'} floor
+              {formatCurrencyWhole(Math.abs(headroom.amount), currencySymbol)} {floorBreached ? 'below' : 'above'} minimum
             </>
           )}
         </>}
@@ -144,7 +144,7 @@ export function IrregularHeroCards({ metrics = {}, currencySymbol = '₹' }) {
         <span className="summary-value text-net-positive">
           {formatCurrencyWhole(smoothedMonthlyIncome, currencySymbol)}<span className="irr-unit"> / mo</span>
         </span>
-        <span className="kpi-subtext">{periodLabel}: {formatCurrency(trailing12mIncome, currencySymbol)}</span>
+        <span className="kpi-subtext">{periodLabel}: {formatCurrencyWhole(trailing12mIncome, currencySymbol)}</span>
       </div>
 
       <div className="summary-card kpi-card">
@@ -152,7 +152,7 @@ export function IrregularHeroCards({ metrics = {}, currencySymbol = '₹' }) {
         <span className="summary-value">
           {formatCurrencyWhole(avgMonthlySpending, currencySymbol)}<span className="irr-unit"> / mo</span>
         </span>
-        <span className="kpi-subtext">{periodLabel}: {formatCurrency(trailing12mSpending, currencySymbol)}</span>
+        <span className="kpi-subtext">{periodLabel}: {formatCurrencyWhole(trailing12mSpending, currencySymbol)}</span>
       </div>
 
       <div className={`summary-card kpi-card ${net < 0 ? 'kpi-card-negative' : ''}`}>
@@ -163,7 +163,7 @@ export function IrregularHeroCards({ metrics = {}, currencySymbol = '₹' }) {
         <span className="kpi-subtext">
           {savingsRate === null
             ? `No income in the last ${monthsOfHistory} month${monthsOfHistory === 1 ? '' : 's'}`
-            : `${net >= 0 ? '+' : ''}${formatCurrency(net, currencySymbol)} kept over ${monthsOfHistory} month${monthsOfHistory === 1 ? '' : 's'}`}
+            : `${net >= 0 ? '+' : ''}${formatCurrencyWhole(net, currencySymbol)} kept over ${monthsOfHistory} month${monthsOfHistory === 1 ? '' : 's'}`}
         </span>
       </div>
 
@@ -235,7 +235,7 @@ export function QuarterlyBreakdownTable({ quarters = [], currencySymbol = '₹' 
               <tr key={q.key}>
                 <td className="irr-period">{q.key}</td>
                 <td className="tabular-nums text-net-positive">+{formatCurrency(q.income, currencySymbol)}</td>
-                <td className="tabular-nums">-{formatCurrency(q.spending, currencySymbol)}</td>
+                <td className="tabular-nums">−{formatCurrency(q.spending, currencySymbol)}</td>
                 <td className={`tabular-nums irr-net ${q.net >= 0 ? 'text-net-positive' : 'text-breached'}`}>
                   {q.net >= 0 ? '+' : ''}{formatCurrency(q.net, currencySymbol)}
                 </td>

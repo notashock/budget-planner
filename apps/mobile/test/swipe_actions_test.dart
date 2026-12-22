@@ -7,12 +7,13 @@ import 'package:budget_mobile/services/storage_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
 
 import 'helpers/fixture_budget.dart';
 
-/// Upgrade plan 3.7: swipe a planned row right to mark it paid (sent only
-/// after the Undo window), swipe a row left to edit it.
+/// Upgrade plan 3.7: swipe a planned row right to mark it paid (sent at
+/// once, with Undo), swipe a row left to edit it.
 void main() {
   Future<(FixtureBudget, BudgetProvider)> pump(WidgetTester tester) async {
     tester.view.devicePixelRatio = 2.75;
@@ -39,40 +40,81 @@ void main() {
   List<String> pays(FixtureBudget fb) =>
       [for (final r in fb.requests) if (r.method == 'POST' && r.url.path.endsWith('/pay')) r.body];
 
-  testWidgets('swipe right marks a planned bill paid after the Undo window', (tester) async {
+  Future<void> settle(WidgetTester tester) async {
+    await tester.pumpAndSettle();
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+    await tester.pumpAndSettle();
+  }
+
+  List<String> undos(FixtureBudget fb) =>
+      [for (final r in fb.requests) if (r.method == 'POST' && r.url.path.endsWith('/pay/undo')) r.body];
+
+  testWidgets('swipe right marks a planned bill paid at once, not after the Undo window', (tester) async {
     final (fb, budget) = await pump(tester);
     final rent = budget.transactionModels.firstWhere((t) => t.name == 'Rent');
     await openPlanned(tester);
 
     await tester.drag(find.text('Rent'), const Offset(300, 0));
-    await tester.pumpAndSettle();
+    await settle(tester);
     expect(find.text('Marked “Rent” paid'), findsOneWidget);
-    expect(find.text('Rent'), findsNothing, reason: 'hidden while it can be undone');
-    expect(pays(fb), isEmpty, reason: 'nothing is sent before the Undo window ends');
-
-    await tester.pump(const Duration(seconds: 5)); // snackbar times out
-    await tester.pumpAndSettle();
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
-    await tester.pump();
+    expect(find.text('Details'), findsOneWidget);
 
     final body = jsonDecode(pays(fb).single) as Map;
     expect(body['amount'], rent.displayAmount);
     expect(body['accountId'], rent.accountId, reason: 'paid from the account it was planned on');
+    expect(undos(fb), isEmpty);
   });
 
-  testWidgets('Undo sends nothing and brings the row back', (tester) async {
-    final (fb, _) = await pump(tester);
+  testWidgets('the tick pays in one tap too', (tester) async {
+    final (fb, budget) = await pump(tester);
+    final rent = budget.transactionModels.firstWhere((t) => t.name == 'Rent');
     await openPlanned(tester);
+    await tester.tap(find.byKey(ValueKey('mark-paid-${rent.id}')));
+    await settle(tester);
+    expect(pays(fb), hasLength(1));
+    expect(find.text('Undo'), findsOneWidget);
+  });
 
+  testWidgets('Undo takes the payment back on the server', (tester) async {
+    final (fb, budget) = await pump(tester);
+    final rent = budget.transactionModels.firstWhere((t) => t.name == 'Rent');
+    await openPlanned(tester);
     await tester.drag(find.text('Rent'), const Offset(300, 0));
-    await tester.pumpAndSettle();
+    await settle(tester);
     await tester.tap(find.text('Undo'));
-    await tester.pumpAndSettle();
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
-    await tester.pump();
+    await settle(tester);
 
-    expect(pays(fb), isEmpty);
+    expect(jsonDecode(undos(fb).single), {'accountId': rent.accountId});
     expect(find.text('Rent'), findsOneWidget);
+  });
+
+  testWidgets('offline, the payment is kept on the phone and Undo drops it', (tester) async {
+    final (fb, budget) = await pump(tester);
+    await openPlanned(tester);
+    fb.offline = true;
+    await tester.drag(find.text('Rent'), const Offset(300, 0));
+    await settle(tester);
+    expect(budget.pendingEntries, hasLength(1));
+    expect(find.text('Rent'), findsNothing, reason: 'it is no longer waiting to be paid');
+
+    await tester.tap(find.text('Undo'));
+    await settle(tester);
+    expect(budget.pendingEntries, isEmpty);
+    expect(find.text('Rent'), findsOneWidget);
+    expect(undos(fb), isEmpty);
+    budget.dispose();
+  });
+
+  testWidgets('with an expired login, the message says the payment waits for the next sign-in', (tester) async {
+    final (fb, budget) = await pump(tester);
+    await openPlanned(tester);
+    fb.onWrite = (_) async => http.Response('{"error":"Authentication required"}', 401);
+    await tester.drag(find.text('Rent'), const Offset(300, 0));
+    await settle(tester);
+    expect(find.textContaining('Your login expired. The payment is saved on this phone'), findsOneWidget);
+    expect(find.text('Marked “Rent” paid'), findsNothing);
+    expect(budget.pendingEntries, hasLength(1));
+    budget.dispose();
   });
 
   testWidgets('swipe left opens the entry sheet to edit the row', (tester) async {

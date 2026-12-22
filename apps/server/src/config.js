@@ -99,6 +99,8 @@ export const config = {
   jwtSecret: resolvedSecret,
   sessionSecret: resolvedSecret,
   sessionMaxAgeDays: Number(process.env.SESSION_MAX_AGE_DAYS) || 14,
+  // A login in regular use is renewed (routes/auth.js), up to this long after the password was typed
+  sessionRenewalLimitDays: Number(process.env.SESSION_RENEWAL_LIMIT_DAYS) || 90,
   corsOrigin: resolveCorsOrigin(process.env.CORS_ORIGIN, { isProduction: isProd }),
   isProduction: isProd,
   geminiApiKey: process.env.GEMINI_API_KEY || ''

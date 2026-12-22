@@ -152,10 +152,10 @@ describe('Phase 5: Multi-Account Frontend Integration', () => {
         />
       );
 
-      expect(screen.getByText('Floor: ₹25,000.00')).toBeInTheDocument();
-      expect(within(document.querySelector('.alloc')).getByText('Keep at least')).toBeInTheDocument();
+      expect(screen.getByText('Minimum balance: ₹25,000')).toBeInTheDocument();
+      expect(within(document.querySelector('.alloc')).getByText('Minimum balance')).toBeInTheDocument();
       expect(within(document.querySelector('.alloc')).getByText('₹25,000')).toBeInTheDocument();
-      expect(screen.queryByText('Floor: ₹15,000.00')).not.toBeInTheDocument();
+      expect(screen.queryByText('Minimum balance: ₹15,000')).not.toBeInTheDocument();
     });
 
     it('uses month.safetyFloor when set (> 0) and falls back to account minimums when 0', () => {
@@ -172,7 +172,7 @@ describe('Phase 5: Multi-Account Frontend Integration', () => {
         />
       );
 
-      expect(screen.getByText('Floor: ₹10,000.00')).toBeInTheDocument();
+      expect(screen.getByText('Minimum balance: ₹10,000')).toBeInTheDocument();
 
       rerender(
         <PlanScreen
@@ -186,7 +186,7 @@ describe('Phase 5: Multi-Account Frontend Integration', () => {
         />
       );
 
-      expect(screen.getByText('Floor: ₹15,000.00')).toBeInTheDocument();
+      expect(screen.getByText('Minimum balance: ₹15,000')).toBeInTheDocument();
     });
 
     it('calculates unified sums across all accounts and isolates safe velocity when account is selected', () => {
@@ -482,9 +482,9 @@ describe('Phase 5: Multi-Account Frontend Integration', () => {
       );
 
       fireEvent.click(screen.getByRole('button', { name: 'New goal' }));
-      expect(await screen.findByText(/Funding Account \*/i)).toBeInTheDocument();
+      expect(await screen.findByRole('radiogroup', { name: 'Pay from' })).toBeInTheDocument();
 
-      fireEvent.change(screen.getByPlaceholderText(/e\.g\. Noise Cancelling Headphones, Laptop/i), {
+      fireEvent.change(screen.getByLabelText('Goal'), {
         target: { value: 'MacBook Pro M3' }
       });
       fireEvent.change(screen.getByPlaceholderText('0.00'), {

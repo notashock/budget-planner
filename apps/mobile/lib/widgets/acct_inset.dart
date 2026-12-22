@@ -90,7 +90,7 @@ class AcctEmpty extends StatelessWidget {
           style: AppTypography.inter(
             fontSize: 15,
             fontWeight: onAdd == null ? FontWeight.w400 : FontWeight.w600,
-            color: onAdd == null ? p.textMuted : p.indigo,
+            color: onAdd == null ? p.textMuted : p.accent,
           )),
     );
     return AcctInset(children: [onAdd == null ? text : InkWell(onTap: onAdd, child: text)]);
@@ -133,11 +133,11 @@ class AcctTag extends StatelessWidget {
     final p = context.palette;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-      decoration: BoxDecoration(color: p.indigo.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(999)),
+      decoration: BoxDecoration(color: p.accent.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(999)),
       child: Text(text,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: AppTypography.inter(fontSize: 11, fontWeight: FontWeight.w600, color: p.indigo)),
+          style: AppTypography.inter(fontSize: 11, fontWeight: FontWeight.w600, color: p.accent)),
     );
   }
 }
@@ -235,11 +235,11 @@ class AcctButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final fg = primary ? Colors.white : p.text;
+    final fg = primary ? Theme.of(context).colorScheme.onPrimary : p.text;
     return TextButton(
       onPressed: onPressed,
       style: TextButton.styleFrom(
-        backgroundColor: primary ? p.indigo : p.surface,
+        backgroundColor: primary ? p.accent : p.surface,
         foregroundColor: fg,
         minimumSize: const Size(48, 48),
         tapTargetSize: MaterialTapTargetSize.padded,

@@ -132,7 +132,7 @@ void main() {
       final budget = (await tester.runAsync(fb.load))!;
       await pump(tester, budget, const EditAccountModal(isBank: false));
 
-      expect(find.text('Add Wallet'), findsOneWidget);
+      expect(find.text('Add wallet'), findsOneWidget);
       expect(find.text('Primary wallet'), findsOneWidget);
       // Wallet type is a tap-to-cycle button: Cash Envelope → Digital Wallet.
       expect(find.text('Cash Envelope'), findsOneWidget);
@@ -140,7 +140,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Digital Wallet'), findsOneWidget);
       await tester.enterText(find.byKey(const ValueKey('add-account-name')), 'Paytm');
-      await tester.tap(find.text('Create Wallet'));
+      await tester.tap(find.text('Create wallet'));
       await settle(tester);
 
       final post = fb.requests.lastWhere((r) => r.method == 'POST');
@@ -154,14 +154,14 @@ void main() {
       final budget = (await tester.runAsync(FixtureBudget().load))!;
       await pump(tester, budget, const EditAccountModal(isBank: true));
       final labels = [
-        'Name', 'Bank', 'Type', 'Last digits', 'Opening balance', 'Min balance',
+        'Name', 'Bank', 'Type', 'Last digits', 'Opening balance (₹)', 'Minimum balance (₹)',
       ];
       final ys = [for (final l in labels) tester.getTopLeft(find.text(l)).dy];
       for (var i = 1; i < ys.length; i++) {
         expect(ys[i], greaterThanOrEqualTo(ys[i - 1]), reason: '${labels[i]} after ${labels[i - 1]}');
       }
       expect(find.text('Checking'), findsOneWidget, reason: 'a new bank starts as Checking, as on web');
-      expect(find.text('Create Account'), findsOneWidget);
+      expect(find.text('Create account'), findsOneWidget);
     });
   });
 

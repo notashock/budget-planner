@@ -193,8 +193,8 @@ describe("formatCurrency decimals option", () => {
     expect(formatCurrencyWhole(267142)).toBe('₹2,671');
     expect(formatCurrency(13500000, '₹', 100, { decimals: 'auto' })).toBe('₹1,35,000');
     expect(formatCurrency(267142, '₹', 100, { decimals: 'auto' })).toBe('₹2,671.42');
-    expect(formatCurrencyWhole(-760000)).toBe('-₹7,600');
-    // A tiny negative that rounds to zero is not shown as "-₹0"
+    expect(formatCurrencyWhole(-760000)).toBe('−₹7,600');
+    // A tiny negative that rounds to zero is not shown as "−₹0"
     expect(formatCurrencyWhole(-20)).toBe('₹0');
   });
 });

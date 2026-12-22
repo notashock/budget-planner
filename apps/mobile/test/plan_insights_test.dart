@@ -36,7 +36,7 @@ void main() {
   test('getUpcomingOutflows: overdue first, window of 7 days, no paid or transfers', () {
     final r = getUpcomingOutflows([
       ev('2026-11-30', -500),
-      ev('2026-11-20', -100, {'isPending': true, 'originalDate': '2026-11-18'}),
+      ev('2026-11-20', -100, {'isPending': true, 'dueDate': '2026-11-18'}),
       ev('2026-11-26', -300),
       ev('2026-12-03', -900), // outside the window
       ev('2026-11-27', -700, {'isActual': true}),

@@ -11,7 +11,7 @@ import 'web_icons.dart';
 import 'glass.dart';
 
 TextStyle _inter(double size, FontWeight weight, Color color, {double? letterSpacing}) =>
-    AppTypography.inter(fontSize: size, fontWeight: weight, color: color, letterSpacing: letterSpacing);
+    AppTypography.inter(fontSize: size, fontWeight: weight, color: color, letterSpacing: letterSpacing ?? 0);
 
 String _months(int n) => '$n month${n == 1 ? '' : 's'}';
 
@@ -39,7 +39,7 @@ class RunwayGauge extends StatelessWidget {
       'building' => (p.warnInk, p.warnSubtle, WebIcons.alertTriangle),
       _ => (p.badInk, p.badSubtle, WebIcons.shieldAlert),
     };
-    String money(int v) => formatCurrency(v, symbol: currencySymbol);
+    String money(int v) => formatCurrencyWhole(v, symbol: currencySymbol);
     final n = metrics.monthsOfHistory;
 
     return PlanCard(
@@ -168,7 +168,7 @@ class IrregularHeroCards extends StatelessWidget {
     final p = context.palette;
     final m = metrics;
     String whole(int v) => formatCurrencyWhole(v, symbol: currencySymbol);
-    String money(int v) => formatCurrency(v, symbol: currencySymbol);
+    String money(int v) => formatCurrencyWhole(v, symbol: currencySymbol);
     final period = 'Last ${_months(m.monthsOfHistory)}';
     final net = m.trailing12mIncome - m.trailing12mSpending.abs();
     final rate = m.trailing12mIncome > 0 ? net / m.trailing12mIncome : null;
@@ -212,7 +212,7 @@ class CashflowAnalysisCard extends StatefulWidget {
 class _CashflowAnalysisCardState extends State<CashflowAnalysisCard> {
   String _timeframe = 'trailing12m';
 
-  String _money(int v) => formatCurrency(v, symbol: widget.currencySymbol);
+  String _money(int v) => formatCurrencyWhole(v, symbol: widget.currencySymbol);
   String _signed(int v) => '${v >= 0 ? '+' : ''}${_money(v)}';
 
   Widget _pill(String id, String label) {
@@ -270,7 +270,7 @@ class _CashflowAnalysisCardState extends State<CashflowAnalysisCard> {
               const SizedBox(height: 10),
               _table(['Period', 'Income', 'Spending', 'Net savings'], [
                 for (final q in m.quarterly)
-                  [(q.key, null), ('+${_money(q.income)}', p.good), ('-${_money(q.spending)}', null), (_signed(q.net), q.net >= 0 ? p.good : p.badInk)],
+                  [(q.key, null), ('+${_money(q.income)}', p.good), ('−${_money(q.spending)}', null), (_signed(q.net), q.net >= 0 ? p.good : p.badInk)],
               ]),
             ]);
     } else if (_timeframe == 'ytd') {
@@ -278,7 +278,7 @@ class _CashflowAnalysisCardState extends State<CashflowAnalysisCard> {
           ? _empty('No yearly transaction records found.', null)
           : _table(['Year', 'Total Inflow', 'Total Outflow', 'Net Cashflow'], [
               for (final y in m.yearly)
-                [('${y.year}', null), ('+${_money(y.income)}', p.good), ('-${_money(y.spending)}', null), (_signed(y.net), y.net >= 0 ? p.good : p.badInk)],
+                [('${y.year}', null), ('+${_money(y.income)}', p.good), ('−${_money(y.spending)}', null), (_signed(y.net), y.net >= 0 ? p.good : p.badInk)],
             ]);
     } else {
       Widget box(String label, String value, Color color, String note) => Container(
@@ -297,7 +297,7 @@ class _CashflowAnalysisCardState extends State<CashflowAnalysisCard> {
           Expanded(child: box('Trailing 12-Month Inflow', '+${_money(m.trailing12mIncome)}', p.good,
               'Smoothed Monthly: ${_money(m.smoothedMonthlyIncome)} / mo')),
           const SizedBox(width: 12),
-          Expanded(child: box('Trailing 12-Month Outflow', '-${_money(m.trailing12mSpending)}', p.badInk,
+          Expanded(child: box('Trailing 12-Month Outflow', '−${_money(m.trailing12mSpending)}', p.badInk,
               'Average Burn: ${_money(m.avgMonthlySpending)} / mo')),
         ]),
       );

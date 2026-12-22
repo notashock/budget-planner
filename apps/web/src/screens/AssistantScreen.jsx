@@ -5,6 +5,7 @@ import { formatCurrency } from '@budget/engine';
 
 export function AssistantScreen({
   settings,
+  onBack,
   onToggleAi,
   simulation,
   month,
@@ -90,13 +91,14 @@ export function AssistantScreen({
   if (!isEnabled) {
     return (
       <div className="screen-content">
+        {onBack && <button type="button" className="acct-back assistant-back" onClick={onBack}>‹ Plan</button>}
         <ScreenHeader title="AI assistant" />
         <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
           <div className="card-header">
             <span className="card-title">Assistant is disabled</span>
           </div>
           <p style={{ color: 'var(--text-secondary)' }}>
-            The AI assistant is strictly optional and off by default. When turned off, zero financial data leaves the server.
+            The assistant is optional and off by default. While it is off, none of your data is sent to an AI service.
           </p>
           <p style={{ color: 'var(--text-secondary)' }}>
             When enabled, it parses natural language descriptions into draft budget items (which you review before saving) and provides suggestions on how to resolve safety floor breaches.
@@ -117,13 +119,14 @@ export function AssistantScreen({
 
   return (
     <div className="screen-content">
+        {onBack && <button type="button" className="acct-back assistant-back" onClick={onBack}>‹ Plan</button>}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         <ScreenHeader title="AI assistant" />
         <button
           type="button"
           className="btn-subtle"
           onClick={() => onToggleAi(false)}
-          style={{ fontSize: 'var(--fs-xs)', color: 'var(--bad)' }}
+          style={{ fontSize: 'var(--fs-xs)', color: 'var(--bad-ink)' }}
         >
           Disable assistant
         </button>
@@ -167,7 +170,7 @@ export function AssistantScreen({
         )}
 
         {parseError && (
-          <div style={{ marginTop: '10px', color: 'var(--bad)', fontSize: 'var(--fs-xs)' }}>
+          <div style={{ marginTop: '10px', color: 'var(--bad-ink)', fontSize: 'var(--fs-xs)' }}>
             Error: {parseError}
           </div>
         )}
@@ -241,7 +244,7 @@ export function AssistantScreen({
         )}
 
         {explainError && (
-          <div style={{ marginTop: '10px', color: 'var(--bad)', fontSize: 'var(--fs-xs)' }}>
+          <div style={{ marginTop: '10px', color: 'var(--bad-ink)', fontSize: 'var(--fs-xs)' }}>
             Error: {explainError}
           </div>
         )}

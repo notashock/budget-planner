@@ -277,6 +277,14 @@ void main() {
       expect(auth.user?['email'], 'a@new.test');
     });
 
+    test('a login the server renewed replaces the saved token', () async {
+      final auth = await start({}, MockClient((_) async => http.Response(
+          '{"status":"success","data":{"user":{"id":"user-a","email":"a@test"},"token":"renewed-token"}}', 200)));
+      await auth.sessionChecked;
+      expect(auth.isAuthenticated, isTrue);
+      expect(await StorageService.getToken(), 'renewed-token');
+    });
+
     test('a rejected token still signs out', () async {
       final auth = await start({}, MockClient((_) async => http.Response('{"error":"expired"}', 401)));
       await auth.sessionChecked;
@@ -284,6 +292,35 @@ void main() {
       expect(await StorageService.getToken(), isNull);
       expect(await StorageService.getUser(), isNull);
     });
+  });
+
+  test('login expired: the entry is kept, the app goes to sign-in, and it syncs after', () async {
+    final fb = FixtureBudget();
+    final budget = await fb.load(prefs: userA);
+    fb.onWrite = (_) async => http.Response('{"error":"Authentication required"}', 401);
+
+    final result = await budget.addTransaction(spend('Tea', 2000));
+
+    expect(result, WriteResult.signInNeeded);
+    expect(result.keptNote('“Tea”'), contains('after you sign in'));
+    expect(budget.loadError?.isSessionExpired, isTrue);
+    final key = budget.pendingEntries.single.key;
+
+    budget.clearForSignOut();
+    fb.onWrite = null;
+    fb.requests.clear();
+    await budget.loadInitialData();
+    await pumpEventQueue();
+    expect(posts(fb).single.headers['Idempotency-Key'], key);
+    expect(budget.pendingEntries, isEmpty);
+  });
+
+  test('login expired on any other change also goes to sign-in', () async {
+    final fb = FixtureBudget();
+    final budget = await fb.load(prefs: userA);
+    fb.onWrite = (_) async => http.Response('{"error":"Authentication required"}', 401);
+    await expectLater(budget.deleteTransaction('t1'), throwsA(isA<ApiException>()));
+    expect(budget.loadError?.isSessionExpired, isTrue);
   });
 
   testWidgets('the strip counts what waits and the sheet lists it', (tester) async {

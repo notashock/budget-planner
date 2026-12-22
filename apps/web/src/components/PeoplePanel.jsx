@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { formatCurrency, formatDisplayDate, toMinorUnits } from '@budget/engine';
+import { formatCurrency, formatDisplayDate, formatEntryTime, toMinorUnits } from '@budget/engine';
 import { api } from '../api.js';
+import { localTodayIso } from '../utils/localDate.js';
 import { HeldLentForm } from './HeldLentForm.jsx';
 import { AnimatedModal } from './AnimatedModal.jsx';
 import { DatePicker } from './DatePicker.jsx';
@@ -17,7 +18,7 @@ const VERB = {
 const isIn = (t) => t.origin === 'held_in' || t.origin === 'lent_repaid';
 
 /** Edit a person's name, note and expected settle date. */
-function PersonForm({ fund, month, onSaved, onCancel }) {
+function PersonForm({ fund, month, onSaved }) {
   const [name, setName] = useState(fund.personName || '');
   const [note, setNote] = useState(fund.note || '');
   const [expected, setExpected] = useState(fund.expectedSettleDate || '');
@@ -38,30 +39,32 @@ function PersonForm({ fund, month, onSaved, onCancel }) {
   };
   return (
     <form autoComplete="off" className="hl-form" onSubmit={submit}>
-      <h3 className="hl-modal-title">Edit {fund.personName}</h3>
-      <div className="form-group">
-        <label className="form-label" htmlFor="hl-edit-name">Name</label>
-        <input autoComplete="off" id="hl-edit-name" type="text" required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} />
-      </div>
-      <div className="form-group">
-        <label className="form-label" htmlFor="hl-edit-note">Note</label>
-        <input autoComplete="off" id="hl-edit-note" type="text" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Optional" />
-      </div>
-      <div className="form-group">
-        <span className="form-label">{fund.direction === 'held' ? 'Give back by' : 'Back by'}</span>
-        <DatePicker compact value={expected} onChange={setExpected} month={month} placeholder="No date" />
+      <div className="sheet-group" role="group" aria-label="Person">
+        <div className="sheet-row">
+          <label className="sheet-row-label" htmlFor="hl-edit-name">Name</label>
+          <input autoComplete="off" id="hl-edit-name" className="sheet-row-input" type="text" required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} />
+        </div>
+        <div className="sheet-row">
+          <label className="sheet-row-label" htmlFor="hl-edit-note">Note</label>
+          <input autoComplete="off" id="hl-edit-note" className="sheet-row-input" type="text" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Optional" />
+        </div>
+        <div className="sheet-row">
+          <span className="sheet-row-label">{fund.direction === 'held' ? 'Give back by' : 'Back by'}</span>
+          <div className="sheet-row-value">
+            <DatePicker compact value={expected} onChange={setExpected} month={month} placeholder="No date" />
+          </div>
+        </div>
       </div>
       {error && <div className="hl-error" role="alert">{error}</div>}
-      <div className="hl-form-actions">
-        <Button onClick={onCancel}>Cancel</Button>
-        <Button variant="primary" type="submit" disabled={saving || !name.trim()}>{saving ? 'Saving…' : 'Save'}</Button>
+      <div className="sheet-actions">
+        <Button variant="primary" type="submit" disabled={saving || !name.trim()}>{saving ? 'Saving…' : 'Save changes'}</Button>
       </div>
     </form>
   );
 }
 
 /** Edit one entry's amount and date (its direction stays the same). */
-function EntryForm({ entry, currencySymbol, month, onSaved, onCancel }) {
+function EntryForm({ entry, currencySymbol, month, onSaved }) {
   const [amount, setAmount] = useState(String(Math.abs(entry.amount) / 100));
   const [date, setDate] = useState(entry.date || '');
   const [error, setError] = useState('');
@@ -82,26 +85,28 @@ function EntryForm({ entry, currencySymbol, month, onSaved, onCancel }) {
   };
   return (
     <form autoComplete="off" className="hl-form" onSubmit={submit}>
-      <h3 className="hl-modal-title">Edit “{VERB[entry.origin] || entry.name}”</h3>
-      <div className="form-group">
-        <label className="form-label" htmlFor="hl-entry-amount">Amount ({currencySymbol})</label>
-        <input autoComplete="off" id="hl-entry-amount" type="number" inputMode="decimal" step="0.01" min="0.01" required value={amount} onChange={(e) => setAmount(e.target.value)} />
-      </div>
-      <div className="form-group">
-        <span className="form-label">Date</span>
-        <DatePicker compact value={date} onChange={setDate} month={month} required />
+      <div className="sheet-group" role="group" aria-label="Entry">
+        <div className="sheet-row">
+          <label className="sheet-row-label" htmlFor="hl-entry-amount">Amount ({currencySymbol})</label>
+          <input autoComplete="off" id="hl-entry-amount" className="sheet-row-input tabular-nums" type="number" inputMode="decimal" step="0.01" min="0.01" required value={amount} onChange={(e) => setAmount(e.target.value)} />
+        </div>
+        <div className="sheet-row">
+          <span className="sheet-row-label">Date</span>
+          <div className="sheet-row-value">
+            <DatePicker compact value={date} onChange={setDate} month={month} required />
+          </div>
+        </div>
       </div>
       {error && <div className="hl-error" role="alert">{error}</div>}
-      <div className="hl-form-actions">
-        <Button onClick={onCancel}>Cancel</Button>
-        <Button variant="primary" type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save'}</Button>
+      <div className="sheet-actions">
+        <Button variant="primary" type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save changes'}</Button>
       </div>
     </form>
   );
 }
 
 /** One line, the destructive action in red, Cancel (redesign §5.1). */
-function ConfirmDelete({ title, body, onConfirm, onCancel }) {
+function ConfirmDelete({ body, onConfirm }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const go = async () => {
@@ -116,11 +121,9 @@ function ConfirmDelete({ title, body, onConfirm, onCancel }) {
   };
   return (
     <div className="hl-form">
-      <h3 className="hl-modal-title">{title}</h3>
       <p className="hl-confirm-body">{body}</p>
       {error && <div className="hl-error" role="alert">{error}</div>}
-      <div className="hl-form-actions">
-        <Button onClick={onCancel}>Cancel</Button>
+      <div className="sheet-actions">
         <Button variant="danger" onClick={go} disabled={busy}>{busy ? 'Deleting…' : 'Delete'}</Button>
       </div>
     </div>
@@ -203,7 +206,7 @@ export function PeoplePanel({
   const open = data.funds.filter((f) => f.status !== 'settled');
   const settled = data.funds.filter((f) => f.status === 'settled');
   const visible = showSettled ? data.funds : open;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localTodayIso();
   const totals = [
     data.totals.held > 0 && `You hold ${money(data.totals.held)} for others (kept out of Safe-to-Spend)`,
     data.totals.lent > 0 && `others owe you ${money(data.totals.lent)}`,
@@ -214,6 +217,14 @@ export function PeoplePanel({
         (data.totals.carryForwardLent || 0) > 0 && `lent ${money(data.totals.carryForwardLent)}`
       ].filter(Boolean).join(', ')}`
   ].filter(Boolean).join(' · ');
+
+  const modalTitle = () => {
+    if (modal?.kind === 'person') return `Edit ${modal.fund.personName}`;
+    if (modal?.kind === 'editEntry') return `Edit “${VERB[modal.entry.origin] || modal.entry.name}”`;
+    if (modal?.kind === 'deletePerson') return `Delete ${modal.fund.personName}?`;
+    if (modal?.kind === 'deleteEntry') return `Delete ${money(Math.abs(modal.entry.amount))} entry?`;
+    return 'Held & Lent money';
+  };
 
   return (
     <section className="acct-section hl-panel" aria-labelledby="hl-panel-title" data-testid="people-panel">
@@ -291,7 +302,7 @@ export function PeoplePanel({
                         <li key={t.id} className="hl-entry">
                           <span className="hl-entry-main">
                             <span>{VERB[t.origin] || t.name}{t.status === 'planned' ? ' (planned)' : ''}</span>
-                            <span className="hl-entry-date">{formatDisplayDate(t.date, false)}</span>
+                            <span className="hl-entry-date">{[formatDisplayDate(t.date, false), formatEntryTime(t)].filter(Boolean).join(', ')}</span>
                           </span>
                           <span className="tabular-nums">{isIn(t) ? '+' : '−'}{money(Math.abs(t.amount))}</span>
                           {!isReviewMode && (
@@ -323,38 +334,32 @@ export function PeoplePanel({
         </button>
       )}
 
-      <AnimatedModal isOpen={Boolean(modal)} onClose={() => setModal(null)} dataTestId="held-lent-modal">
+      <AnimatedModal isOpen={Boolean(modal)} onClose={() => setModal(null)} dataTestId="held-lent-modal" title={modalTitle()}>
         {modal?.kind === 'entry' && (
-          <>
-            <h3 className="hl-modal-title">Held &amp; Lent money</h3>
-            <HeldLentForm
-              key={`${modal.action}-${modal.fundId}`}
-              initialAction={modal.action}
-              initialFundId={modal.fundId}
-              bankAccounts={bankAccounts}
-              wallets={wallets}
-              currencySymbol={currencySymbol}
-              month={month}
-              simulation={simulation}
-              transactions={transactions}
-              onSaved={handleSaved}
-              onCancel={() => setModal(null)}
-            />
-          </>
+          <HeldLentForm
+            key={`${modal.action}-${modal.fundId}`}
+            initialAction={modal.action}
+            initialFundId={modal.fundId}
+            bankAccounts={bankAccounts}
+            wallets={wallets}
+            currencySymbol={currencySymbol}
+            month={month}
+            simulation={simulation}
+            transactions={transactions}
+            onSaved={handleSaved}
+          />
         )}
         {modal?.kind === 'person' && (
-          <PersonForm fund={modal.fund} month={month} onSaved={handleSaved} onCancel={() => setModal(null)} />
+          <PersonForm fund={modal.fund} month={month} onSaved={handleSaved} />
         )}
         {modal?.kind === 'editEntry' && (
-          <EntryForm entry={modal.entry} currencySymbol={currencySymbol} month={month} onSaved={handleSaved} onCancel={() => setModal(null)} />
+          <EntryForm entry={modal.entry} currencySymbol={currencySymbol} month={month} onSaved={handleSaved} />
         )}
         {modal?.kind === 'deletePerson' && (
           <ConfirmDelete
-            title={`Delete ${modal.fund.personName}?`}
             body={modal.fund.entryCount > 0
               ? 'Their entries are deleted too, and every balance they touched goes back. This can’t be undone.'
               : 'This can’t be undone.'}
-            onCancel={() => setModal(null)}
             onConfirm={async () => {
               await api.deletePersonFund(modal.fund.id, { withEntries: true });
               setExpanded(null);
@@ -364,9 +369,7 @@ export function PeoplePanel({
         )}
         {modal?.kind === 'deleteEntry' && (
           <ConfirmDelete
-            title={`Delete “${VERB[modal.entry.origin] || modal.entry.name}” of ${money(Math.abs(modal.entry.amount))}?`}
             body="The account balance it moved goes back. This can’t be undone."
-            onCancel={() => setModal(null)}
             onConfirm={async () => {
               await api.deleteTransaction(modal.entry.id);
               await handleSaved();

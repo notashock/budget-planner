@@ -11,7 +11,7 @@ describe('Amount', () => {
   it('shows whole rupees in summary mode and paise in detail mode', () => {
     expect(formatAmount(5420050)).toBe('₹54,201');
     expect(formatAmount(5420050, { mode: 'detail' })).toBe('₹54,200.50');
-    expect(formatAmount(-12000, { mode: 'detail' })).toBe('-₹120.00');
+    expect(formatAmount(-12000, { mode: 'detail' })).toBe('−₹120.00');
     expect(formatAmount(8500000, { signed: true })).toBe('+₹85,000');
   });
 

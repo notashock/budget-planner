@@ -15,7 +15,7 @@ import 'helpers/fixture_budget.dart';
 import 'helpers/real_fonts.dart';
 
 /// Found on the phone (end-of-Phase-3 device pass): unselected chips in the
-/// entry sheet (quick amounts, categories, Credit / Refund) had blank labels.
+/// entry sheet (quick amounts, categories, Refund) had blank labels.
 /// The chip theme's labelStyle had no colour, which drops Material's default
 /// and paints white. Widget finders still "see" the text, so this test reads
 /// the painted pixels.
@@ -72,7 +72,7 @@ void main() {
         uses: CategoryBook.usesFrom(budget.transactionModels),
         defaults: const ['Food', 'Travel', 'Utilities', 'Health'],
       ).top[1];
-      for (final label in ['${moneySymbol}100', '${moneySymbol}500', '${moneySymbol}1k', unselectedCategory, 'Expense Debit']) {
+      for (final label in ['${moneySymbol}100', '${moneySymbol}500', '${moneySymbol}1k', unselectedCategory, 'Spend']) {
         // Blank labels measure ~0; 50 leaves room for softer anti-aliasing on CI's Linux fonts.
         expect(spread(label), greaterThan(50), reason: '"$label" is not visible');
       }
