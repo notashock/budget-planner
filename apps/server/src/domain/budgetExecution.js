@@ -1,4 +1,4 @@
-import { eq, and, or, asc, inArray, desc, gte, lte } from 'drizzle-orm';
+import { eq, ne, and, or, asc, inArray, desc, gte, lte } from 'drizzle-orm';
 import { db, transactional, savepoint } from '../db/index.js';
 import * as s from '../db/schema.js';
 import { recommendPurchaseDate, deriveTransactionState, isPassThrough, getRefundableRemaining } from '@budget/engine';
@@ -1209,14 +1209,22 @@ export const BudgetExecution = {
       conditions.push(eq(s.transactions.status, query.status));
     }
 
-    const transactions = await db.query.transactions.findMany({
-      where: and(...conditions),
-      with: {
-        account: true,
-        destinationAccount: true
-      },
-      orderBy: [desc(s.transactions.date), desc(s.transactions.createdAt)]
+    // The whole account on every row made a long history several megabytes
+    const accountColumns = { columns: { id: true, name: true, type: true } };
+    const fetchRows = (extra = [], limit) => db.query.transactions.findMany({
+      where: and(...conditions, ...extra),
+      with: { account: accountColumns, destinationAccount: accountColumns },
+      orderBy: [desc(s.transactions.date), desc(s.transactions.createdAt)],
+      limit
     });
+    // ?limit= gives the newest entries, plus every plan still to be paid however old it is
+    const limit = Math.min(5000, Math.max(0, Math.floor(Number(query.limit)) || 0));
+    const transactions = limit
+      ? (await Promise.all([
+          fetchRows([ne(s.transactions.status, 'planned')], limit),
+          fetchRows([eq(s.transactions.status, 'planned')])
+        ])).flat().sort((a, b) => String(b.date).localeCompare(String(a.date)) || b.createdAt - a.createdAt)
+      : await fetchRows();
 
     const withDerived = transactions.map((tx) => {
       const derivedStatus = deriveTransactionState(tx, todayStr, dueWindowDays);

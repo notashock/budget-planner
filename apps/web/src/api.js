@@ -33,6 +33,18 @@ const pendingRequests = new Map();
 const responseCache = new Map();
 const DEFAULT_CACHE_TTL_MS = 25000; // 25 seconds
 
+// Counts finished writes. A read that started before a write finished may carry
+// the data from before it, so its answer is not kept for later reads.
+let writesFinished = 0;
+
+// A write finished (or may have, when no answer came): reads from now on must
+// ask the server again, not reuse saved answers or join reads already running.
+function forgetReadsBeforeWrite() {
+  writesFinished += 1;
+  responseCache.clear();
+  pendingRequests.clear();
+}
+
 export function clearApiCache(pattern = null) {
   if (!pattern) {
     responseCache.clear();
@@ -108,6 +120,7 @@ async function request(url, options = {}) {
   }
 
   const executeRequest = async () => {
+    const writesAtStart = writesFinished;
     const headers = {
       'Content-Type': 'application/json',
       // Required by the server's CSRF guard for cookie-authenticated writes
@@ -166,7 +179,7 @@ async function request(url, options = {}) {
       : payload;
 
     // Cache successful GET responses
-    if (isGet && !options.bypassCache) {
+    if (isGet && !options.bypassCache && writesAtStart === writesFinished) {
       responseCache.set(cacheKey, { timestamp: Date.now(), data });
     }
 
@@ -174,7 +187,9 @@ async function request(url, options = {}) {
   };
 
   const reqPromise = executeRequest().finally(() => {
-    if (isGet) {
+    if (!isGet) {
+      forgetReadsBeforeWrite();
+    } else if (pendingRequests.get(cacheKey) === reqPromise) {
       pendingRequests.delete(cacheKey);
     }
   });
@@ -253,6 +268,7 @@ export const api = {
     if (query.accountId) params.set('accountId', query.accountId);
     if (query.startDate) params.set('startDate', query.startDate);
     if (query.endDate) params.set('endDate', query.endDate);
+    if (query.limit) params.set('limit', query.limit);
     if (query.today) params.set('today', query.today);
     const qs = params.toString() ? `?${params.toString()}` : '';
     return request(`${V1}/transactions${qs}`);

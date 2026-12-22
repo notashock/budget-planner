@@ -41,6 +41,16 @@ describe('Month summary and timeline', () => {
     detail = (await request(app).get('/api/v1/periods/2032/5').set(auth)).body.data;
   });
 
+  it('counts every active account, also those opened after the month', async () => {
+    expect(detail.activeAccountCount).toBe(2);
+    const later = (await request(app).post('/api/v1/accounts').set(auth)
+      .send({ name: 'Opened later', type: 'bank', openingBalance: 0, openingBalanceDate: '2033-01-01' })).body.data;
+    const after = (await request(app).get('/api/v1/periods/2032/5').set(auth)).body.data;
+    expect(after.bankAccounts.map((a) => a.id)).not.toContain(later.id);
+    expect(after.activeAccountCount).toBe(3);
+    await request(app).delete(`/api/v1/accounts/${later.id}`).set(auth);
+  });
+
   it('summary is small and its numbers match the month detail', async () => {
     const res = await request(app).get('/api/v1/periods/2032/5/summary').set(auth);
     expect(res.status).toBe(200);

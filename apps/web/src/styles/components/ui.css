@@ -54,3 +54,6 @@
   color: var(--bad-ink);
   border-color: var(--bad-border);
 }
+
+/* Under a long list: the next rows (hooks/useGrowingList.jsx) */
+.list-more { display: flex; justify-content: center; padding: var(--space-3) 0; }

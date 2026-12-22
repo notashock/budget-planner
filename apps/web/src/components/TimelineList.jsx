@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { useGrowingList } from '../hooks/useGrowingList.jsx';
 import { formatCurrency, formatDisplayDate } from '@budget/engine';
 import {
   MapPinIcon,
@@ -187,6 +188,35 @@ export function TimelineList({
     });
   }, [events, isFilteringAccount, normSelectedId, selectedAccount, accountMap, safetyFloor, currencySymbol]);
 
+  const now = new Date();
+  const pad = (n) => String(n).padStart(2, '0');
+  const todayStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  // A day picked on the chart can be any day of the month, so it always searches the whole month
+  const todayOnly = todayFirst && !wholeMonth && selectedDay === null;
+  // A bill whose date has passed: carried to today by the engine (isPending), or simply still unpaid
+  const isLate = (e) => Boolean(e.isPending)
+    || (e.itemType !== 'transfer' && !e.isActual && !e.isPaid && e.displayAmount < 0 && Boolean(e.date) && e.date < todayStr);
+
+  // Apply filters
+  const filteredEvents = processedEvents.filter((evt) => {
+    if (todayOnly) return evt.date === todayStr;
+
+    // 1. Day selection from chart
+    if (selectedDay !== null && evt.day !== selectedDay) {
+      return false;
+    }
+
+    // 2. Type filter pill
+    if (filterType === 'incomes') return evt.displayAmount > 0;
+    if (filterType === 'planned') return !evt.isActual && evt.displayAmount < 0;
+    if (filterType === 'overdue') return isLate(evt);
+    if (filterType === 'actuals') return evt.isActual;
+    if (filterType === 'breaches') return evt.isBreach;
+    return true;
+  });
+
+  const [shownEvents, listEnd] = useGrowingList(filteredEvents, `${normSelectedId}|${filterType}|${selectedDay}|${todayOnly}`);
+
   if (!processedEvents || processedEvents.length === 0) {
     return (
       <div className="apple-timeline-section">
@@ -216,15 +246,6 @@ export function TimelineList({
     );
   }
 
-  const now = new Date();
-  const pad = (n) => String(n).padStart(2, '0');
-  const todayStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-  // A day picked on the chart can be any day of the month, so it always searches the whole month
-  const todayOnly = todayFirst && !wholeMonth && selectedDay === null;
-  // A bill whose date has passed: carried to today by the engine (isPending), or simply still unpaid
-  const isLate = (e) => Boolean(e.isPending)
-    || (e.itemType !== 'transfer' && !e.isActual && !e.isPaid && e.displayAmount < 0 && Boolean(e.date) && e.date < todayStr);
-
   // Count filter items using account-specific display values
   const counts = {
     all: processedEvents.length,
@@ -234,24 +255,6 @@ export function TimelineList({
     actuals: processedEvents.filter((e) => e.isActual).length,
     breaches: processedEvents.filter((e) => e.isBreach).length
   };
-
-  // Apply filters
-  const filteredEvents = processedEvents.filter((evt) => {
-    if (todayOnly) return evt.date === todayStr;
-
-    // 1. Day selection from chart
-    if (selectedDay !== null && evt.day !== selectedDay) {
-      return false;
-    }
-
-    // 2. Type filter pill
-    if (filterType === 'incomes') return evt.displayAmount > 0;
-    if (filterType === 'planned') return !evt.isActual && evt.displayAmount < 0;
-    if (filterType === 'overdue') return isLate(evt);
-    if (filterType === 'actuals') return evt.isActual;
-    if (filterType === 'breaches') return evt.isBreach;
-    return true;
-  });
 
   // Per-date totals for the statement-style day headers (net = sum of signed amounts;
   // in unified mode transfers net to zero, in account mode they count as in/out)
@@ -363,7 +366,7 @@ export function TimelineList({
         </div>
       ) : (
         <div className="timeline-list apple-tx-group tx-cards-container timeline-grouped">
-          {filteredEvents.map((evt, idx) => {
+          {shownEvents.map((evt, idx) => {
             const isPreMonth = evt.day < 0;
             const isSelected = selectedDay === evt.day;
             const isToday = currentDay !== null && evt.day === currentDay;
@@ -596,6 +599,7 @@ export function TimelineList({
               </React.Fragment>
             );
           })}
+          {listEnd}
         </div>
       )}
     </div>
