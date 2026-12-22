@@ -671,9 +671,20 @@ export default function App() {
 
   const entryMoney = (minor) => formatCurrency(Math.abs(Number(minor) || 0), currentMonth?.currencySymbol || settings?.currencySymbol || '₹');
 
+  // What a new entry replaces ("Change type"), as the server takes it; undefined for a plain save
+  const replacedEntry = () => {
+    const replaced = unifiedEntryPreset?.replaces;
+    if (!replaced) return undefined;
+    const id = replaced.id || replaced._id;
+    return replaced.origin === 'transfer' || replaced.isTransfer
+      ? { transferId: replaced.transferId || id }
+      : { transactionId: id };
+  };
+
   // options.keepOpen: "Save & add another" keeps the entry sheet open
   const handleLogTransaction = async (txData, options = {}) => {
     const wasEditing = Boolean(editingItem);
+    const replaces = wasEditing ? undefined : replacedEntry();
     try {
       let created;
       if (editingItem) {
@@ -682,10 +693,10 @@ export default function App() {
         setTransactions((prev) => prev.map((t) => ((t.id || t._id) === editingId ? { ...t, ...created } : t)));
         setItems((prev) => prev.map((i) => ((i.id || i._id) === editingId ? { ...i, ...created } : i)));
       } else if (currentMonth) {
-        created = await api.createTransaction(currentMonth.year, currentMonth.month, txData);
+        created = await api.createTransaction(currentMonth.year, currentMonth.month, { ...txData, replaces });
         setTransactions((prev) => [...prev, created]);
       } else {
-        created = await api.createGlobalTransaction(txData);
+        created = await api.createGlobalTransaction({ ...txData, replaces });
         setTransactions((prev) => [...prev, created]);
       }
 
@@ -693,14 +704,14 @@ export default function App() {
         setItems((prev) => prev.map((i) => (i._id === txData.plannedItemId ? { ...i, isPaid: true } : i)));
       }
 
-      const replaced = !wasEditing && (await deleteReplacedEntry());
+      if (replaces) setUnifiedEntryPreset(null);
       if (!options.keepOpen) {
         setUnifiedEntryOpen(false);
         setEditingItem(null);
       }
       await refreshAfterEntry();
       const createdId = created?.id || created?._id;
-      if (replaced) {
+      if (replaces) {
         showSavedToast(`Changed to ${txData.isIncome ? 'income' : 'spend'}`);
       } else if (wasEditing) {
         showSavedToast('Changes saved');
@@ -838,6 +849,7 @@ export default function App() {
   // Item actions
   const handleSaveItem = async (itemData, options = {}) => {
     const wasEditing = Boolean(editingItem);
+    const replaces = wasEditing ? undefined : replacedEntry();
     try {
       let result;
       if (editingItem) {
@@ -847,13 +859,13 @@ export default function App() {
         setItems((prev) => prev.map((i) => ((i.id || i._id) === editingId ? { ...i, ...result } : i)));
         await loadAccounts();
       } else if (currentMonth) {
-        result = await api.createItem(currentMonth.year, currentMonth.month, itemData);
+        result = await api.createItem(currentMonth.year, currentMonth.month, { ...itemData, replaces });
       } else {
         const txData = {
           ...itemData,
           status: 'planned'
         };
-        result = await api.createGlobalTransaction(txData);
+        result = await api.createGlobalTransaction({ ...txData, replaces });
         const globalTxs = await api.getGlobalTransactions();
         setTransactions(globalTxs || []);
       }
@@ -865,7 +877,10 @@ export default function App() {
         await loadMonthDetails(currentMonth.year, currentMonth.month);
       }
       const resultId = result?.id || result?._id;
-      if (wasEditing) {
+      if (replaces) {
+        setUnifiedEntryPreset(null);
+        showSavedToast('Changed to a plan');
+      } else if (wasEditing) {
         showSavedToast('Changes saved');
       } else {
         showSavedToast(
@@ -1102,6 +1117,7 @@ export default function App() {
   // Transfer handlers
   const handleCreateTransfer = async (transferData) => {
     const wasEditing = Boolean(editingItem);
+    const replaces = wasEditing ? undefined : replacedEntry();
     try {
       let res;
       if (editingItem) {
@@ -1114,10 +1130,11 @@ export default function App() {
       } else {
         res = await api.createTransfer({
           ...transferData,
+          replaces,
           monthId: currentMonth?._id || currentMonth?.id
         });
       }
-      const replaced = !wasEditing && (await deleteReplacedEntry());
+      if (replaces) setUnifiedEntryPreset(null);
       setUnifiedEntryOpen(false);
       setEditingItem(null);
       await loadAccounts();
@@ -1125,7 +1142,7 @@ export default function App() {
         await loadMonthDetails(currentMonth.year, currentMonth.month);
       }
       const transferId = res?.transfer?.id || res?.transfer?._id || res?.id || res?._id;
-      if (replaced) {
+      if (replaces) {
         showSavedToast('Changed to a transfer');
       } else if (wasEditing) {
         showSavedToast('Changes saved');
@@ -1143,22 +1160,12 @@ export default function App() {
 
   // Delete from inside the edit form (the form asks to confirm inline, so no confirm sheet here)
   // Change an entry's type (spend <-> income <-> move): reopen the sheet on the new
-  // tab with the same values; the original is deleted only after the new entry saves.
+  // tab with the same values. The server deletes the original in the same step as it saves
+  // the new entry, so a dropped connection never loses it or keeps both.
   const handleConvertEntry = (item, targetMode, carry) => {
     setEditingItem(null);
     setUnifiedEntryPreset({ carry, replaces: item });
     setUnifiedEntryMode(targetMode);
-  };
-
-  const deleteReplacedEntry = async () => {
-    const replaced = unifiedEntryPreset?.replaces;
-    if (!replaced) return false;
-    const isTransfer = replaced.origin === 'transfer' || Boolean(replaced.isTransfer);
-    const id = isTransfer ? (replaced.transferId || replaced.id || replaced._id) : (replaced.id || replaced._id);
-    if (isTransfer) await api.deleteTransfer(id);
-    else await api.deleteTransaction(id);
-    setUnifiedEntryPreset(null);
-    return true;
   };
 
   const handleDeleteFromEditor = async (item) => {
