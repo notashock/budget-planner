@@ -24,6 +24,8 @@ export const transactionHandlers = {
 
   // One-tap mark as paid with actual confirmation
   pay: route(async (req, res) => res.success(await BudgetExecution.markTransactionPaid(req.userId, req.params.id, req.body))),
+  // Takes back a mark as paid (the Undo message)
+  undoPay: route(async (req, res) => res.success(await BudgetExecution.undoPayment(req.userId, req.params.id, req.body))),
   // Cancel a planned transaction (with goal prompt action)
   cancel: route(async (req, res) => res.success(await BudgetExecution.cancelTransaction(req.userId, req.params.id, req.body))),
   update: route(async (req, res) => res.success(await BudgetExecution.updateTransaction(req.userId, req.params.id, req.body))),

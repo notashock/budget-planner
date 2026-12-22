@@ -799,6 +799,25 @@ class BudgetProvider with ChangeNotifier {
     );
   }
 
+  OutboxEntry? _paymentEntry(String id) {
+    final path = ApiService.payTransactionPath(id);
+    for (final e in _outbox) {
+      if (e.owner == _owner && e.path == path && e.error == null) return e;
+    }
+    return null;
+  }
+
+  /// The payment is on its way, or waits on this phone for a connection.
+  bool isPaymentPending(String id) => _paymentEntry(id) != null;
+
+  /// Takes back [payTransaction]. A payment still waiting on this phone is
+  /// dropped; one the server has becomes a plan again, on [accountId].
+  Future<void> undoPayment(String id, {String? accountId}) async {
+    final waiting = _paymentEntry(id);
+    if (waiting != null && !isSending(waiting.key)) return discardEntry(waiting.key);
+    await _write(() => _api.undoPayment(id, accountId: accountId));
+  }
+
   Future<void> cancelTransaction(String id, {String? goalAction}) => _write(() async {
       await _api.cancelTransaction(id, goalAction: goalAction);
   });

@@ -136,48 +136,29 @@ describe('TransactionsScreen', () => {
     expect(screen.getByText('Due')).toBeInTheDocument();
   });
 
-  it('opens confirmation modal and settles transaction on one-tap Mark as Paid', async () => {
-    const handlePay = vi.fn().mockResolvedValue({});
-
+  it('pays a planned bill in one tap with its planned amount, today, from its account', () => {
+    const quickPay = vi.fn();
     render(
-      <TransactionsScreen
-        transactions={mockTransactions}
-        currencySymbol="₹"
-        bankAccounts={mockBankAccounts}
-        wallets={mockWallets}
-        onOpenUnifiedEntry={vi.fn()}
-        onEditTransaction={vi.fn()}
-        onPayTransaction={handlePay}
-        onCancelTransaction={vi.fn()}
-        onDeleteTransaction={vi.fn()}
-      />
+      <TransactionsScreen transactions={mockTransactions} currencySymbol="₹" bankAccounts={mockBankAccounts} wallets={mockWallets} onQuickPay={quickPay} />
     );
-
-    // Open Filter & Sort dropdown and switch to planned
     fireEvent.click(screen.getByTestId('tab-planned'));
-
-    // Find and click "Mark Paid" for Broadband Bill
-    const markPaidButtons = screen.getAllByRole('button', { name: /Mark Paid/i });
-    fireEvent.click(markPaidButtons[0]);
-
-    // Modal opens
-    expect(screen.getByText('Confirm payment')).toBeInTheDocument();
-
-    // Submit payment
-    const confirmBtn = screen.getByRole('button', { name: /Confirm Paid/i });
-    fireEvent.click(confirmBtn);
-
-    await waitFor(() => {
-      expect(handlePay).toHaveBeenCalledWith(
-        'tx-3',
-        expect.objectContaining({
-          amount: 80000,
-          date: expect.any(String),
-          accountId: 'bank-1'
-        })
-      );
-    });
+    fireEvent.click(screen.getAllByRole('button', { name: /Mark Paid/i })[0]);
+    expect(quickPay).toHaveBeenCalledWith('tx-3', { amount: 80000, date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), accountId: 'bank-1' });
+    expect(screen.queryByText('Confirm payment')).not.toBeInTheDocument();
   });
+
+  it.each([['income', { isIncome: true }], ['a payment into another account', { destinationAccountId: 'card-1' }]])(
+    'opens the details for %s, which one tap could not take back', (_kind, extra) => {
+      const quickPay = vi.fn();
+      const plan = { ...mockTransactions.find((t) => t._id === 'tx-3'), ...extra };
+      render(
+        <TransactionsScreen transactions={[plan]} currencySymbol="₹" bankAccounts={mockBankAccounts} wallets={mockWallets} onQuickPay={quickPay} />
+      );
+      fireEvent.click(screen.getByTestId('tab-planned'));
+      fireEvent.click(screen.getByRole('button', { name: /Mark Paid/i }));
+      expect(screen.getByText('Confirm payment')).toBeInTheDocument();
+      expect(quickPay).not.toHaveBeenCalled();
+    });
 
   it('prompts user with return-to-logged vs mark-dropped when cancelling a goal transaction', async () => {
     const handleCancel = vi.fn().mockResolvedValue({});
@@ -236,7 +217,7 @@ describe('TransactionsScreen', () => {
     expect(screen.getByText('Broadband Bill')).toBeInTheDocument();
   });
 
-  it('settles planned transaction on unified Mark as Paid with pre-filled planned values', async () => {
+  it('opens the details from the row menu, filled with the planned values', async () => {
     const handlePay = vi.fn().mockResolvedValue({});
 
     render(
@@ -252,9 +233,9 @@ describe('TransactionsScreen', () => {
     // Switch to planned via tab
     fireEvent.click(screen.getByTestId('tab-planned'));
 
-    // Click unified Mark as Paid button on the first planned transaction (tx-3, Cloud Storage: 80000)
-    const markPaidBtns = screen.getAllByRole('button', { name: /Mark Paid/i });
-    fireEvent.click(markPaidBtns[0]);
+    const name = mockTransactions.find((t) => t._id === 'tx-3').name;
+    openActions(name);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Mark paid with details' }));
 
     // Modal opens pre-filled with 800 (80000 / 100)
     const confirmBtn = screen.getByRole('button', { name: /Confirm Paid/i });

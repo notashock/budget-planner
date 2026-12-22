@@ -324,6 +324,7 @@ export const api = {
   createGlobalTransaction: (tx) => request(`${V1}/transactions`, { method: 'POST', body: JSON.stringify(tx) }),
   updateTransaction: (id, updates) => request(`${V1}/transactions/${id}`, { method: 'PATCH', body: JSON.stringify(updates) }),
   payTransaction: (id, payload = {}) => request(`${V1}/transactions/${id}/pay`, { method: 'POST', body: JSON.stringify(payload) }),
+  undoPayment: (id, payload = {}) => request(`${V1}/transactions/${id}/pay/undo`, { method: 'POST', body: JSON.stringify(payload) }),
   cancelTransaction: (id, payload = {}) => request(`${V1}/transactions/${id}/cancel`, { method: 'POST', body: JSON.stringify(payload) }),
   deleteTransaction: (id) => request(`${V1}/transactions/${id}`, { method: 'DELETE' }),
   getMonthEndReview: (year, month, accountId) => request(`${V1}/periods/${year}/${month}/month-end-review${accountId && accountId !== 'all' ? `?accountId=${encodeURIComponent(accountId)}` : ''}`),
