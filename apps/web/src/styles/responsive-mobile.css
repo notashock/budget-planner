@@ -28,11 +28,11 @@
 
   /* Compact Container & Screen Paddings */
   .app-container {
-    padding: calc(10px + env(safe-area-inset-top, 0px)) 10px calc(140px + env(safe-area-inset-bottom, 0px)) 10px; /* clears the Today bar + tab bar */
+    padding: calc(10px + env(safe-area-inset-top, 0px)) 14px calc(140px + env(safe-area-inset-bottom, 0px)) 14px; /* clears the Today bar + tab bar */
   }
 
   .screen-content {
-    padding: 8px 4px;
+    padding: 0;
     gap: 10px;
   }
 
@@ -179,6 +179,7 @@
   }
 
   .nav-tab {
+    min-height: var(--touch-target);
     padding: 3px 0;
     gap: 2px;
     font-size: var(--fs-2xs);
@@ -313,4 +314,31 @@ main,
     /* Wrap rather than cut off: these lines carry amounts and dates */
     white-space: normal;
   }
+}
+
+/* Same title position on every tab, and 44px to tap on small controls without
+   making them look bigger. The tap area is ::before; ::after is used by some. */
+@media (max-width: 767px) {
+  .screen-header { align-items: center; min-height: 40px; }
+
+  :is(.month-picker-btn, .upcoming-pay, .plan-details-toggle, .bc-table-toggle, .sort-menu-trigger,
+    .apple-segmented-tab, .account-filter-pill, .tx-mark-paid, .tx-btn-settle, .tx-btn-action, .acct-back, .accounts-btn) {
+    position: relative;
+  }
+  :is(.month-picker-btn, .upcoming-pay, .plan-details-toggle, .bc-table-toggle, .sort-menu-trigger,
+    .apple-segmented-tab, .account-filter-pill, .tx-mark-paid, .tx-btn-settle, .tx-btn-action, .acct-back, .accounts-btn)::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, var(--touch-target));
+    height: var(--touch-target);
+    transform: translate(-50%, -50%);
+  }
+
+  /* These rows scroll sideways and would clip the taller tap area */
+  .account-filter-track { padding-block: 6px; margin-block: -4px; }
+
+  /* The search box is 34px tall: the field fills it, so a tap anywhere starts typing */
+  .apple-search-sort-capsule .apple-search-input { align-self: stretch; }
 }

@@ -9,7 +9,7 @@
   gap: 0;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: var(--radius-lg, 16px);
+  border-radius: var(--radius-lg);
   overflow: hidden;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
 }
@@ -56,7 +56,7 @@
 .apple-tx-icon-box {
   width: 38px;
   height: 38px;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -67,12 +67,12 @@
 .apple-tx-icon-box.credit,
 .apple-tx-icon-box.income {
   background: rgba(16, 185, 129, 0.12);
-  color: #10b981;
+  color: var(--good-ink);
 }
 
 .apple-tx-icon-box.transfer {
   background: rgba(99, 102, 241, 0.12);
-  color: #6366f1;
+  color: var(--indigo-ink);
 }
 
 .apple-tx-icon-box.goal {
@@ -82,7 +82,7 @@
 
 .apple-tx-icon-box.wallet {
   background: rgba(245, 158, 11, 0.12);
-  color: #f59e0b;
+  color: var(--warn-ink);
 }
 
 .apple-tx-icon-box.bank,
@@ -93,17 +93,17 @@
 
 .apple-tx-icon-box.overdue {
   background: rgba(239, 68, 68, 0.12);
-  color: #ef4444;
+  color: var(--bad-ink);
 }
 
 .apple-tx-icon-box.due {
   background: rgba(245, 158, 11, 0.12);
-  color: #f59e0b;
+  color: var(--warn-ink);
 }
 
 .apple-tx-icon-box.upcoming {
   background: rgba(99, 102, 241, 0.12);
-  color: #6366f1;
+  color: var(--indigo-ink);
 }
 
 /* Content (Middle) */
@@ -176,7 +176,7 @@
 }
 
 .apple-tx-group .tx-amount-display.amount-credit {
-  color: var(--good);
+  color: var(--good-ink);
 }
 
 .apple-tx-group .tx-amount-display.amount-debit {
@@ -196,7 +196,7 @@
 .apple-tx-btn-action {
   width: 28px;
   height: 28px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: transparent;
   border: 1px solid transparent;
   color: var(--text-muted);
@@ -217,7 +217,7 @@
 .apple-tx-btn-action.delete:hover {
   background: rgba(239, 68, 68, 0.1);
   border-color: rgba(239, 68, 68, 0.2);
-  color: var(--bad);
+  color: var(--bad-ink);
 }
 
 /* Apple Segmented Control Bar */
@@ -226,7 +226,7 @@
   align-items: center;
   background: var(--surface-subtle);
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   padding: 3px;
   gap: 3px;
   width: 100%;

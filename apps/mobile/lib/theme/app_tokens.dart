@@ -32,6 +32,7 @@ abstract final class AppTokens {
   static const lightIndigo = Color(0xFF6366F1);
   static const lightIndigoSubtle = Color(0x146366F1);
   static const lightIndigoBorder = Color(0x386366F1);
+  static const lightIndigoInk = Color(0xFF4F46E5);
   static const lightGoal = Color(0xFFEA580C);
   static const lightCatGreen = Color(0xFF10B981);
   static const lightCatIndigo = Color(0xFF6366F1);
@@ -73,6 +74,7 @@ abstract final class AppTokens {
   static const darkIndigo = Color(0xFF818CF8);
   static const darkIndigoSubtle = Color(0x1A818CF8);
   static const darkIndigoBorder = Color(0x40818CF8);
+  static const darkIndigoInk = Color(0xFFA5B4FC);
   static const darkGoal = Color(0xFFFB923C);
   static const darkCatGreen = Color(0xFF34D399);
   static const darkCatIndigo = Color(0xFF818CF8);

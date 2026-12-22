@@ -89,7 +89,7 @@
 .plan-glance-main .alloc {
   padding: 14px 16px;
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   background: var(--surface);
 }
 
@@ -298,7 +298,7 @@
 }
 
 .text-net-positive {
-  color: var(--good);
+  color: var(--good-ink);
 }
 
 .kpi-card-negative {
@@ -448,7 +448,7 @@
   color: var(--text-muted);
 }
 
-.pic-note.status-over { color: var(--warn); }
+.pic-note.status-over { color: var(--warn-ink); }
 
 .pic-status {
   display: inline-flex;
@@ -468,13 +468,13 @@
 .pic-status.status-under {
   background: var(--good-subtle);
   border-color: var(--good-border);
-  color: var(--good);
+  color: var(--good-ink);
 }
 
 .pic-status.status-over {
   background: var(--warn-subtle);
   border-color: var(--warn-border);
-  color: var(--warn);
+  color: var(--warn-ink);
 }
 
 /* ---- Allowance pace meter ---- */
@@ -582,8 +582,8 @@
   flex-shrink: 0;
 }
 
-.upcoming-row.is-overdue .upcoming-icon { color: var(--bad); }
-.upcoming-row.is-today .upcoming-icon { color: var(--warn); }
+.upcoming-row.is-overdue .upcoming-icon { color: var(--bad-ink); }
+.upcoming-row.is-today .upcoming-icon { color: var(--warn-ink); }
 
 .upcoming-main {
   display: flex;
@@ -606,8 +606,8 @@
   color: var(--text-muted);
 }
 
-.upcoming-row.is-overdue .upcoming-when { color: var(--bad); font-weight: 600; }
-.upcoming-row.is-today .upcoming-when { color: var(--warn); font-weight: 600; }
+.upcoming-row.is-overdue .upcoming-when { color: var(--bad-ink); font-weight: 600; }
+.upcoming-row.is-today .upcoming-when { color: var(--warn-ink); font-weight: 600; }
 
 .upcoming-amount {
   font-size: var(--fs-sm);
@@ -635,7 +635,7 @@
 
 .upcoming-pay:hover,
 .upcoming-pay:focus-visible {
-  color: var(--good);
+  color: var(--good-ink);
   border-color: var(--good-border);
   background: var(--good-subtle);
 }
@@ -647,7 +647,7 @@
   padding: 12px;
   border-radius: var(--radius-md);
   background: var(--good-subtle);
-  color: var(--good);
+  color: var(--good-ink);
   font-size: var(--fs-sm);
   font-weight: 500;
 }
@@ -721,7 +721,7 @@
 
 /* square at the baseline, 4px rounded at the data end */
 .cat-bar:first-child { border-radius: 0; }
-.cat-bar:last-child { border-radius: 0 4px 4px 0; }
+.cat-bar:last-child { border-radius: 0 var(--radius-xs) var(--radius-xs) 0; }
 
 .cat-value {
   font-weight: 600;
@@ -785,7 +785,7 @@
   color: var(--text-secondary);
 }
 
-.tdh-net.net-in { color: var(--good); }
+.tdh-net.net-in { color: var(--good-ink); }
 .tdh-net.net-out { color: var(--text); }
 
 /* The header now carries the date, so rows drop their repeated date badge */
@@ -933,7 +933,7 @@
   display: block;
   height: 9px;
   min-width: 3px;
-  border-radius: 0 4px 4px 0;
+  border-radius: 0 var(--radius-xs) var(--radius-xs) 0;
 }
 
 .qbar-income { background: var(--good); }
@@ -945,8 +945,8 @@
   white-space: nowrap;
 }
 
-.qbar-net.net-in { color: var(--good); }
-.qbar-net.net-out { color: var(--bad); }
+.qbar-net.net-in { color: var(--good-ink); }
+.qbar-net.net-out { color: var(--bad-ink); }
 
 /* Runway gauge */
 .runway-card {
@@ -967,9 +967,9 @@
   border: 1px solid transparent;
 }
 
-.runway-status.band-healthy { background: var(--good-subtle); color: var(--good); border-color: var(--good-border); }
-.runway-status.band-building { background: var(--warn-subtle); color: var(--warn); border-color: var(--warn-border); }
-.runway-status.band-low { background: var(--bad-subtle); color: var(--bad); border-color: var(--bad-border); }
+.runway-status.band-healthy { background: var(--good-subtle); color: var(--good-ink); border-color: var(--good-border); }
+.runway-status.band-building { background: var(--warn-subtle); color: var(--warn-ink); border-color: var(--warn-border); }
+.runway-status.band-low { background: var(--bad-subtle); color: var(--bad-ink); border-color: var(--bad-border); }
 
 .runway-figure {
   display: flex;
@@ -1139,8 +1139,8 @@
   text-overflow: ellipsis;
 }
 
-.di-up { color: var(--good); }
-.di-down { color: var(--bad); }
+.di-up { color: var(--good-ink); }
+.di-down { color: var(--bad-ink); }
 
 .di-flags {
   list-style: none;
@@ -1161,11 +1161,11 @@
   color: var(--text-secondary);
 }
 
-.di-flag.flag-pay { background: var(--good-subtle); border-color: var(--good-border); color: var(--good); }
+.di-flag.flag-pay { background: var(--good-subtle); border-color: var(--good-border); color: var(--good-ink); }
 .di-flag.flag-low,
-.di-flag.flag-pace { background: var(--warn-subtle); border-color: var(--warn-border); color: var(--warn); }
-.di-flag.flag-breach { background: var(--bad-subtle); border-color: var(--bad-border); color: var(--bad); }
-.di-flag.flag-big { background: var(--indigo-subtle); border-color: var(--indigo-border); color: var(--indigo); }
+.di-flag.flag-pace { background: var(--warn-subtle); border-color: var(--warn-border); color: var(--warn-ink); }
+.di-flag.flag-breach { background: var(--bad-subtle); border-color: var(--bad-border); color: var(--bad-ink); }
+.di-flag.flag-big { background: var(--indigo-subtle); border-color: var(--indigo-border); color: var(--indigo-ink); }
 
 .di-events {
   list-style: none;

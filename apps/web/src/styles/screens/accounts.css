@@ -106,7 +106,7 @@
   align-items: center;
   gap: 6px;
   padding: 4px 10px;
-  border-radius: 20px;
+  border-radius: var(--radius-sheet);
   font-size: var(--fs-xs);
   font-weight: 600;
   border: 1px solid var(--border);
@@ -134,11 +134,11 @@
 }
 
 .apple-ring-pill.wallets.active {
-  color: #f59e0b;
+  color: var(--warn-ink);
 }
 
 .apple-ring-pill.transfers.active {
-  color: #10b981;
+  color: var(--good-ink);
 }
 
 .apple-ring-dot {
@@ -164,7 +164,7 @@
 .apple-account-card {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: var(--radius-lg, 18px);
+  border-radius: var(--radius-lg);
   padding: 16px;
   display: flex;
   flex-direction: column;
@@ -200,7 +200,7 @@
 .apple-card-icon-box {
   width: 34px;
   height: 34px;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -214,7 +214,7 @@
 
 .apple-card-icon-box.wallet {
   background: rgba(245, 158, 11, 0.12);
-  color: #f59e0b;
+  color: var(--warn-ink);
 }
 
 .apple-card-hero-row {
@@ -260,24 +260,24 @@
   align-items: center;
   gap: 5px;
   padding: 2.5px 8.5px;
-  border-radius: 20px;
+  border-radius: var(--radius-sheet);
   font-size: var(--fs-2xs);
   font-weight: 600;
 }
 
 .apple-status-chip.healthy {
   background: rgba(16, 185, 129, 0.12);
-  color: #10b981;
+  color: var(--good-ink);
 }
 
 .apple-status-chip.warning {
   background: rgba(245, 158, 11, 0.14);
-  color: #f59e0b;
+  color: var(--warn-ink);
 }
 
 .apple-status-chip.breached {
   background: rgba(239, 68, 68, 0.14);
-  color: #ef4444;
+  color: var(--bad-ink);
 }
 
 .apple-status-dot {
@@ -297,7 +297,7 @@
 .apple-inset-group {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: var(--radius-lg, 18px);
+  border-radius: var(--radius-lg);
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -323,7 +323,7 @@
 
 .apple-empty-card {
   border: 1.5px dashed var(--border);
-  border-radius: var(--radius-lg, 18px);
+  border-radius: var(--radius-lg);
   background: var(--surface-subtle);
   padding: 40px 20px;
   display: flex;

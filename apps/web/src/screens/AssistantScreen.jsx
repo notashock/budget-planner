@@ -126,7 +126,7 @@ export function AssistantScreen({
           type="button"
           className="btn-subtle"
           onClick={() => onToggleAi(false)}
-          style={{ fontSize: 'var(--fs-xs)', color: 'var(--bad)' }}
+          style={{ fontSize: 'var(--fs-xs)', color: 'var(--bad-ink)' }}
         >
           Disable assistant
         </button>
@@ -170,7 +170,7 @@ export function AssistantScreen({
         )}
 
         {parseError && (
-          <div style={{ marginTop: '10px', color: 'var(--bad)', fontSize: 'var(--fs-xs)' }}>
+          <div style={{ marginTop: '10px', color: 'var(--bad-ink)', fontSize: 'var(--fs-xs)' }}>
             Error: {parseError}
           </div>
         )}
@@ -244,7 +244,7 @@ export function AssistantScreen({
         )}
 
         {explainError && (
-          <div style={{ marginTop: '10px', color: 'var(--bad)', fontSize: 'var(--fs-xs)' }}>
+          <div style={{ marginTop: '10px', color: 'var(--bad-ink)', fontSize: 'var(--fs-xs)' }}>
             Error: {explainError}
           </div>
         )}

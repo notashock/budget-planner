@@ -203,7 +203,7 @@ export function MonthRolloverModal({
                 borderRadius: 'var(--radius)',
                 background: 'rgba(239, 68, 68, 0.1)',
                 border: '1px solid rgba(239, 68, 68, 0.25)',
-                color: 'var(--bad)',
+                color: 'var(--bad-ink)',
                 fontSize: 'var(--fs-xs)',
                 marginBottom: '16px'
               }}

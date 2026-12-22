@@ -331,7 +331,7 @@ export function MonthEndReviewModal({
                           padding: '2px 8px',
                           borderRadius: 'var(--radius-pill)',
                           background: review.netCashflow >= 0 ? 'rgba(16, 185, 129, 0.12)' : 'rgba(239, 68, 68, 0.12)',
-                          color: review.netCashflow >= 0 ? 'var(--good)' : 'var(--bad)',
+                          color: review.netCashflow >= 0 ? 'var(--good-ink)' : 'var(--bad-ink)',
                           fontWeight: 600,
                           border: `1px solid ${review.netCashflow >= 0 ? 'rgba(16, 185, 129, 0.25)' : 'rgba(239, 68, 68, 0.25)'}`
                         }}
@@ -341,7 +341,7 @@ export function MonthEndReviewModal({
                     </div>
                     <div
                       className="month-review-hero-value tabular-nums"
-                      style={{ color: review.netCashflow >= 0 ? 'var(--good)' : 'var(--bad)' }}
+                      style={{ color: review.netCashflow >= 0 ? 'var(--good-ink)' : 'var(--bad-ink)' }}
                     >
                       {review.netCashflow >= 0 ? '+' : ''}{formatCurrency(review.netCashflow, currencySymbol)}
                     </div>

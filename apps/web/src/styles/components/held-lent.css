@@ -36,7 +36,7 @@
   .entry-box.is-two-col .hl-col-secondary {
     padding: var(--space-3);
     border: 1px solid var(--border);
-    border-radius: var(--field-radius, 12px);
+    border-radius: var(--field-radius);
     background: color-mix(in srgb, var(--surface-subtle) 65%, transparent);
   }
 }
@@ -65,7 +65,7 @@
   min-height: 42px;
   padding: var(--space-1) var(--space-2);
   border: 1px solid var(--border);
-  border-radius: var(--radius-md, 10px);
+  border-radius: var(--radius-md);
   background: var(--surface-subtle);
   color: var(--text-secondary);
   font: inherit;
@@ -76,7 +76,7 @@
 }
 
 .hl-action-arrow {
-  font-size: 13px;
+  font-size: var(--fs-sm);
   opacity: 0.75;
 }
 
@@ -312,7 +312,7 @@
 }
 
 .hl-person-amount.held {
-  color: var(--indigo);
+  color: var(--indigo-ink);
 }
 
 .hl-person-body {
@@ -400,7 +400,7 @@
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  color: var(--indigo);
+  color: var(--indigo-ink);
   background: var(--indigo-subtle);
   border: 1px solid var(--indigo-border);
 }
@@ -642,7 +642,7 @@
   gap: var(--space-2);
   padding: var(--space-3);
   border: 1px solid var(--warn-border);
-  border-radius: var(--field-radius, 8px);
+  border-radius: var(--field-radius);
   background: var(--warn-subtle);
 }
 

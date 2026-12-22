@@ -39,6 +39,7 @@
   --indigo: #6366f1;
   --indigo-subtle: rgba(99, 102, 241, 0.08);
   --indigo-border: rgba(99, 102, 241, 0.22);
+  --indigo-ink: #4f46e5;
   --goal: #ea580c;
   --cat-green: #10b981;
   --cat-indigo: #6366f1;
@@ -168,6 +169,7 @@
   --indigo: #818cf8;
   --indigo-subtle: rgba(129, 140, 248, 0.1);
   --indigo-border: rgba(129, 140, 248, 0.25);
+  --indigo-ink: #a5b4fc;
   --goal: #fb923c;
   --cat-green: #34d399;
   --cat-indigo: #818cf8;
@@ -218,6 +220,7 @@
     --indigo: #818cf8;
     --indigo-subtle: rgba(129, 140, 248, 0.1);
     --indigo-border: rgba(129, 140, 248, 0.25);
+    --indigo-ink: #a5b4fc;
     --goal: #fb923c;
     --cat-green: #34d399;
     --cat-indigo: #818cf8;
