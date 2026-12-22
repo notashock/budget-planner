@@ -103,7 +103,7 @@ export function OnboardingModal({ currencySymbol = '₹', onCompleted }) {
         const account = await api.createAccount({
           name: accountName.trim(),
           type: accountType,
-          accountType: accountType === 'wallet' ? 'digital' : 'salary',
+          ...(accountType === 'wallet' ? { walletType: 'digital' } : { accountType: 'salary' }),
           openingBalance: openingMinor,
           openingBalanceDate: openingBalanceDate || todayIso,
           isPrimary: true

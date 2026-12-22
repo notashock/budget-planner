@@ -55,21 +55,35 @@ describe('Onboarding & Dual-Income Model Integration Suite', () => {
     expect(bankRes.body.data.openingBalanceDate).toBe('2026-10-01');
     expect(bankRes.body.data.isPrimary).toBe(true);
 
-    // Create Cash account
-    const cashRes = await request(app)
+    // Cash is a wallet; the old cash account type is refused
+    const refused = await request(app)
       .post('/api/bank-accounts')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ name: 'Cash In Hand', type: 'cash', openingBalance: 20000 });
+    expect(refused.status).toBe(400);
+
+    const cashRes = await request(app)
+      .post('/api/wallets')
       .set('Authorization', `Bearer ${authToken}`)
       .send({
         name: 'Cash In Hand',
-        type: 'cash',
-        accountType: 'cash',
+        walletType: 'digital',
         openingBalance: 20000,
         openingBalanceDate: '2026-10-01'
       });
 
     expect(cashRes.status).toBe(201);
-    expect(cashRes.body.data.type).toBe('cash');
+    expect(cashRes.body.data.type).toBe('wallet');
+    expect(cashRes.body.data.walletType).toBe('digital');
     expect(cashRes.body.data.openingBalanceDate).toBe('2026-10-01');
+
+    // Going back in setup to correct the date
+    const patch = (openingBalanceDate) => request(app)
+      .patch(`/api/v1/accounts/${cashRes.body.data.id}`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ openingBalanceDate });
+    expect((await patch('2026-10-03')).body.data.openingBalanceDate).toBe('2026-10-03');
+    expect((await patch('2026-02-31')).status).toBe(400);
 
     // Verify both accounts are returned in /api/accounts/all
     const allAccountsRes = await request(app)
