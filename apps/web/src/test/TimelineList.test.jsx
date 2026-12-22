@@ -103,7 +103,7 @@ describe('Today Transactions Card Redesign (TimelineList)', () => {
     });
   });
 
-  it('renders "Mark as Paid" button ONLY for planned items', () => {
+  it('renders "Mark paid" button ONLY for planned items', () => {
     render(
       <TimelineList
         events={sampleEvents}
@@ -116,7 +116,7 @@ describe('Today Transactions Card Redesign (TimelineList)', () => {
     );
 
     // Only 1 planned item among the 4 events
-    const settleButtons = screen.getAllByRole('button', { name: /mark as paid/i });
+    const settleButtons = screen.getAllByRole('button', { name: /mark paid/i });
     expect(settleButtons.length).toBe(1);
 
     // The button belongs to the Internet Subscription planned item
@@ -146,7 +146,7 @@ describe('Today Transactions Card Redesign (TimelineList)', () => {
     expect(salaryCard.querySelectorAll('button').length).toBe(0);
   });
 
-  it('clicking "Mark as Paid" stops event propagation and calls onTogglePaid', () => {
+  it('clicking "Mark paid" stops event propagation and calls onTogglePaid', () => {
     const handleSelectDay = vi.fn();
     const handleTogglePaid = vi.fn();
 
@@ -163,7 +163,7 @@ describe('Today Transactions Card Redesign (TimelineList)', () => {
       />
     );
 
-    const markAsPaidBtn = screen.getByRole('button', { name: /mark as paid/i });
+    const markAsPaidBtn = screen.getByRole('button', { name: /mark paid/i });
     fireEvent.click(markAsPaidBtn);
 
     // onTogglePaid must be invoked with item ID and true
@@ -234,7 +234,7 @@ describe('Today Transactions Card Redesign (TimelineList)', () => {
       }
     ];
 
-    it('renders bal: XXXX exactly once per card within a status-colored micro-banner on the left side', () => {
+    it('renders the balance exactly once per card within a status-colored micro-banner on the left side', () => {
       const { container } = render(
         <TimelineList
           events={tieredEvents}
@@ -280,20 +280,20 @@ describe('Today Transactions Card Redesign (TimelineList)', () => {
       const healthyCard = screen.getByText('Healthy Coffee').closest('.tx-card');
       const healthyChip = healthyCard.querySelector('.tx-balance-chip');
       expect(healthyChip).toHaveClass('balance-healthy');
-      expect(healthyChip.textContent).toContain('bal: ₹150.00');
+      expect(healthyChip.textContent).toContain('bal ₹150.00');
 
       // Card 2: Warning (10k <= bal <= 11.5k)
       const warningCard = screen.getByText('Near-Floor Dinner').closest('.tx-card');
       const warningChip = warningCard.querySelector('.tx-balance-chip');
       expect(warningChip).toHaveClass('balance-warning');
-      expect(warningChip.textContent).toContain('bal: ₹110.00');
+      expect(warningChip.textContent).toContain('bal ₹110.00');
 
       // Card 3: Breached (<10k)
       const breachCard = screen.getByText('Breach Flight Ticket').closest('.tx-card');
       const breachChip = breachCard.querySelector('.tx-balance-chip');
       expect(breachChip).toHaveClass('balance-breached');
-      expect(breachChip.textContent).toContain('bal: ₹80.00');
-      expect(breachChip.querySelector('.inline-breach-glyph')).toBeInTheDocument();
+      expect(breachChip.textContent).toContain('bal ₹80.00');
+      expect(breachChip.textContent).toContain('below minimum');
     });
 
     it('renders clean metadata row containing exclusively account and date', () => {
@@ -313,5 +313,36 @@ describe('Today Transactions Card Redesign (TimelineList)', () => {
       expect(metaRow).toHaveTextContent('HDFC Salary Checking');
       expect(metaRow).toHaveTextContent('Nov 5');
     });
+  });
+
+  it('opens on today in the current month, and one tap shows the whole month', () => {
+    const d = new Date();
+    const iso = (x) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+    const before = new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1);
+    const ev = (label, date, extra) => ({ label, date, day: 1, amount: -1000, balanceAfter: 5000, itemType: 'actual', isActual: true, ...extra });
+    render(
+      <TimelineList
+        todayFirst
+        month={mockMonth}
+        events={[
+          ev('Old bill', iso(before), { isActual: false, itemType: 'planned-item', status: 'planned' }),
+          ev('Tea', iso(d), { day: 2 })
+        ]}
+      />
+    );
+    expect(screen.getByRole('heading', { name: 'Today' })).toBeInTheDocument();
+    expect(screen.getByText('Tea')).toBeInTheDocument();
+    expect(screen.queryByText('Old bill')).not.toBeInTheDocument();
+    expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Whole month' }));
+    expect(screen.getByText('Old bill')).toBeInTheDocument();
+    // An unpaid bill from yesterday says Overdue once, and the filter counts it
+    fireEvent.click(screen.getByRole('tab', { name: /Overdue\s*1/ }));
+    expect(screen.getByText('Old bill')).toBeInTheDocument();
+    expect(screen.queryByText('Tea')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Today only' }));
+    expect(screen.getByText('Tea')).toBeInTheDocument();
   });
 });

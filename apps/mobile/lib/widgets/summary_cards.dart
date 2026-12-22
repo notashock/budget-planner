@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../engine/net_position.dart';
 import '../engine/currency.dart';
 import '../models/simulation.dart';
 import '../theme/app_colors.dart';
@@ -185,9 +187,9 @@ class DetailedKpiGrid extends StatelessWidget {
   final bool isSalaryCredited;
   final String? salaryCreditedDate;
   final int totalExpenses;
-  final int expenseOccurrencesCount;
-  final int todayBalance;
-  final int endingBalance;
+
+  /// The entries behind the totals, to split paid from planned.
+  final List<TimelineEvent> events;
   final int lowestBalance;
   final String lowestDate;
   final int safetyFloor;
@@ -200,9 +202,7 @@ class DetailedKpiGrid extends StatelessWidget {
     this.isSalaryCredited = false,
     this.salaryCreditedDate,
     required this.totalExpenses,
-    required this.expenseOccurrencesCount,
-    required this.todayBalance,
-    required this.endingBalance,
+    required this.events,
     required this.lowestBalance,
     required this.lowestDate,
     required this.safetyFloor,
@@ -213,11 +213,19 @@ class DetailedKpiGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final isBreached = lowestBalance < safetyFloor;
+    String money(int v) => formatCurrencyWhole(v, symbol: currencySymbol);
+    final split = splitPaidAndPlanned(events);
+    final invested = investedAmount(events);
+    final position = getNetPosition(incomeAmount, totalExpenses, invested: invested);
+    final net = position.net, rate = position.savingsRate;
+    String percent(double v) => '${(v * 100).round()}%';
+    final gap = (lowestBalance - safetyFloor).abs();
 
     return Column(
       children: [
         // Row 1: Income and Expenses
-        Row(
+        IntrinsicHeight(child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Expanded(
               child: _buildKpiCard(
@@ -239,23 +247,33 @@ class DetailedKpiGrid extends StatelessWidget {
                 context,
                 title: 'Total expenses',
                 amount: formatCurrencyWhole(totalExpenses, symbol: currencySymbol),
-                subtext: 'Across $expenseOccurrencesCount occurrences',
+                subtext: split.paid + split.planned > 0
+                    ? '${money(split.paid)} paid · ${money(split.planned)} planned'
+                    : 'Nothing planned yet',
                 isDark: isDark,
               ),
             ),
           ],
-        ),
+        )),
         const SizedBox(height: 8),
 
-        // Row 2: Today's balance and Lowest balance
-        Row(
+        // Row 2: what the month leaves, and its lowest balance
+        IntrinsicHeight(child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Expanded(
               child: _buildKpiCard(
                 context,
-                title: "Today's balance",
-                amount: formatCurrencyWhole(todayBalance, symbol: currencySymbol),
-                subtext: 'Month-end: ${formatCurrencyWhole(endingBalance, symbol: currencySymbol)}',
+                title: 'Projected net',
+                amount: '${net > 0 ? '+' : ''}${money(net)}',
+                amountColor: net < 0 ? context.palette.badInk : context.palette.goodInk,
+                subtext: rate == null
+                    ? 'No income recorded'
+                    : invested > 0
+                        ? '${money(position.savedAndInvested)} saved & invested · ${percent(rate < 0 ? 0 : rate)} of income'
+                        : net >= 0
+                            ? '${percent(rate)} of income saved'
+                            : 'Spending ${percent(rate.abs())} more than income',
                 isDark: isDark,
               ),
             ),
@@ -264,18 +282,21 @@ class DetailedKpiGrid extends StatelessWidget {
               child: _buildKpiCard(
                 context,
                 title: 'Lowest balance',
-                badgeText: isBreached ? 'Breach' : null,
+                badgeText: isBreached ? 'Below minimum' : null,
                 badgeIcon: isBreached ? Icons.warning_amber_rounded : null,
                 badgeColor: context.palette.badInk,
                 amount: formatCurrencyWhole(lowestBalance, symbol: currencySymbol),
                 amountColor: isBreached ? context.palette.badInk : null,
-                subtext: lowestDate.isNotEmpty ? 'On ${formatDisplayDate(lowestDate, includeWeekday: true)}' : 'N/A',
+                subtext: [
+                  lowestDate.isNotEmpty ? formatDisplayDate(lowestDate, includeWeekday: true) : 'No date',
+                  if (safetyFloor > 0) '${money(gap)} ${isBreached ? 'under' : 'above'} minimum',
+                ].join(' · '),
                 isDark: isDark,
                 isBreached: isBreached,
               ),
             ),
           ],
-        ),
+        )),
       ],
     );
   }
@@ -363,10 +384,10 @@ class DetailedKpiGrid extends StatelessWidget {
           const SizedBox(height: 5),
           Text(
             subtext,
-            maxLines: 1,
+            maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: AppTypography.inter(
-              fontSize: 10.5,
+              fontSize: 11,
               fontWeight: FontWeight.w400,
               color: textMuted,
             ),

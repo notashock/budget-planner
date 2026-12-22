@@ -26,7 +26,7 @@ const SORT_OPTIONS = [
   { value: 'amount-asc', label: 'Amount: low to high', short: 'Amount ↑' }
 ];
 
-const PLANNED_FILTERS = [['all', 'All statuses'], ['due', 'Due'], ['overdue', 'Overdue'], ['upcoming', 'Upcoming']];
+const PLANNED_FILTERS = [['all', 'All statuses'], ['due', 'Due'], ['overdue', 'Overdue'], ['upcoming', 'Planned']];
 
 /** Day header for a YYYY-MM-DD date: "Today · Mon 23", "Yesterday · Sun 22", else "Thu, Nov 5". */
 export function dayLabel(dateStr, todayStr) {

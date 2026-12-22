@@ -4,70 +4,11 @@ import {
   MapPinIcon,
   CheckCircleIcon,
   CalendarIcon,
-  AlertTriangleIcon,
-  TargetIcon,
   BuildingLibraryIcon,
   WalletIcon,
-  ArrowRightLeftIcon,
-  TagIcon,
-  ZapIcon,
-  BanknoteIcon,
-  TrendingUpIcon,
   EditIcon,
   CheckIcon
 } from './Icons.jsx';
-
-function getCategoryInfo(evt) {
-  const cat = (evt.category || evt.tag || '').toLowerCase();
-  const label = (evt.label || evt.name || '').toLowerCase();
-  const type = (evt.itemType || evt.origin || '').toLowerCase();
-
-  if (evt.itemType === 'transfer' || evt.isTransfer) {
-    return { name: 'Transfer', Icon: ArrowRightLeftIcon, color: 'var(--text-secondary)', bg: 'var(--surface-subtle)' };
-  }
-  if (evt.isSalary || evt.itemType === 'salary' || cat.includes('salary') || label.includes('salary')) {
-    return { name: 'Salary', Icon: TrendingUpIcon, color: 'var(--cat-green)', bg: 'color-mix(in srgb, var(--cat-green) 12%, transparent)' };
-  }
-  if (evt.origin === 'goal' || cat.includes('goal')) {
-    return { name: 'Goal', Icon: TargetIcon, color: 'var(--cat-indigo)', bg: 'color-mix(in srgb, var(--cat-indigo) 12%, transparent)' };
-  }
-  if (cat.includes('food') || label.includes('food') || label.includes('grocery') || label.includes('lunch') || label.includes('dinner') || label.includes('swiggy') || label.includes('zomato') || label.includes('cafe')) {
-    return { name: 'Food', Icon: TagIcon, color: 'var(--cat-amber)', bg: 'color-mix(in srgb, var(--cat-amber) 12%, transparent)' };
-  }
-  if (cat.includes('travel') || label.includes('travel') || label.includes('uber') || label.includes('ola') || label.includes('fuel') || label.includes('petrol') || label.includes('flight') || label.includes('metro')) {
-    return { name: 'Travel', Icon: MapPinIcon, color: 'var(--cat-cyan)', bg: 'color-mix(in srgb, var(--cat-cyan) 12%, transparent)' };
-  }
-  if (cat.includes('util') || label.includes('bill') || label.includes('electric') || label.includes('wifi') || label.includes('rent') || label.includes('water')) {
-    return { name: 'Bills', Icon: ZapIcon, color: 'var(--cat-yellow)', bg: 'color-mix(in srgb, var(--cat-yellow) 12%, transparent)' };
-  }
-  if (cat.includes('health') || label.includes('doctor') || label.includes('med') || label.includes('pharmacy') || label.includes('gym')) {
-    return { name: 'Health', Icon: TagIcon, color: 'var(--cat-pink)', bg: 'color-mix(in srgb, var(--cat-pink) 12%, transparent)' };
-  }
-  if (evt.amount > 0 || type.includes('income')) {
-    return { name: 'Income', Icon: BanknoteIcon, color: 'var(--cat-green)', bg: 'color-mix(in srgb, var(--cat-green) 12%, transparent)' };
-  }
-  const tagLabel = evt.category || evt.tag;
-  return { name: tagLabel || 'Expense', Icon: TagIcon, color: 'var(--text-secondary)', bg: 'var(--surface-subtle)' };
-}
-
-function getRelativeDateBadge(eventDateStr, todayDateStr) {
-  if (!eventDateStr || !todayDateStr) return null;
-  const [y1, m1, d1] = eventDateStr.split('-').map(Number);
-  const [y2, m2, d2] = todayDateStr.split('-').map(Number);
-  if (!y1 || !m1 || !d1 || !y2 || !m2 || !d2) return null;
-  const date1 = new Date(y1, m1 - 1, d1);
-  const date2 = new Date(y2, m2 - 1, d2);
-  const diffDays = Math.round((date1 - date2) / (1000 * 60 * 60 * 24));
-
-  if (diffDays === 0) return { label: 'Today', type: 'today' };
-  if (diffDays === 1) return { label: 'Tomorrow', type: 'tomorrow' };
-  if (diffDays === -1) return { label: 'Yesterday', type: 'yesterday' };
-  if (diffDays > 1 && diffDays <= 7) return { label: `In ${diffDays} days`, type: 'upcoming' };
-  if (diffDays > 7 && diffDays <= 28) return { label: `In ${Math.round(diffDays / 7)}w`, type: 'upcoming' };
-  if (diffDays < -1 && diffDays >= -7) return { label: `${Math.abs(diffDays)}d ago`, type: 'past' };
-  if (diffDays < -7 && diffDays >= -28) return { label: `${Math.round(Math.abs(diffDays) / 7)}w ago`, type: 'past' };
-  return null;
-}
 
 export function TimelineList({
   events = [],
@@ -86,9 +27,12 @@ export function TimelineList({
   onCreditSalary = null,
   onTogglePaid = null,
   onPayTransaction = null,
-  onEditTransaction = null
+  onEditTransaction = null,
+  todayFirst = false
 }) {
   const [filterType, setFilterType] = useState('all');
+  // In the month that holds today the list opens on today's entries; one tap shows the rest
+  const [wholeMonth, setWholeMonth] = useState(false);
 
   const resolveTargetItem = (evt) => {
     if (evt.transaction) return evt.transaction;
@@ -206,7 +150,7 @@ export function TimelineList({
           const dWall = evt.destinationWalletId ? String(evt.destinationWalletId._id || evt.destinationWalletId.id || evt.destinationWalletId) : '';
           const srcName = accountMap.get(sBank || sWall) || 'Account';
           const dstName = accountMap.get(dBank || dWall) || 'Account';
-          transferDetail = `transfer • ${srcName} → ${dstName} (net ${currencySymbol}0)`;
+          transferDetail = `transfer • ${srcName} → ${dstName}`;
         } else {
           const bId = evt.bankAccountId ? String(evt.bankAccountId._id || evt.bankAccountId.id || evt.bankAccountId) : '';
           const wId = evt.walletId ? String(evt.walletId._id || evt.walletId.id || evt.walletId) : '';
@@ -268,18 +212,29 @@ export function TimelineList({
     );
   }
 
+  const now = new Date();
+  const pad = (n) => String(n).padStart(2, '0');
+  const todayStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  // A day picked on the chart can be any day of the month, so it always searches the whole month
+  const todayOnly = todayFirst && !wholeMonth && selectedDay === null;
+  // A bill whose date has passed: carried to today by the engine (isPending), or simply still unpaid
+  const isLate = (e) => Boolean(e.isPending)
+    || (e.itemType !== 'transfer' && !e.isActual && !e.isPaid && e.displayAmount < 0 && Boolean(e.date) && e.date < todayStr);
+
   // Count filter items using account-specific display values
   const counts = {
     all: processedEvents.length,
     incomes: processedEvents.filter((e) => e.displayAmount > 0).length,
     planned: processedEvents.filter((e) => !e.isActual && e.displayAmount < 0).length,
-    pending: processedEvents.filter((e) => e.isPending).length,
+    overdue: processedEvents.filter(isLate).length,
     actuals: processedEvents.filter((e) => e.isActual).length,
     breaches: processedEvents.filter((e) => e.isBreach).length
   };
 
   // Apply filters
-  let filteredEvents = processedEvents.filter((evt) => {
+  const filteredEvents = processedEvents.filter((evt) => {
+    if (todayOnly) return evt.date === todayStr;
+
     // 1. Day selection from chart
     if (selectedDay !== null && evt.day !== selectedDay) {
       return false;
@@ -288,7 +243,7 @@ export function TimelineList({
     // 2. Type filter pill
     if (filterType === 'incomes') return evt.displayAmount > 0;
     if (filterType === 'planned') return !evt.isActual && evt.displayAmount < 0;
-    if (filterType === 'pending') return Boolean(evt.isPending);
+    if (filterType === 'overdue') return isLate(evt);
     if (filterType === 'actuals') return evt.isActual;
     if (filterType === 'breaches') return evt.isBreach;
     return true;
@@ -304,10 +259,6 @@ export function TimelineList({
     g.count += 1;
     dayGroups.set(evt.date, g);
   });
-
-  const now = new Date();
-  const pad = (n) => String(n).padStart(2, '0');
-  const todayStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 
   const handleQuickPay = (evt) => {
     const targetId = evt.transactionId || evt.itemId || evt._id || evt.id;
@@ -331,17 +282,23 @@ export function TimelineList({
       {/* Section header — mirrors the Transactions page: title left, contextual chips right */}
       <div className="apple-timeline-header">
         <div className="apple-timeline-title-group">
-          <h2 className="apple-timeline-title">Timeline</h2>
+          <h2 className="apple-timeline-title">{todayOnly ? 'Today' : 'Timeline'}</h2>
           {isFilteringAccount && selectedAccount && (
             <span className="apple-timeline-meta-chip">
               {selectedAccount.accountType === 'wallet' ? <WalletIcon size={11} /> : <BuildingLibraryIcon size={11} />}
               <span>{selectedAccount.name}</span>
               {safetyFloor > 0 && (
-                <span className="apple-timeline-meta-muted">• Min Floor {formatCurrency(safetyFloor, currencySymbol)}</span>
+                <span className="apple-timeline-meta-muted">• Minimum {formatCurrency(safetyFloor, currencySymbol)}</span>
               )}
             </span>
           )}
         </div>
+
+        {todayFirst && selectedDay === null && (
+          <button type="button" className="link-btn timeline-scope-btn" onClick={() => setWholeMonth((v) => !v)}>
+            {todayOnly ? 'Whole month' : 'Today only'}
+          </button>
+        )}
 
         {selectedDay !== null && (
           <div className="apple-timeline-day-filter">
@@ -357,13 +314,13 @@ export function TimelineList({
         )}
       </div>
 
-      {/* Filter Tabs / Pills */}
-      <div className="timeline-filters-row apple-segmented-bar timeline-segmented-bar" role="tablist" aria-label="Timeline Filters">
+      {/* Filter Tabs / Pills: only worth showing over the whole month */}
+      {!todayOnly && <div className="timeline-filters-row apple-segmented-bar timeline-segmented-bar" role="tablist" aria-label="Timeline Filters">
         {[
           { id: 'all', label: 'All', count: counts.all },
           { id: 'incomes', label: 'Income', count: counts.incomes },
           { id: 'planned', label: 'Planned', count: counts.planned },
-          ...(counts.pending > 0 ? [{ id: 'pending', label: 'Pending', count: counts.pending }] : []),
+          ...(counts.overdue > 0 ? [{ id: 'overdue', label: 'Overdue', count: counts.overdue }] : []),
           { id: 'actuals', label: 'Paid', count: counts.actuals },
           { id: 'breaches', label: 'Below minimum', count: counts.breaches }
         ].map((tab) => (
@@ -379,9 +336,11 @@ export function TimelineList({
             <span className="apple-segmented-count filter-count tabular-nums">{tab.count}</span>
           </button>
         ))}
-      </div>
+      </div>}
 
-      {filteredEvents.length === 0 ? (
+      {filteredEvents.length === 0 && todayOnly ? (
+        <p className="timeline-quiet-day">Nothing today. Open the whole month to see the other {processedEvents.length === 1 ? 'entry' : `${processedEvents.length} entries`}.</p>
+      ) : filteredEvents.length === 0 ? (
         <div className="apple-tx-empty-state tx-empty-state">
           <div className="apple-tx-empty-icon">
             <CheckCircleIcon size={24} />
@@ -407,7 +366,6 @@ export function TimelineList({
 
             const isTransfer = evt.itemType === 'transfer';
             const isSalary = Boolean(evt.isSalary || evt.itemType === 'salary');
-            const isIncome = isSalary || evt.itemType === 'actual-income' || evt.type === 'income' || evt.itemType === 'income';
 
             // Planned identification:
             // Settled items, actuals, transfers, or paid items are NOT planned.
@@ -439,16 +397,11 @@ export function TimelineList({
               ? selectedAccount.name
               : (accountMap.get(bId || wId) || (isWallet ? 'Wallet' : 'Bank Account'));
 
-            // Category detection & relative date badge
-            const categoryInfo = getCategoryInfo(evt);
-            const CategoryIcon = categoryInfo.Icon;
-            const relativeDate = getRelativeDateBadge(evt.date, todayStr);
-
             // Amount formatting & classes
             let formattedAmount = '';
             let amountClass = 'amount-neutral';
             if (evt.itemType === 'transfer' && !isFilteringAccount) {
-              formattedAmount = `⇄ ${formatCurrency(evt.transferAmount, currencySymbol)}`;
+              formattedAmount = formatCurrency(evt.transferAmount, currencySymbol);
               amountClass = 'amount-neutral';
             } else if (evt.displayAmount > 0) {
               formattedAmount = `+${formatCurrency(evt.displayAmount, currencySymbol)}`;
@@ -472,6 +425,7 @@ export function TimelineList({
             // Check if we should insert the "Today" marker right before this event
             // when this is the first event on or after currentDay
             const showTodayMarker =
+              evt.date !== todayStr && // today's own day line already says so
               currentDay !== null &&
               selectedDay === null &&
               evt.day >= currentDay &&
@@ -500,23 +454,6 @@ export function TimelineList({
             const isBreached = evt.isBreach || (floorVal > 0 && evt.displayBalance < floorVal);
             const isNearFloor = !isBreached && floorVal > 0 && evt.displayBalance <= floorVal * 1.15;
             const healthClass = isBreached ? 'balance-breached' : (isNearFloor ? 'balance-warning' : 'balance-healthy');
-
-            // Leading glyph tone — same palette as the Transactions page rows
-            const glyphClass = isTransfer
-              ? 'transfer'
-              : evt.origin === 'goal'
-                ? 'goal'
-                : isCredit
-                  ? 'credit'
-                  : isOverdue
-                    ? 'overdue'
-                    : isDue
-                      ? 'due'
-                      : isWallet
-                        ? 'wallet'
-                        : isPlanned
-                          ? 'upcoming'
-                          : 'debit';
 
             return (
               <React.Fragment key={`${evt.date}-${evt.sourceIndex || idx}`}>
@@ -551,10 +488,18 @@ export function TimelineList({
                   onClick={() => onSelectDay?.(isSelected ? null : evt.day)}
                   title="Click to focus this day on the balance chart"
                 >
-                  {/* Left Glyph Badge */}
-                  <div className={`apple-tx-icon-box ${glyphClass}`}>
-                    <CategoryIcon size={16} />
-                  </div>
+                  {/* Same round button as the Planned list on Transactions */}
+                  {isPlanned && (
+                    <button
+                      type="button"
+                      className={`tx-mark-paid timeline-mark-paid ${isOverdue ? 'overdue' : ''}`}
+                      onClick={(e) => { e.stopPropagation(); handleQuickPay(evt); }}
+                      title="Mark as paid"
+                      aria-label="Mark paid"
+                    >
+                      <CheckIcon size={12} />
+                    </button>
+                  )}
 
                   {/* Left Zone: Title, Status Tags & Account Attribution */}
                   <div className="tx-card-left timeline-event-info">
@@ -562,75 +507,34 @@ export function TimelineList({
                       <span className="tx-card-title timeline-event-label" title={evt.label}>{evt.label}</span>
 
                       {/* Status / Type Tags */}
-                      {isTransfer && (
-                        <span className="apple-tx-tag tx-tag tag-transfer">
-                          <ArrowRightLeftIcon size={10} />
-                          <span>Transfer</span>
-                        </span>
-                      )}
-                      {evt.origin === 'goal' && (
-                        <span className="apple-tx-tag tx-tag tag-goal">
-                          <TargetIcon size={10} />
-                          <span>Goal</span>
-                        </span>
-                      )}
-                      {evt.isPending && (
-                        <span
-                          className="pending-status-pill apple-tx-tag tx-tag tag-overdue"
-                          title={`Scheduled for Day ${evt.originalDay} but unpaid; cash remains in today's balance.`}
-                        >
-                          Pending
-                        </span>
-                      )}
-                      {isSalary && evt.isActual && (
-                        <span className="apple-tx-tag tx-tag tag-settled tag-credited">
-                          <CheckIcon size={11} strokeWidth={2.6} /> Credited
-                        </span>
-                      )}
+                      {isTransfer && <span className="apple-tx-tag tx-tag tag-transfer">Transfer</span>}
+                      {evt.origin === 'goal' && <span className="apple-tx-tag tx-tag tag-goal">Goal</span>}
                       {evt.isPaid && evt.originalDay && evt.originalDay !== evt.day && !evt.isPending && (
+                        <span className="apple-tx-tag tx-tag tag-settled" title={`Paid on day ${evt.day}, planned for day ${evt.originalDay}`}>
+                          Was day {evt.originalDay}
+                        </span>
+                      )}
+                      {/* One status word per row: Overdue, Due, Planned or Paid */}
+                      {isOverdue && (
                         <span
-                          className="apple-tx-tag tx-tag tag-settled"
-                          title={`Paid on Day ${evt.day} (originally scheduled for Day ${evt.originalDay})`}
+                          className="apple-tx-tag tx-tag tag-overdue"
+                          title={evt.isPending ? `Planned for day ${evt.originalDay} and not paid yet; the money is still in today's balance.` : undefined}
                         >
-                          Orig Day {evt.originalDay}
+                          Overdue
                         </span>
                       )}
-                      {isPlanned && isOverdue && (
-                        <span className="apple-tx-tag tx-tag tag-overdue">
-                          <AlertTriangleIcon size={10} />
-                          <span>Overdue</span>
-                        </span>
-                      )}
-                      {isPlanned && isDue && (
-                        <span className="apple-tx-tag tx-tag tag-due">
-                          <CalendarIcon size={10} />
-                          <span>Due</span>
-                        </span>
-                      )}
-                      {isPlanned && isUpcoming && (
-                        <span className="apple-tx-tag tx-tag tag-upcoming">
-                          Upcoming
-                        </span>
-                      )}
-                      {!isPlanned && !isTransfer && !isSalary && (evt.isActual || evt.isPaid || evt.status === 'successful') && (
-                        <span className="apple-tx-tag tx-tag tag-settled">
-                          Settled
-                        </span>
+                      {isDue && <span className="apple-tx-tag tx-tag tag-due">Due</span>}
+                      {isUpcoming && <span className="apple-tx-tag tx-tag tag-upcoming">Planned</span>}
+                      {!isPlanned && !isTransfer && (evt.isActual || evt.isPaid || evt.status === 'successful') && (
+                        <span className="apple-tx-tag tx-tag tag-settled">{evt.displayAmount > 0 ? 'Received' : 'Paid'}</span>
                       )}
                     </div>
 
                     {/* Metadata Row: Only account and date */}
                     <div className="tx-card-account">
                       <span className="tx-account-name">
-                        {isTransfer ? (
-                          <ArrowRightLeftIcon size={11} />
-                        ) : isWallet ? (
-                          <WalletIcon size={11} />
-                        ) : (
-                          <BuildingLibraryIcon size={11} />
-                        )}
                         <span className="timeline-event-type">
-                          {isTransfer ? (evt.transferDetail || 'Transfer') : (isIncome ? (evt.transferDetail || accountName) : accountName)}
+                          {isTransfer ? String(evt.transferDetail || 'Transfer').replace(/^transfer • /, '') : accountName}
                         </span>
                       </span>
                       <span className="tx-date-inline tabular-nums">
@@ -643,8 +547,8 @@ export function TimelineList({
                       <div
                         className={`tx-balance-chip timeline-event-balance ${healthClass} tabular-nums`}
                       >
-                        {isBreached && <span className="inline-breach-glyph">▲ </span>}
-                        bal: {formatCurrency(evt.displayBalance, currencySymbol)}
+                        {isBreached && 'below minimum · '}
+                        bal {formatCurrency(evt.displayBalance, currencySymbol)}
                       </div>
                     )}
                   </div>
@@ -664,22 +568,8 @@ export function TimelineList({
                       </span>
                     </div>
 
-                    {/* Action buttons: Mark as Paid for planned, Edit button */}
-                    {(Boolean(onEditTransaction) || isPlanned) && (
+                    {onEditTransaction && (
                       <div className="tx-card-actions" onClick={(e) => e.stopPropagation()}>
-                        {isPlanned && (
-                          <button
-                            type="button"
-                            className="apple-tx-btn-settle tx-btn-settle"
-                            onClick={() => handleQuickPay(evt)}
-                            title="Mark as paid (confirm actual amount and date)"
-                            aria-label="Mark as Paid (Settle)"
-                          >
-                            <CheckCircleIcon size={12} strokeWidth={2.4} />
-                            <span>Mark as Paid</span>
-                          </button>
-                        )}
-                        {onEditTransaction && (
                           <button
                             type="button"
                             className="apple-tx-btn-action tx-btn-action"
@@ -689,7 +579,6 @@ export function TimelineList({
                           >
                             <EditIcon size={13} />
                           </button>
-                        )}
                       </div>
                     )}
                   </div>

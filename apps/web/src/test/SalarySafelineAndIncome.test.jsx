@@ -113,8 +113,8 @@ describe('Salary Linking and Income Logging Integration', () => {
     );
 
     // Verify timeline distinguishes salary from ad-hoc income
-    expect(screen.getByText(/salary • credited/i)).toBeInTheDocument();
-    expect(screen.getByText(/income • actual credited/i)).toBeInTheDocument();
+    expect(screen.getByText(/^Salary\b/, { selector: '.timeline-event-label' })).toBeInTheDocument();
+    expect(screen.getByText(/^Income\b/, { selector: '.timeline-event-label' })).toBeInTheDocument();
   });
 
   it('updates salaryCreditedDate and isSalaryCredited when modified in SalarySafelineModal', async () => {

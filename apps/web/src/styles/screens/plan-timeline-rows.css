@@ -1,0 +1,89 @@
+/* Plan timeline rows, drawn like the Transactions list: a small caps day line
+   over each day's own rounded group, then title and tag, one caption line
+   (account, time, balance), and the amount on the right. */
+.apple-tx-group.timeline-grouped {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  overflow: visible;
+}
+
+.timeline-grouped .timeline-day-header {
+  padding: 14px 4px 6px;
+  background: none;
+  border: none;
+  font-size: var(--fs-caption);
+  color: var(--text-muted);
+}
+.timeline-grouped .timeline-day-header:first-child { padding-top: 4px; }
+.timeline-grouped .tdh-date {
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.timeline-grouped .tdh-today { background: var(--brand-subtle); color: var(--brand); letter-spacing: 0; text-transform: none; }
+.timeline-grouped .tdh-net { font-weight: 600; }
+.timeline-grouped .tdh-net.net-in { color: var(--good-ink); }
+.timeline-grouped .tdh-net.net-out { color: var(--text-secondary); }
+
+.timeline-grouped .apple-tx-row.tx-card.timeline-event-row {
+  display: flex;
+  gap: 12px;
+  min-height: 58px;
+  padding: 9px 8px 9px 14px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+.timeline-grouped .apple-tx-row.tx-card.timeline-event-row::after { display: none; }
+.timeline-grouped :is(.timeline-day-header, .timeline-today-divider) + .timeline-event-row.tx-card { border-radius: 14px 14px 0 0; }
+.timeline-grouped .timeline-event-row.tx-card:is(:last-child, :has(+ .timeline-day-header), :has(+ .timeline-today-divider)) {
+  border-bottom: none;
+  border-radius: 0 0 14px 14px;
+}
+.timeline-grouped :is(.timeline-day-header, .timeline-today-divider) + .timeline-event-row.tx-card:is(:last-child, :has(+ .timeline-day-header), :has(+ .timeline-today-divider)) { border-radius: 14px; }
+
+/* Title and tag on the first line; account, time and balance share the second */
+.timeline-grouped .timeline-event-info {
+  display: grid;
+  grid-template-columns: minmax(0, max-content) max-content;
+  align-items: baseline;
+  gap: 2px 5px;
+}
+.timeline-grouped .tx-card-headline { display: flex; grid-column: 1 / -1; align-items: center; gap: 6px; min-width: 0; }
+.timeline-grouped .timeline-event-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-body); font-weight: 500; }
+.timeline-grouped .tx-tag { flex-shrink: 0; }
+.timeline-grouped .tx-card-account { display: block; min-width: 0; margin: 0; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; font-size: var(--fs-caption); color: var(--text-muted); }
+.timeline-grouped .tx-balance-chip {
+  display: block;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border: none;
+  background: none;
+  font-family: inherit;
+  font-size: var(--fs-caption);
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--text-muted);
+}
+.timeline-grouped .tx-balance-chip::before { content: '·'; margin-right: 5px; }
+.timeline-grouped .tx-balance-chip.balance-warning { border: none; background: none; color: var(--warn-ink); }
+.timeline-grouped .tx-balance-chip.balance-breached { border: none; background: none; font-weight: 600; color: var(--bad-ink); }
+
+.timeline-grouped .timeline-event-numbers { display: flex; flex-direction: row; align-items: center; gap: 4px; }
+.timeline-grouped .tx-amount-display { font-family: inherit; font-size: var(--fs-base); font-weight: 600; }
+.timeline-grouped .tx-amount-display:is(.amount-credit, .positive) { color: var(--good-ink); }
+.timeline-grouped .tx-amount-display.amount-neutral { color: var(--text-secondary); }
+.timeline-grouped .tx-btn-action { border: none; background: none; box-shadow: none; }
+
+.timeline-mark-paid { flex-shrink: 0; min-height: 22px; position: relative; }
+.timeline-mark-paid.overdue { border-color: var(--bad); }
+/* 44px to tap on a phone without a bigger circle */
+.timeline-mark-paid::after { content: ''; position: absolute; inset: -11px; }
+
+.timeline-scope-btn { font-size: var(--fs-sm); }
+.timeline-quiet-day { margin: 4px 0 0; font-size: var(--fs-sm); color: var(--text-muted); }
