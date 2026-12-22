@@ -264,6 +264,9 @@ export const MonthLifecycle = {
       transfers: serialize(transfers),
       bankAccounts: serialize(bankAccounts),
       wallets: serialize(wallets),
+      // Every active bank account and wallet, also those opened after this month: the lists above
+      // only hold accounts that existed in it, so empty lists do not mean "no accounts yet".
+      activeAccountCount: allAccounts.filter((a) => a.type !== 'credit_card').length,
       simulation: simulationBody,
       accountSimulations
     };
