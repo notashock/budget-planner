@@ -89,7 +89,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         _account = await api.createBankAccount({
           ...body,
           'type': _accountType,
-          'accountType': _accountType == 'wallet' ? 'digital' : 'salary',
+          if (_accountType == 'wallet') 'walletType': 'digital' else 'accountType': 'salary',
           'isPrimary': true,
         });
         if (!_balanceDate.isAfter(DateTime.now())) _salaryDate = _balanceDate;

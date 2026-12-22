@@ -47,14 +47,13 @@ describe('Continuous Tracking & Read-Only Review Mode Integration Suite', () => 
     expect(bankRes.status).toBe(201);
     primaryAccountId = bankRes.body.data.id;
 
-    // Create cash account
+    // Create cash wallet
     const cashRes = await request(app)
-      .post('/api/bank-accounts')
+      .post('/api/wallets')
       .set('Authorization', `Bearer ${authToken}`)
       .send({
         name: 'Pocket Cash',
-        type: 'cash',
-        accountType: 'cash',
+        walletType: 'cash',
         openingBalance: 5000,
         openingBalanceDate: '2026-11-01'
       });

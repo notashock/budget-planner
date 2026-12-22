@@ -97,7 +97,7 @@ describe('AccountsScreen component', () => {
     expect(banks.getByText('Primary')).toBeInTheDocument();
     expect(banks.getByText('ICICI Savings')).toBeInTheDocument();
     expect(banks.getByText('Dips below its minimum balance')).toBeInTheDocument();
-    expect(within(screen.getByRole('region', { name: 'Wallets' })).getByText('cash wallet')).toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: 'Wallets' })).getByText('Cash wallet')).toBeInTheDocument();
     expect(screen.getByText('Bank & wallets')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Wallets/i })).not.toBeInTheDocument(); // no segment tabs
     expect(api.getMonthSummary).not.toHaveBeenCalled();
