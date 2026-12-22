@@ -22,6 +22,29 @@ describe("Consistent navigation and page titles", () => {
     expect(phoneOrder).toEqual(desktopOrder);
   });
 
+  it("puts add in the middle of the phone dock and shows You on Plan only", () => {
+    const onOpen = vi.fn();
+    const props = { onSelectTab: vi.fn(), onOpenUnifiedEntry: onOpen, youMenu: <button type="button">You</button> };
+    const { container, rerender } = render(<BottomNav activeTab="plan" {...props} />);
+    const names = within(screen.getByRole('navigation')).getAllByRole('button').map((b) => b.getAttribute('aria-label') || b.textContent);
+    expect(names).toEqual(['Plan', 'Transactions', 'Quick Add Entry', 'Goals', 'Accounts']);
+    fireEvent.click(screen.getByRole('button', { name: 'Quick Add Entry' }));
+    expect(onOpen).toHaveBeenCalledWith('log');
+    expect(screen.getByRole('button', { name: 'You' })).toBeInTheDocument();
+
+    rerender(<BottomNav activeTab="goals" {...props} />);
+    expect(screen.queryByRole('button', { name: 'You' })).not.toBeInTheDocument();
+    expect(container.querySelector('.nav-tab.active').textContent).toBe('Goals');
+  });
+
+  it("offers the next month instead of add while a closed month is open", () => {
+    const onOpenRollover = vi.fn();
+    render(<BottomNav activeTab="plan" onSelectTab={vi.fn()} isReviewMode hasActivePlanningMonth={false} onOpenRollover={onOpenRollover} nextMonthLabel="January" />);
+    expect(screen.queryByRole('button', { name: 'Quick Add Entry' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Start January' }));
+    expect(onOpenRollover).toHaveBeenCalled();
+  });
+
   it("selects an account on Plan from the sidebar list", () => {
     const onSelectTab = vi.fn();
     const onSelectAccount = vi.fn();

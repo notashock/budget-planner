@@ -75,8 +75,8 @@ describe('design tokens', () => {
 
   it('corner sizes and font sizes come from the tokens, not from raw pixel values', () => {
     const src = resolve(__dirname, '../styles');
-    // The floating dock's two nested corners and the phone page title and the old account form title have no token of their own
-    const allowed = ['bottom-nav.css: border-radius: 28px', 'bottom-nav.css: border-radius: 22px', 'plan-insights.css: font-size: 28px', 'accounts-screen.css: font-size: 20px'];
+    // The floating dock's corner, the phone page title and the old account form title have no token of their own
+    const allowed = ['bottom-nav.css: border-radius: 24px', 'plan-insights.css: font-size: 28px', 'accounts-screen.css: font-size: 20px'];
     const raw = [];
     const walk = (dir) => {
       for (const f of readdirSync(dir)) {

@@ -1,15 +1,35 @@
-/* Phone dock (<768px): a floating, curved glass panel. Today bar + You on top, four tabs below */
+/* Phone dock (<768px): one slim row, the same as Android's. Tab, tab, +, tab, tab on a floating
+   glass bar, with "You" in its own round bubble beside it on Plan */
 .bottom-dock {
   position: fixed;
-  left: 10px;
-  right: 10px;
+  left: 16px;
+  right: 16px;
   bottom: calc(10px + env(safe-area-inset-bottom, 0px));
   z-index: var(--z-nav);
   display: flex; /* hidden at ≥768px in layout.css */
   flex-direction: column;
-  gap: 6px;
-  padding: 8px 8px 4px;
-  border-radius: 28px;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none; /* the gaps around the bar let taps through */
+}
+
+.bottom-dock > * {
+  pointer-events: auto;
+}
+
+.dock-row {
+  width: 100%;
+  display: flex;
+  pointer-events: none;
+}
+
+.dock-row > * {
+  pointer-events: auto;
+}
+
+.bottom-nav,
+.dock-you {
+  height: var(--bottom-nav-height);
   background: var(--glass);
   border: 1px solid var(--glass-edge);
   backdrop-filter: var(--blur-glass);
@@ -17,96 +37,128 @@
   box-shadow: var(--shadow-floating);
 }
 
-.today-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.today-bar-spacer {
+.bottom-nav {
+  position: relative;
   flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: stretch;
+  padding: 0 6px;
+  border-radius: 24px;
 }
 
-.today-bar {
+/* The tint behind the selected tab slides from slot to slot */
+.dock-indicator {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  left: 6px;
+  width: calc((100% - 12px) / 5);
+  transform: translateX(calc(var(--dock-slot) * 100%));
+  transition: transform var(--dur-slow) var(--ease-spring), opacity var(--dur-base) var(--ease-out);
+  pointer-events: none;
+}
+
+.dock-indicator::before {
+  content: '';
+  position: absolute;
+  inset: 0 4px;
+  border-radius: var(--radius-xl);
+  background: color-mix(in srgb, var(--brand) 12%, transparent);
+}
+
+.nav-tab,
+.dock-add-slot {
+  position: relative;
   flex: 1;
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 0 14px;
-  border: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
-  border-radius: 22px;
-  background: color-mix(in srgb, var(--surface) 70%, transparent);
-  color: var(--text-muted);
-  font-size: var(--fs-body);
-  text-align: left;
-  cursor: pointer;
+  justify-content: center;
 }
 
-.today-bar svg {
+.nav-tab {
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-xl);
+  color: var(--text-secondary);
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: color var(--dur-base) var(--ease-out);
+}
+
+.nav-tab.active {
   color: var(--brand);
 }
 
-.today-bar--rollover {
+.dock-add {
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
   justify-content: center;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
   background: var(--brand);
-  border-color: var(--brand);
   color: var(--brand-contrast);
-  font-weight: 600;
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--brand) 28%, transparent);
+  cursor: pointer;
 }
 
-.today-bar--rollover svg {
-  color: currentColor;
+.dock-you {
+  flex: none;
+  width: var(--bottom-nav-height);
+  margin-left: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  transition: margin var(--dur-slow) var(--ease-spring), transform var(--dur-slow) var(--ease-spring),
+    opacity var(--dur-base) var(--ease-out), visibility var(--dur-slow);
+}
+
+/* Slides back under the bar, which grows to take the room */
+.dock-you.is-away {
+  margin-left: calc(-1 * var(--bottom-nav-height));
+  transform: scale(0.3);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
 }
 
 .bottom-dock .header-avatar-btn {
   width: 44px;
   height: 44px;
   min-width: 44px;
-  background: color-mix(in srgb, var(--surface) 70%, transparent);
+  background: transparent;
+  border-color: transparent;
   box-shadow: none;
 }
 
-.bottom-nav {
-  display: flex;
-  height: 48px;
-}
-
-.bottom-nav-inner {
-  width: 100%;
-  display: flex;
+.dock-rollover {
+  display: inline-flex;
   align-items: center;
-}
-
-.nav-tab {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  font-size: var(--fs-2xs);
-  font-weight: 500;
-  background: transparent;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 18px;
   border: none;
-  color: var(--text-muted);
-  padding: 4px 2px;
-  user-select: none;
-  -webkit-user-select: none;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.nav-tab.active {
-  color: var(--brand);
+  border-radius: var(--radius-pill);
+  background: var(--brand);
+  color: var(--brand-contrast);
+  box-shadow: var(--shadow-floating);
+  font-size: var(--fs-sm);
   font-weight: 600;
+  cursor: pointer;
 }
 
-.nav-tab-icon {
-  line-height: 1;
+@media (prefers-reduced-motion: reduce) {
+  .dock-indicator,
+  .dock-you {
+    transition: none;
+  }
 }
 
 .desktop-header-rollover-btn {

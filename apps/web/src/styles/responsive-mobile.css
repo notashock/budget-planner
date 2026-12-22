@@ -28,7 +28,7 @@
 
   /* Compact Container & Screen Paddings */
   .app-container {
-    padding: calc(10px + env(safe-area-inset-top, 0px)) 14px calc(140px + env(safe-area-inset-bottom, 0px)) 14px; /* clears the Today bar + tab bar */
+    padding: calc(10px + env(safe-area-inset-top, 0px)) 14px calc(var(--bottom-nav-height) + 34px + env(safe-area-inset-bottom, 0px)) 14px; /* clears the dock */
   }
 
   .screen-content {
@@ -171,22 +171,6 @@
 
   .form-row {
     gap: 8px;
-  }
-
-  /* Compact Bottom Navigation */
-  .bottom-nav {
-    height: 52px;
-  }
-
-  .nav-tab {
-    min-height: var(--touch-target);
-    padding: 3px 0;
-    gap: 2px;
-    font-size: var(--fs-2xs);
-  }
-
-  .nav-tab-icon {
-    font-size: var(--fs-base);
   }
 
   /* Compact Bottom-Sheet Modal */
