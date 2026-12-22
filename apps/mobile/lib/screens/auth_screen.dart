@@ -155,7 +155,7 @@ class _AuthScreenState extends State<AuthScreen> {
                       style: ElevatedButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
                       child: auth.isLoading
                           ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                          : Text(_isRegister ? 'Create Account' : 'Sign In',
+                          : Text(_isRegister ? 'Create account' : 'Sign in',
                               style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
                     ),
                   ),

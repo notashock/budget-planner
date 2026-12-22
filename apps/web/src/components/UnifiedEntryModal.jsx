@@ -1074,7 +1074,7 @@ export function UnifiedEntryModal({
     if (mode === 'plan') {
       push('Repeat', editSnapshot.itemType === 'recurring' ? 'Monthly' : 'Once', itemType === 'recurring' ? 'Monthly' : 'Once');
       push('Rollover', editSnapshot.isFixed ? 'Fixed' : 'Variable', isFixed ? 'Fixed' : 'Variable');
-      push('Status', editSnapshot.isPaid ? 'Paid' : 'Pending', isPaid ? 'Paid' : 'Pending');
+      push('Status', editSnapshot.isPaid ? 'Paid' : 'Planned', isPaid ? 'Paid' : 'Planned');
     }
     return out;
   })();
@@ -1158,7 +1158,7 @@ export function UnifiedEntryModal({
       if (rec?.recommendedDate) {
         setDate(rec.recommendedDate);
       } else {
-        setFormError(rec?.explanation || 'No safe date this month keeps you above your safety floor.');
+        setFormError(rec?.explanation || 'No safe date this month keeps you above your minimum balance.');
       }
     } catch {
       setFormError('Could not work out a date just now, so the date is unchanged. Try again or pick one.');
@@ -1582,15 +1582,15 @@ export function UnifiedEntryModal({
                   {mode === 'plan' && <PlusIcon size={14} />}
                   {mode === 'transfer' && <ArrowRightLeftIcon size={14} />}
                   <span>
-                    {mode === 'log' && (isRefund ? 'Editing Credit / Refund' : 'Editing Settled Expense')}
-                    {mode === 'income' && (initialItem.origin === 'salary' ? 'Editing Salary Credit' : 'Editing Income Credit')}
-                    {mode === 'plan' && (initialItem.type === 'recurring' ? 'Editing Recurring Commitment' : 'Editing Planned Commitment')}
-                    {mode === 'transfer' && 'Editing Transfer'}
+                    {mode === 'log' && (isRefund ? 'Editing refund' : 'Editing spend')}
+                    {mode === 'income' && (initialItem.origin === 'salary' ? 'Editing salary' : 'Editing income')}
+                    {mode === 'plan' && (initialItem.type === 'recurring' ? 'Editing repeating plan' : 'Editing planned payment')}
+                    {mode === 'transfer' && 'Editing transfer'}
                   </span>
                   <span className="entry-note"
-                    title="Type is locked during edit to maintain ledger consistency"
+                    title="To change the type, delete this entry and add a new one"
                   >
-                    <LockIcon size={11} /> Type Locked
+                    <LockIcon size={11} /> Type can't change
                   </span>
                 </div>
               </div>
@@ -1751,15 +1751,15 @@ export function UnifiedEntryModal({
                   <div className="entry-row-3">
                     <label className="form-label entry-box-3" htmlFor="entry-amount">
                       {mode === 'log' && `Amount (${currencySymbol})`}
-                      {mode === 'income' && `Income Amount (${currencySymbol}) *`}
+                      {mode === 'income' && `Amount (${currencySymbol})`}
                       {mode === 'plan' && `Planned amount (${currencySymbol})`}
-                      {mode === 'transfer' && `Amount (${currencySymbol}) *`}
+                      {mode === 'transfer' && `Amount (${currencySymbol})`}
                     </label>
                     {mode === 'log' && (
                       <CycleButton
                         label="Type"
                         className={`entry-cycle ${isRefund ? 'is-on credit-active-btn' : ''}`}
-                        options={[{ value: false, label: 'Expense Debit' }, { value: true, label: 'Credit / Refund', icon: CheckCircleIcon }]}
+                        options={[{ value: false, label: 'Spend' }, { value: true, label: 'Refund', icon: CheckCircleIcon }]}
                         value={isRefund}
                         onChange={(v) => {
                           setIsRefund(v);
@@ -1923,7 +1923,7 @@ export function UnifiedEntryModal({
                 <div className="sheet-group" role="group" aria-label="Details">
                   <div className="sheet-row">
                     <label className="sheet-row-label" htmlFor="entry-what-for">
-                      {mode === 'plan' ? 'Name *' : mode === 'transfer' ? 'Note' : 'What for'}
+                      {mode === 'plan' ? 'Name' : mode === 'transfer' ? 'Note' : 'What for'}
                     </label>
                     <input autoComplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other"
                       id="entry-what-for"
@@ -1996,10 +1996,10 @@ export function UnifiedEntryModal({
                           style={{ marginLeft: 8 }}
                           onClick={handleRecommendDate}
                           disabled={recommending}
-                          title="Recommend best safe date based on spending pace, balance, and floor buffer"
+                          title="Recommend best safe date that keeps you above your minimum balance"
                         >
                           <SparklesIcon size={11} className={recommending ? 'sparkle-spin-icon' : ''} />
-                          <span>{recommending ? 'Analyzing...' : 'Auto date'}</span>
+                          <span>{recommending ? 'Finding a date…' : 'Pick a safe date'}</span>
                         </button>
                       )}
                     </span>

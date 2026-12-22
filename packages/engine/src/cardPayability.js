@@ -27,7 +27,7 @@ export function daysBetween(a, b) {
 /** Whole rupees with Indian digit grouping, for the plain-language statement. */
 function rupees(minor, symbol = '₹') {
   const major = Math.round(toInt(minor) / 100);
-  return `${major < 0 ? '-' : ''}${symbol}${Math.abs(major).toLocaleString('en-IN')}`;
+  return `${major < 0 ? '−' : ''}${symbol}${Math.abs(major).toLocaleString('en-IN')}`;
 }
 
 function shortDate(iso) {

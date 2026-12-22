@@ -132,7 +132,7 @@ class _StepLineChartWidgetState extends State<StepLineChartWidget> {
                 ),
                 _buildLegendItem(
                   color: context.palette.badInk,
-                  label: 'Safety Floor',
+                  label: 'Minimum balance',
                   isDashed: true,
                   textStyle: AppTypography.inter(fontSize: 10, color: textMuted),
                 ),
@@ -175,7 +175,7 @@ class _StepLineChartWidgetState extends State<StepLineChartWidget> {
                   container: true,
                   label: 'Balance chart. Lowest ${formatCurrencyWhole(widget.simulation.lowestBalance, symbol: widget.currencySymbol)}, '
                       'month-end ${formatCurrencyWhole(widget.simulation.closingBalance, symbol: widget.currencySymbol)}, '
-                      'safety floor ${formatCurrencyWhole(widget.safetyFloor, symbol: widget.currencySymbol)}.',
+                      'minimum balance ${formatCurrencyWhole(widget.safetyFloor, symbol: widget.currencySymbol)}.',
                   hint: 'Tap a day to see its balance',
                   child: GestureDetector(
                   behavior: HitTestBehavior.opaque,

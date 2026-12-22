@@ -83,10 +83,10 @@ describe('CardsPanel', () => {
     render(<CardsPanel bankAccounts={[bank]} />);
 
     const prompt = await screen.findByTestId('draft-bill-prompt-c1');
-    expect(prompt).toHaveTextContent(/Visa bill date \(Nov 20\) passed — generate bill/);
+    expect(prompt).toHaveTextContent(/Visa bill date \(20 Nov\) passed — generate bill/);
 
     fireEvent.click(screen.getByRole('button', { name: 'Generate bill' }));
-    expect(await screen.findByText(/Recommended: Nov 30/)).toBeInTheDocument();
+    expect(await screen.findByText(/Recommended: 30 Nov/)).toBeInTheDocument();
 
     fireEvent.submit(screen.getByTestId('confirm-bill-form'));
     await waitFor(() => expect(api.confirmCardStatement).toHaveBeenCalledWith(

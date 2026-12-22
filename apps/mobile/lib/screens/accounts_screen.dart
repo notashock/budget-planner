@@ -137,7 +137,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
     final nw = _netWorth;
     int v(String k) => (num.tryParse('${nw?[k]}') ?? 0).round();
     final cash = [...banks, ...wallets].fold<int>(0, (s, r) => s + (r.balance ?? 0));
-    String signed(int x) => '${x < 0 ? '−' : ''}${formatCurrency(x.abs())}';
+    String signed(int x) => '${x < 0 ? '−' : ''}${formatCurrencyWhole(x.abs())}';
     final parts = nw == null
         ? const <(String, int)>[]
         : [('Bank & wallets', v('cash')), ('Lent', v('lent')), ('Cards', -v('cardsOwed')), ('Held for others', -v('held'))]
@@ -159,9 +159,9 @@ class _AccountsScreenState extends State<AccountsScreen> {
                       tags: [if (r.acc.isPrimary) 'Primary', if (r.isSalary) 'Salary'],
                       caption: r.balance == null
                           ? 'Balance unavailable'
-                          : (r.breached ? 'Dips below its keep-at-least' : r.caption),
+                          : (r.breached ? 'Dips below its minimum balance' : r.caption),
                       captionColor: r.breached ? p.bad : null,
-                      amount: r.balance == null ? '—' : formatCurrency(r.balance!),
+                      amount: r.balance == null ? '—' : formatCurrencyWhole(r.balance!),
                       onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AccountPage(accountId: r.acc.id))),
                     ),
                 ]),
@@ -178,7 +178,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               AcctLabel(nw != null ? 'Net worth' : 'Bank & wallets'),
               const SizedBox(height: 4),
-              Text(formatCurrency(nw != null ? v('total') : cash),
+              Text(formatCurrencyWhole(nw != null ? v('total') : cash),
                   key: const ValueKey('net-worth'),
                   style: AppTypography.inter(fontSize: 32, fontWeight: FontWeight.w700, letterSpacing: -0.64, height: 1.1, color: p.text)),
               if (parts.length > 1) ...[
@@ -317,10 +317,10 @@ class AccountPage extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(top: 4, bottom: 20),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(r.balance == null ? '—' : formatCurrency(r.balance!),
+                Text(r.balance == null ? '—' : formatCurrencyWhole(r.balance!),
                     style: AppTypography.inter(fontSize: 32, fontWeight: FontWeight.w700, letterSpacing: -0.64, height: 1.1, color: p.text)),
                 const SizedBox(height: 4),
-                Text('Projected end of month ${formatCurrency(ending)}', style: AppTypography.inter(fontSize: 12, color: p.textMuted)),
+                Text('Projected end of month ${formatCurrencyWhole(ending)}', style: AppTypography.inter(fontSize: 12, color: p.textMuted)),
                 if (daily.length > 1) ...[
                   const SizedBox(height: 10),
                   SizedBox(
@@ -343,7 +343,7 @@ class AccountPage extends StatelessWidget {
                   Expanded(
                     child: Text(
                       acc.minimumBalance > 0
-                          ? 'Projected to dip below min balance (${formatCurrency(acc.minimumBalance)})'
+                          ? 'Projected to dip below the minimum balance (${formatCurrency(acc.minimumBalance)})'
                           : 'Overdrawn balance (${formatCurrency(r.balance ?? 0)})',
                       style: AppTypography.inter(fontSize: 12, color: p.badInk),
                     ),
@@ -353,7 +353,7 @@ class AccountPage extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(bottom: 20),
               child: AcctInset(children: [
-                _kv(p, const Text('Keep at least'), Text(formatCurrency(acc.minimumBalance))),
+                _kv(p, const Text('Minimum balance'), Text(formatCurrency(acc.minimumBalance))),
               ]),
             ),
             AcctSection(

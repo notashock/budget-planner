@@ -151,7 +151,7 @@ class _TransferCalculationsModalState extends State<TransferCalculationsModal> {
           ),
         );
     return AppSheet(title: 'Move your balance into an account', children: [
-      Text('Single unified migration to your bank ledger', style: TextStyle(fontSize: 12, color: p.textSecondary)),
+      Text('Your balance and entries move together, in one step', style: TextStyle(fontSize: 12, color: p.textSecondary)),
       const SizedBox(height: 12),
       if (_error != null)
         Padding(

@@ -96,7 +96,7 @@ describe('AccountsScreen component', () => {
     expect(banks.getByText('HDFC Salary Account')).toBeInTheDocument();
     expect(banks.getByText('Primary')).toBeInTheDocument();
     expect(banks.getByText('ICICI Savings')).toBeInTheDocument();
-    expect(banks.getByText('Dips below its keep-at-least')).toBeInTheDocument();
+    expect(banks.getByText('Dips below its minimum balance')).toBeInTheDocument();
     expect(within(screen.getByRole('region', { name: 'Wallets' })).getByText('Cash wallet')).toBeInTheDocument();
     expect(screen.getByText('Bank & wallets')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Wallets/i })).not.toBeInTheDocument(); // no segment tabs
@@ -110,7 +110,7 @@ describe('AccountsScreen component', () => {
     renderScreen({ month: { year: 2026, month: 11 } });
     expect(await screen.findByText('Net worth')).toBeInTheDocument();
     expect(screen.getByTestId('net-worth')).toHaveTextContent('₹54,200');
-    expect(screen.getByText(/Bank & wallets ₹60,500\.00 · Lent ₹500\.00 · Cards −₹5,800\.00 · Held for others −₹1,000\.00/)).toBeInTheDocument();
+    expect(screen.getByText(/Bank & wallets ₹60,500 · Lent ₹500 · Cards −₹5,800 · Held for others −₹1,000/)).toBeInTheDocument();
     expect(api.getMonthSummary).toHaveBeenCalledWith(2026, 11);
   });
 
@@ -127,8 +127,8 @@ describe('AccountsScreen component', () => {
 
     const page = within(screen.getByTestId('account-page'));
     expect(page.getByRole('heading', { level: 1, name: 'ICICI Savings' })).toBeInTheDocument();
-    expect(page.getByText(/Projected to dip below min balance \(₹10,000\.00\)/)).toBeInTheDocument();
-    expect(page.getByText('Keep at least').nextSibling).toHaveTextContent('₹10,000.00');
+    expect(page.getByText(/Projected to dip below the minimum balance \(₹10,000\.00\)/)).toBeInTheDocument();
+    expect(page.getByText('Minimum balance').nextSibling).toHaveTextContent('₹10,000.00');
     expect(page.getByText('Groceries')).toBeInTheDocument();
     expect(page.getByText('+₹50.00')).toBeInTheDocument();
     expect(page.queryByText('Rent')).not.toBeInTheDocument(); // planned, not paid yet

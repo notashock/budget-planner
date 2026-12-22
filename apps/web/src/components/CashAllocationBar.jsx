@@ -1,11 +1,14 @@
 import React from 'react';
-import { formatCurrencyWhole as formatCurrency, buildCashAllocation } from '@budget/engine';
+import { formatCurrencyWhole, buildCashAllocation } from '@budget/engine';
+
+/** Whole rupees rounded down, so the bar never promises more money than there is. */
+const formatCurrency = (minor, symbol) => formatCurrencyWhole(Math.floor(minor / 100) * 100, symbol);
 
 const SEGMENT_META = {
   committed: { label: 'Upcoming bills', className: 'alloc-committed' },
   held: { label: 'Held for others', className: 'alloc-held' },
   cards: { label: 'Owed on cards', className: 'alloc-cards' },
-  floor: { label: 'Keep at least', className: 'alloc-floor' },
+  floor: { label: 'Minimum balance', className: 'alloc-floor' },
   goals: { label: 'Goal savings', className: 'alloc-goals' },
   free: { label: 'Free to spend', className: 'alloc-free' },
   shortfall: { label: 'Shortfall', className: 'alloc-shortfall' }

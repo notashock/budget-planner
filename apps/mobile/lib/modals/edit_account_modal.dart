@@ -140,8 +140,8 @@ class _EditAccountModalState extends State<EditAccountModal> {
     final money = const TextInputType.numberWithOptions(decimal: true);
     final shift = _isEdit ? _minor(_openingCtrl) - _originalOpening : 0;
 
-    final title = bank ? (_isEdit ? 'Edit Bank Account' : 'Add Bank Account') : (_isEdit ? 'Edit Wallet' : 'Add Wallet');
-    final submitLabel = _submitting ? 'Saving...' : (_isEdit ? 'Save Changes' : (bank ? 'Create Account' : 'Create Wallet'));
+    final title = bank ? (_isEdit ? 'Edit bank account' : 'Add bank account') : (_isEdit ? 'Edit wallet' : 'Add wallet');
+    final submitLabel = _submitting ? 'Saving…' : (_isEdit ? 'Save changes' : (bank ? 'Create account' : 'Create wallet'));
 
     return AppSheet(title: title, children: [
       FormGroup(children: [

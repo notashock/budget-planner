@@ -17,7 +17,7 @@ export function FloorBreachNotice({ check, currencySymbol = '₹' }) {
         This takes <strong>{check.accountName}</strong> to{' '}
         <strong className="tabular-nums">{formatCurrency(check.balanceAfter, currencySymbol)}</strong>,{' '}
         <span className="tabular-nums">{formatCurrency(short, currencySymbol)}</span> below your{' '}
-        <span className="tabular-nums">{formatCurrency(check.minimumBalance, currencySymbol)}</span> safety floor.
+        <span className="tabular-nums">{formatCurrency(check.minimumBalance, currencySymbol)}</span> minimum balance.
       </span>
     </div>
   );

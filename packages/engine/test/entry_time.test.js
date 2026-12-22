@@ -11,7 +11,7 @@ describe('formatEntryTime', () => {
   });
 
   it('says when an entry was added on a later day', () => {
-    expect(formatEntryTime({ date: '2026-10-30', loggedAt: at(2026, 11, 23, 15, 5) })).toBe('logged Nov 23, 3:05 PM');
+    expect(formatEntryTime({ date: '2026-10-30', loggedAt: at(2026, 11, 23, 15, 5) })).toBe('logged 23 Nov, 3:05 PM');
   });
 
   it('shows nothing for a plan, a missing time or a row older than its date', () => {

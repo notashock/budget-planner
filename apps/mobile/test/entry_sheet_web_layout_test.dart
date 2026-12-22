@@ -10,6 +10,7 @@ import 'package:budget_mobile/providers/budget_provider.dart';
 import 'package:budget_mobile/modals/unified_entry_modal.dart';
 import 'package:budget_mobile/services/entry_memory.dart';
 import 'package:budget_mobile/services/outbox.dart';
+import 'package:budget_mobile/widgets/choice_rail.dart';
 import 'helpers/fill_place.dart';
 
 class FakeBudget extends BudgetProvider {
@@ -93,17 +94,28 @@ void main() {
     EntryMemory.resetForTest();
   });
 
+  testWidgets('a quick amount is lit only while the amount matches it', (tester) async {
+    await pumpSheet(tester, const UnifiedEntryModal());
+    RailChip chip() => tester.widget<RailChip>(find.byKey(const ValueKey('entry-quick-100')));
+    await tapKey(tester, 'entry-quick-100');
+    expect(chip().selected, isTrue);
+    final amount = find.byWidgetPredicate((w) => w is TextField && w.controller?.text == '100');
+    await tester.enterText(amount, '0');
+    await tester.pump();
+    expect(chip().selected, isFalse);
+  });
+
   testWidgets('a new entry: Cancel, title and Add in the top bar; Spending tab first', (tester) async {
     await pumpSheet(tester, const UnifiedEntryModal());
     expect(find.text('Cancel'), findsOneWidget);
     expect(find.text('New spend'), findsOneWidget);
     expect(find.text('Add'), findsOneWidget);
-    expect(find.text('Expense Debit'), findsOneWidget);
-    expect(find.text('Add & log another'), findsOneWidget);
+    expect(find.text('Spend'), findsOneWidget);
+    expect(find.text('Add another'), findsOneWidget);
 
     await tapKey(tester, 'entry-refund-toggle');
     expect(find.text('New refund'), findsOneWidget);
-    expect(find.text('Credit / Refund'), findsOneWidget);
+    expect(find.text('Refund'), findsOneWidget);
   });
 
   testWidgets('income: its own quick amounts and the salary note, no salary card', (tester) async {
@@ -139,7 +151,7 @@ void main() {
   testWidgets('no accounts: Bank Account Required and Add is off', (tester) async {
     await pumpSheet(tester, const UnifiedEntryModal(), noAccounts: true);
     expect(find.text('Bank Account Required'), findsOneWidget);
-    expect(find.text('+ Add Bank Account'), findsOneWidget);
+    expect(find.text('+ Add bank account'), findsOneWidget);
     expect(tester.widget<FilledButton>(find.byKey(const ValueKey('entry-primary'))).onPressed, isNull);
   });
 
@@ -190,11 +202,11 @@ void main() {
   testWidgets('editing a plan: the Payment pending switch marks it paid', (tester) async {
     final budget = await pumpSheet(tester, UnifiedEntryModal(initialType: EntryType.item, initialTransaction: rentPlan()));
     expect(find.text('Edit plan'), findsOneWidget);
-    expect(find.text('Editing Planned Commitment'), findsOneWidget);
+    expect(find.text('Editing planned payment'), findsOneWidget);
     expect(find.text('Payment pending'), findsOneWidget);
     await tapKey(tester, 'entry-paid-toggle');
     expect(find.text('Payment done'), findsOneWidget);
-    expect(find.textContaining('Status Pending → Paid'), findsOneWidget);
+    expect(find.textContaining('Status Planned → Paid'), findsOneWidget);
     await tapKey(tester, 'entry-primary');
     expect(budget.updated['p1']!['isPaid'], isTrue);
   });

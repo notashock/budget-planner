@@ -55,7 +55,7 @@ export function formatCurrency(minor, symbol = '₹', scale = 100, options = {})
     minimumFractionDigits: digits,
     maximumFractionDigits: digits
   });
-  const sign = major < 0 && formatted.replace(/[0,.]/g, '') !== '' ? '-' : '';
+  const sign = major < 0 && formatted.replace(/[0,.]/g, '') !== '' ? '−' : '';
   return `${sign}${symbol}${formatted}`;
 }
 
@@ -65,7 +65,7 @@ export function formatCurrencyWhole(minor, symbol = '₹', scale = 100) {
 }
 
 /**
- * Formats ISO date 'YYYY-MM-DD' into short readable format (e.g. 'Fri, Sep 18' or 'Sep 18').
+ * Formats ISO date 'YYYY-MM-DD' into short readable format (e.g. 'Fri, 18 Sep' or '18 Sep').
  * @param {string} dateStr - 'YYYY-MM-DD'
  * @param {boolean} [includeWeekday=true]
  * @returns {string}
@@ -80,21 +80,15 @@ export function formatDisplayDate(dateStr, includeWeekday = true) {
   const day = parseInt(parts[2], 10);
 
   const date = new Date(Date.UTC(year, month - 1, day));
-  const options = {
-    month: 'short',
-    day: 'numeric',
-    timeZone: 'UTC'
-  };
-  if (includeWeekday) {
-    options.weekday = 'short';
-  }
-
-  return date.toLocaleDateString('en-US', options);
+  // Indian day-month order, built from parts so every browser agrees
+  const part = (options) => date.toLocaleDateString('en-US', { ...options, timeZone: 'UTC' });
+  const dayMonth = `${day} ${part({ month: 'short' })}`;
+  return includeWeekday ? `${part({ weekday: 'short' })}, ${dayMonth}` : dayMonth;
 }
 
 /**
  * The time to show next to an entry's date, in the device's time zone: '8:34 AM' when it was
- * logged on that date, 'logged Nov 23, 3:05 PM' when it was added on a later day. Empty when
+ * logged on that date, 'logged 23 Nov, 3:05 PM' when it was added on a later day. Empty when
  * no time is known, or the row is older than its date (it was planned ahead).
  * @param {{ date?: string, loggedAt?: string|null }} entry
  * @returns {string}

@@ -152,7 +152,7 @@ void main() {
 
       await openAccount(tester, bankId);
       expect(find.text('RECENT ACTIVITY'), findsOneWidget);
-      expect(find.text('Keep at least'), findsOneWidget);
+      expect(find.text('Minimum balance'), findsOneWidget);
       expect(find.textContaining('−₹1,000.00'), findsOneWidget, reason: 'the transfer leaves Main');
 
       await tester.tap(find.byKey(const ValueKey('account-back')));
@@ -267,11 +267,11 @@ void main() {
         expect(find.byKey(Key('timeline-filter-$id')), findsOneWidget);
       }
       expect(find.textContaining(RegExp(r'^\d+ (entry|entries)$')), findsWidgets);
-      expect(find.textContaining(RegExp(r'^-.\d')), findsWidgets);
+      expect(find.textContaining(RegExp(r'^−.\d')), findsWidgets);
 
       await tester.tap(find.byKey(const Key('timeline-filter-incomes')));
       await tester.pump();
-      expect(find.textContaining(RegExp(r'^-.\d')), findsNothing, reason: 'no money-out rows under Income');
+      expect(find.textContaining(RegExp(r'^−.\d')), findsNothing, reason: 'no money-out rows under Income');
       expect(find.textContaining(RegExp(r'^\+.\d')), findsWidgets);
     });
 

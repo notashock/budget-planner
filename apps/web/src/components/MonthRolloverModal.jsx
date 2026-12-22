@@ -133,7 +133,7 @@ export function MonthRolloverModal({
                         <Icon size={13} color="var(--text-muted)" />
                         <span style={{ color: 'var(--text)' }}>{acc.name}</span>
                       </div>
-                      <span style={{ fontWeight: 600, fontFamily: 'monospace', color: 'var(--text)' }}>
+                      <span style={{ fontWeight: 600, fontVariantNumeric: 'tabular-nums', color: 'var(--text)' }}>
                         {formatCurrency(balance, currencySymbol)}
                       </span>
                     </div>

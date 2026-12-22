@@ -24,7 +24,7 @@ GoalKind goalKind(Goal g) {
   return rec != null && rec.feasible && rec.recommendedDate != null ? GoalKind.ready : GoalKind.saving;
 }
 
-String _money(int minor) => formatCurrency(minor);
+String _money(int minor) => formatCurrencyWhole(minor);
 
 String goalCaption(Goal g) {
   final rec = g.recommendation;

@@ -132,7 +132,7 @@ class _MarkPaidModalState extends State<MarkPaidModal> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Mark as Paid',
+                          'Mark as paid',
                           style: TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.w700,
@@ -172,7 +172,7 @@ class _MarkPaidModalState extends State<MarkPaidModal> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      'Planned Commitment',
+                      'Planned',
                       style: TextStyle(
                         fontSize: 12,
                         color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
@@ -193,7 +193,7 @@ class _MarkPaidModalState extends State<MarkPaidModal> {
 
               // Actual Amount Input
               Text(
-                'Actual Amount Paid *',
+                'Amount paid',
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
@@ -235,7 +235,7 @@ class _MarkPaidModalState extends State<MarkPaidModal> {
 
               // Payment Date Picker
               AppDatePickerField(
-                label: 'Payment Date *',
+                label: 'Paid on',
                 selectedDate: _selectedDate,
                 onDateSelected: (newDate) => setState(() => _selectedDate = newDate),
               ),

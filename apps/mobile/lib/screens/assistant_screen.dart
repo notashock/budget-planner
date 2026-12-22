@@ -125,10 +125,10 @@ class _AssistantScreenState extends State<AssistantScreen> {
         AcctSection(
           title: 'Assistant is disabled',
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('The AI assistant is strictly optional and off by default. When turned off, zero financial data leaves the server.', style: muted),
+            Text('The assistant is optional and off by default. While it is off, none of your data is sent to an AI service.', style: muted),
             const SizedBox(height: 10),
             Text(
-                'When enabled, it parses natural language descriptions into draft budget items (which you review before saving) and provides suggestions on how to resolve safety floor breaches.',
+                'When it is on, you can describe a payment in your own words and it drafts the entry for you to check. It can also suggest what to change if you are about to go below your minimum balance.',
                 style: muted),
             const SizedBox(height: 14),
             FilledButton(
@@ -224,7 +224,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
       AcctSection(
         title: 'Timeline analysis & suggestions',
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Analyzes the deterministic engine output and provides actionable suggestions if your safety floor is breached.',
+          Text('Looks at your plan and suggests what to change if you are about to go below your minimum balance.',
               style: muted),
           const SizedBox(height: 10),
           FilledButton(

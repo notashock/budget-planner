@@ -8,7 +8,7 @@ import {
 
 /**
  * What an entry does to its account, shown live under the form:
- *   "After this: HDFC Salary ₹41,050 · ₹11,050 above floor"
+ *   "After this: HDFC Salary ₹41,050 · ₹11,050 above minimum"
  *   "After this: Visa owes ₹21,300 · 43% of limit"
  * Turns red when an outflow would take a cash account below its safety floor.
  *
@@ -59,8 +59,8 @@ export function ConsequenceLine({ currencySymbol = '₹', ...rest }) {
           After this: <strong>{c.name}</strong> <strong className="tabular-nums">{money(c.after)}</strong>
           {c.margin !== null && (
             c.margin >= 0
-              ? <> · <span className="tabular-nums">{money(c.margin)}</span> above floor</>
-              : <> · <span className="tabular-nums">{money(-c.margin)}</span> below your floor</>
+              ? <> · <span className="tabular-nums">{money(c.margin)}</span> above minimum</>
+              : <> · <span className="tabular-nums">{money(-c.margin)}</span> below minimum</>
           )}
         </>
       )}
