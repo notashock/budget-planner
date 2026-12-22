@@ -1074,7 +1074,7 @@ class BudgetProvider with ChangeNotifier {
   static bool _worthRetrying(ApiException e) =>
       e.isTransient ||
       e.kind == ApiErrorKind.unauthorized ||
-      (e.statusCode == 409 && e.code == 'IDEMPOTENCY_IN_PROGRESS');
+      e.isInProgress;
 
   Future<WriteResult> _capture({
     required OutboxKind kind,

@@ -58,6 +58,9 @@ class ApiException implements Exception {
   bool get isTransient =>
       kind == ApiErrorKind.offline || kind == ApiErrorKind.timeout || kind == ApiErrorKind.server;
 
+  /// The server is still working on an earlier send of this same write.
+  bool get isInProgress => statusCode == 409 && code == 'IDEMPOTENCY_IN_PROGRESS';
+
   @override
   String toString() => message;
 }
@@ -89,8 +92,27 @@ class ApiService {
   /// How long one attempt may take before it fails with [ApiErrorKind.timeout].
   Duration requestTimeout = const Duration(seconds: 15);
 
+  /// The AI answers can take much longer than anything else.
+  Duration aiTimeout = const Duration(seconds: 60);
+
   /// Pause before the single retry of a transient failure.
   Duration retryDelay = const Duration(milliseconds: 600);
+
+  /// Pauses between questions while the server is still working on the first
+  /// attempt (409 `IDEMPOTENCY_IN_PROGRESS`).
+  List<Duration> inProgressDelays = const [
+    Duration(seconds: 1),
+    Duration(seconds: 2),
+    Duration(seconds: 4),
+    Duration(seconds: 8),
+  ];
+
+  /// How long an unanswered write keeps its key.
+  Duration unansweredKeyLife = const Duration(minutes: 10);
+
+  /// Writes that may or may not have reached the server, by what they ask.
+  /// Pressing Save again sends the same key, so the server can't run them twice.
+  final Map<String, ({String key, DateTime until})> _unanswered = {};
 
   Future<void> init() async {
     _baseUrl = await StorageService.getBaseUrl();
@@ -128,8 +150,10 @@ class ApiService {
   /// the retry, so the server runs the write at most once
   /// (apps/server/src/middleware/idempotency.js). One retry is made for:
   /// - offline or timeout (any request with a key, and every GET);
-  /// - 5xx on a GET or on a keyed write;
-  /// - 409 `IDEMPOTENCY_IN_PROGRESS` (the first attempt is still running).
+  /// - 5xx on a GET or on a keyed write.
+  /// 409 `IDEMPOTENCY_IN_PROGRESS` (the first attempt is still running) is asked
+  /// again after each of [inProgressDelays]. A write that still has no answer
+  /// keeps its key for the user's next try (see [_unanswered]).
   /// A write without a key (auth, settings, AI) is resent only after a dropped
   /// connection, never after a timeout or a 5xx.
   Future<dynamic> _request(
@@ -137,31 +161,59 @@ class ApiService {
     String path, {
     Map<String, dynamic>? body,
     String? idempotencyKey,
+    Duration? timeout,
   }) async {
     final verb = method.toUpperCase();
     if (verb != 'GET' && !_writeMethods.contains(verb)) {
       throw ApiException('Unsupported HTTP method $method', 0, ApiErrorKind.rejected);
     }
     final isWrite = _writeMethods.contains(verb);
-    idempotencyKey ??= isWrite && path.startsWith(_v1) ? newIdempotencyKey() : null;
-    final safeToResend = !isWrite || idempotencyKey != null;
+    if (idempotencyKey != null || !isWrite || !path.startsWith(_v1)) {
+      return _sendWithRetry(verb, path, body, idempotencyKey, timeout ?? requestTimeout);
+    }
 
+    final now = DateTime.now();
+    _unanswered.removeWhere((_, u) => u.until.isBefore(now));
+    final signature = '$verb $path ${body == null ? '' : jsonEncode(body)}';
+    // Taken out while it runs: a second identical write sent meanwhile is its own.
+    final key = _unanswered.remove(signature)?.key ?? newIdempotencyKey();
     try {
-      return await _send(verb, path, body, idempotencyKey);
+      return await _sendWithRetry(verb, path, body, key, timeout ?? requestTimeout);
     } on ApiException catch (e) {
-      final inProgress = e.statusCode == 409 && e.code == 'IDEMPOTENCY_IN_PROGRESS';
-      final retry = inProgress ||
-          (safeToResend && e.isTransient) ||
-          // Unkeyed writes are auth, settings and AI calls, which are harmless to
-          // repeat after a dropped connection; a timeout is still not resent.
-          (!safeToResend && e.kind == ApiErrorKind.offline);
-      if (!retry) rethrow;
-      await Future<void>.delayed(inProgress ? const Duration(seconds: 1) : retryDelay);
-      return _send(verb, path, body, idempotencyKey);
+      if (e.isTransient || e.isInProgress || e.kind == ApiErrorKind.badResponse) {
+        _unanswered[signature] = (key: key, until: DateTime.now().add(unansweredKeyLife));
+      }
+      rethrow;
     }
   }
 
-  Future<dynamic> _send(String verb, String path, Map<String, dynamic>? body, String? idempotencyKey) async {
+  Future<dynamic> _sendWithRetry(
+      String verb, String path, Map<String, dynamic>? body, String? key, Duration timeout) async {
+    final safeToResend = verb == 'GET' || key != null;
+    var retried = false;
+    var polls = 0;
+    while (true) {
+      try {
+        return await _send(verb, path, body, key, timeout);
+      } on ApiException catch (e) {
+        if (e.isInProgress) {
+          if (polls == inProgressDelays.length) rethrow;
+          await Future<void>.delayed(inProgressDelays[polls++]);
+          continue;
+        }
+        final retry = (safeToResend && e.isTransient) ||
+            // Unkeyed writes are auth, settings and AI calls, which are harmless to
+            // repeat after a dropped connection; a timeout is still not resent.
+            (!safeToResend && e.kind == ApiErrorKind.offline);
+        if (!retry || retried) rethrow;
+        retried = true;
+        await Future<void>.delayed(retryDelay);
+      }
+    }
+  }
+
+  Future<dynamic> _send(
+      String verb, String path, Map<String, dynamic>? body, String? idempotencyKey, Duration timeout) async {
     final uri = Uri.parse('$_baseUrl$path');
     final headers = await _headers();
     if (idempotencyKey != null) headers['Idempotency-Key'] = idempotencyKey;
@@ -176,7 +228,7 @@ class ApiService {
         'PATCH' => _client.patch(uri, headers: headers, body: encoded),
         _ => _client.delete(uri, headers: headers),
       };
-      response = await pending.timeout(requestTimeout);
+      response = await pending.timeout(timeout);
     } on TimeoutException {
       throw ApiException(
         'The server did not answer in time. Check your connection and try again.',
@@ -645,7 +697,7 @@ class ApiService {
 
   // AI Assistant
   Future<Map<String, dynamic>> parseTextAi(String text) async {
-    final data = await _request('POST', '/api/ai/parse-text', body: {'text': text});
+    final data = await _request('POST', '/api/ai/parse-text', body: {'text': text}, timeout: aiTimeout);
     return Map<String, dynamic>.from(data);
   }
 
@@ -653,7 +705,7 @@ class ApiService {
     final data = await _request('POST', '/api/ai/explain-timeline', body: {
       'timelineSummary': timelineSummary,
       'safetyFloor': safetyFloor,
-    });
+    }, timeout: aiTimeout);
     return Map<String, dynamic>.from(data);
   }
 }
