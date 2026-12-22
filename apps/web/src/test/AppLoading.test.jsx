@@ -8,9 +8,10 @@ vi.mock('../api.js', () => ({
   setUnauthorizedHandler: vi.fn(),
   clearApiCache: vi.fn(),
   api: {
+    getIrregularReports: vi.fn(),
     getMe: vi.fn(), logout: vi.fn(), getSettings: vi.fn(), updateSettings: vi.fn(),
     getMonths: vi.fn(), getMonthDetail: vi.fn(), getGoals: vi.fn(), getAllAccounts: vi.fn(),
-    getBankAccounts: vi.fn(), getWallets: vi.fn(), getGlobalTransactions: vi.fn(), getIrregularReports: vi.fn(),
+    getBankAccounts: vi.fn(), getWallets: vi.fn(), getGlobalTransactions: vi.fn(),
     getMigrationStatus: vi.fn(), payTransaction: vi.fn(), updateMonth: vi.fn(), createItem: vi.fn()
   }
 }));

@@ -141,6 +141,9 @@ export default function App() {
   currentMonthRef.current = currentMonth;
   const [items, setItems] = useState([]);
   const [transactions, setTransactions] = useState([]);
+  const historyLimitRef = useRef(HISTORY_PAGE);
+  const [hasEarlier, setHasEarlier] = useState(false);
+  const [irregularReport, setIrregularReport] = useState(null);
   const [goals, setGoals] = useState([]);
   const [bankAccounts, setBankAccounts] = useState([]);
   const [wallets, setWallets] = useState([]);
@@ -167,9 +170,6 @@ export default function App() {
   const [unifiedEntryPreset, setUnifiedEntryPreset] = useState(null);
   // "Saved ... Undo" confirmation after an entry is saved
   const [toast, setToast] = useState(null);
-  const historyLimitRef = useRef(HISTORY_PAGE);
-  const [hasEarlier, setHasEarlier] = useState(false);
-  const [irregularReport, setIrregularReport] = useState(null);
   const [autoOpenAddBank, setAutoOpenAddBank] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [reviewAccountId, setReviewAccountId] = useState('all');
@@ -352,11 +352,12 @@ export default function App() {
   };
 
   const loadEarlier = async () => {
-    historyLimitRef.current += HISTORY_PAGE;
+    const before = historyLimitRef.current;
+    historyLimitRef.current = Math.max(before, transactions.length) + HISTORY_PAGE;
     try {
       await loadHistory();
     } catch (err) {
-      historyLimitRef.current -= HISTORY_PAGE;
+      historyLimitRef.current = before;
       setToast({ id: Date.now(), message: `Could not load earlier entries. ${err?.message || ''}`.trim() });
     }
   };
@@ -830,7 +831,8 @@ export default function App() {
           category: itemData.category || itemData.name
         };
         result = await api.createGlobalTransaction(txData);
-        await loadHistory();
+        const globalTxs = await api.getGlobalTransactions();
+        setTransactions(globalTxs || []);
       }
       if (!options.keepOpen) {
         setUnifiedEntryOpen(false);
@@ -1469,6 +1471,7 @@ export default function App() {
                 isReviewMode={isReviewMode}
                 onOpenMigration={() => setMigrationModalOpen(true)}
                 onOpenUnifiedEntry={handleOpenUnifiedEntry}
+                irregularReport={currentMonth ? null : irregularReport}
                 onTogglePaid={handleTogglePaid}
                 onOpenSalarySafeline={() => setIsSalarySafelineOpen(true)}
                 onOpenReview={(accId) => {
@@ -1476,7 +1479,6 @@ export default function App() {
                   setReviewOpen(true);
                 }}
                 onPayTransaction={handlePayFromPlan}
-                irregularReport={currentMonth ? null : irregularReport}
                 onEditTransaction={handleEditItem}
               />
             )
@@ -1489,10 +1491,10 @@ export default function App() {
               bankAccounts={bankAccounts}
               wallets={wallets}
               isReviewMode={isReviewMode}
+              onLoadEarlier={!currentMonth && hasEarlier ? loadEarlier : undefined}
               onOpenUnifiedEntry={handleOpenUnifiedEntry}
               onEditTransaction={handleEditItem}
               onPayTransaction={handlePayTransaction}
-              onLoadEarlier={!currentMonth && hasEarlier ? loadEarlier : undefined}
               onCancelTransaction={handleCancelTransaction}
               onDeleteTransaction={handleDeleteTransaction}
               onHeldLentChanged={handleHeldLentChanged}

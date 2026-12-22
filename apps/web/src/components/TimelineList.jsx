@@ -1,5 +1,4 @@
 import React, { useState, useMemo } from 'react';
-import { useGrowingList } from '../hooks/useGrowingList.jsx';
 import { formatCurrency, formatDisplayDate } from '@budget/engine';
 import {
   MapPinIcon,
@@ -17,6 +16,7 @@ import {
   EditIcon,
   CheckIcon
 } from './Icons.jsx';
+import { useGrowingList } from '../hooks/useGrowingList.jsx';
 
 function getCategoryInfo(evt) {
   const cat = (evt.category || evt.tag || '').toLowerCase();

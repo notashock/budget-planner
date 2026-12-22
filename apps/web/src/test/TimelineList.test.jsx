@@ -80,6 +80,18 @@ describe('Today Transactions Card Redesign (TimelineList)', () => {
     }
   ];
 
+  it('survives the timeline emptying and filling up, and draws a long one in steps', () => {
+    const many = Array.from({ length: 130 }, (_, i) => ({ ...sampleEvents[0], sourceIndex: i, label: `Lunch ${i}` }));
+    const { container, rerender } = render(<TimelineList events={[]} month={mockMonth} />);
+    rerender(<TimelineList events={many} month={mockMonth} />);
+    expect(container.textContent).toContain('Lunch 99');
+    expect(container.textContent).not.toContain('Lunch 100');
+    fireEvent.click(screen.getByRole('button', { name: 'Show more (30 left)' }));
+    expect(container.textContent).toContain('Lunch 129');
+    rerender(<TimelineList events={[]} month={mockMonth} />);
+    expect(screen.getByText('No Timeline Events')).toBeInTheDocument();
+  });
+
   it('renders the 3-zone transaction card architecture (tx-card)', () => {
     const { container } = render(
       <TimelineList
@@ -313,17 +325,5 @@ describe('Today Transactions Card Redesign (TimelineList)', () => {
       expect(metaRow).toHaveTextContent('HDFC Salary Checking');
       expect(metaRow).toHaveTextContent('Nov 5');
     });
-  });
-
-  it('survives the timeline emptying and filling up, and draws a long one in steps', () => {
-    const many = Array.from({ length: 130 }, (_, i) => ({ ...sampleEvents[0], sourceIndex: i, label: `Lunch ${i}` }));
-    const { container, rerender } = render(<TimelineList events={[]} month={mockMonth} />);
-    rerender(<TimelineList events={many} month={mockMonth} />);
-    expect(container.textContent).toContain('Lunch 99');
-    expect(container.textContent).not.toContain('Lunch 100');
-    fireEvent.click(screen.getByRole('button', { name: 'Show more (30 left)' }));
-    expect(container.textContent).toContain('Lunch 129');
-    rerender(<TimelineList events={[]} month={mockMonth} />);
-    expect(screen.getByText('No Timeline Events')).toBeInTheDocument();
   });
 });
