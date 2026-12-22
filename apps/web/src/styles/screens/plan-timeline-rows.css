@@ -37,12 +37,12 @@
   border-bottom: 1px solid var(--border);
 }
 .timeline-grouped .apple-tx-row.tx-card.timeline-event-row::after { display: none; }
-.timeline-grouped :is(.timeline-day-header, .timeline-today-divider) + .timeline-event-row.tx-card { border-radius: 14px 14px 0 0; }
+.timeline-grouped :is(.timeline-day-header, .timeline-today-divider) + .timeline-event-row.tx-card { border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
 .timeline-grouped .timeline-event-row.tx-card:is(:last-child, :has(+ .list-more), :has(+ .timeline-day-header), :has(+ .timeline-today-divider)) {
   border-bottom: none;
-  border-radius: 0 0 14px 14px;
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
 }
-.timeline-grouped :is(.timeline-day-header, .timeline-today-divider) + .timeline-event-row.tx-card:is(:last-child, :has(+ .list-more), :has(+ .timeline-day-header), :has(+ .timeline-today-divider)) { border-radius: 14px; }
+.timeline-grouped :is(.timeline-day-header, .timeline-today-divider) + .timeline-event-row.tx-card:is(:last-child, :has(+ .list-more), :has(+ .timeline-day-header), :has(+ .timeline-today-divider)) { border-radius: var(--radius-lg); }
 
 /* Title and tag on the first line; account, time and balance share the second */
 .timeline-grouped .timeline-event-info {
