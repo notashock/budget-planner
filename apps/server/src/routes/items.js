@@ -2,6 +2,7 @@ import express from 'express';
 import { eq, and, or } from 'drizzle-orm';
 import { db, withUserTransaction } from '../db/index.js';
 import * as s from '../db/schema.js';
+import { yearMonth } from './routeHelpers.js';
 import { requireAuth } from '../middleware/auth.js';
 import { validateUserAccount } from '../services/accountValidation.js';
 import { serialize } from '../utils/serializer.js';
@@ -11,11 +12,10 @@ export const itemsRouter = express.Router();
 itemsRouter.use(requireAuth);
 
 // Create item in specific month
-itemsRouter.post('/months/:year/:month/items', async (req, res) => {
+itemsRouter.post('/months/:year/:month/items', async (req, res, next) => {
   try {
     const userId = req.userId;
-    const year = Number(req.params.year);
-    const monthNum = Number(req.params.month);
+    const [year, monthNum] = yearMonth(req);
     let { type, name, priority, amount, day, dayOfMonth, date } = req.body;
 
     if (!type || !name) {
@@ -118,8 +118,7 @@ itemsRouter.post('/months/:year/:month/items', async (req, res) => {
       priority: typeof priority === 'number' ? priority : 0
     }), 201);
   } catch (err) {
-    console.error('Create item error:', err);
-    return res.status(500).json({ error: 'Failed to create item' });
+    return next(err);
   }
 });
 

@@ -7,6 +7,7 @@ import { config } from './config.js';
 import { defenseFirewall } from './middleware/defense.js';
 import { responseEnvelope } from './middleware/envelope.js';
 import { errorHandler } from './middleware/errorHandler.js';
+import { inputRules } from './middleware/inputRules.js';
 import { csrfGuard } from './middleware/csrf.js';
 import { legacyDeprecationNotice } from './middleware/deprecation.js';
 import { clockContext } from './utils/clock.js';
@@ -67,6 +68,9 @@ export function createApp(options = {}) {
 
   // Cookie-authenticated writes must carry X-Requested-With (CSRF guard)
   app.use('/api', csrfGuard);
+
+  // Impossible dates, amounts, names and statuses are refused before any handler runs
+  app.use('/api', inputRules);
 
   // Authentication is stateless: the web app sends the signed token in the httpOnly
   // bp_auth cookie and the mobile app sends it as a Bearer header (middleware/auth.js).

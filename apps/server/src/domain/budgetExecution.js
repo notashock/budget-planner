@@ -3,11 +3,12 @@ import { db, transactional, savepoint } from '../db/index.js';
 import * as s from '../db/schema.js';
 import { recommendPurchaseDate, deriveTransactionState, isPassThrough, getRefundableRemaining } from '@budget/engine';
 import { validateUserAccount } from '../services/accountValidation.js';
-import { assertEntryDate } from './entryDateRules.js';
+import { assertEntryDate, assertTransferDate } from './entryDateRules.js';
 import { SalaryTemplateService } from '../services/salaryTemplateService.js';
 import { serialize } from '../utils/serializer.js';
 import { NotFoundError, ValidationError } from '../utils/errors.js';
 import { LedgerService } from './ledgerService.js';
+import { assertRefundTargetExists, assertEditKeepsRefunds, assertDeleteKeepsRefunds, assertKeepsAccount } from './entryGuards.js';
 import { isValidUuid } from '../middleware/auth.js';
 import { GoalExecution } from './goalExecution.js';
 import { ReportsExecution } from './reportsExecution.js';
@@ -222,6 +223,7 @@ export const BudgetExecution = {
     // Checked up front so a bad place fails before anything is written
     const entryLocation = locationFields(payload);
     if (isPassThrough(origin)) return recordPassThrough(userId, payload);
+    await assertRefundTargetExists(userId, payload);
 
     if (amount === undefined || amount === null || typeof Number(amount) !== 'number') {
       throw new ValidationError('Valid amount is required');
@@ -286,6 +288,7 @@ export const BudgetExecution = {
       }
 
       let txDate = date || plannedDate;
+      assertTransferDate(txDate);
       if (!txDate) {
         const now = localNow();
         txDate = `${year}-${pad(monthNum)}-${pad(Math.min(28, now.getDate()))}`;
@@ -804,6 +807,9 @@ export const BudgetExecution = {
         }
       }
 
+      assertKeepsAccount(tx, payload);
+      await assertEditKeepsRefunds(userId, tx, payload);
+
       const updates = { updatedAt: new Date() };
       // A linked refund's new amount must still fit in what is left of its spend
       if (payload.amount !== undefined && tx.refundTargetTransactionId) {
@@ -920,9 +926,10 @@ export const BudgetExecution = {
       // Salary Template sync if user checked "Update standard monthly salary"
       if (payload.updateSalaryTemplate && (tx.origin === 'salary' || tx.category === 'Salary') && updates.amount) {
         await db.update(s.salaryTemplates).set({
-          monthlyAmount: updates.amount,
+          amount: updates.amount,
           updatedAt: new Date()
-        }).where(eq(s.salaryTemplates.userId, userId));
+        }).where(and(eq(s.salaryTemplates.userId, userId), eq(s.salaryTemplates.isActive, true)));
+        await db.update(s.settings).set({ defaultIncomeAmount: updates.amount, updatedAt: new Date() }).where(eq(s.settings.userId, userId));
       }
 
       // Editing a held/lent entry can settle or reopen that person
@@ -1159,6 +1166,8 @@ export const BudgetExecution = {
         }
       }
 
+      await assertDeleteKeepsRefunds(userId, existing);
+
       if (existing.transferId) {
         await db.delete(s.transfers).where(and(eq(s.transfers.id, existing.transferId), eq(s.transfers.userId, userId)));
       } else if (existing.origin === 'transfer') {
@@ -1363,6 +1372,7 @@ export const BudgetExecution = {
   async recordGlobalTransaction(userId, payload) {
     const { amount, name, note, date, plannedDate, origin, status, accountId, category, isIncome } = payload;
     if (isPassThrough(origin)) return recordPassThrough(userId, payload);
+    await assertRefundTargetExists(userId, payload);
     const entryLocation = locationFields(payload);
 
     if (amount === undefined || amount === null || isNaN(Number(amount))) {
@@ -1381,6 +1391,7 @@ export const BudgetExecution = {
     const now = localNow();
     const defaultToday = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
     if (resolvedOrigin !== 'transfer') assertEntryDate({ status: resolvedStatus, date: date || plannedDate });
+    else assertTransferDate(date || plannedDate);
     const txDate = date || plannedDate || defaultToday;
 
     // Attempt to link covering month if one exists for txDate
