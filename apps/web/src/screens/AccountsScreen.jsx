@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useBackLayer } from '../hooks/useBackLayer.js';
 import { formatCurrency, formatDisplayDate } from '@budget/engine';
 import { AnimatedModal } from '../components/AnimatedModal.jsx';
 import { formatAmount } from '../components/ui/Amount.jsx';
@@ -21,6 +20,7 @@ import { api } from '../api.js';
 import { PeoplePanel } from '../components/PeoplePanel.jsx';
 import { CardsPanel } from '../components/CardsPanel.jsx';
 import { liveBalance } from '../utils/liveBalance.js';
+import { useBackLayer } from '../hooks/useBackLayer.js';
 
 
 export function AccountsScreen({
