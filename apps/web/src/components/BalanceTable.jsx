@@ -18,7 +18,7 @@ export function BalanceTable({ rows = [], safetyFloor = 0, currentDay = null, cu
             <th scope="col" className="num">In</th>
             <th scope="col" className="num">Out</th>
             <th scope="col" className="num">Closing</th>
-            {safetyFloor > 0 && <th scope="col" className="num">vs floor</th>}
+            {safetyFloor > 0 && <th scope="col" className="num">vs minimum</th>}
           </tr>
         </thead>
         <tbody>
@@ -41,7 +41,7 @@ export function BalanceTable({ rows = [], safetyFloor = 0, currentDay = null, cu
                 </th>
                 <td className="num">{formatCurrency(r.opening, currencySymbol)}</td>
                 <td className="num bt-in">{r.inflow > 0 ? `+${formatCurrency(r.inflow, currencySymbol)}` : '–'}</td>
-                <td className="num">{r.outflow > 0 ? `-${formatCurrency(r.outflow, currencySymbol)}` : '–'}</td>
+                <td className="num">{r.outflow > 0 ? `−${formatCurrency(r.outflow, currencySymbol)}` : '–'}</td>
                 <td className="num bt-closing">{formatCurrency(r.closing, currencySymbol)}</td>
                 {safetyFloor > 0 && (
                   <td className={`num ${vsFloor < 0 ? 'bt-below' : ''}`}>

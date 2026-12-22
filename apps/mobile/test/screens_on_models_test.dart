@@ -1,4 +1,5 @@
 import 'package:budget_mobile/models/goal.dart';
+import 'package:budget_mobile/modals/unified_entry_modal.dart';
 import 'package:budget_mobile/providers/budget_provider.dart';
 import 'package:budget_mobile/screens/accounts_screen.dart';
 import 'package:budget_mobile/screens/goals_screen.dart';
@@ -151,7 +152,7 @@ void main() {
 
       await openAccount(tester, bankId);
       expect(find.text('RECENT ACTIVITY'), findsOneWidget);
-      expect(find.text('Keep at least'), findsOneWidget);
+      expect(find.text('Minimum balance'), findsOneWidget);
       expect(find.textContaining('−₹1,000.00'), findsOneWidget, reason: 'the transfer leaves Main');
 
       await tester.tap(find.byKey(const ValueKey('account-back')));
@@ -186,9 +187,32 @@ void main() {
       expect(find.text('₹9,999.00'), findsNothing);
     });
 
-    testWidgets('archiving an account asks first', (tester) async {
+    testWidgets('an account that still holds money offers to move it out first', (tester) async {
       final fb = FixtureBudget();
-      final budget = (await tester.runAsync(fb.load))!;
+      final budget = (await tester.runAsync(
+          () => fb.load(edit: (f) => (f['accounts_bank'] as List).first['currentBalance'] = 505050)))!;
+      await pump(tester, budget, const AccountsScreen());
+
+      await openAccount(tester, bankId);
+      await tester.tap(find.byKey(ValueKey('account-menu-$bankId')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Archive'));
+      await tester.pumpAndSettle();
+      expect(find.text('Archive Main?'), findsNothing);
+      expect(find.textContaining('out first'), findsOneWidget);
+      await tester.tap(find.text('Move money'));
+      await tester.pumpAndSettle();
+      final sheet = tester.widget<UnifiedEntryModal>(find.byType(UnifiedEntryModal));
+      expect(sheet.initialType, EntryType.transfer);
+      expect(sheet.initialSourceAccountId, bankId);
+      expect(find.text('5050.50'), findsOneWidget);
+      expect(fb.writes, isEmpty);
+    });
+
+    testWidgets('archiving an empty account asks first', (tester) async {
+      final fb = FixtureBudget();
+      final budget = (await tester.runAsync(
+          () => fb.load(edit: (f) => (f['accounts_bank'] as List).first['currentBalance'] = 0)))!;
       await pump(tester, budget, const AccountsScreen());
 
       await openAccount(tester, bankId);
@@ -243,11 +267,11 @@ void main() {
         expect(find.byKey(Key('timeline-filter-$id')), findsOneWidget);
       }
       expect(find.textContaining(RegExp(r'^\d+ (entry|entries)$')), findsWidgets);
-      expect(find.textContaining(RegExp(r'^-.\d')), findsWidgets);
+      expect(find.textContaining(RegExp(r'^−.\d')), findsWidgets);
 
       await tester.tap(find.byKey(const Key('timeline-filter-incomes')));
       await tester.pump();
-      expect(find.textContaining(RegExp(r'^-.\d')), findsNothing, reason: 'no money-out rows under Income');
+      expect(find.textContaining(RegExp(r'^−.\d')), findsNothing, reason: 'no money-out rows under Income');
       expect(find.textContaining(RegExp(r'^\+.\d')), findsWidgets);
     });
 

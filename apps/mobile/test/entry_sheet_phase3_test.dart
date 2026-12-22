@@ -159,7 +159,7 @@ void main() {
     await tester.enterText(find.byKey(const ValueKey('entry-amount')), '1000');
     await tester.pump();
     expect(find.byKey(const ValueKey('consequence-line')), findsOneWidget);
-    expect(find.textContaining('above floor'), findsOneWidget);
+    expect(find.textContaining('above minimum'), findsOneWidget);
   });
 
   testWidgets('editing a spend counts its saved amount once', (tester) async {

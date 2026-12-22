@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { AccountSelect } from './AccountSelect.jsx';
-import { BuildingLibraryIcon, ShieldAlertIcon, LockIcon, XIcon } from './Icons.jsx';
+import { AccountChips } from './AccountChips.jsx';
+import { DatePicker } from './DatePicker.jsx';
+import { Switch } from './ui/Switch.jsx';
+import { ShieldAlertIcon, LockIcon } from './Icons.jsx';
 import { formatCurrency, getSalaryWindowStatus } from '@budget/engine';
 import { AnimatedModal } from './AnimatedModal.jsx';
 
@@ -112,209 +114,133 @@ export function SalarySafelineModal({
       onClose={onClose}
       maxWidth="440px"
       dataTestId="salary-safeline-modal"
-      style={{ padding: '24px' }}
+      title="Salary schedule"
     >
       {({ requestClose }) => (
-        <>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <BuildingLibraryIcon size={18} />
-              <h3 style={{ margin: 0, fontSize: 'var(--fs-input)', fontWeight: 600 }}>
-                Salary schedule
-              </h3>
+        <form autoComplete="off" className="form-stack" onSubmit={(e) => handleSubmit(e, requestClose)}>
+          {salaryLockStatus.isLocked && (
+            <div className="sheet-note" data-testid="salary-lock-banner">
+              <LockIcon size={16} />
+              <span><strong>Salary logging locked:</strong> {String(salaryLockStatus.reason || '').replace(/\.?$/, '.')} Your minimum balance can still be changed.</span>
             </div>
-            <button type="button" className="btn-icon" onClick={() => requestClose()} aria-label="Close"><XIcon size={16} /></button>
-          </div>
+          )}
 
-          <p style={{ margin: '0 0 16px', fontSize: 'var(--fs-xs)', color: 'var(--text-secondary)', lineHeight: 1.4 }}>
-            Designate the bank account that receives your salary and specify the monthly salary details for {month.month}/{month.year}.
-          </p>
+          {salaryLockStatus.isMidMonthSetup && !salaryLockStatus.isLocked && (
+            <div className="sheet-note is-warn" data-testid="mid-month-warning-banner">
+              <ShieldAlertIcon size={16} />
+              <span><strong>Notice:</strong> Because today is outside the 10-day salary window, this initial salary setup will lock immediately upon saving until next month-end.</span>
+            </div>
+          )}
 
-        {salaryLockStatus.isLocked && (
-          <div
-            style={{
-              padding: '10px 12px',
-              borderRadius: 'var(--radius)',
-              background: 'var(--surface-subtle)',
-              border: '1px solid var(--border)',
-              fontSize: 'var(--fs-xs)',
-              marginBottom: '14px',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              color: 'var(--text-secondary)'
-            }}
-            data-testid="salary-lock-banner"
-          >
-            <LockIcon size={14} />
-            <span><strong>Salary logging locked:</strong> {salaryLockStatus.reason} Your safety floor can still be changed.</span>
-          </div>
-        )}
-
-        {salaryLockStatus.isMidMonthSetup && !salaryLockStatus.isLocked && (
-          <div
-            style={{
-              padding: '10px 12px',
-              borderRadius: 'var(--radius)',
-              background: 'rgba(234, 179, 8, 0.1)',
-              border: '1px solid rgba(234, 179, 8, 0.3)',
-              fontSize: 'var(--fs-xs)',
-              marginBottom: '14px',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              color: 'var(--text)'
-            }}
-            data-testid="mid-month-warning-banner"
-          >
-            <ShieldAlertIcon size={14} />
-            <span><strong>Notice:</strong> Because today is outside the 10-day rollover window (Day -4 to Day 5), this initial salary setup will lock immediately upon saving until next month-end.</span>
-          </div>
-        )}
-
-        {error && (
-          <div style={{
-            padding: '10px 12px',
-            borderRadius: 'var(--radius)',
-            background: 'var(--surface-subtle)',
-            border: '1px solid var(--border)',
-            fontSize: 'var(--fs-xs)',
-            marginBottom: '14px',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px'
-          }}>
-            <ShieldAlertIcon size={14} />
-            <span>{error}</span>
-          </div>
-        )}
-
-        <form autoComplete="off" onSubmit={(e) => handleSubmit(e, requestClose)} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-          {/* Salary Credited Bank Account */}
           <div>
-            <label className="form-label" htmlFor="salary-credited-bank-select">
-              Salary Credited Account *
-            </label>
-            {bankAccounts.length === 0 ? (
-              <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text-secondary)', padding: '8px', background: 'var(--surface-subtle)', borderRadius: 'var(--radius)' }}>
-                No bank accounts registered yet. Please create a bank account first.
+            <div className="sheet-group" role="group" aria-label="Salary">
+              <div className="sheet-row sheet-row-stack">
+                <span className="sheet-row-label">Paid into</span>
+                <div className="sheet-row-value">
+                  {bankAccounts.length === 0 ? (
+                    <p className="hl-hint">Add a bank account first.</p>
+                  ) : (
+                    <AccountChips
+                      label="Salary account"
+                      accountType="bank"
+                      accountId={salaryBankAccountId}
+                      onChange={({ accountId: newId }) => setSalaryBankAccountId(newId)}
+                      bankAccounts={bankAccounts}
+                      currencySymbol={currencySymbol}
+                      disabled={salaryLockStatus.isLocked}
+                    />
+                  )}
+                </div>
               </div>
-            ) : (
-              <AccountSelect
-                id="salary-credited-bank-select"
-                accountType="bank"
-                accountId={salaryBankAccountId}
-                onChange={({ accountId: newId }) => setSalaryBankAccountId(newId)}
-                bankAccounts={bankAccounts}
-                currencySymbol={currencySymbol}
-                disabled={salaryLockStatus.isLocked}
-              />
-            )}
+              <div className="sheet-row">
+                <label className="sheet-row-label" htmlFor="salary-amount-input">Monthly salary ({currencySymbol})</label>
+                <input autoComplete="off"
+                  id="salary-amount-input"
+                  type="number"
+                  inputMode="decimal"
+                  step="0.01"
+                  required
+                  className="sheet-row-input tabular-nums"
+                  placeholder="0.00"
+                  value={incomeAmount}
+                  onChange={(e) => setIncomeAmount(e.target.value)}
+                  disabled={salaryLockStatus.isLocked}
+                />
+              </div>
+              <div className="sheet-row">
+                <span className="sheet-row-label">Salary date</span>
+                <div className="sheet-row-value">
+                  <DatePicker
+                    compact
+                    id="salary-credit-date-input"
+                    label="Salary date"
+                    value={salaryCreditedDate}
+                    maxDate={maxDate}
+                    disabled={salaryLockStatus.isLocked}
+                    required
+                    onChange={(value) => {
+                      setSalaryCreditedDate(value);
+                      setDateDirty(true);
+                      if (value) {
+                        setIsSalaryCredited(true);
+                        setCreditedDirty(true);
+                      }
+                    }}
+                  />
+                </div>
+              </div>
+              <div className="sheet-row">
+                <label className="sheet-row-label" htmlFor="salary-credited-checkbox">Already credited this month</label>
+                <div className="sheet-row-value">
+                  <Switch
+                    id="salary-credited-checkbox"
+                    label="Already credited this month"
+                    checked={isSalaryCredited}
+                    disabled={salaryLockStatus.isLocked}
+                    onChange={(on) => {
+                      setIsSalaryCredited(on);
+                      setCreditedDirty(true);
+                    }}
+                  />
+                </div>
+              </div>
+            </div>
+            <p className="acct-form-note">The day your salary arrives. It can be at the end of the previous month.</p>
           </div>
 
-          {/* Monthly Salary Amount */}
           <div>
-            <label className="form-label" htmlFor="salary-amount-input">
-              Monthly Salary Amount ({currencySymbol}) *
-            </label>
-            <input autoComplete="off"
-              id="salary-amount-input"
-              type="number"
-              step="0.01"
-              required
-              className="input-field tabular-nums"
-              placeholder="0.00"
-              value={incomeAmount}
-              onChange={(e) => setIncomeAmount(e.target.value)}
-              disabled={salaryLockStatus.isLocked}
-            />
+            <div className="sheet-group" role="group" aria-label="Minimum balance">
+              <div className="sheet-row">
+                <label className="sheet-row-label" htmlFor="safeline-floor-input">Minimum balance ({currencySymbol})</label>
+                <input autoComplete="off"
+                  id="safeline-floor-input"
+                  type="number"
+                  inputMode="decimal"
+                  step="0.01"
+                  required
+                  className="sheet-row-input tabular-nums"
+                  placeholder="0.00"
+                  value={safetyFloor}
+                  onChange={(e) => setSafetyFloor(e.target.value)}
+                />
+              </div>
+            </div>
+            <p className="acct-form-note">The plan warns you before your money drops below this.</p>
           </div>
 
-          {/* Overall Safeline Floor */}
-          <div>
-            <label className="form-label" htmlFor="safeline-floor-input">
-              Safety floor ({currencySymbol}) *
-            </label>
-            <input autoComplete="off"
-              id="safeline-floor-input"
-              type="number"
-              step="0.01"
-              required
-              className="input-field tabular-nums"
-              placeholder="0.00"
-              value={safetyFloor}
-              onChange={(e) => setSafetyFloor(e.target.value)}
-            />
-          </div>
+          {error && <div className="form-error" role="alert">{error}</div>}
 
-          {/* Date of Salary Credit */}
-          <div>
-            <label className="form-label" htmlFor="salary-credit-date-input">
-              Date of Salary Credit *
-            </label>
-            <input autoComplete="off"
-              id="salary-credit-date-input"
-              type="date"
-              max={maxDate}
-              required
-              className="input-field tabular-nums"
-              disabled={salaryLockStatus.isLocked}
-              value={salaryCreditedDate}
-              onChange={(e) => {
-                setSalaryCreditedDate(e.target.value);
-                setDateDirty(true);
-                if (e.target.value) {
-                  setIsSalaryCredited(true);
-                  setCreditedDirty(true);
-                }
-              }}
-            />
-            <span style={{ fontSize: 'var(--fs-2xs)', color: 'var(--text-muted)', display: 'block', marginTop: '4px' }}>
-              The exact calendar date your salary is credited (can also be on previous month-end).
-            </span>
-          </div>
-
-          {/* Salary already credited checkbox */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 12px', background: 'var(--surface-subtle)', borderRadius: 'var(--radius)', border: '1px solid var(--border)' }}>
-            <input autoComplete="off"
-              id="salary-credited-checkbox"
-              type="checkbox"
-              checked={isSalaryCredited}
-              disabled={salaryLockStatus.isLocked}
-              onChange={(e) => {
-                setIsSalaryCredited(e.target.checked);
-                setCreditedDirty(true);
-              }}
-              style={{ width: '16px', height: '16px', cursor: salaryLockStatus.isLocked ? 'not-allowed' : 'pointer' }}
-            />
-            <label htmlFor="salary-credited-checkbox" style={{ fontSize: 'var(--fs-xs)', fontWeight: 600, cursor: 'pointer', margin: 0 }}>
-              Salary already credited for this month
-            </label>
-          </div>
-
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '8px' }}>
-            <button
-              type="button"
-              className="btn-subtle"
-              onClick={() => requestClose()}
-              disabled={loading}
-            >
-              Cancel
-            </button>
+          <div className="sheet-actions">
             <button
               type="submit"
               className="btn-primary"
               disabled={loading || (!salaryLockStatus.isLocked && bankAccounts.length === 0)}
             >
-              {salaryLockStatus.isLocked
-                ? (loading ? 'Updating...' : 'Update safety floor')
-                : (loading ? 'Saving...' : 'Save salary schedule')}
+              {loading ? 'Saving…' : (salaryLockStatus.isLocked ? 'Update minimum balance' : 'Save salary schedule')}
             </button>
           </div>
         </form>
-      </>
-    )}
-  </AnimatedModal>
+      )}
+    </AnimatedModal>
   );
 }
-

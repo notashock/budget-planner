@@ -36,6 +36,7 @@ void main() {
     api.updateBaseUrl('http://api.test');
     api.retryDelay = Duration.zero;
     api.requestTimeout = const Duration(seconds: 15);
+    api.unansweredKeyLife = const Duration(minutes: 10);
   });
 
   group('idempotency keys', () {
@@ -85,6 +86,50 @@ void main() {
       await api.createTransaction(2026, 11, {'amount': 100});
       expect(sent, hasLength(2));
       expect(sent[1].headers['Idempotency-Key'], sent[0].headers['Idempotency-Key']);
+    });
+
+    test('a write still in progress is asked for until it is answered', () async {
+      api.inProgressDelays = List.filled(4, Duration.zero);
+      busy() => fail(409, code: 'IDEMPOTENCY_IN_PROGRESS');
+      script([busy, busy, busy, ok]);
+      await api.createTransaction(2026, 11, {'amount': 100});
+      expect(sent, hasLength(4));
+      expect(sent.map((r) => r.headers['Idempotency-Key']).toSet(), hasLength(1));
+    });
+
+    test('saving again after no answer sends the same key, and a new one once answered', () async {
+      script([() => fail(503), () => fail(503), ok, ok]);
+      await expectLater(api.createTransaction(2026, 11, {'amount': 100}), throwsA(isA<ApiException>()));
+      await api.createTransaction(2026, 11, {'amount': 100});
+      await api.createTransaction(2026, 11, {'amount': 100});
+      final keys = [for (final r in sent) r.headers['Idempotency-Key']];
+      expect(keys, hasLength(4));
+      expect(keys.sublist(0, 3).toSet(), hasLength(1));
+      expect(keys[3], isNot(keys[0]));
+    });
+
+    test('a different write, a refused one and an old one each get a new key', () async {
+      script([() => fail(503), () => fail(503), ok, () => fail(400), ok]);
+      await expectLater(api.createTransaction(2026, 11, {'amount': 100}), throwsA(isA<ApiException>()));
+      await api.createTransaction(2026, 11, {'amount': 200});
+      await expectLater(api.createTransaction(2026, 11, {'amount': 300}), throwsA(isA<ApiException>()));
+      await api.createTransaction(2026, 11, {'amount': 300});
+      expect(sent.map((r) => r.headers['Idempotency-Key']).toSet(), hasLength(4));
+
+      sent.clear();
+      api.unansweredKeyLife = Duration.zero;
+      script([() => fail(503), () => fail(503), ok]);
+      await expectLater(api.createTransaction(2026, 11, {'amount': 400}), throwsA(isA<ApiException>()));
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      await api.createTransaction(2026, 11, {'amount': 400});
+      expect(sent.last.headers['Idempotency-Key'], isNot(sent.first.headers['Idempotency-Key']));
+    });
+
+    test('an AI answer may take longer than other requests', () async {
+      api.requestTimeout = const Duration(milliseconds: 20);
+      script([() => Future.delayed(const Duration(milliseconds: 100), ok)]);
+      await api.parseTextAi('tea 20');
+      expect(sent, hasLength(1));
     });
 
     test('a GET retries once after going offline, then reports offline', () async {

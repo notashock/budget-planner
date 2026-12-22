@@ -265,7 +265,7 @@
   font-size: var(--fs-sm);
   font-weight: 700;
   color: var(--good);
-  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
 
 .entry-row-12 {
@@ -767,11 +767,24 @@
   justify-content: flex-end;
 }
 
+/* A date on the right of its row, not stretched across it */
+.sheet-row-value > .datepicker-container.compact {
+  width: auto;
+  height: auto;
+  margin-left: auto;
+}
+
+.sheet-row-value > .datepicker-container.compact .datepicker-trigger.compact {
+  min-height: 40px;
+  padding-right: 0;
+}
+
 @container (max-width: 400px) {
   .sheet-row-stack {
     grid-template-columns: minmax(0, 1fr);
-    gap: 0;
+    gap: 6px;
     padding-top: 10px;
+    padding-bottom: 10px;
   }
 }
 

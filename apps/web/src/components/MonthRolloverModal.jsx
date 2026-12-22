@@ -1,10 +1,7 @@
 import React, { useState } from 'react';
 import {
-  ZapIcon,
-  XIcon,
   BuildingLibraryIcon,
-  WalletIcon,
-  SparklesIcon
+  WalletIcon
 } from './Icons.jsx';
 import { formatCurrency } from '@budget/engine';
 import { AnimatedModal } from './AnimatedModal.jsx';
@@ -71,49 +68,10 @@ export function MonthRolloverModal({
       onClose={onClose}
       maxWidth="480px"
       dataTestId="month-rollover-modal"
-      style={{ padding: '24px' }}
+      title={`Start ${targetLabel}`}
     >
       {({ requestClose }) => (
         <form autoComplete="off" onSubmit={(e) => handleSubmit(e, requestClose)}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <span
-                style={{
-                  width: '28px',
-                  height: '28px',
-                  borderRadius: 'var(--radius-pill)',
-                  background: 'rgba(16, 185, 129, 0.12)',
-                  color: 'var(--good)',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center'
-                }}
-              >
-                <ZapIcon size={16} />
-              </span>
-              <div>
-                <h3 style={{ margin: 0, fontSize: 'var(--fs-input)', fontWeight: 600 }}>
-                  Start {targetLabel}
-                </h3>
-                <span style={{ fontSize: 'var(--fs-2xs)', color: 'var(--text-muted)' }}>
-                  Cycle rollover from {currentMonthName} {currentYear}
-                </span>
-              </div>
-            </div>
-            <button
-              type="button"
-              className="btn-icon"
-              onClick={() => {
-                if (typeof requestClose === 'function') requestClose();
-                else onClose?.();
-              }}
-              title="Close"
-              aria-label="Close"
-            >
-              <XIcon size={14} />
-            </button>
-          </div>
-
           <p style={{ margin: '0 0 16px', fontSize: 'var(--fs-sm)', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
             Advance your budget from <strong>{currentMonthName} {currentYear}</strong> to <strong>{targetLabel}</strong>.
             Your account ending balances will safely transition as opening balances.
@@ -157,7 +115,7 @@ export function MonthRolloverModal({
                 allAccounts.map((acc) => {
                   const closing = month.closingBalances?.[acc._id || acc.id]?.closingBalance;
                   const balance = carryBalance
-                    ? (closing !== undefined ? closing : (acc.openingBalance || 0))
+                    ? (closing !== undefined ? closing : (acc.currentBalance ?? acc.openingBalance ?? 0))
                     : 0;
                   const Icon = acc.accountCategory === 'bank' ? BuildingLibraryIcon : WalletIcon;
 
@@ -175,7 +133,7 @@ export function MonthRolloverModal({
                         <Icon size={13} color="var(--text-muted)" />
                         <span style={{ color: 'var(--text)' }}>{acc.name}</span>
                       </div>
-                      <span style={{ fontWeight: 600, fontFamily: 'monospace', color: 'var(--text)' }}>
+                      <span style={{ fontWeight: 600, fontVariantNumeric: 'tabular-nums', color: 'var(--text)' }}>
                         {formatCurrency(balance, currencySymbol)}
                       </span>
                     </div>
@@ -207,7 +165,7 @@ export function MonthRolloverModal({
               <div>
                 <strong>Roll over unpaid planned items</strong>
                 <div style={{ fontSize: 'var(--fs-2xs)', color: 'var(--text-muted)' }}>
-                  Carries forward unfulfilled one-time expenses and re-adjusts initial balances.
+                  Moves one-time payments you haven't made yet into {targetLabel}.
                 </div>
               </div>
             </label>
@@ -254,26 +212,13 @@ export function MonthRolloverModal({
             </div>
           )}
 
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={() => {
-                if (typeof requestClose === 'function') requestClose();
-                else onClose?.();
-              }}
-              disabled={loading}
-            >
-              Cancel
-            </button>
+          <div className="sheet-actions">
             <button
               type="submit"
               className="btn btn-primary"
               data-testid="confirm-rollover-btn"
               disabled={loading}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
             >
-              <SparklesIcon size={14} />
               <span>{loading ? 'Starting Month...' : `Confirm & Start ${targetLabel}`}</span>
             </button>
           </div>

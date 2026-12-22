@@ -12,7 +12,7 @@ vi.mock('../api.js', () => ({
     getMe: vi.fn(), logout: vi.fn(), getSettings: vi.fn(), updateSettings: vi.fn(),
     getMonths: vi.fn(), getMonthDetail: vi.fn(), getGoals: vi.fn(), getAllAccounts: vi.fn(),
     getBankAccounts: vi.fn(), getWallets: vi.fn(), getGlobalTransactions: vi.fn(),
-    getMigrationStatus: vi.fn(), payTransaction: vi.fn(), updateMonth: vi.fn(), createItem: vi.fn()
+    getMigrationStatus: vi.fn(), payTransaction: vi.fn(), undoPayment: vi.fn(), updateMonth: vi.fn(), createItem: vi.fn()
   }
 }));
 vi.mock('../screens/PlanScreen.jsx', () => ({
@@ -181,6 +181,38 @@ describe('Paying from Plan', () => {
     api.payTransaction.mockResolvedValue({ advancedMonth: earlier });
     await act(async () => { await calls.plan.onPayTransaction('t1', { amount: 100 }); });
     expect(screen.getByTestId('plan')).toHaveTextContent(label(earlier));
+  });
+
+  it('offers Undo, which puts the plan back on the account it was planned on', async () => {
+    const plan = { id: 't1', name: 'Rent', status: 'planned', amount: 100, accountId: 'b2' };
+    api.getMonthDetail.mockResolvedValue(detail(thisMonth, { transactions: [plan] }));
+    renderApp();
+    await waitFor(() => expect(screen.getByTestId('plan')).toHaveTextContent(label(thisMonth)));
+    api.payTransaction.mockResolvedValue({ ...plan, status: 'successful', accountId: 'b1' });
+    await act(async () => { await calls.plan.onPayTransaction('t1', { amount: 100, accountId: 'b1' }); });
+    expect(screen.getByTestId('app-toast')).toHaveTextContent('Paid Rent');
+    expect(screen.getByRole('button', { name: 'Details' })).toBeInTheDocument();
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Undo' })); });
+    expect(api.undoPayment).toHaveBeenCalledWith('t1', { accountId: 'b2' });
+  });
+
+  it('a second tap while the first is being saved pays only once', async () => {
+    renderApp();
+    await waitFor(() => expect(screen.getByTestId('plan')).toHaveTextContent(label(thisMonth)));
+    api.payTransaction.mockResolvedValue({ id: 't1' });
+    await act(async () => {
+      await Promise.all([calls.plan.onPayTransaction('t1', { amount: 1 }), calls.plan.onPayTransaction('t1', { amount: 1 })]);
+    });
+    expect(api.payTransaction).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens the details for income instead of paying at once', async () => {
+    api.getMonthDetail.mockResolvedValue(detail(thisMonth, { transactions: [{ id: 't1', name: 'Bonus', status: 'planned', amount: 100, isIncome: true }] }));
+    renderApp();
+    await waitFor(() => expect(screen.getByTestId('plan')).toHaveTextContent(label(thisMonth)));
+    await act(async () => { await calls.plan.onPayTransaction('t1', { amount: 100 }); });
+    expect(screen.getByText('Confirm payment')).toBeInTheDocument();
+    expect(api.payTransaction).not.toHaveBeenCalled();
   });
 
   it('says when a payment failed', async () => {

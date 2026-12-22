@@ -32,9 +32,8 @@
 }
 
 .timeline-filter-btn.active {
-  background: var(--text);
-  color: var(--bg);
-  border-color: var(--text);
+  background: transparent;
+  color: var(--text);
   font-weight: 600;
 }
 
@@ -127,6 +126,9 @@
   align-items: center;
   justify-content: center;
 }
+
+.event-time-text { white-space: nowrap; }
+.event-time-text .tx-meta-dot { display: inline; margin-right: 4px; }
 
 .event-date-text {
   font-size: var(--fs-xs);

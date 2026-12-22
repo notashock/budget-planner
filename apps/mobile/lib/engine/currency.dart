@@ -36,7 +36,7 @@ enum MoneyDigits {
   auto,
 }
 
-/// Indian grouping with the month's symbol: ₹1,30,000.00, -₹50.25.
+/// Indian grouping with the month's symbol: ₹1,30,000.00, −₹50.25.
 String formatCurrency(num minor, {String? symbol, int scale = 100, MoneyDigits digits = MoneyDigits.two}) {
   final major = toMajorUnits(minor, scale: scale);
   final abs = major.abs();
@@ -49,7 +49,7 @@ String formatCurrency(num minor, {String? symbol, int scale = 100, MoneyDigits d
       .format(abs)
       .trim();
   // No "-₹0" when a tiny negative rounds to zero
-  final sign = major < 0 && formatted.replaceAll(RegExp(r'[0,.]'), '').isNotEmpty ? '-' : '';
+  final sign = major < 0 && formatted.replaceAll(RegExp(r'[0,.]'), '').isNotEmpty ? '−' : '';
   return '$sign${symbol ?? moneySymbol}$formatted';
 }
 
@@ -62,7 +62,7 @@ String formatCurrencyWhole(num minor, {String? symbol, int scale = 100}) =>
 /// most one decimal: ₹9,500, ₹12.5k, ₹1.3L, ₹2Cr.
 String formatCompactCurrency(num minor, {String? symbol, int scale = 100}) {
   final major = toMajorUnits(minor, scale: scale).abs();
-  final sign = minor < 0 && major >= 0.5 ? '-' : '';
+  final sign = minor < 0 && major >= 0.5 ? '−' : '';
   final sym = symbol ?? moneySymbol;
   String compact(double n) {
     final r = (n * 10).round() / 10;
@@ -91,3 +91,20 @@ String formatDisplayDate(String? dateStr, {bool includeWeekday = true}) {
   final pattern = includeWeekday ? 'EEE, d MMM' : 'd MMM';
   return DateFormat(pattern, 'en_US').format(date);
 }
+
+/// Web's formatEntryTime: '8:34 AM' when the entry was logged on its date, 'logged 23 Nov, 3:05 PM'
+/// when it was added on a later day, else ''. In the phone's time zone.
+String formatEntryTime(String date, DateTime? loggedAt) {
+  if (loggedAt == null || date.isEmpty) return '';
+  final at = loggedAt.toLocal();
+  final day = DateFormat('yyyy-MM-dd', 'en_US').format(at);
+  if (day.compareTo(date) < 0) return '';
+  final time = DateFormat('h:mm a', 'en_US').format(at);
+  return day == date ? time : 'logged ${formatDisplayDate(day, includeWeekday: false)}, $time';
+}
+
+/// [date] with the entry's time after it, when known: 'Mon, 30 Nov, 8:34 AM'.
+String formatEntryDate(String date, DateTime? loggedAt, {bool includeWeekday = true}) =>
+    [formatDisplayDate(date, includeWeekday: includeWeekday), formatEntryTime(date, loggedAt)]
+        .where((s) => s.isNotEmpty)
+        .join(', ');

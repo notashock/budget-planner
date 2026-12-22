@@ -21,6 +21,7 @@ import 'mark_paid_modal.dart';
 import 'salary_safeline_modal.dart';
 import '../services/entry_memory.dart';
 import '../services/outbox.dart';
+import '../widgets/sheet_header.dart';
 import '../widgets/choice_rail.dart';
 import '../widgets/glass.dart';
 import '../widgets/confirm_dialog.dart';
@@ -73,6 +74,9 @@ class UnifiedEntryModal extends StatefulWidget {
   /// A transfer opened from an account page starts from that account (web's "Transfer from Account").
   final String? initialSourceAccountId;
 
+  /// Amount to start with, in minor units (moving an account's whole balance out).
+  final int? initialAmount;
+
   /// Editing: the transaction or planned bill to change. The type is locked
   /// while editing, as on web.
   final Transaction? initialTransaction;
@@ -90,6 +94,7 @@ class UnifiedEntryModal extends StatefulWidget {
     super.key,
     this.initialType = EntryType.transaction,
     this.initialSourceAccountId,
+    this.initialAmount,
     this.initialTransaction,
     this.initialGoal,
     this.carry,
@@ -99,6 +104,9 @@ class UnifiedEntryModal extends StatefulWidget {
   @override
   State<UnifiedEntryModal> createState() => _UnifiedEntryModalState();
 }
+
+/// Minor units as typed in the amount field: 5000 is "50", 5050 is "50.50".
+String _amountInput(num minor) => (minor / 100).toStringAsFixed(minor % 100 == 0 ? 0 : 2);
 
 class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
   late EntryType _activeType;
@@ -262,6 +270,8 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
 
     _destAccountType = wallets.isNotEmpty ? 'wallet' : 'bank';
     _destAccountId = wallets.isNotEmpty ? wallets.first.id : (banks.length > 1 ? banks[1].id : null);
+
+    if (widget.initialAmount != null) _amountCtrl.text = _amountInput(widget.initialAmount!);
 
     final from = widget.initialSourceAccountId;
     final fromWallet = wallets.any((w) => w.id == from);
@@ -441,7 +451,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
 
   void _setAmountText(int minor) {
     final amt = minor.abs();
-    if (amt > 0) _amountCtrl.text = (amt / 100).toStringAsFixed(amt % 100 == 0 ? 0 : 2);
+    if (amt > 0) _amountCtrl.text = _amountInput(amt);
   }
 
   /// Fill the form from the transaction being edited, so saving without changes
@@ -527,12 +537,16 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
 
   Future<void> _saveTx(BudgetProvider budget, Map<String, dynamic> payload, {required String label}) async {
     if (_isEditing) return budget.updateTransaction(_editId, payload);
-    // Replacing an entry: the original goes only once this one is saved
+    final messenger = ScaffoldMessenger.of(context);
     if (widget.replaces != null) {
-      await budget.addTransaction(payload);
+      // Waits for the answer, so a refusal shows here with the values still in place
+      if (await budget.addTransaction(_withReplaced(payload)) == WriteResult.queued) {
+        messenger.showSnackBar(SnackBar(
+          content: Text('No connection. The change to \u201c$label\u201d is saved on this phone and will sync.'),
+        ));
+      }
       return;
     }
-    final messenger = ScaffoldMessenger.of(context);
     unawaited(budget.addTransaction(payload).then((result) {
       if (result == WriteResult.queued) {
         messenger.showSnackBar(SnackBar(
@@ -545,7 +559,14 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
   }
 
   Future<void> _saveItem(BudgetProvider budget, Map<String, dynamic> payload) =>
-      _isEditing ? budget.updateItem(_editId, payload) : budget.addItem(payload);
+      _isEditing ? budget.updateItem(_editId, payload) : budget.addItem(_withReplaced(payload));
+
+  /// "Change type": the server deletes the original in the same step as it
+  /// saves the new entry, so nothing is lost, or kept twice, if either fails.
+  Map<String, dynamic> _withReplaced(Map<String, dynamic> payload) => {
+        ...payload,
+        if (widget.replaces != null) 'replaces': {'transactionId': widget.replaces!.id},
+      };
 
   Future<void> _saveGoal(BudgetProvider budget, Map<String, dynamic> payload) => _isEditing
       ? budget.updateGoal(_editId, {
@@ -558,6 +579,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
   bool get _isDirty => _amountCtrl.text.trim().isNotEmpty || _nameCtrl.text.trim().isNotEmpty;
 
   void _onDescriptionChanged(String value) {
+    _clearError();
     if (_categoryTouched) return;
     if (_activeType != EntryType.transaction && _activeType != EntryType.item) return;
     final suggested = suggestCategory(value, allowed: _knownCategories(context.read<BudgetProvider>()), remembered: _memory?.categoryFor);
@@ -571,7 +593,20 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
   }
 
 
+  /// Why the entry was not saved, shown above the buttons. A snackbar would
+  /// be drawn on the page under this sheet, where nobody sees it.
+  String? _formError;
+
+  void _showError(String message) {
+    if (mounted) setState(() => _formError = message);
+  }
+
+  void _clearError() {
+    if (_formError != null) setState(() => _formError = null);
+  }
+
   void _onAmountChanged() {
+    _clearError();
     if (_activeType == EntryType.goal) {
       _debounceTimer?.cancel();
       _debounceTimer = Timer(const Duration(milliseconds: 350), _fetchGoalRecommendation);
@@ -683,7 +718,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
               ),
               const SizedBox(height: 4),
               // Pinned header: Top bar + mode tabs + move target selector
-              _buildTopBar(budget, noAccounts),
+              _buildTopBar(budget),
               const SizedBox(height: 12),
 
               if (_isEditing && _activeType != EntryType.goal)
@@ -694,13 +729,13 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
                   decoration: BoxDecoration(color: context.palette.glassFill, borderRadius: BorderRadius.circular(14), border: Border.all(color: context.palette.glassEdge, width: 0.8)),
                   child: Row(
                   children: [
-                    _buildTab(EntryType.transaction, 'Spending', WebIcons.zap, isDark),
+                    _buildTab(EntryType.transaction, 'Spending', isDark),
                     const SizedBox(width: 4),
-                    _buildTab(EntryType.income, 'Income', WebIcons.trendingUp, isDark),
+                    _buildTab(EntryType.income, 'Income', isDark),
                     const SizedBox(width: 4),
-                    _buildTab(EntryType.item, 'Plan', WebIcons.plus, isDark),
+                    _buildTab(EntryType.item, 'Plan', isDark),
                     const SizedBox(width: 4),
-                    _buildTab(EntryType.transfer, 'Move', WebIcons.arrowRightLeft, isDark),
+                    _buildTab(EntryType.transfer, 'Move', isDark),
                   ],
                 ),
                 ),
@@ -788,7 +823,25 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
                   ),
                   child: SafeArea(
                     top: false,
-                    child: _buildFooter(budget, noAccounts),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (_formError != null)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 10),
+                            child: Semantics(
+                              liveRegion: true,
+                              child: Text(
+                                _formError!,
+                                key: const ValueKey('entry-error'),
+                                style: AppTypography.inter(fontSize: 13, color: context.palette.badInk),
+                              ),
+                            ),
+                          ),
+                        _buildFooter(budget, noAccounts),
+                      ],
+                    ),
                   ),
                 ),
             ],
@@ -956,8 +1009,8 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
                         children: [
                           Text(
                             goalRec.feasible
-                                ? 'Recommended Date: ${goalRec.recommendedDate} (Day ${goalRec.recommendedDay})'
-                                : 'Deficit Risk: Floor breach predicted',
+                                ? 'Safe to buy from ${formatDisplayDate(goalRec.recommendedDate)}'
+                                : "Doesn't fit this month",
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.bold,
@@ -967,8 +1020,8 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
                           const SizedBox(height: 2),
                           Text(
                             goalRec.feasible
-                                ? 'Leaves buffer of ${formatCurrency(goalRec.savingsBuffer)} above safety floor.'
-                                : 'Purchasing this cycle breaches your configured safety floor.',
+                                ? 'Leaves ${formatCurrencyWhole(goalRec.savingsBuffer)} above your minimum balance.'
+                                : 'Buying it this month would take you below your minimum balance.',
                             style: TextStyle(
                               fontSize: 11,
                               color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
@@ -1105,54 +1158,17 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
     return 'Add';
   }
 
-  Widget _buildTopBar(BudgetProvider budget, bool noAccounts) {
-    final p = context.palette;
-    return Row(
-      children: [
-        SizedBox(
-          width: 72,
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton(
-              key: const ValueKey('entry-cancel'),
-              // maybePop goes through the discard guard
-              onPressed: () => Navigator.maybePop(context),
-              child: const Text('Cancel'),
-            ),
-          ),
-        ),
-        Expanded(
-          child: Text(
-            _sheetTitle(budget),
-            textAlign: TextAlign.center,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppTypography.inter(fontSize: 16, fontWeight: FontWeight.w700, color: p.text),
-          ),
-        ),
-        SizedBox(
-          width: 72,
-          child: Align(
-            alignment: Alignment.centerRight,
-            child: IconButton(
-              tooltip: 'Close',
-              onPressed: () => Navigator.maybePop(context),
-              icon: WebIcon(WebIcons.x, size: 16, color: p.textSecondary),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
+  Widget _buildTopBar(BudgetProvider budget) =>
+      SheetHeader(title: _sheetTitle(budget), closeKey: const ValueKey('entry-cancel'));
 
   Widget _buildEditBadge() {
     final p = context.palette;
     final t = widget.initialTransaction;
     final (icon, label) = switch (_activeType) {
-      EntryType.transaction => (WebIcons.zap, _txType == 'income' ? 'Editing Credit / Refund' : 'Editing Settled Expense'),
-      EntryType.income => (WebIcons.trendingUp, t?.origin == TxOrigin.salary ? 'Editing Salary Credit' : 'Editing Income Credit'),
-      EntryType.item => (WebIcons.plus, t?.recurrence != null ? 'Editing Recurring Commitment' : 'Editing Planned Commitment'),
-      _ => (WebIcons.arrowRightLeft, 'Editing Transfer'),
+      EntryType.transaction => (WebIcons.zap, _txType == 'income' ? 'Editing refund' : 'Editing spend'),
+      EntryType.income => (WebIcons.trendingUp, t?.origin == TxOrigin.salary ? 'Editing salary' : 'Editing income'),
+      EntryType.item => (WebIcons.plus, t?.recurrence != null ? 'Editing repeating plan' : 'Editing planned payment'),
+      _ => (WebIcons.arrowRightLeft, 'Editing transfer'),
     };
     return Container(
       key: const ValueKey('entry-edit-badge'),
@@ -1172,7 +1188,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               WebIcon(WebIcons.lock, size: 11, color: p.textMuted),
               const SizedBox(width: 4),
-              Text('Type Locked', style: AppTypography.inter(fontSize: 11, color: p.textMuted)),
+              Text("Type can't change", style: AppTypography.inter(fontSize: 11, color: p.textMuted)),
             ]),
           ),
         ],
@@ -1184,10 +1200,10 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
     final p = context.palette;
     final label = switch (_activeType) {
       EntryType.transaction => 'Amount ($moneySymbol)',
-      EntryType.income => 'Income Amount ($moneySymbol) *',
+      EntryType.income => 'Amount ($moneySymbol)',
       EntryType.item => 'Planned amount ($moneySymbol)',
-      EntryType.transfer => 'Transfer Amount ($moneySymbol) *',
-      EntryType.goal => 'Target amount ($moneySymbol) *',
+      EntryType.transfer => 'Amount ($moneySymbol)',
+      EntryType.goal => 'Target amount ($moneySymbol)',
     };
     final isRefund = _txType == 'income';
     return Row(
@@ -1219,7 +1235,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
                     ),
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
                       if (isRefund) ...[WebIcon(WebIcons.checkCircle, size: 12, color: p.goodInk), const SizedBox(width: 4)],
-                      Text(isRefund ? 'Credit / Refund' : 'Expense Debit',
+                      Text(isRefund ? 'Refund' : 'Spend',
                           style: AppTypography.inter(fontSize: 12, fontWeight: FontWeight.w600, color: isRefund ? p.goodInk : p.textSecondary)),
                     ]),
                   ),
@@ -1300,14 +1316,18 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
         children: [
           for (var i = 0; i < incs.length; i++) ...[
             if (i > 0) const SizedBox(width: 6),
-            RailChip(
-              key: ValueKey('entry-quick-${incs[i]}'),
-              label: '$moneySymbol${incs[i] >= 1000 ? '${incs[i] ~/ 1000}k' : '${incs[i]}'}',
-              selected: _amountCtrl.text == '${incs[i]}',
-              onTap: () {
-                setState(() => _amountCtrl.text = '${incs[i]}');
-                _amountFocus.requestFocus();
-              },
+            // Follows the amount as it is typed, so a chip is lit only while the amount matches it
+            ValueListenableBuilder<TextEditingValue>(
+              valueListenable: _amountCtrl,
+              builder: (context, value, _) => RailChip(
+                key: ValueKey('entry-quick-${incs[i]}'),
+                label: '$moneySymbol${incs[i] >= 1000 ? '${incs[i] ~/ 1000}k' : '${incs[i]}'}',
+                selected: value.text == '${incs[i]}',
+                onTap: () {
+                  setState(() => _amountCtrl.text = '${incs[i]}');
+                  _amountFocus.requestFocus();
+                },
+              ),
             ),
           ],
         ],
@@ -1373,7 +1393,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
     final isGoal = _activeType == EntryType.goal;
     final hasCategory = _activeType == EntryType.transaction || _activeType == EntryType.item;
     final (nameLabel, hint) = switch (_activeType) {
-      EntryType.item => ('Name *', 'Rent, electricity…'),
+      EntryType.item => ('Name', 'Rent, electricity…'),
       EntryType.income => ('What for', 'Salary payout…'),
       EntryType.goal => ('Goal name', 'New headphones'),
       _ => ('What for', 'Grocery, metro…'),
@@ -1491,12 +1511,9 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
       final place = await const PlaceService().current();
       if (mounted) setState(() => _setPlace(place));
     } on PlaceException catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+      _showError(e.message);
     } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('Could not get your location. Type the place instead.')));
-      }
+      _showError('Could not get your location. Type the place instead.');
     } finally {
       if (mounted) setState(() => _locating = false);
     }
@@ -1749,7 +1766,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
         TextButton(
           key: const ValueKey('entry-add-bank'),
           onPressed: () => showAccountForm(context, isBank: true),
-          child: const Text('+ Add Bank Account'),
+          child: const Text('+ Add bank account'),
         ),
       ]),
     );
@@ -1773,7 +1790,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
       if (_activeType == EntryType.item) ...{
         'Repeat': recurring ? 'Monthly' : 'One-time',
         'Rollover': _isFixed ? 'Fixed' : 'Variable',
-        'Status': _isPaid ? 'Paid' : 'Pending',
+        'Status': _isPaid ? 'Paid' : 'Planned',
       },
       if (_activeType == EntryType.goal) 'Priority': const ['High', 'Medium', 'Low'][_goalPriority.clamp(0, 2)],
     };
@@ -1886,7 +1903,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
       if (mounted) Navigator.pop(context);
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not delete. Please try again.')));
+      _showError('Could not delete. Please try again.');
       setState(() => _confirmDelete = false);
     } finally {
       if (mounted) setState(() => _deleting = false);
@@ -1929,7 +1946,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
             child: TextButton(
               key: const ValueKey('entry-already-paid'),
               onPressed: () => setState(() => _activeType = EntryType.transaction),
-              child: const Text('Already paid? Log it as spend', overflow: TextOverflow.ellipsis),
+              child: const Text('Already paid?', overflow: TextOverflow.ellipsis),
             ),
           )
         else if (isPlan)
@@ -1959,7 +1976,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
             child: TextButton(
               key: const ValueKey('save-add-another'),
               onPressed: _submitting || noAccounts ? null : () => _handleSubmit(again: true),
-              child: const Text('Add & log another', overflow: TextOverflow.ellipsis),
+              child: const Text('Add another', overflow: TextOverflow.ellipsis),
             ),
           )
         else
@@ -1971,7 +1988,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
             shape: const StadiumBorder(),
             minimumSize: const Size(120, 50),
             padding: const EdgeInsets.symmetric(horizontal: 28),
-            textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+            textStyle: AppTypography.inter(fontSize: 16, fontWeight: FontWeight.w600),
             backgroundColor: isRefund ? p.goodInk : null,
             foregroundColor: isRefund ? Colors.white : null,
           ),
@@ -1993,9 +2010,9 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
           margin: const EdgeInsets.only(top: 12),
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: warn ? context.palette.warn.withAlpha(25) : context.palette.indigo.withAlpha(20),
+            color: warn ? context.palette.warn.withAlpha(25) : context.palette.accent.withAlpha(20),
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: warn ? context.palette.warn.withAlpha(90) : context.palette.indigo.withAlpha(70)),
+            border: Border.all(color: warn ? context.palette.warn.withAlpha(90) : context.palette.accent.withAlpha(70)),
           ),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(message, style: const TextStyle(fontSize: 13, height: 1.35)),
@@ -2117,7 +2134,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
     if (v == 'card') _cardId ??= budget.simulatedCards.first.account.id;
   }
 
-  Widget _buildTab(EntryType type, String title, WebIconData icon, bool isDark) {
+  Widget _buildTab(EntryType type, String title, bool isDark) {
     final isSelected = _activeType == type;
     final p = context.palette;
     final isMove = type == EntryType.transfer;
@@ -2146,6 +2163,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
                 }
               }
               _activeType = type;
+              _formError = null;
             });
             if (type == EntryType.goal) _fetchGoalRecommendation();
           },
@@ -2165,8 +2183,6 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
             ),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               Row(mainAxisSize: MainAxisSize.min, children: [
-                WebIcon(icon, size: 13, color: fg),
-                const SizedBox(width: 4),
                 Flexible(
                   child: SwapLabel(
                     child: Text(title,
@@ -2205,6 +2221,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
 
   Future<void> _handleSubmit({bool again = false}) async {
     final budget = context.read<BudgetProvider>();
+    _clearError();
     final amt = toMinorUnits(num.tryParse(_amountCtrl.text) ?? 0);
     final isRecurring = _activeType == EntryType.item && _itemType == 'recurring';
     final day = isRecurring ? (int.tryParse(_dayCtrl.text) ?? 1) : _selectedDate.day;
@@ -2213,18 +2230,18 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
     final name = resolveEntryName(_nameCtrl.text, typedCategory, _titleForType(_activeType));
 
     if (amt <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please enter a valid amount')));
+      _showError('Enter an amount above zero.');
       return;
     }
     final dateError = _dateRuleError(dateStr, isRecurring);
     if (dateError != null) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(dateError)));
+      _showError(dateError);
       return;
     }
     // Every spend and income carries a place (salary credits go through the salary flow)
     if (_needsPlace && !_isSalaryCredit && _place.isEmpty) {
       setState(() => _placeMissing = true);
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Add a place: type it, pick a recent one or use your location')));
+      _showError('Add a place: type it, pick a recent one or use your location.');
       return;
     }
 
@@ -2236,7 +2253,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
 
       if (_activeType == EntryType.income) {
         if (_selectedAccountId == null) {
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please select a destination Bank Account or Wallet')));
+          _showError('Choose the account the money came into.');
           setState(() => _submitting = false);
           return;
         }
@@ -2244,9 +2261,9 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
         if (_isSalaryCredit) {
           final w = _salaryWindow;
           if (w != null && !w.allows(dateStr)) {
-            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(w.canLog
+            _showError(w.canLog
                 ? 'The salary date must be between ${formatDisplayDate(w.opensOn, includeWeekday: false)} and today.'
-                : w.message)));
+                : w.message);
             setState(() => _submitting = false);
             return;
           }
@@ -2289,11 +2306,9 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
         if (linked != null && amt > _refundRemaining(budget, linked)) {
           final left = _refundRemaining(budget, linked);
           final spendName = linked.name.isEmpty ? 'this spend' : linked.name;
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text(left > 0
-                ? 'Only ${formatCurrency(left)} of $spendName is left to refund.'
-                : '$spendName is already fully refunded.'),
-          ));
+          _showError(left > 0
+              ? 'Only ${formatCurrency(left)} of $spendName is left to refund.'
+              : '$spendName is already fully refunded.');
           setState(() => _submitting = false);
           return;
         }
@@ -2349,12 +2364,12 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
         final isDstWallet = !toCard && _destAccountType == 'wallet';
 
         if (srcId == null || dstId == null || (!toCard && srcId == dstId && _sourceAccountType == _destAccountType)) {
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Select distinct source and destination accounts')));
+          _showError(toCard ? 'Choose the account to pay from and the card to pay.' : 'Choose two different accounts.');
           setState(() => _submitting = false);
           return;
         }
 
-        await budget.addTransfer({
+        await budget.addTransfer(_withReplaced({
           'sourceType': isSrcWallet ? 'wallet' : 'bank',
           'sourceBankAccountId': isSrcWallet ? null : srcId,
           'sourceWalletId': isSrcWallet ? srcId : null,
@@ -2369,11 +2384,9 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
           'note': _nameCtrl.text.trim().isNotEmpty
               ? _nameCtrl.text.trim()
               : (toCard ? '${_selectedCard(budget)?.account.name ?? 'Card'} bill' : name),
-        });
+        }));
       }
 
-
-      if (widget.replaces != null) await budget.deleteTransaction(widget.replaces!.id);
 
       // Remember the account (and the category for this description) for next time
       final memory = _memory ?? await EntryMemory.load();
@@ -2416,7 +2429,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
         Navigator.pop(context);
       }
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e')));
+      _showError('Couldn\u2019t save this: $e');
     } finally {
       if (mounted) setState(() => _submitting = false);
     }

@@ -38,6 +38,7 @@ export { deriveTransactionState, isDiscretionarySpend, summarizeLowPoints };
  * @param {string} [settings.salaryBankAccountId] - Designated Bank Account ID for salary deposit
  * @param {number} [settings.safetyFloor=0] - Safety floor threshold in minor units
  * @param {number} [settings.unplannedAllowance=0] - Monthly unplanned allowance in minor units
+ * @param {boolean} [settings.salaryNeedsLogging] - An expected salary counts as money only once it is logged
  * @param {number} [settings.currentDay] - Current day of month for today's balance (1 - 31)
  * @param {number} [settings.scale=100] - Scale factor (100 for cents, 1 for whole units)
  * @param {Array<object>} [settings.accountOpeningBalances=[]] - Per-account opening balances breakdown
@@ -283,11 +284,21 @@ export function simulate(
       incomeLabel = isSalaryMarkedCredited ? 'Salary (Credited)' : defaultSalaryLabel;
     }
 
+    // Where salaries are logged as entries, one nobody has logged isn't money in hand, even
+    // once its day has come: it is still to arrive, from tomorrow on (or, on the period's
+    // last day, not in this period)
+    const isStillExpected = Boolean(settings.salaryNeedsLogging) && !isActualSalary && currentDay !== null && currentDay >= 1 && incomeDay <= currentDay;
+    if (isStillExpected) {
+      incomeDay = currentDay + 1;
+      incomeDate = formatDate(year, monthNum, incomeDay);
+      incomeLabel = 'Salary (not logged yet)';
+    }
+
     const salaryBankTarget = salaryTx?.bankAccountId
       ? normalizeId(salaryTx.bankAccountId)
       : (salaryBankAccountId || designatedSalaryBankId || null);
 
-    rawEvents.push({
+    if (incomeDay <= daysInMonth) rawEvents.push({
       day: incomeDay,
       date: incomeDate,
       label: incomeLabel,
@@ -964,6 +975,7 @@ export function simulate(
   });
   const totalCardLiability = () => Object.values(cardRunning).reduce((sum, v) => sum + Math.max(0, v), 0);
 
+  const loggedAtByTx = new Map((transactions || []).map((t) => [String(t.id || t._id), t.loggedAt || null]));
   const events = rawEvents.map((evt) => {
     currentBalance += evt.isCardSpend ? 0 : evt.amount;
     const balanceAfter = currentBalance;
@@ -1088,6 +1100,7 @@ export function simulate(
       isActual: evt.isActual,
       itemId: evt.itemId || null,
       transactionId: evt.transactionId || null,
+      loggedAt: loggedAtByTx.get(String(evt.transactionId)) || null,
       plannedItemId: evt.plannedItemId || null,
       accountId: evt.accountId || evt.bankAccountId || evt.walletId || (targetBankId ? targetBankId : null),
       accountType: evt.accountType || null,

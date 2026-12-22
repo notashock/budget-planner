@@ -431,8 +431,8 @@ select.input-field {
 }
 
 .choice-card.active {
-  border-color: var(--text);
-  box-shadow: var(--focus-ring);
+  border-color: var(--brand);
+  background: var(--brand-subtle);
 }
 
 .choice-card-title {
@@ -491,6 +491,20 @@ select.input-field {
   line-height: 1.45;
 }
 
+/* A message right under the field it is about */
+.field-error {
+  margin: 0;
+  color: var(--bad-ink);
+  font-size: var(--fs-xs);
+  line-height: 1.45;
+}
+
+.modal-amount-dock:has([aria-invalid='true']),
+.modal-amount-dock:has([aria-invalid='true']):focus-within {
+  border-color: var(--bad);
+  box-shadow: 0 0 0 1px var(--bad);
+}
+
 /* Settle (mark as paid) */
 .settle-summary {
   display: flex;
@@ -499,7 +513,7 @@ select.input-field {
   padding: var(--space-3);
   border: 1px solid var(--border);
   border-radius: var(--field-radius);
-  background: var(--surface-subtle);
+  background: var(--surface);
 }
 
 .settle-summary-name {
@@ -556,25 +570,6 @@ select.input-field {
   justify-content: space-between;
   gap: var(--space-2);
   margin-bottom: var(--space-3);
-}
-
-.settle-modal-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-2);
-  margin-bottom: var(--space-4);
-}
-
-.settle-modal-title {
-  margin: 0;
-  font-size: var(--fs-md);
-  font-weight: 600;
-}
-
-.settle-modal-sub {
-  font-size: var(--fs-xs);
-  color: var(--text-secondary);
 }
 
 /* Live "After this: …" line above an entry form's footer */
@@ -775,26 +770,6 @@ select.input-field {
   font-size: var(--fs-xs);
   line-height: 1.45;
   color: var(--warn-ink);
-}
-
-/* Close button in the corner of a modal form */
-.modal-corner-close {
-  position: absolute;
-  top: var(--space-3);
-  right: var(--space-3);
-}
-
-/* Card forms: room for the corner close button; Remove sits on the left of the footer */
-.modal-content:has(> .modal-corner-close) {
-  position: relative;
-}
-
-.modal-content:has(> .modal-corner-close) .hl-modal-title {
-  padding-right: var(--space-8);
-}
-
-.hl-footer .card-remove-btn {
-  margin-right: auto;
 }
 
 /* Smart assists in the entry sheet ("Paying Rent?", duplicate salary, held/lent) */

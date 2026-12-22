@@ -109,7 +109,7 @@ class TransactionDetailModal extends StatelessWidget {
     final sign = switch (v.flow) {
       MoneyFlow.moved => '',
       MoneyFlow.moneyIn => '+',
-      MoneyFlow.moneyOut => '-',
+      MoneyFlow.moneyOut => '−',
     };
 
     // A frosted sheet like the entry sheet: floats over the page, no edge line.
@@ -227,7 +227,7 @@ class TransactionDetailModal extends StatelessWidget {
 
             if (runningBalance != null && runningBalance != 0) ...[
               const SizedBox(height: 10),
-              _buildDetailRow('Running Balance', formatCurrency(runningBalance, symbol: currencySymbol), text, textSecondary),
+              _buildDetailRow('Balance after', formatCurrency(runningBalance, symbol: currencySymbol), text, textSecondary),
             ],
 
             const SizedBox(height: 22),
@@ -269,7 +269,7 @@ class TransactionDetailModal extends StatelessWidget {
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                       ),
                       icon: const Icon(Icons.check_circle_outline, size: 16),
-                      label: Text('Mark as Paid', style: AppTypography.inter(fontWeight: FontWeight.w700)),
+                      label: Text('Mark as paid', style: AppTypography.inter(fontWeight: FontWeight.w700)),
                       onPressed: () {
                         Navigator.pop(context);
                         showModalBottomSheet(
@@ -300,7 +300,7 @@ class TransactionDetailModal extends StatelessWidget {
                       ),
                       icon: const Icon(Icons.delete_outline, size: 16),
                       label: Text(
-                        v.isPlanned ? 'Cancel Commitment' : 'Delete Transaction',
+                        v.isPlanned ? 'Cancel payment' : 'Delete entry',
                         style: const TextStyle(fontWeight: FontWeight.bold),
                       ),
                       onPressed: budget.isSaving
@@ -411,11 +411,11 @@ class _DetailView {
     };
     final status = switch (t.status) {
       TxStatus.cancelled => 'Cancelled',
-      TxStatus.successful => 'Successful (Paid)',
+      TxStatus.successful => 'Paid',
       TxStatus.planned => switch (t.schedule) {
           TxSchedule.overdue => 'Planned · Overdue',
           TxSchedule.due => 'Planned · Due soon',
-          _ => 'Planned Commitment',
+          _ => 'Planned',
         },
     };
     final cancelled = t.status == TxStatus.cancelled;
@@ -425,7 +425,10 @@ class _DetailView {
       flow: t.flow,
       amount: t.displayAmount,
       title: t.name.isEmpty ? (t.note.isEmpty ? 'Transaction' : t.note) : t.name,
-      dateLabel: TransactionDetailModal._dateLabel(t.isPlanned ? t.dueDate : t.date),
+      dateLabel: [
+        TransactionDetailModal._dateLabel(t.isPlanned ? t.dueDate : t.date),
+        if (!t.isPlanned) formatEntryTime(t.date, t.loggedAt),
+      ].where((s) => s.isNotEmpty).join(', '),
       category: t.category,
       place: t.location,
       accountLabel: TransactionDetailModal._accountLabel(budget.accountById(t.accountId)),
@@ -448,7 +451,7 @@ class _DetailView {
         dateLabel: TransactionDetailModal._dateLabel(tr.date),
         sourceLabel: TransactionDetailModal._accountLabel(budget.accountById(tr.sourceAccountId)),
         destinationLabel: TransactionDetailModal._accountLabel(budget.accountById(tr.destinationAccountId)),
-        statusLabel: 'Successful (Paid)',
+        statusLabel: 'Paid',
         remove: (b) => b.deleteTransfer(tr.id),
       );
 
@@ -460,7 +463,7 @@ class _DetailView {
         title: (e.description != null && e.description!.isNotEmpty) ? e.description! : e.name,
         dateLabel: e.date.isNotEmpty ? TransactionDetailModal._dateLabel(e.date) : 'Day ${e.day}',
         category: e.category ?? 'General',
-        statusLabel: e.isPaid ? 'Successful (Paid)' : 'Planned Commitment',
+        statusLabel: e.isPaid ? 'Paid' : 'Planned',
         isPlanned: !e.isPaid,
       );
 }

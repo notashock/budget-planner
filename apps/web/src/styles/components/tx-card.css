@@ -272,7 +272,7 @@
   width: fit-content;
   max-width: max-content;
   gap: 3px;
-  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
+  font-variant-numeric: tabular-nums;
   font-size: var(--fs-2xs);
   font-weight: 600;
   padding: 1.5px 6.5px;

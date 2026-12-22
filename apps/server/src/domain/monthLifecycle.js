@@ -1,16 +1,16 @@
 import { eq, and, desc, asc, or, lt } from 'drizzle-orm';
-import { db, transactional, savepoint } from '../db/index.js';
+import { db, transactional } from '../db/index.js';
 import * as s from '../db/schema.js';
 import { simulate, recommendPurchaseDate as engineRecommendDate, deriveTransactionState, isFuturePeriod } from '@budget/engine';
 import { validateUserAccount } from '../services/accountValidation.js';
 import { SalaryTemplateService } from '../services/salaryTemplateService.js';
-import { SimulationService, loadGoalsForUser, loadRecommenderInputs } from './simulationService.js';
+import { SimulationService, loadGoalsForUser, loadRecommenderInputs, loadArchivedAccountsInMonth } from './simulationService.js';
 import { PersonFundService } from './personFundService.js';
 import { CardService } from './cardService.js';
 import { NotFoundError, ConflictError, ValidationError } from '../utils/errors.js';
 import { serialize } from '../utils/serializer.js';
 import { loadAccountTypeMap, attachAccountTypes } from '../utils/accountTypes.js';
-import { pad, getTodayIso, isHistoricalPastMonth, attachAccountOpeningsToMonth, salaryTxCondition, isNextCycleCredit, resolveCurrentDay } from './monthHelpers.js';
+import { pad, getTodayIso, isHistoricalPastMonth, attachAccountOpeningsToMonth, salaryTxCondition, isNextCycleCredit, resolveCurrentDay, openingsAfter } from './monthHelpers.js';
 import { MonthTransitions } from './monthTransitions.js';
 import { localNow } from '../utils/clock.js';
 
@@ -230,15 +230,17 @@ export const MonthLifecycle = {
     }));
     const currentDay = resolveCurrentDay(month, now);
 
-    const [goals, heldContext, cardContext] = await Promise.all([
+    const [goals, heldContext, cardContext, archivedAccounts] = await Promise.all([
       loadGoalsForUser(userId),
       PersonFundService.getSimulationContext(userId, month),
-      CardService.getSimulationContext(userId, month)
+      CardService.getSimulationContext(userId, month),
+      loadArchivedAccountsInMonth(userId, month, rawTransactions)
     ]);
     const { simulation, accountSimulations } = SimulationService.computeSimulation({
       month,
       bankAccounts,
       wallets,
+      archivedAccounts,
       accountOpenings: month.accountOpeningBalances || [],
       items,
       transactions,
@@ -379,20 +381,9 @@ export const MonthLifecycle = {
     if (finalAccountOpenings.length > 0 && typeof openingBalance !== 'number') {
       finalOpening = finalAccountOpenings.reduce((sum, a) => sum + (Math.round(Number(a.amount)) || 0), 0);
     } else if (Boolean(data.carryoverBalance || data.carryBalance) && predecessor && typeof openingBalance !== 'number') {
-      try {
-        const predDetails = await savepoint(() => this.getMonthDetails(userId, predecessor.year, predecessor.month));
-        if (predDetails?.simulation) {
-          finalOpening = Math.round(Number(predDetails.simulation.endingBalance || 0));
-          if (Array.isArray(predDetails.simulation.accountSummaries)) {
-            finalAccountOpenings = predDetails.simulation.accountSummaries.map(sm => ({
-              accountId: sm.id,
-              amount: Math.round(Number(sm.endingBalance || 0))
-            }));
-          }
-        }
-      } catch (err) {
-        // Fallback to default finalOpening if predecessor computation fails
-      }
+      const carried = await openingsAfter(userId, predecessor);
+      finalOpening = carried.total;
+      finalAccountOpenings = carried.accounts;
     }
 
     let resolvedIncomeCreditDate = null;
@@ -592,6 +583,7 @@ export const MonthLifecycle = {
         salaryBankAccountId: month.salaryAccountId,
         isSalaryCredited: Boolean(month.isSalaryCredited),
         salaryCreditedDate: month.salaryCreditedDate,
+        salaryNeedsLogging: true,
         safetyFloor: month.safetyFloor,
         unplannedAllowance: month.unplannedAllowance || 0,
         currentDay,

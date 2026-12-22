@@ -1,8 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import {
   rankCategories, tidyCategory, categoryKey, resolveCategory,
-  rememberCategoryUse, localCategoryUses, favouriteChoice, rememberChoice
-} from '../utils/categoryBook.js';
+  rememberCategoryUse, localCategoryUses, favouriteChoice, rememberChoice, usesFromTransactions } from '../utils/categoryBook.js';
 
 const DEFAULTS = ['Food', 'Travel', 'Utilities', 'Health', 'Other'];
 const NOW = Date.parse('2026-12-11T12:00:00Z');
@@ -107,5 +106,15 @@ describe('categories in the entry sheet', () => {
     await waitFor(() => expect(onLogTransaction).toHaveBeenCalledWith(
       expect.objectContaining({ category: 'Gym Membership' })));
     expect(localCategoryUses('spend').map((u) => u.name)).toEqual(['Gym Membership']);
+  });
+});
+
+describe('usesFromTransactions', () => {
+  it('leaves income out of spending categories, even when the row has no type', () => {
+    const rows = [
+      { category: 'Food', date: '2026-12-01' },
+      { category: 'Salary', date: '2026-12-01', isIncome: true },
+    ];
+    expect(usesFromTransactions(rows).map((u) => u.name)).toEqual(['Food']);
   });
 });

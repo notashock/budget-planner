@@ -14,7 +14,7 @@ vi.mock('../api.js', () => ({
   }
 }));
 
-const toAccount = () => fireEvent.click(screen.getByRole('button', { name: /Get Started/i }));
+const toAccount = () => fireEvent.click(screen.getByRole('button', { name: /Get started/i }));
 const fillAccount = (name, balance) => {
   fireEvent.change(screen.getByLabelText(/^Name/i), { target: { value: name } });
   if (balance != null) fireEvent.change(screen.getByLabelText(/^Balance/i), { target: { value: balance } });
@@ -80,6 +80,7 @@ describe('OnboardingModal & Dual Income Flow', () => {
     fillAccount('Paytm');
     fireEvent.click(screen.getByRole('button', { name: /^Continue$/i }));
     expect(await screen.findByText(/How are you paid/i)).toBeInTheDocument();
+    expect(api.createAccount).toHaveBeenCalledWith(expect.objectContaining({ type: 'wallet', walletType: 'digital' }));
 
     fireEvent.click(screen.getByRole('radio', { name: /Variable or freelance/i }));
     fireEvent.click(screen.getByRole('button', { name: /^Finish$/i }));

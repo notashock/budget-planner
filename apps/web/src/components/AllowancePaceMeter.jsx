@@ -27,9 +27,9 @@ export function AllowancePaceMeter({
 
   let message;
   if (pace.status === 'over') {
-    message = `${formatCurrency(gap, currencySymbol)} ahead of an even pace for day ${daysElapsed}.`;
+    message = `${formatCurrencyWhole(gap, currencySymbol)} ahead of an even pace for day ${daysElapsed}.`;
   } else if (pace.status === 'under') {
-    message = `${formatCurrency(gap, currencySymbol)} behind an even pace, so there is room to spare.`;
+    message = `${formatCurrencyWhole(gap, currencySymbol)} behind an even pace, so there is room to spare.`;
   } else {
     message = `Spending evenly for day ${daysElapsed} of ${daysInMonth}.`;
   }
@@ -62,10 +62,10 @@ export function AllowancePaceMeter({
       </div>
 
       <div className="pace-scale">
-        <span>Expected by today <strong className="tabular-nums">{formatCurrency(pace.expectedByToday, currencySymbol)}</strong></span>
+        <span>Expected by today <strong className="tabular-nums">{formatCurrencyWhole(pace.expectedByToday, currencySymbol)}</strong></span>
         <span>
           {pace.left >= 0 ? 'Left ' : 'Over by '}
-          <strong className="tabular-nums">{formatCurrency(Math.abs(pace.left), currencySymbol)}</strong>
+          <strong className="tabular-nums">{formatCurrencyWhole(Math.abs(pace.left), currencySymbol)}</strong>
         </span>
       </div>
 

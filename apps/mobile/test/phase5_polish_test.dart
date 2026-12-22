@@ -103,7 +103,7 @@ void main() {
     await tester.tap(find.text('Cancel').last);
     await settle(tester);
 
-    expect(find.text('Cancel Scheduled Goal'), findsOneWidget);
+    expect(find.text('Cancel this planned goal?'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('goal-cancel-drop')));
     await settle(tester);
     expect(body(fb, '/cancel')['goalAction'], 'dropped');

@@ -58,7 +58,7 @@ describe('SummaryCards components', () => {
           safetyFloor={1000000} currencySymbol="₹" onToggleDetails={() => {}} />
       );
       expect(container.querySelector('.mh-dot.verdict-critical')).not.toBeNull();
-      expect(screen.getByRole('button', { name: /Below floor/ })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Below minimum/ })).toBeInTheDocument();
 
       rerender(
         <MonthHealthHero safeVelocity={baseVelocity} lowestBalance={1100000} safetyFloor={1000000}
@@ -80,7 +80,7 @@ describe('SummaryCards components', () => {
       // 20,400 = 5,000 bills + 10,000 kept aside + 5,400 free
       expect(screen.getByText('Upcoming bills')).toBeInTheDocument();
       expect(screen.getByText('₹5,000')).toBeInTheDocument();
-      expect(screen.getByText('Keep at least')).toBeInTheDocument();
+      expect(screen.getByText('Minimum balance')).toBeInTheDocument();
       expect(screen.getByText('Free to spend')).toBeInTheDocument();
       expect(screen.getByText('₹5,400')).toBeInTheDocument();
       expect(screen.getByRole('img', { name: /Today's balance split/i })).toBeInTheDocument();
@@ -131,14 +131,14 @@ describe('SummaryCards components', () => {
       expect(screen.getByText('₹60,000')).toBeInTheDocument();
       expect(screen.getByText('Total expenses')).toBeInTheDocument();
       expect(screen.getByText('₹4,000')).toBeInTheDocument();
-      expect(screen.getByText(/₹1,500.00 paid · ₹2,500.00 planned/)).toBeInTheDocument();
+      expect(screen.getByText(/₹1,500 paid · ₹2,500 planned/)).toBeInTheDocument();
       expect(screen.getByText('Projected net')).toBeInTheDocument();
       expect(screen.getByText('+₹56,000')).toBeInTheDocument();
       expect(screen.getByText('93% of income saved')).toBeInTheDocument();
       expect(screen.getByText('Lowest balance')).toBeInTheDocument();
       expect(screen.getByText('₹42,000')).toBeInTheDocument();
-      expect(screen.getByText(/₹32,000.00 above floor/)).toBeInTheDocument();
-      expect(screen.queryByText('Below floor')).not.toBeInTheDocument();
+      expect(screen.getByText(/₹32,000 above minimum/)).toBeInTheDocument();
+      expect(screen.queryByText('Below minimum')).not.toBeInTheDocument();
     });
 
     it("counts SIPs and goal contributions as saving, not spending", () => {
@@ -171,8 +171,8 @@ describe('SummaryCards components', () => {
           currencySymbol="₹"
         />
       );
-      expect(screen.queryByText('Below floor')).not.toBeInTheDocument();
-      expect(screen.getByText(/Dipped below on Oct 3/)).toBeInTheDocument();
+      expect(screen.queryByText('Below minimum')).not.toBeInTheDocument();
+      expect(screen.getByText(/Dipped below on 3 Oct/)).toBeInTheDocument();
     });
 
     it('renders a below-floor badge and a negative net when spending exceeds income', () => {
@@ -186,9 +186,9 @@ describe('SummaryCards components', () => {
         />
       );
 
-      expect(screen.getByText('Below floor')).toBeInTheDocument();
-      expect(screen.getByText(/₹5.00 under floor/)).toBeInTheDocument();
-      expect(screen.getByText('-₹150')).toBeInTheDocument();
+      expect(screen.getByText('Below minimum')).toBeInTheDocument();
+      expect(screen.getByText(/₹5 below minimum/)).toBeInTheDocument();
+      expect(screen.getByText('−₹150')).toBeInTheDocument();
       expect(screen.getByText('Spending 50% more than income')).toBeInTheDocument();
     });
 

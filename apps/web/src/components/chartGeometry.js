@@ -8,7 +8,7 @@
 // and Cr (crore). Values are in minor units (paise).
 export function formatChartTick(val, symbol) {
   const major = Math.abs(val) / 100;
-  const sign = val < 0 ? '-' : '';
+  const sign = val < 0 ? '−' : '';
   const compact = (n) => String(Math.round(n * 10) / 10);
 
   if (major >= 10000000) return `${sign}${symbol}${compact(major / 10000000)}Cr`;

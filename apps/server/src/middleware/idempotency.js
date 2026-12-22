@@ -42,12 +42,13 @@ export function requestFingerprint(req) {
 export function createPgIdempotencyStore(pool) {
   return {
     async reserve(userId, key, fingerprint) {
-      // Drop this key if it expired, or if its reservation was abandoned.
+      // Drop this user's expired keys (nothing else deletes them), and this key if its
+      // reservation was abandoned.
       await pool.query(
         `DELETE FROM idempotency_keys
-         WHERE user_id = $1 AND key = $2
+         WHERE user_id = $1
            AND (created_at < now() - ($3 || ' milliseconds')::interval
-                OR (state = 'pending' AND created_at < now() - ($4 || ' milliseconds')::interval))`,
+                OR (key = $2 AND state = 'pending' AND created_at < now() - ($4 || ' milliseconds')::interval))`,
         [userId, key, String(KEY_TTL_MS), String(PENDING_TTL_MS)]
       );
       const inserted = await pool.query(

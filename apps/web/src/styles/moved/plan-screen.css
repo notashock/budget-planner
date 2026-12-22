@@ -70,7 +70,7 @@
   font-size: var(--fs-2xs);
   text-transform: uppercase;
   color: var(--text-secondary);
-  font-family: monospace;
+  font-variant-numeric: tabular-nums;
 }
 
 .plan-text-2 {

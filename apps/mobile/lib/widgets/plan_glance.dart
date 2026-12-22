@@ -12,7 +12,7 @@ import 'glass.dart';
 const _tabular = [FontFeature.tabularFigures()];
 
 TextStyle _inter(double size, FontWeight weight, Color color, {double? letterSpacing}) =>
-    AppTypography.inter(fontSize: size, fontWeight: weight, color: color, letterSpacing: letterSpacing)
+    AppTypography.inter(fontSize: size, fontWeight: weight, color: color, letterSpacing: letterSpacing ?? 0)
         .copyWith(fontFeatures: _tabular);
 
 /// web's `.summary-card`: surface, 1 px border, 14 radius.
@@ -164,7 +164,7 @@ const _segmentLabels = {
   'committed': 'Upcoming bills',
   'held': 'Held for others',
   'cards': 'Owed on cards',
-  'floor': 'Keep at least',
+  'floor': 'Minimum balance',
   'goals': 'Goal savings',
   'free': 'Free to spend',
   'shortfall': 'Shortfall',
@@ -403,7 +403,7 @@ class AllowancePaceMeter extends StatelessWidget {
     );
     if (pace == null) return const SizedBox.shrink();
     final p = context.palette;
-    String money(int v) => formatCurrency(v, symbol: currencySymbol);
+    String money(int v) => formatCurrencyWhole(v, symbol: currencySymbol);
     String whole(int v) => formatCurrencyWhole(v, symbol: currencySymbol);
     final over = pace.status == 'over';
     final (label, icon) = switch (pace.status) {

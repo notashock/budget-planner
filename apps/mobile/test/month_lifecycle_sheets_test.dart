@@ -64,7 +64,7 @@ void main() {
     final budget = await pump(tester, const RolloverModal());
     await tester.pumpAndSettle();
     expect(find.text('Start January 2027'), findsOneWidget);
-    expect(find.text('Cycle rollover from December 2026'), findsOneWidget);
+    expect(find.textContaining('Advance your budget from December 2026'), findsOneWidget);
     expect(find.text('OPENING BALANCES PREVIEW'), findsOneWidget);
     expect(find.text('Carrying Ending Balances'), findsOneWidget);
     expect(find.textContaining('12,500'), findsOneWidget);
@@ -112,16 +112,16 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Month Review'), findsOneWidget);
-    expect(find.text('Unified View'), findsOneWidget);
+    expect(find.text('All accounts'), findsOneWidget);
     expect(paths, ['/api/v1/periods/2026/12/month-end-review']);
-    expect(find.text('Safety cushion'), findsOneWidget);
-    expect(find.text('Within survival limits'), findsOneWidget);
-    expect(find.text('1 fixed rollovers • 1 variable'), findsOneWidget);
-    expect(find.text('Fixed Rollover'), findsOneWidget);
+    expect(find.text('Free to spend'), findsOneWidget);
+    expect(find.text('Within your allowance'), findsOneWidget);
+    expect(find.text('1 fixed • 1 variable'), findsOneWidget);
+    expect(find.text('Same every month'), findsOneWidget);
     expect(find.text('Spending by category'), findsOneWidget);
     expect(find.text('4 entries'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('Assistant Spending Insight'), 200);
-    expect(find.text('Suggested safety cushion for next month'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Assistant\'s spending insight'), 200);
+    expect(find.text('Suggested everyday spending for next month'), findsOneWidget);
     expect(find.text('Food led your spending.'), findsOneWidget);
   });
 }

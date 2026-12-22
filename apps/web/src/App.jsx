@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef, lazy, Suspense } from 'react';
+import { moveMoneyFirstPrompt } from './utils/archiveAccount.js';
 import { api, setUnauthorizedHandler } from './api.js';
 import { simulate, formatCurrency, isFuturePeriod } from '@budget/engine';
 import { MonthMenu } from './components/MonthMenu.jsx';
@@ -10,6 +11,7 @@ import { TransactionsScreen } from './screens/TransactionsScreen.jsx';
 import { GoalsScreen } from './screens/GoalsScreen.jsx';
 import { AccountsScreen } from './screens/AccountsScreen.jsx';
 import { AppToast } from './components/AppToast.jsx';
+import { SettleSheet, needsPayDetails } from './components/SettleSheet.jsx';
 import { AuthScreen } from './components/AuthScreen.jsx';
 import { ErrorBoundary } from './components/ErrorBoundary.jsx';
 import { LoadErrorScreen, LoadErrorBanner } from './components/LoadError.jsx';
@@ -18,6 +20,8 @@ import { DashboardSkeleton } from './components/DashboardSkeleton.jsx';
 import { AnimatedLogo } from './components/AnimatedLogo.jsx';
 import { EyeIcon, ZapIcon, BanknoteIcon } from './components/Icons.jsx';
 import { useThemeMode } from './hooks/useThemeMode.js';
+import { useBackLayer } from './hooks/useBackLayer.js';
+import { claimEntryDraft, clearEntryDraft, holdEntryDraft } from './utils/entryDraft.js';
 import { useConfirm } from './components/ui/ConfirmDialog.jsx';
 import {
   clearUserScopedStorage,
@@ -159,7 +163,19 @@ export default function App() {
   const [transfers, setTransfers] = useState([]);
   // Credit cards with what is owed and the payability score, from the server simulation
   const [creditCards, setCreditCards] = useState([]);
-  const [activeTab, setActiveTab] = useState('plan');
+  const [activeTab, setTab] = useState('plan');
+  // Back returns to the tab you came from; each tab is remembered once
+  const [pastTabs, setPastTabs] = useState([]);
+  const setActiveTab = (tab) => {
+    if (tab === activeTab) return;
+    setPastTabs((past) => [...past.filter((t) => t !== tab && t !== activeTab), activeTab]);
+    setTab(tab);
+  };
+  useBackLayer(pastTabs.length > 0, () => {
+    setTab(pastTabs[pastTabs.length - 1]);
+    setPastTabs(pastTabs.slice(0, -1));
+    return pastTabs.length === 1; // more tabs to go back through: keep catching Back
+  });
 
 
   // Modals state
@@ -170,6 +186,9 @@ export default function App() {
   const [unifiedEntryPreset, setUnifiedEntryPreset] = useState(null);
   // "Saved ... Undo" confirmation after an entry is saved
   const [toast, setToast] = useState(null);
+  // The planned payment whose details are open from Plan
+  const [payDetailsTx, setPayDetailsTx] = useState(null);
+  const payingIdsRef = useRef(new Set());
   const [autoOpenAddBank, setAutoOpenAddBank] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [reviewAccountId, setReviewAccountId] = useState('all');
@@ -525,6 +544,7 @@ export default function App() {
   useEffect(() => {
     setUnauthorizedHandler(() => {
       if (!userIdRef.current) return;
+      holdEntryDraft(userIdRef.current);
       clearUserScopedStorage();
       userIdRef.current = null;
       setUser(null);
@@ -587,9 +607,18 @@ export default function App() {
   }, [serverSimulation, currentMonth, items, transactions, goals, transfers, bankAccounts, wallets]);
 
   // Auth actions
+  // A sheet left open when the login ended comes back only for the same person
+  const reopenEntryFor = (id) => {
+    if (claimEntryDraft(id)) return;
+    setUnifiedEntryOpen(false);
+    setEditingItem(null);
+    setUnifiedEntryPreset(null);
+  };
+
   const handleLogin = async (email, password) => {
     setSessionNotice('');
     const res = await api.login(email, password);
+    reopenEntryFor(res.user?.id);
     setUser(res.user);
     const s = await api.getSettings();
     setSettings(s);
@@ -598,6 +627,7 @@ export default function App() {
   const handleRegister = async (email, password) => {
     setSessionNotice('');
     const res = await api.register(email, password);
+    reopenEntryFor(res.user?.id);
     setUser(res.user);
     const s = await api.getSettings();
     setSettings(s);
@@ -635,6 +665,7 @@ export default function App() {
     await api.logout();
     // Nothing of this user's stays in memory or in this browser for the next one
     clearUserScopedStorage();
+    clearEntryDraft();
     userIdRef.current = null;
     setUser(null);
     resetUserData();
@@ -651,10 +682,11 @@ export default function App() {
     }
   };
 
-  const showSavedToast = (message, undo) => {
+  const showSavedToast = (message, undo, onDetails) => {
     setToast({
       id: Date.now(),
       message,
+      onDetails,
       onUndo: undo
         ? async () => {
             try {
@@ -670,9 +702,20 @@ export default function App() {
 
   const entryMoney = (minor) => formatCurrency(Math.abs(Number(minor) || 0), currentMonth?.currencySymbol || settings?.currencySymbol || '₹');
 
+  // What a new entry replaces ("Change type"), as the server takes it; undefined for a plain save
+  const replacedEntry = () => {
+    const replaced = unifiedEntryPreset?.replaces;
+    if (!replaced) return undefined;
+    const id = replaced.id || replaced._id;
+    return replaced.origin === 'transfer' || replaced.isTransfer
+      ? { transferId: replaced.transferId || id }
+      : { transactionId: id };
+  };
+
   // options.keepOpen: "Save & add another" keeps the entry sheet open
   const handleLogTransaction = async (txData, options = {}) => {
     const wasEditing = Boolean(editingItem);
+    const replaces = wasEditing ? undefined : replacedEntry();
     try {
       let created;
       if (editingItem) {
@@ -681,10 +724,10 @@ export default function App() {
         setTransactions((prev) => prev.map((t) => ((t.id || t._id) === editingId ? { ...t, ...created } : t)));
         setItems((prev) => prev.map((i) => ((i.id || i._id) === editingId ? { ...i, ...created } : i)));
       } else if (currentMonth) {
-        created = await api.createTransaction(currentMonth.year, currentMonth.month, txData);
+        created = await api.createTransaction(currentMonth.year, currentMonth.month, { ...txData, replaces });
         setTransactions((prev) => [...prev, created]);
       } else {
-        created = await api.createGlobalTransaction(txData);
+        created = await api.createGlobalTransaction({ ...txData, replaces });
         setTransactions((prev) => [...prev, created]);
       }
 
@@ -692,14 +735,14 @@ export default function App() {
         setItems((prev) => prev.map((i) => (i._id === txData.plannedItemId ? { ...i, isPaid: true } : i)));
       }
 
-      const replaced = !wasEditing && (await deleteReplacedEntry());
+      if (replaces) setUnifiedEntryPreset(null);
       if (!options.keepOpen) {
         setUnifiedEntryOpen(false);
         setEditingItem(null);
       }
       await refreshAfterEntry();
       const createdId = created?.id || created?._id;
-      if (replaced) {
+      if (replaces) {
         showSavedToast(`Changed to ${txData.isIncome ? 'income' : 'spend'}`);
       } else if (wasEditing) {
         showSavedToast('Changes saved');
@@ -753,7 +796,8 @@ export default function App() {
     try {
       const { remainder, ...payment } = payData || {};
       const res = await api.payTransaction(txId, payment);
-      const remainderItem = buildRemainderItem(remainder, { bankAccounts, wallets });
+      // A card bill is settled as a transfer, and the server keeps what is left of it planned
+      const remainderItem = res?.origin === 'transfer' ? null : buildRemainderItem(remainder, { bankAccounts, wallets });
       if (remainderItem && currentMonth) {
         await api.createItem(currentMonth.year, currentMonth.month, remainderItem);
       }
@@ -773,17 +817,33 @@ export default function App() {
       } else {
         await Promise.all([loadHistory(), loadAccounts()]);
       }
+      return res;
     } catch (err) {
       throw err;
     }
   };
 
-  // Plan has no form that could show a failed payment, so it is reported here
-  const handlePayFromPlan = async (txId, payData) => {
+  // One tap pays a plan on every screen, with Undo and Details in the message.
+  // The tap has no form that could show a failure, so that is reported here too.
+  const handleQuickPay = async (txId, payData) => {
+    const plan = transactions.find((t) => String(t.id || t._id) === String(txId));
+    if (needsPayDetails(plan)) {
+      setPayDetailsTx(plan);
+      return;
+    }
+    if (payingIdsRef.current.has(txId)) return;
+    payingIdsRef.current.add(txId);
     try {
-      await handlePayTransaction(txId, payData);
+      const paid = await handlePayTransaction(txId, payData);
+      showSavedToast(
+        `Paid ${paid?.name || plan?.name || 'the bill'}`,
+        paid?.transferId ? null : () => api.undoPayment(txId, plan?.accountId ? { accountId: plan.accountId } : {}),
+        paid?.id && !paid.transferId ? () => handleEditItem(paid) : undefined
+      );
     } catch (err) {
       setToast({ id: Date.now(), message: `Not marked as paid. ${err?.message || 'Please try again.'}` });
+    } finally {
+      payingIdsRef.current.delete(txId);
     }
   };
 
@@ -808,6 +868,7 @@ export default function App() {
   // Item actions
   const handleSaveItem = async (itemData, options = {}) => {
     const wasEditing = Boolean(editingItem);
+    const replaces = wasEditing ? undefined : replacedEntry();
     try {
       let result;
       if (editingItem) {
@@ -817,20 +878,13 @@ export default function App() {
         setItems((prev) => prev.map((i) => ((i.id || i._id) === editingId ? { ...i, ...result } : i)));
         await loadAccounts();
       } else if (currentMonth) {
-        result = await api.createItem(currentMonth.year, currentMonth.month, itemData);
+        result = await api.createItem(currentMonth.year, currentMonth.month, { ...itemData, replaces });
       } else {
         const txData = {
-          title: itemData.name || itemData.title,
-          amount: itemData.amount,
-          direction: itemData.direction || (itemData.isIncome ? 'income' : 'expense'),
-          status: 'planned',
-          date: itemData.date || new Date().toISOString().split('T')[0],
-          accountType: itemData.accountType || 'bank',
-          bankAccountId: itemData.bankAccountId,
-          walletId: itemData.walletId,
-          category: itemData.category || itemData.name
+          ...itemData,
+          status: 'planned'
         };
-        result = await api.createGlobalTransaction(txData);
+        result = await api.createGlobalTransaction({ ...txData, replaces });
         const globalTxs = await api.getGlobalTransactions();
         setTransactions(globalTxs || []);
       }
@@ -842,7 +896,10 @@ export default function App() {
         await loadMonthDetails(currentMonth.year, currentMonth.month);
       }
       const resultId = result?.id || result?._id;
-      if (wasEditing) {
+      if (replaces) {
+        setUnifiedEntryPreset(null);
+        showSavedToast('Changed to a plan');
+      } else if (wasEditing) {
         showSavedToast('Changes saved');
       } else {
         showSavedToast(
@@ -936,6 +993,7 @@ export default function App() {
   };
 
   const handleCreateGoal = async (data) => {
+    if (!currentMonth) return; // GoalsScreen offers no new goal without a month
     try {
       await api.createGoal(currentMonth.year, currentMonth.month, data);
       await loadGoals(currentMonth.year, currentMonth.month);
@@ -1015,7 +1073,21 @@ export default function App() {
     }
   };
 
+  // Archiving takes an account out of Plan and the totals, so the money in it is moved first.
+  // Returns true when there is nothing left in the account.
+  const checkEmptyToArchive = async (account) => {
+    const prompt = moveMoneyFirstPrompt(account, entryMoney);
+    if (!prompt) return true;
+    const { canMove, ...dialog } = prompt;
+    const agreed = await confirm(dialog);
+    if (agreed && canMove) {
+      handleOpenUnifiedEntry('transfer', { sourceAccountId: account.id || account._id, amount: Number(account.currentBalance) });
+    }
+    return false;
+  };
+
   const handleArchiveBankAccount = async (id) => {
+    if (!(await checkEmptyToArchive(bankAccounts.find((a) => String(a.id || a._id) === String(id))))) return;
     if (!(await confirm({ title: 'Archive this bank account?', message: 'Its past transactions are kept.', confirmLabel: 'Archive', danger: true }))) return;
     try {
       await api.deleteBankAccount(id);
@@ -1048,6 +1120,7 @@ export default function App() {
   };
 
   const handleArchiveWallet = async (id) => {
+    if (!(await checkEmptyToArchive(wallets.find((a) => String(a.id || a._id) === String(id))))) return;
     if (!(await confirm({ title: 'Archive this wallet?', message: 'Its past transactions are kept.', confirmLabel: 'Archive', danger: true }))) return;
     try {
       await api.deleteWallet(id);
@@ -1063,6 +1136,7 @@ export default function App() {
   // Transfer handlers
   const handleCreateTransfer = async (transferData) => {
     const wasEditing = Boolean(editingItem);
+    const replaces = wasEditing ? undefined : replacedEntry();
     try {
       let res;
       if (editingItem) {
@@ -1075,10 +1149,11 @@ export default function App() {
       } else {
         res = await api.createTransfer({
           ...transferData,
+          replaces,
           monthId: currentMonth?._id || currentMonth?.id
         });
       }
-      const replaced = !wasEditing && (await deleteReplacedEntry());
+      if (replaces) setUnifiedEntryPreset(null);
       setUnifiedEntryOpen(false);
       setEditingItem(null);
       await loadAccounts();
@@ -1086,7 +1161,7 @@ export default function App() {
         await loadMonthDetails(currentMonth.year, currentMonth.month);
       }
       const transferId = res?.transfer?.id || res?.transfer?._id || res?.id || res?._id;
-      if (replaced) {
+      if (replaces) {
         showSavedToast('Changed to a transfer');
       } else if (wasEditing) {
         showSavedToast('Changes saved');
@@ -1104,22 +1179,12 @@ export default function App() {
 
   // Delete from inside the edit form (the form asks to confirm inline, so no confirm sheet here)
   // Change an entry's type (spend <-> income <-> move): reopen the sheet on the new
-  // tab with the same values; the original is deleted only after the new entry saves.
+  // tab with the same values. The server deletes the original in the same step as it saves
+  // the new entry, so a dropped connection never loses it or keeps both.
   const handleConvertEntry = (item, targetMode, carry) => {
     setEditingItem(null);
     setUnifiedEntryPreset({ carry, replaces: item });
     setUnifiedEntryMode(targetMode);
-  };
-
-  const deleteReplacedEntry = async () => {
-    const replaced = unifiedEntryPreset?.replaces;
-    if (!replaced) return false;
-    const isTransfer = replaced.origin === 'transfer' || Boolean(replaced.isTransfer);
-    const id = isTransfer ? (replaced.transferId || replaced.id || replaced._id) : (replaced.id || replaced._id);
-    if (isTransfer) await api.deleteTransfer(id);
-    else await api.deleteTransaction(id);
-    setUnifiedEntryPreset(null);
-    return true;
   };
 
   const handleDeleteFromEditor = async (item) => {
@@ -1478,7 +1543,7 @@ export default function App() {
                   setReviewAccountId(accId || 'all');
                   setReviewOpen(true);
                 }}
-                onPayTransaction={handlePayFromPlan}
+                onPayTransaction={handleQuickPay}
                 onEditTransaction={handleEditItem}
               />
             )
@@ -1495,6 +1560,7 @@ export default function App() {
               onOpenUnifiedEntry={handleOpenUnifiedEntry}
               onEditTransaction={handleEditItem}
               onPayTransaction={handlePayTransaction}
+              onQuickPay={handleQuickPay}
               onCancelTransaction={handleCancelTransaction}
               onDeleteTransaction={handleDeleteTransaction}
               onHeldLentChanged={handleHeldLentChanged}
@@ -1516,6 +1582,7 @@ export default function App() {
               wallets={wallets}
               isReviewMode={isReviewMode}
               onCreateGoal={handleCreateGoal}
+              onPlanPurchase={() => handleOpenUnifiedEntry('plan')}
               onConvertGoalToItem={handleScheduleGoal}
               onScheduleGoal={handleScheduleGoal}
               onDeferGoal={handleDeferGoal}
@@ -1554,6 +1621,7 @@ export default function App() {
             <Suspense fallback={<DashboardSkeleton />}>
               <AssistantScreen
                 settings={settings}
+                onBack={() => setActiveTab('plan')}
                 onToggleAi={handleToggleAi}
                 simulation={activeSimulation}
                 month={currentMonth}
@@ -1616,6 +1684,16 @@ export default function App() {
         />
       </OnceOpened>
 
+      <SettleSheet
+        bill={payDetailsTx}
+        onClose={() => setPayDetailsTx(null)}
+        onPay={handlePayTransaction}
+        bankAccounts={bankAccounts}
+        wallets={wallets}
+        creditCards={creditCards}
+        currencySymbol={currentMonth?.currencySymbol || settings?.currencySymbol || '₹'}
+        simulation={activeSimulation}
+      />
       <AppToast toast={toast} onDismiss={() => setToast(null)} />
 
       {/* Month-End Review Modal */}

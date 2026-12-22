@@ -54,7 +54,7 @@ class _AuthScreenState extends State<AuthScreen> {
           decoration: InputDecoration.collapsed(
             hintText: hint,
             hintStyle: AppTypography.inter(fontSize: 16, color: p.textMuted),
-          ).copyWith(constraints: const BoxConstraints(minHeight: 44), contentPadding: const EdgeInsets.symmetric(vertical: 12)),
+          ).copyWith(constraints: const BoxConstraints(minHeight: 44), contentPadding: const EdgeInsets.symmetric(vertical: 12), enabledBorder: InputBorder.none, focusedBorder: InputBorder.none),
         );
 
     return Scaffold(
@@ -155,7 +155,7 @@ class _AuthScreenState extends State<AuthScreen> {
                       style: ElevatedButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
                       child: auth.isLoading
                           ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                          : Text(_isRegister ? 'Create Account' : 'Sign In',
+                          : Text(_isRegister ? 'Create account' : 'Sign in',
                               style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
                     ),
                   ),

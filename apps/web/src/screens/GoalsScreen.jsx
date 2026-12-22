@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { AccountSelect } from '../components/AccountSelect.jsx';
+import { AccountChips } from '../components/AccountChips.jsx';
 import { formatCurrency, formatDisplayDate, evaluateGoalsWithReservation } from '@budget/engine';
-import { PlusIcon, AlertTriangleIcon, CheckCircleIcon, CalendarIcon, XIcon } from '../components/Icons.jsx';
+import { PlusIcon, AlertTriangleIcon, CheckCircleIcon, CalendarIcon } from '../components/Icons.jsx';
 import { ScreenHeader } from '../components/ScreenHeader.jsx';
 import { AnimatedModal } from '../components/AnimatedModal.jsx';
 import { IconButton } from '../components/ui/IconButton.jsx';
@@ -9,6 +9,7 @@ import { CycleButton } from '../components/ui/CycleButton.jsx';
 import { GoalEditForm } from '../components/GoalEditForm.jsx';
 import { ActionMenu } from '../components/ActionMenu.jsx';
 import { recommendationNotes } from '../utils/recommendationNotes.js';
+import { useBackLayer } from '../hooks/useBackLayer.js';
 
 const PAST = new Set(['completed', 'achieved', 'cancelled', 'dropped']);
 const idOf = (g) => g._id || g.id;
@@ -29,6 +30,7 @@ export function GoalsScreen({
   wallets = [],
   isReviewMode = false,
   onCreateGoal,
+  onPlanPurchase,
   onConvertGoalToItem,
   onDeferGoal,
   onReactivateGoal,
@@ -58,7 +60,7 @@ export function GoalsScreen({
   }, [defaultSourceKey]);
 
   const currencySymbol = month?.currencySymbol || '₹';
-  const money = (v) => formatCurrency(v, currencySymbol);
+  const money = (v) => formatCurrency(v, currencySymbol, 100, { decimals: 0 });
 
   // Each goal checked against the running balance, in priority order
   const evaluatedGoals = useMemo(() => {
@@ -95,6 +97,7 @@ export function GoalsScreen({
   const groups = { ready: [], saving: [], scheduled: [], later: [], past: [] };
   evaluatedGoals.forEach((g) => groups[kindOf(g)].push(g));
   const openGoal = openId ? evaluatedGoals.find((g) => String(idOf(g)) === String(openId)) : null;
+  useBackLayer(Boolean(openGoal), () => setOpenId(null));
 
   const fundingName = (g) => {
     const fid = g.fundingAccountId || g.fundingBankAccountId?._id || g.fundingBankAccountId || g.fundingWalletId?._id || g.fundingWalletId;
@@ -236,7 +239,7 @@ export function GoalsScreen({
             title="Goals"
             actions={(
               <>
-                {!isReviewMode && (
+                {!isReviewMode && month && (
                   <IconButton tone="tinted" label="New goal" onClick={() => { setGoalError(''); setNewOpen(true); }}>
                     <PlusIcon size={16} />
                   </IconButton>
@@ -272,7 +275,15 @@ export function GoalsScreen({
           {goalList('Later', groups.later)}
           {showPast && goalList('Past goals', groups.past)}
 
-          {!hasCurrent && !(showPast && groups.past.length) && (
+          {!month && (
+            <div className="acct-inset acct-empty goal-no-month">
+              <strong>Goals need a monthly salary</strong>
+              <p>A goal is checked against one month&rsquo;s salary and bills. Your income is variable, so plan the purchase as a payment instead.</p>
+              <button type="button" className="acct-empty-add" onClick={() => onPlanPurchase?.()}>+ Plan a purchase</button>
+            </div>
+          )}
+
+          {month && !hasCurrent && !(showPast && groups.past.length) && (
             <div className="acct-inset acct-empty">
               {isReviewMode ? <span>No purchase goals this month</span> : (
                 <button type="button" className="acct-empty-add" onClick={() => { setGoalError(''); setNewOpen(true); }}>+ Add something you want to buy</button>
@@ -282,55 +293,79 @@ export function GoalsScreen({
         </>
       )}
 
-      <AnimatedModal isOpen={newOpen} onClose={() => setNewOpen(false)} maxWidth="440px" dataTestId="goal-new-modal">
+      <AnimatedModal isOpen={newOpen} onClose={() => setNewOpen(false)} maxWidth="440px" dataTestId="goal-new-modal" title="New goal">
         {({ requestClose }) => (
-          <>
-            <div className="accounts-row-10">
-              <h3 className="accounts-heading">New goal</h3>
-              <button type="button" className="btn-icon" onClick={() => requestClose()} title="Close" aria-label="Close"><XIcon size={14} /></button>
+          <form autoComplete="off" className="form-stack" onSubmit={(e) => handleAddGoal(e, requestClose)}>
+            <div className="modal-amount-dock">
+              <span className="modal-amount-prefix">{currencySymbol}</span>
+              <input autoComplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other"
+                id="goal-new-price"
+                className="tabular-nums modal-amount-input entry-text"
+                type="number"
+                inputMode="decimal"
+                min="0"
+                step="0.01"
+                required
+                placeholder="0.00"
+                aria-label={`Price (${currencySymbol})`}
+                value={goalAmount}
+                onChange={(e) => setGoalAmount(e.target.value)}
+              />
             </div>
-            <form autoComplete="off" className="goals-stack-2" onSubmit={(e) => handleAddGoal(e, requestClose)}>
-              <div className="form-group">
-                <label className="form-label" htmlFor="goal-new-name">What do you want to buy?</label>
-                <input autoComplete="off" id="goal-new-name" type="text" required placeholder="e.g. Noise Cancelling Headphones, Laptop" value={goalName} onChange={(e) => setGoalName(e.target.value)} />
-              </div>
-              <div className="form-group">
-                <label className="form-label" htmlFor="goal-new-price">Price ({currencySymbol})</label>
-                <input autoComplete="off" id="goal-new-price" type="number" inputMode="decimal" step="0.01" required placeholder="0.00" value={goalAmount} onChange={(e) => setGoalAmount(e.target.value)} />
-              </div>
-              {allAccounts.length > 0 && (
-                <div className="form-group">
-                  <label className="form-label" htmlFor="goal-new-account">Funding Account *</label>
-                  <AccountSelect
-                    id="goal-new-account"
-                    accountType={fundingSourceKey.startsWith('wallet_') ? 'wallet' : 'bank'}
-                    accountId={fundingSourceKey.replace(/^(bank|wallet)_/, '')}
-                    onChange={({ accountType: t, accountId: newId }) => setFundingSourceKey(`${t === 'wallet' ? 'wallet' : 'bank'}_${newId}`)}
-                    bankAccounts={bankAccounts}
-                    wallets={wallets}
-                  />
-                </div>
-              )}
-              <div className="form-group">
-                <span className="form-label">Priority</span>
-                <CycleButton
-                  label="Priority"
-                  options={[0, 1, 2].map((p) => ({ value: p, label: priorityLabel(p) }))}
-                  value={priority}
-                  onChange={setPriority}
+            <div className="sheet-group" role="group" aria-label="Details">
+              <div className="sheet-row">
+                <label className="sheet-row-label" htmlFor="goal-new-name">Goal</label>
+                <input autoComplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other"
+                  id="goal-new-name"
+                  className="sheet-row-input"
+                  type="text"
+                  required
+                  maxLength={80}
+                  placeholder="e.g. Headphones, laptop"
+                  value={goalName}
+                  onChange={(e) => setGoalName(e.target.value)}
                 />
               </div>
-              {goalError && <div className="hl-error" role="alert">{goalError}</div>}
-              <button type="submit" className="btn-primary goals-btn-2" disabled={goalSubmitting || !goalName || !goalAmount}>
-                <PlusIcon size={14} />
-                <span>{goalSubmitting ? 'Evaluating...' : 'Set purchase goal'}</span>
+              <div className="sheet-row">
+                <span className="sheet-row-label">Priority</span>
+                <div className="sheet-row-value">
+                  <CycleButton
+                    label="Priority"
+                    options={[0, 1, 2].map((p) => ({ value: p, label: priorityLabel(p) }))}
+                    value={priority}
+                    onChange={setPriority}
+                  />
+                </div>
+              </div>
+              {allAccounts.length > 0 && (
+                <div className="sheet-row sheet-row-stack">
+                  <span className="sheet-row-label">Pay from</span>
+                  <div className="sheet-row-value">
+                    <AccountChips
+                      label="Pay from"
+                      dataTestId="goal-new-account"
+                      accountType={fundingSourceKey.startsWith('wallet_') ? 'wallet' : 'bank'}
+                      accountId={fundingSourceKey.replace(/^(bank|wallet)_/, '')}
+                      onChange={({ accountType: t, accountId: newId }) => setFundingSourceKey(`${t === 'wallet' ? 'wallet' : 'bank'}_${newId}`)}
+                      bankAccounts={bankAccounts}
+                      wallets={wallets}
+                      currencySymbol={currencySymbol}
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+            {goalError && <div className="form-error" role="alert">{goalError}</div>}
+            <div className="sheet-actions">
+              <button type="submit" className="btn-primary" disabled={goalSubmitting || !goalName || !goalAmount}>
+                {goalSubmitting ? 'Checking…' : 'Set purchase goal'}
               </button>
-            </form>
-          </>
+            </div>
+          </form>
         )}
       </AnimatedModal>
 
-      <AnimatedModal isOpen={Boolean(editingGoal)} onClose={() => setEditingGoal(null)} maxWidth="440px" dataTestId="goal-edit-modal">
+      <AnimatedModal isOpen={Boolean(editingGoal)} onClose={() => setEditingGoal(null)} maxWidth="440px" dataTestId="goal-edit-modal" title="Edit goal">
         {editingGoal && (
           <GoalEditForm
             goal={editingGoal}

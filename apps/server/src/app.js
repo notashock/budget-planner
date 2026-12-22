@@ -7,6 +7,7 @@ import { config } from './config.js';
 import { defenseFirewall } from './middleware/defense.js';
 import { responseEnvelope } from './middleware/envelope.js';
 import { errorHandler } from './middleware/errorHandler.js';
+import { inputRules } from './middleware/inputRules.js';
 import { csrfGuard } from './middleware/csrf.js';
 import { legacyDeprecationNotice } from './middleware/deprecation.js';
 import { clockContext } from './utils/clock.js';
@@ -20,6 +21,7 @@ import { goalsRouter } from './routes/goals.js';
 import { bankAccountsRouter } from './routes/bankAccounts.js';
 import { walletsRouter } from './routes/wallets.js';
 import { transfersRouter } from './routes/transfers.js';
+import { cronRouter } from './routes/cron.js';
 import { salaryTemplatesRouter } from './routes/salaryTemplates.js';
 import { v1AccountsRouter } from './routes/v1/accounts.js';
 import { v1TransactionsRouter } from './routes/v1/transactions.js';
@@ -67,6 +69,9 @@ export function createApp(options = {}) {
   // Cookie-authenticated writes must carry X-Requested-With (CSRF guard)
   app.use('/api', csrfGuard);
 
+  // Impossible dates, amounts, names and statuses are refused before any handler runs
+  app.use('/api', inputRules);
+
   // Authentication is stateless: the web app sends the signed token in the httpOnly
   // bp_auth cookie and the mobile app sends it as a Bearer header (middleware/auth.js).
   // There is no server-side session store.
@@ -92,6 +97,9 @@ export function createApp(options = {}) {
       next();
     });
   }
+
+  // Before the user routes: those answer 401 to anyone not signed in, the scheduler included
+  app.use('/api/cron', cronRouter);
 
   // Writes that carry an Idempotency-Key replay their first response on retry
   // (the mobile app sends one on every write). Tests can pass their own store.

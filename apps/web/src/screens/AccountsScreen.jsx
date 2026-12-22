@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { formatCurrency, formatDisplayDate } from '@budget/engine';
+import { formatCurrency, formatDisplayDate, formatEntryTime } from '@budget/engine';
 import { AnimatedModal } from '../components/AnimatedModal.jsx';
 import { formatAmount } from '../components/ui/Amount.jsx';
 import { CycleButton } from '../components/ui/CycleButton.jsx';
@@ -11,7 +11,6 @@ import {
   ArrowRightLeftIcon,
   PlusIcon,
   AlertTriangleIcon,
-  XIcon,
   EyeIcon
 } from '../components/Icons.jsx';
 import { ActionMenu } from '../components/ActionMenu.jsx';
@@ -20,7 +19,10 @@ import { api } from '../api.js';
 import { PeoplePanel } from '../components/PeoplePanel.jsx';
 import { CardsPanel } from '../components/CardsPanel.jsx';
 import { liveBalance } from '../utils/liveBalance.js';
+import { useBackLayer } from '../hooks/useBackLayer.js';
 
+
+const walletLabel = (type) => ({ digital: 'Digital wallet', other: 'Wallet' })[type] || 'Cash wallet';
 
 export function AccountsScreen({
   bankAccounts = [],
@@ -282,12 +284,13 @@ export function AccountsScreen({
       && String(month.salaryBankAccountId._id || month.salaryBankAccountId) === String(id);
     const caption = kind === 'bank'
       ? [acc.institution || 'Bank', acc.accountNumberMasked ? `•••• ${acc.accountNumberMasked.slice(-4)}` : null]
-      : [`${acc.walletType || 'cash'} wallet`];
+      : [walletLabel(acc.walletType)];
     return { acc, id, kind, simAcc, snap, balance, minBal, breached, isSalary, caption: caption.filter(Boolean).join(' · ') };
   };
   const bankRows = bankAccounts.map((b) => rowFor(b, 'bank'));
   const walletRows = wallets.map((w) => rowFor(w, 'wallet'));
   const openRow = openId ? [...bankRows, ...walletRows].find((r) => String(r.id) === String(openId)) : null;
+  useBackLayer(Boolean(openRow), () => setOpenId(null));
 
   const recentFor = (id) => transactions
     .filter((t) => t && t.status === 'successful'
@@ -295,12 +298,13 @@ export function AccountsScreen({
     .sort((a, b) => String(b.date).localeCompare(String(a.date)))
     .slice(0, 8);
 
-  const signed = (v) => `${v < 0 ? '−' : ''}${formatCurrency(Math.abs(v), currencySymbol)}`;
+  const whole = (v) => formatCurrency(v, currencySymbol, 100, { decimals: 0 });
+  const signed = (v) => `${v < 0 ? '−' : ''}${whole(Math.abs(v))}`;
 
   const breachNote = (r) => (
     <div className="accounts-row-7" role="note">
       <AlertTriangleIcon size={13} />
-      <span>{r.minBal > 0 ? `Projected to dip below min balance (${formatCurrency(r.minBal, currencySymbol)})` : `Overdrawn balance (${formatCurrency(r.balance, currencySymbol)})`}</span>
+      <span>{r.minBal > 0 ? `Projected to dip below the minimum balance (${formatCurrency(r.minBal, currencySymbol)})` : `Overdrawn balance (${formatCurrency(r.balance, currencySymbol)})`}</span>
     </div>
   );
 
@@ -324,10 +328,10 @@ export function AccountsScreen({
                   <span className="acct-row-caption">
                     {r.acc.isPrimary && <span className="acct-tag">Primary</span>}
                     {r.isSalary && <span className="acct-tag" data-testid="salary-depository-badge">Salary</span>}
-                    <span className="acct-row-caption-text">{r.breached ? 'Dips below its keep-at-least' : r.caption}</span>
+                    <span className="acct-row-caption-text">{r.breached ? 'Dips below its minimum balance' : r.caption}</span>
                   </span>
                 </span>
-                <span className="acct-row-balance tabular-nums">{formatCurrency(r.balance, currencySymbol)}</span>
+                <span className="acct-row-balance tabular-nums">{whole(r.balance)}</span>
                 <span className="acct-row-chev" aria-hidden="true">›</span>
               </button>
             </li>
@@ -380,8 +384,8 @@ export function AccountsScreen({
 
         <section className="acct-hero" aria-label="Balance">
           {r.snap && <div className="acct-hero-label">Closing Balance (Snapshotted)</div>}
-          <div className="acct-hero-value tabular-nums">{formatCurrency(r.balance, currencySymbol)}</div>
-          {!isReviewMode && <p className="acct-hero-caption tabular-nums">Projected end of month {formatCurrency(endingBal, currencySymbol)}</p>}
+          <div className="acct-hero-value tabular-nums">{whole(r.balance)}</div>
+          {!isReviewMode && <p className="acct-hero-caption tabular-nums">Projected end of month {whole(endingBal)}</p>}
           {daily.length > 1 && (
             <div className="acct-spark">
               <Sparkline dailyBalances={daily} currentDay={todayIdx >= 0 ? todayIdx + 1 : null} />
@@ -404,7 +408,7 @@ export function AccountsScreen({
             </div>
             <div>
               <span className="accounts-note-8">Total Outflow</span>
-              <span className="tabular-nums accounts-note-9">-{formatCurrency(r.snap.totalOutflow, currencySymbol)}</span>
+              <span className="tabular-nums accounts-note-9">−{formatCurrency(r.snap.totalOutflow, currencySymbol)}</span>
             </div>
             <div>
               <span className="accounts-note-8">Net Movement</span>
@@ -415,7 +419,7 @@ export function AccountsScreen({
 
         <ul className="acct-inset">
           <li className="acct-kv">
-            <span>Keep at least</span>
+            <span>Minimum balance</span>
             <span className="tabular-nums">{formatCurrency(r.minBal, currencySymbol)}</span>
           </li>
         </ul>
@@ -433,7 +437,7 @@ export function AccountsScreen({
                   <li key={t._id || t.id} className="acct-kv">
                     <span className="acct-row-main">
                       <span className="acct-row-title">{t.name || t.category || 'Transaction'}</span>
-                      <span className="acct-row-caption tabular-nums">{formatDisplayDate(t.date, true)}</span>
+                      <span className="acct-row-caption tabular-nums">{[formatDisplayDate(t.date, true), formatEntryTime(t)].filter(Boolean).join(', ')}</span>
                     </span>
                     <span className={`tabular-nums acct-amount${incoming ? ' positive' : ''}`}>
                       {incoming ? '+' : '−'}{formatCurrency(Math.abs(Number(t.amount) || 0), currencySymbol)}
@@ -547,17 +551,10 @@ export function AccountsScreen({
         onClose={() => setBankModalOpen(false)}
         maxWidth="440px"
         dataTestId="bank-account-modal"
-        className="ui-sheet-glass acct-sheet"
+        title={editingBank ? 'Edit bank account' : 'Add bank account'}
       >
         {({ requestClose }) => (
           <>
-            <div className="accounts-row-10">
-              <h3 className="accounts-heading acct-sheet-title">{editingBank ? 'Edit Bank Account' : 'Add Bank Account'}</h3>
-              <button type="button" className="btn-icon" onClick={() => requestClose()} title="Close" aria-label="Close">
-                <XIcon size={14} />
-              </button>
-            </div>
-
             <form autoComplete="off" className="accounts-stack acct-form" onSubmit={(e) => handleSaveBank(e, requestClose)}>
               <div className="sheet-group" role="group" aria-label="Account">
                 <div className="sheet-row">
@@ -630,7 +627,7 @@ export function AccountsScreen({
                     />
                   </div>
                   <div className="sheet-row">
-                    <label className="sheet-row-label" htmlFor="bank-min-balance-input">Min balance ({currencySymbol})</label>
+                    <label className="sheet-row-label" htmlFor="bank-min-balance-input">Minimum balance ({currencySymbol})</label>
                     <input autoComplete="off"
                       id="bank-min-balance-input"
                       type="number"
@@ -643,7 +640,7 @@ export function AccountsScreen({
                   </div>
                 </div>
                 {historyWarning(editingBank, bankOpeningBalance)}
-                <p className="acct-form-note">Min balance is the floor this account should stay above; the plan warns before it drops below.</p>
+                <p className="acct-form-note">The plan warns you before this account drops below its minimum balance.</p>
               </div>
 
               <div>
@@ -660,12 +657,9 @@ export function AccountsScreen({
 
               {bankError && <div className="form-error" role="alert">{bankError}</div>}
 
-              <div className="accounts-row-12">
-                <button type="button" className="btn-secondary" onClick={() => requestClose()}>
-                  Cancel
-                </button>
+              <div className="sheet-actions">
                 <button type="submit" className="btn-primary" disabled={isSubmittingBank}>
-                  {isSubmittingBank ? 'Saving...' : (editingBank ? 'Save Changes' : 'Create Account')}
+                  {isSubmittingBank ? 'Saving…' : (editingBank ? 'Save changes' : 'Create account')}
                 </button>
               </div>
             </form>
@@ -677,19 +671,12 @@ export function AccountsScreen({
       <AnimatedModal
         isOpen={walletModalOpen}
         onClose={() => setWalletModalOpen(false)}
-        maxWidth="400px"
+        maxWidth="440px"
         dataTestId="wallet-modal"
-        className="ui-sheet-glass acct-sheet"
+        title={editingWallet ? 'Edit wallet' : 'Add wallet'}
       >
         {({ requestClose }) => (
           <>
-            <div className="accounts-row-10">
-              <h3 className="accounts-heading acct-sheet-title">{editingWallet ? 'Edit Wallet' : 'Add Wallet'}</h3>
-              <button type="button" className="btn-icon" onClick={() => requestClose()} title="Close" aria-label="Close">
-                <XIcon size={14} />
-              </button>
-            </div>
-
             <form autoComplete="off" className="accounts-stack acct-form" onSubmit={(e) => handleSaveWallet(e, requestClose)}>
               <div className="sheet-group" role="group" aria-label="Wallet">
                 <div className="sheet-row">
@@ -738,7 +725,7 @@ export function AccountsScreen({
                     />
                   </div>
                   <div className="sheet-row">
-                    <label className="sheet-row-label" htmlFor="wallet-min-balance-input">Min balance ({currencySymbol})</label>
+                    <label className="sheet-row-label" htmlFor="wallet-min-balance-input">Minimum balance ({currencySymbol})</label>
                     <input autoComplete="off"
                       id="wallet-min-balance-input"
                       type="number"
@@ -767,12 +754,9 @@ export function AccountsScreen({
 
               {walletError && <div className="form-error" role="alert">{walletError}</div>}
 
-              <div className="accounts-row-12">
-                <button type="button" className="btn-secondary" onClick={() => requestClose()}>
-                  Cancel
-                </button>
+              <div className="sheet-actions">
                 <button type="submit" className="btn-primary" disabled={isSubmittingWallet}>
-                  {isSubmittingWallet ? 'Saving...' : (editingWallet ? 'Save Changes' : 'Create Wallet')}
+                  {isSubmittingWallet ? 'Saving…' : (editingWallet ? 'Save changes' : 'Create wallet')}
                 </button>
               </div>
             </form>

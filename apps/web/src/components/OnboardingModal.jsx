@@ -103,7 +103,7 @@ export function OnboardingModal({ currencySymbol = '₹', onCompleted }) {
         const account = await api.createAccount({
           name: accountName.trim(),
           type: accountType,
-          accountType: accountType === 'wallet' ? 'digital' : 'salary',
+          ...(accountType === 'wallet' ? { walletType: 'digital' } : { accountType: 'salary' }),
           openingBalance: openingMinor,
           openingBalanceDate: openingBalanceDate || todayIso,
           isPrimary: true
@@ -207,7 +207,7 @@ export function OnboardingModal({ currencySymbol = '₹', onCompleted }) {
               ))}
             </ul>
             <div className="ob-footer">
-              <button type="button" className="ob-primary" onClick={() => go('account')}>Get Started</button>
+              <button type="button" className="ob-primary" onClick={() => go('account')}>Get started</button>
             </div>
           </div>
         )}
@@ -254,7 +254,7 @@ export function OnboardingModal({ currencySymbol = '₹', onCompleted }) {
         {step === 'income' && (
           <form className="ob-page" onSubmit={submitIncome}>
             <h1 id="ob-title" className="ob-title">How are you paid?</h1>
-            <p className="ob-subtitle">This sets how each month is planned. You can change it in Settings.</p>
+            <p className="ob-subtitle">This sets how each month is planned.</p>
             <div className="ob-group" role="radiogroup" aria-label="Income">
               {INCOME_OPTIONS.map((o) => (
                 <button key={o.id} type="button" role="radio" aria-checked={incomeMode === o.id}

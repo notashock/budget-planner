@@ -89,7 +89,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         _account = await api.createBankAccount({
           ...body,
           'type': _accountType,
-          'accountType': _accountType == 'wallet' ? 'digital' : 'salary',
+          if (_accountType == 'wallet') 'walletType': 'digital' else 'accountType': 'salary',
           'isPrimary': true,
         });
         if (!_balanceDate.isAfter(DateTime.now())) _salaryDate = _balanceDate;
@@ -215,7 +215,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             mark: WebIcons.sparkles,
             markColor: p.accent,
             title: 'Welcome to Budget Planner',
-            button: ('Get Started', () => _go(_Step.account)),
+            button: ('Get started', () => _go(_Step.account)),
             buttonKey: 'ob-get-started',
             children: [
               for (final (icon, title, desc) in const [
@@ -279,7 +279,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           ),
         _Step.income => _Page(
             title: 'How are you paid?',
-            subtitle: 'This sets how each month is planned. You can change it in Settings.',
+            subtitle: 'This sets how each month is planned.',
             error: _error,
             button: (_loading ? 'Saving…' : (_incomeMode == 'irregular' ? 'Finish' : 'Continue'), _loading ? null : _submitIncome),
             buttonKey: 'ob-continue',

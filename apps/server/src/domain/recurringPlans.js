@@ -69,54 +69,83 @@ export async function carryPlansIntoCycle(userId, closedMonth, nextMonth) {
       .where(inArray(s.transactions.id, dropped.map((t) => t.id)));
   }
 
-  if (start && end) {
-    // A held first occurrence dated on or before this cycle's end belongs here
-    const held = (await db.query.transactions.findMany({
-      where: and(eq(s.transactions.userId, userId), eq(s.transactions.status, 'scheduled'))
-    })).filter((t) => t.date <= end);
-    if (held.length) {
-      await db.update(s.transactions).set({ monthId: nextMonth.id, status: 'planned', updatedAt: new Date() })
-        .where(inArray(s.transactions.id, held.map((t) => t.id)));
-    }
-
-    // Each series' latest occurrence, wherever it is
-    const all = await db.query.transactions.findMany({
-      where: and(eq(s.transactions.userId, userId), isNotNull(s.transactions.recurrence), ne(s.transactions.origin, 'salary'))
-    });
-    const latest = new Map();
-    for (const t of all) {
-      const k = seriesKey(t);
-      if (!latest.has(k) || t.date > latest.get(k).date) latest.set(k, t);
-    }
-    for (const t of latest.values()) {
-      if (t.date >= start) continue; // already has this cycle's (or a later) occurrence
-      const day = t.recurrenceDay || Number(t.date.slice(8));
-      let date = nextOccurrence(day, t.date);
-      while (date < start) date = nextOccurrence(day, date);
-      if (date > end) continue;
-      const amount = t.isFixed ? (t.plannedAmount ?? t.amount) : t.amount;
-      const [created] = await db.insert(s.transactions).values({
-        userId,
-        monthId: nextMonth.id,
-        name: t.name,
-        status: 'planned',
-        origin: t.origin === 'goal' ? 'goal' : 'planned',
-        amount,
-        date,
-        plannedAmount: amount,
-        plannedDate: date,
-        category: t.category,
-        note: t.note || '',
-        isIncome: t.isIncome,
-        recurrence: t.recurrence,
-        recurrenceDay: day,
-        seriesId: t.seriesId,
-        isFixed: t.isFixed,
-        accountId: t.accountId
-      }).returning();
-      repeated.push(created);
-    }
-  }
+  if (start && end) repeated.push(...await repeatMonthlyPlans(userId, nextMonth, { start, end }));
 
   return { moved, dropped, repeated };
+}
+
+/**
+ * Gives a month its monthly plans: held first occurrences dated by its end, and each
+ * series' next occurrence when that falls between start and end and isn't there yet.
+ * Safe to run again. Returns the plans it created.
+ */
+export async function repeatMonthlyPlans(userId, nextMonth, { start, end }) {
+  const repeated = [];
+  // A held first occurrence dated on or before this cycle's end belongs here
+  const held = (await db.query.transactions.findMany({
+    where: and(eq(s.transactions.userId, userId), eq(s.transactions.status, 'scheduled'))
+  })).filter((t) => t.date <= end);
+  if (held.length) {
+    await db.update(s.transactions).set({ monthId: nextMonth.id, status: 'planned', updatedAt: new Date() })
+      .where(inArray(s.transactions.id, held.map((t) => t.id)));
+  }
+
+  // Each series' latest occurrence, wherever it is
+  const all = await db.query.transactions.findMany({
+    where: and(eq(s.transactions.userId, userId), isNotNull(s.transactions.recurrence), ne(s.transactions.origin, 'salary'))
+  });
+  const latest = new Map();
+  for (const t of all) {
+    const k = seriesKey(t);
+    if (!latest.has(k) || t.date > latest.get(k).date) latest.set(k, t);
+  }
+  for (const t of latest.values()) {
+    if (t.date >= start) continue; // already has this cycle's (or a later) occurrence
+    const day = t.recurrenceDay || Number(t.date.slice(8));
+    let date = nextOccurrence(day, t.date);
+    while (date < start) date = nextOccurrence(day, date);
+    if (date > end) continue;
+    const amount = t.isFixed ? (t.plannedAmount ?? t.amount) : t.amount;
+    const [created] = await db.insert(s.transactions).values({
+      userId,
+      monthId: nextMonth.id,
+      name: t.name,
+      status: 'planned',
+      origin: t.origin === 'goal' ? 'goal' : 'planned',
+      amount,
+      date,
+      plannedAmount: amount,
+      plannedDate: date,
+      category: t.category,
+      note: t.note || '',
+      isIncome: t.isIncome,
+      recurrence: t.recurrence,
+      recurrenceDay: day,
+      seriesId: t.seriesId,
+      isFixed: t.isFixed,
+      accountId: t.accountId
+    }).returning();
+    repeated.push(created);
+  }
+  return repeated;
+}
+
+/**
+ * Moves a month's unpaid one-time plans into the next month, on the same day of it
+ * (the 28th at the latest). A card bill keeps its real due date.
+ */
+export async function moveUnpaidPlans(userId, plans, nextMonth) {
+  for (const t of plans) {
+    const day = Math.min(28, Number(String(t.plannedDate || t.date).slice(8, 10)) || 1);
+    const date = t.destinationAccountId ? t.date : `${nextMonth.year}-${pad(nextMonth.month)}-${pad(day)}`;
+    await db.update(s.transactions)
+      .set({ monthId: nextMonth.id, date, plannedDate: date, updatedAt: new Date() })
+      .where(eq(s.transactions.id, t.id));
+    const itemId = t.plannedItemId || t.legacyItemId;
+    if (itemId) {
+      await db.update(s.items)
+        .set({ monthId: nextMonth.id, date, updatedAt: new Date() })
+        .where(and(eq(s.items.id, itemId), eq(s.items.userId, userId)));
+    }
+  }
 }

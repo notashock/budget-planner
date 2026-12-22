@@ -263,7 +263,7 @@ void main() {
   });
 
   test('2.5 every weight the app uses is bundled', () async {
-    for (final family in ['Inter', 'JetBrainsMono']) {
+    for (final family in ['Inter']) {
       for (final w in ['Regular', 'Medium', 'SemiBold', 'Bold', 'ExtraBold']) {
         final data = await rootBundle.load('google_fonts/$family-$w.ttf');
         expect(data.lengthInBytes, greaterThan(50000), reason: '$family-$w');
