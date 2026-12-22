@@ -86,6 +86,7 @@ export function TransactionsScreen({
   
   // Search & Filtering States
   const [searchQuery, setSearchQuery] = useState('');
+  const [loadingEarlier, setLoadingEarlier] = useState(false);
   const [originFilter, setOriginFilter] = useState('all'); // 'all' | 'spot' | 'planned' | 'goal'
   const [reclassifyTx, setReclassifyTx] = useState(null);
   const [relogTx, setRelogTx] = useState(null);
@@ -98,7 +99,6 @@ export function TransactionsScreen({
 
   // Modals for Actions
   const [payingTx, setPayingTx] = useState(null);
-  const [loadingEarlier, setLoadingEarlier] = useState(false);
   const [settleError, setSettleError] = useState('');
   const [settleSubmitting, setSettleSubmitting] = useState(false);
   // Errors from one-tap actions (quick mark paid), shown above the list
@@ -291,10 +291,6 @@ export function TransactionsScreen({
     return list.sort((a, b) => compareTransactions(a, b, sortBy, true));
   }, [plannedTransactions, originFilter, selectedAccountFilter, plannedFilter, searchTokens, accountLookupMap, sortBy]);
 
-  // Only the open tab is drawn, and a long one in steps
-  const listKey = [activeSegment, originFilter, selectedAccountFilter, plannedFilter, sortBy, deferredSearch].join('|');
-  const [shownRows, listEnd] = useGrowingList(activeSegment === 'planned' ? displayedPlanned : displayedSuccessful, listKey);
-
   // Payment prompt opener
   const openPayPrompt = (tx) => {
     setSettleError('');
@@ -334,6 +330,10 @@ export function TransactionsScreen({
   };
 
   const hasUrgentCommitments = overdueCount > 0 || dueCount > 0;
+
+  // Only the open tab is drawn, and a long one in steps
+  const listKey = [activeSegment, originFilter, selectedAccountFilter, plannedFilter, sortBy, deferredSearch].join('|');
+  const [shownRows, listEnd] = useGrowingList(activeSegment === 'planned' ? displayedPlanned : displayedSuccessful, listKey);
 
   // Without a month the list is the whole history, loaded a part at a time
   const earlierEntries = onLoadEarlier && (
