@@ -1300,14 +1300,18 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
         children: [
           for (var i = 0; i < incs.length; i++) ...[
             if (i > 0) const SizedBox(width: 6),
-            RailChip(
-              key: ValueKey('entry-quick-${incs[i]}'),
-              label: '$moneySymbol${incs[i] >= 1000 ? '${incs[i] ~/ 1000}k' : '${incs[i]}'}',
-              selected: _amountCtrl.text == '${incs[i]}',
-              onTap: () {
-                setState(() => _amountCtrl.text = '${incs[i]}');
-                _amountFocus.requestFocus();
-              },
+            // Follows the amount as it is typed, so a chip is lit only while the amount matches it
+            ValueListenableBuilder<TextEditingValue>(
+              valueListenable: _amountCtrl,
+              builder: (context, value, _) => RailChip(
+                key: ValueKey('entry-quick-${incs[i]}'),
+                label: '$moneySymbol${incs[i] >= 1000 ? '${incs[i] ~/ 1000}k' : '${incs[i]}'}',
+                selected: value.text == '${incs[i]}',
+                onTap: () {
+                  setState(() => _amountCtrl.text = '${incs[i]}');
+                  _amountFocus.requestFocus();
+                },
+              ),
             ),
           ],
         ],
@@ -1959,7 +1963,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
             child: TextButton(
               key: const ValueKey('save-add-another'),
               onPressed: _submitting || noAccounts ? null : () => _handleSubmit(again: true),
-              child: const Text('Add & log another', overflow: TextOverflow.ellipsis),
+              child: const Text('Add another', overflow: TextOverflow.ellipsis),
             ),
           )
         else

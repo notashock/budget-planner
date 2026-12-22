@@ -10,6 +10,7 @@ import 'package:budget_mobile/providers/budget_provider.dart';
 import 'package:budget_mobile/modals/unified_entry_modal.dart';
 import 'package:budget_mobile/services/entry_memory.dart';
 import 'package:budget_mobile/services/outbox.dart';
+import 'package:budget_mobile/widgets/choice_rail.dart';
 import 'helpers/fill_place.dart';
 
 class FakeBudget extends BudgetProvider {
@@ -93,13 +94,24 @@ void main() {
     EntryMemory.resetForTest();
   });
 
+  testWidgets('a quick amount is lit only while the amount matches it', (tester) async {
+    await pumpSheet(tester, const UnifiedEntryModal());
+    RailChip chip() => tester.widget<RailChip>(find.byKey(const ValueKey('entry-quick-100')));
+    await tapKey(tester, 'entry-quick-100');
+    expect(chip().selected, isTrue);
+    final amount = find.byWidgetPredicate((w) => w is TextField && w.controller?.text == '100');
+    await tester.enterText(amount, '0');
+    await tester.pump();
+    expect(chip().selected, isFalse);
+  });
+
   testWidgets('a new entry: Cancel, title and Add in the top bar; Spending tab first', (tester) async {
     await pumpSheet(tester, const UnifiedEntryModal());
     expect(find.text('Cancel'), findsOneWidget);
     expect(find.text('New spend'), findsOneWidget);
     expect(find.text('Add'), findsOneWidget);
     expect(find.text('Spend'), findsOneWidget);
-    expect(find.text('Add & log another'), findsOneWidget);
+    expect(find.text('Add another'), findsOneWidget);
 
     await tapKey(tester, 'entry-refund-toggle');
     expect(find.text('New refund'), findsOneWidget);

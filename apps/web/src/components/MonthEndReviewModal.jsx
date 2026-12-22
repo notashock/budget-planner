@@ -362,7 +362,7 @@ export function MonthEndReviewModal({
                     </div>
                     <div className="review-row-3">
                       <span>Daily spending limit: <strong className="tabular-nums review-text-3">{formatCurrencyWhole(safeVelocityPerDay, currencySymbol)}/day</strong></span>
-                      <span>Everyday spending: <strong className="tabular-nums" style={{ color: overAllowance ? 'var(--bad)' : 'var(--text)' }}>{formatCurrencyWhole(review.totalUnplannedActual, currencySymbol)}</strong></span>
+                      <span>Everyday spending: <strong className="tabular-nums" style={{ color: overAllowance ? 'var(--bad-ink)' : 'var(--text)' }}>{formatCurrencyWhole(review.totalUnplannedActual, currencySymbol)}</strong></span>
                     </div>
                   </div>
                 )}
@@ -421,7 +421,7 @@ export function MonthEndReviewModal({
                       <span
                         className="summary-value tabular-nums"
                         style={{
-                          color: overAllowance ? 'var(--bad)' : 'var(--text)'
+                          color: overAllowance ? 'var(--bad-ink)' : 'var(--text)'
                         }}
                       >
                         {formatCurrencyWhole(review.totalUnplannedActual, currencySymbol)}
