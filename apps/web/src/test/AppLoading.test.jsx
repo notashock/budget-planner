@@ -8,6 +8,7 @@ vi.mock('../api.js', () => ({
   setUnauthorizedHandler: vi.fn(),
   clearApiCache: vi.fn(),
   api: {
+    getIrregularReports: vi.fn(),
     getMe: vi.fn(), logout: vi.fn(), getSettings: vi.fn(), updateSettings: vi.fn(),
     getMonths: vi.fn(), getMonthDetail: vi.fn(), getGoals: vi.fn(), getAllAccounts: vi.fn(),
     getBankAccounts: vi.fn(), getWallets: vi.fn(), getGlobalTransactions: vi.fn(),
@@ -92,6 +93,24 @@ describe('App start-up', () => {
   });
 });
 
+describe('Without a month', () => {
+  it('loads the newest entries and the server totals, and more only when asked', async () => {
+    const page = (n) => Array.from({ length: n }, (_, i) => ({ id: `t${i}`, name: `Entry ${i}`, status: 'successful', amount: 1, date: '2026-01-01' }));
+    api.getMonths.mockResolvedValue([]);
+    api.getGlobalTransactions.mockImplementation(async ({ limit }) => page(Math.min(limit, 450)));
+    api.getIrregularReports.mockResolvedValue({ runwayMonths: 7 });
+    renderApp();
+    await waitFor(() => expect(calls.plan?.irregularReport).toEqual({ runwayMonths: 7 }));
+    expect(api.getGlobalTransactions).toHaveBeenLastCalledWith({ limit: 300 });
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Transactions' })[0]);
+    for (let i = 0; i < 2; i += 1) fireEvent.click(screen.getByRole('button', { name: /Show more/ }));
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Show earlier entries' })); });
+    expect(api.getGlobalTransactions).toHaveBeenLastCalledWith({ limit: 600 });
+    expect(screen.queryByRole('button', { name: 'Show earlier entries' })).toBeNull();
+  });
+});
+
 describe('Month loads', () => {
   const start = async () => {
     renderApp();
@@ -114,6 +133,15 @@ describe('Month loads', () => {
     api.getGoals.mockRejectedValueOnce(offline());
     await start();
     expect(screen.getByTestId('load-error-banner')).toHaveTextContent('Could not load your goals');
+  });
+
+  it('does not fetch the accounts again: the month carries them', async () => {
+    await start();
+    api.getAllAccounts.mockClear();
+    api.payTransaction.mockResolvedValue({ id: 't1' });
+    await act(async () => { await calls.plan.onPayTransaction('t1', { amount: 1 }); });
+    expect(api.getMonthDetail).toHaveBeenCalled();
+    expect(api.getAllAccounts).not.toHaveBeenCalled();
   });
 
   it('ignores a slow older reply', async () => {

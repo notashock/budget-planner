@@ -8,6 +8,7 @@ import { useConfirm } from '../components/ui/ConfirmDialog.jsx';
 import { ReclassifyHeldLentModal } from '../components/ReclassifyHeldLentModal.jsx';
 import { SettleSheet, needsPayDetails } from '../components/SettleSheet.jsx';
 import { ActionMenu } from '../components/ActionMenu.jsx';
+import { useGrowingList } from '../hooks/useGrowingList.jsx';
 import { CategoryBreakdown } from '../components/CategoryBreakdown.jsx';
 
 // Held & Lent money (ADR 0069): moves cash, never income or spending
@@ -76,7 +77,9 @@ export function TransactionsScreen({
   onRelogHeldLent,
   creditCards = [],
   simulation = null,
-  month = null
+  month = null,
+  // Given while older entries are still on the server: loads the next part
+  onLoadEarlier
 }) {
   const confirm = useConfirm();
   // Main view segment: 'transactions' (successful) vs 'planned' (commitments)
@@ -84,6 +87,7 @@ export function TransactionsScreen({
   
   // Search & Filtering States
   const [searchQuery, setSearchQuery] = useState('');
+  const [loadingEarlier, setLoadingEarlier] = useState(false);
   const [originFilter, setOriginFilter] = useState('all'); // 'all' | 'spot' | 'planned' | 'goal'
   const [reclassifyTx, setReclassifyTx] = useState(null);
   const [relogTx, setRelogTx] = useState(null);
@@ -300,6 +304,22 @@ export function TransactionsScreen({
   };
 
   const hasUrgentCommitments = overdueCount > 0 || dueCount > 0;
+
+  // Only the open tab is drawn, and a long one in steps
+  const listKey = [activeSegment, originFilter, selectedAccountFilter, plannedFilter, sortBy, deferredSearch].join('|');
+  const [shownRows, listEnd] = useGrowingList(activeSegment === 'planned' ? displayedPlanned : displayedSuccessful, listKey);
+
+  // Without a month the list is the whole history, loaded a part at a time
+  const earlierEntries = onLoadEarlier && (
+    <div className="list-more">
+      <button type="button" className="btn-subtle" disabled={loadingEarlier} onClick={async () => {
+        setLoadingEarlier(true);
+        try { await onLoadEarlier(); } finally { setLoadingEarlier(false); }
+      }}>
+        {loadingEarlier ? 'Loading…' : 'Show earlier entries'}
+      </button>
+    </div>
+  );
 
   const accountName = (id) => accountLookupMap.get(String(id))?.name;
   // Day headers only make sense when the list is in date order
@@ -603,7 +623,9 @@ export function TransactionsScreen({
               <div className="apple-tx-empty-title tx-empty-text">Nothing here yet</div>
               <p className="apple-tx-empty-sub">No paid transactions match this filter.</p>
             </div>
-          ) : renderList(displayedSuccessful, (tx) => tx.date, renderPaidRow, false)}
+          ) : renderList(shownRows, (tx) => tx.date, renderPaidRow, false)}
+          {listEnd}
+          {!listEnd && earlierEntries}
         </div>
       ) : (
         <div id="panel-planned" role="tabpanel" aria-labelledby="tab-planned">
@@ -612,7 +634,8 @@ export function TransactionsScreen({
               <div className="apple-tx-empty-title tx-empty-text">All settled</div>
               <p className="apple-tx-empty-sub">No planned payments match this filter.</p>
             </div>
-          ) : renderList(displayedPlanned, (tx) => tx.plannedDate || tx.date, renderPlannedRow, true)}
+          ) : renderList(shownRows, (tx) => tx.plannedDate || tx.date, renderPlannedRow, true)}
+          {listEnd}
         </div>
       )}
 

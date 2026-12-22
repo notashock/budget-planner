@@ -35,6 +35,8 @@ import {
 // sheet, the other sheets, first-run setup and the assistant tab. Each is
 // fetched while the browser is idle after start-up (prefetchDeferredChunks),
 // so opening one later rarely waits on the network.
+const HISTORY_PAGE = 300; // entries loaded at a time when there is no month
+
 const deferredChunks = {
   AssistantScreen: () => import('./screens/AssistantScreen.jsx'),
   UnifiedEntryModal: () => import('./components/UnifiedEntryModal.jsx'),
@@ -143,6 +145,9 @@ export default function App() {
   currentMonthRef.current = currentMonth;
   const [items, setItems] = useState([]);
   const [transactions, setTransactions] = useState([]);
+  const historyLimitRef = useRef(HISTORY_PAGE);
+  const [hasEarlier, setHasEarlier] = useState(false);
+  const [irregularReport, setIrregularReport] = useState(null);
   const [goals, setGoals] = useState([]);
   const [bankAccounts, setBankAccounts] = useState([]);
   const [wallets, setWallets] = useState([]);
@@ -344,8 +349,7 @@ export default function App() {
         setCurrentMonth(null);
         setItems([]);
         setGoals([]);
-        const globalTxs = await api.getGlobalTransactions();
-        setTransactions(globalTxs || []);
+        await loadHistory();
         setLoadError(null);
       }
     } catch (err) {
@@ -354,6 +358,27 @@ export default function App() {
       setDataLoading(false);
     }
     return false;
+  };
+
+  // Without a month (variable income) the newest entries are listed, and the dashboard's
+  // totals come from the server, so the whole history is never downloaded.
+  const loadHistory = async () => {
+    const limit = historyLimitRef.current;
+    const [list, report] = await Promise.all([api.getGlobalTransactions({ limit }), api.getIrregularReports()]);
+    setTransactions(list || []);
+    setIrregularReport(report || null);
+    setHasEarlier((list || []).filter((t) => t.status !== 'planned').length >= limit);
+  };
+
+  const loadEarlier = async () => {
+    const before = historyLimitRef.current;
+    historyLimitRef.current = Math.max(before, transactions.length) + HISTORY_PAGE;
+    try {
+      await loadHistory();
+    } catch (err) {
+      historyLimitRef.current = before;
+      setToast({ id: Date.now(), message: `Could not load earlier entries. ${err?.message || ''}`.trim() });
+    }
   };
 
   const loadGoals = async (year, monthNum) => {
@@ -430,8 +455,12 @@ export default function App() {
   };
 
   const loadAccounts = async () => {
+    // An open month carries its accounts: fetching them here was thrown away
+    if (currentMonthRef.current) {
+      setAccountsLoaded(true);
+      return;
+    }
     try {
-      // High-performance single-hop account fetch (fallback when no cycle is loaded yet)
       const accountsRes = await api.getAllAccounts();
       if (!currentMonthRef.current) {
         if (accountsRes && (accountsRes.bankAccounts || accountsRes.wallets)) {
@@ -611,6 +640,9 @@ export default function App() {
     setMonths([]);
     setItems([]);
     setTransactions([]);
+    setIrregularReport(null);
+    setHasEarlier(false);
+    historyLimitRef.current = HISTORY_PAGE;
     setBankAccounts([]);
     setWallets([]);
     setAccountsLoaded(false);
@@ -646,8 +678,7 @@ export default function App() {
     if (currentMonth) {
       await Promise.all([loadMonthDetails(currentMonth.year, currentMonth.month), loadAccounts()]);
     } else {
-      const [globalTxs] = await Promise.all([api.getGlobalTransactions(), loadAccounts()]);
-      setTransactions(globalTxs || []);
+      await Promise.all([loadHistory(), loadAccounts()]);
     }
   };
 
@@ -751,11 +782,7 @@ export default function App() {
           loadAccounts()
         ]);
       } else {
-        const [globalTxs] = await Promise.all([
-          api.getGlobalTransactions(),
-          loadAccounts()
-        ]);
-        setTransactions(globalTxs || []);
+        await Promise.all([loadHistory(), loadAccounts()]);
       }
     } catch (err) {
       alert(err.message || 'Failed to delete transaction');
@@ -788,11 +815,7 @@ export default function App() {
           loadAccounts()
         ]);
       } else {
-        const [globalTxs] = await Promise.all([
-          api.getGlobalTransactions(),
-          loadAccounts()
-        ]);
-        setTransactions(globalTxs || []);
+        await Promise.all([loadHistory(), loadAccounts()]);
       }
       return res;
     } catch (err) {
@@ -834,11 +857,7 @@ export default function App() {
           loadAccounts()
         ]);
       } else {
-        const [globalTxs] = await Promise.all([
-          api.getGlobalTransactions(),
-          loadAccounts()
-        ]);
-        setTransactions(globalTxs || []);
+        await Promise.all([loadHistory(), loadAccounts()]);
       }
     } catch (err) {
       alert(err.message || 'Failed to cancel transaction');
@@ -1517,6 +1536,7 @@ export default function App() {
                 isReviewMode={isReviewMode}
                 onOpenMigration={() => setMigrationModalOpen(true)}
                 onOpenUnifiedEntry={handleOpenUnifiedEntry}
+                irregularReport={currentMonth ? null : irregularReport}
                 onTogglePaid={handleTogglePaid}
                 onOpenSalarySafeline={() => setIsSalarySafelineOpen(true)}
                 onOpenReview={(accId) => {
@@ -1536,6 +1556,7 @@ export default function App() {
               bankAccounts={bankAccounts}
               wallets={wallets}
               isReviewMode={isReviewMode}
+              onLoadEarlier={!currentMonth && hasEarlier ? loadEarlier : undefined}
               onOpenUnifiedEntry={handleOpenUnifiedEntry}
               onEditTransaction={handleEditItem}
               onPayTransaction={handlePayTransaction}

@@ -16,6 +16,7 @@ import {
   EditIcon,
   CheckIcon
 } from './Icons.jsx';
+import { useGrowingList } from '../hooks/useGrowingList.jsx';
 
 function getCategoryInfo(evt) {
   const cat = (evt.category || evt.tag || '').toLowerCase();
@@ -243,6 +244,24 @@ export function TimelineList({
     });
   }, [events, isFilteringAccount, normSelectedId, selectedAccount, accountMap, safetyFloor, currencySymbol]);
 
+  // Apply filters
+  let filteredEvents = processedEvents.filter((evt) => {
+    // 1. Day selection from chart
+    if (selectedDay !== null && evt.day !== selectedDay) {
+      return false;
+    }
+
+    // 2. Type filter pill
+    if (filterType === 'incomes') return evt.displayAmount > 0;
+    if (filterType === 'planned') return !evt.isActual && evt.displayAmount < 0;
+    if (filterType === 'pending') return Boolean(evt.isPending);
+    if (filterType === 'actuals') return evt.isActual;
+    if (filterType === 'breaches') return evt.isBreach;
+    return true;
+  });
+
+  const [shownEvents, listEnd] = useGrowingList(filteredEvents, `${normSelectedId}|${filterType}|${selectedDay}`);
+
   if (!processedEvents || processedEvents.length === 0) {
     return (
       <div className="apple-timeline-section">
@@ -281,22 +300,6 @@ export function TimelineList({
     actuals: processedEvents.filter((e) => e.isActual).length,
     breaches: processedEvents.filter((e) => e.isBreach).length
   };
-
-  // Apply filters
-  let filteredEvents = processedEvents.filter((evt) => {
-    // 1. Day selection from chart
-    if (selectedDay !== null && evt.day !== selectedDay) {
-      return false;
-    }
-
-    // 2. Type filter pill
-    if (filterType === 'incomes') return evt.displayAmount > 0;
-    if (filterType === 'planned') return !evt.isActual && evt.displayAmount < 0;
-    if (filterType === 'pending') return Boolean(evt.isPending);
-    if (filterType === 'actuals') return evt.isActual;
-    if (filterType === 'breaches') return evt.isBreach;
-    return true;
-  });
 
   // Per-date totals for the statement-style day headers (net = sum of signed amounts;
   // in unified mode transfers net to zero, in account mode they count as in/out)
@@ -404,7 +407,7 @@ export function TimelineList({
         </div>
       ) : (
         <div className="timeline-list apple-tx-group tx-cards-container timeline-grouped">
-          {filteredEvents.map((evt, idx) => {
+          {shownEvents.map((evt, idx) => {
             const isPreMonth = evt.day < 0;
             const isSelected = selectedDay === evt.day;
             const isToday = currentDay !== null && evt.day === currentDay;
@@ -709,6 +712,7 @@ export function TimelineList({
               </React.Fragment>
             );
           })}
+          {listEnd}
         </div>
       )}
     </div>
