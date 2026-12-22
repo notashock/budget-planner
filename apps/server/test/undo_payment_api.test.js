@@ -70,7 +70,7 @@ describe('POST /api/v1/transactions/:id/pay/undo', () => {
 
   it('refuses entries that were never plans, plans not paid yet, and other users', async () => {
     const spend = (await users.a.post('/api/v1/periods/2026/11/transactions', {
-      name: 'Tea', amount: 100, status: 'successful', origin: 'direct', date: '2026-11-20', category: 'Food', accountId: bank
+      name: 'Tea', amount: 100, status: 'successful', origin: 'spot', date: '2026-11-20', category: 'Food', accountId: bank
     })).body.data;
     expect((await users.a.post(`/api/v1/transactions/${spend.id}/pay/undo`, {})).status).toBe(400);
     const tx = await plan({ name: 'Water' });
@@ -83,7 +83,7 @@ describe('POST /api/v1/transactions/:id/pay/undo', () => {
     const tx = await plan({ name: 'Shoes' });
     await users.a.post(`/api/v1/transactions/${tx.id}/pay`, { date: '2026-11-21' });
     const refund = await users.a.post('/api/v1/periods/2026/11/transactions', {
-      name: 'Shoes refund', amount: -500, status: 'successful', origin: 'direct', date: '2026-11-21', category: 'Rent',
+      name: 'Shoes refund', amount: -500, status: 'successful', origin: 'spot', date: '2026-11-21', category: 'Rent',
       accountId: bank, isRefund: true, refundTargetTransactionId: tx.id
     });
     expect(refund.status).toBe(201);
