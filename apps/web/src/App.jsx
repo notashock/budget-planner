@@ -661,14 +661,34 @@ export default function App() {
     setMigrationModalOpen(false);
   };
 
-  const handleLogout = async () => {
-    await api.logout();
+  const leaveAccount = () => {
     // Nothing of this user's stays in memory or in this browser for the next one
     clearUserScopedStorage();
     clearEntryDraft();
     userIdRef.current = null;
     setUser(null);
     resetUserData();
+  };
+
+  const handleLogout = async () => {
+    await api.logout();
+    leaveAccount();
+  };
+
+  const handleLogoutEverywhere = async () => {
+    if (!(await confirm({
+      title: 'Sign out everywhere?',
+      message: "Every phone and browser signed in to your account is signed out, including this one. You'll need your email and password to sign back in.",
+      confirmLabel: 'Sign out everywhere',
+      danger: true
+    }))) return;
+    try {
+      await api.logoutEverywhere();
+    } catch (err) {
+      setToast({ id: Date.now(), message: err?.message || 'Could not sign out everywhere.' });
+      return;
+    }
+    leaveAccount();
   };
 
 
@@ -1413,6 +1433,7 @@ export default function App() {
       currentMonth={currentMonth}
       onOpenSalarySafeline={() => setIsSalarySafelineOpen(true)}
       onLogout={handleLogout}
+      onLogoutEverywhere={handleLogoutEverywhere}
       themeMode={themeMode}
       onCycleTheme={cycleTheme}
       accentMode={accentMode}

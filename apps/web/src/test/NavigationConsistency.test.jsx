@@ -55,6 +55,16 @@ describe("Consistent navigation and page titles", () => {
     expect(onSelectTab).toHaveBeenCalledWith('assistant');
   });
 
+  it('offers "Sign out everywhere" beside "Sign out"', () => {
+    const onLogout = vi.fn();
+    const onLogoutEverywhere = vi.fn();
+    render(<YouMenu user={{ email: 'test@example.com' }} onLogout={onLogout} onLogoutEverywhere={onLogoutEverywhere} />);
+    fireEvent.click(screen.getByLabelText('Account Settings'));
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out everywhere' }));
+    expect(onLogoutEverywhere).toHaveBeenCalledTimes(1);
+    expect(onLogout).not.toHaveBeenCalled();
+  });
+
   it("renders one h1 large title and its actions", () => {
     render(<ScreenHeader title="Goals" actions={<button type="button">Add</button>} />);
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);

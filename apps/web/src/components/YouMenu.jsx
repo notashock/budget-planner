@@ -19,6 +19,7 @@ export function YouMenu({
   currentMonth,
   onOpenSalarySafeline,
   onLogout,
+  onLogoutEverywhere,
   themeMode = 'system',
   onCycleTheme,
   accentMode = 'default',
@@ -162,6 +163,18 @@ export function YouMenu({
             )}
 
             <div className="app-dropdown-divider" />
+
+            {onLogoutEverywhere && (
+              <button
+                type="button"
+                className="app-dropdown-item"
+                style={{ fontSize: 'var(--fs-xs)' }}
+                onClick={onLogoutEverywhere}
+              >
+                <LogOutIcon size={13} color="currentColor" />
+                <span>Sign out everywhere</span>
+              </button>
+            )}
 
             <button
               type="button"

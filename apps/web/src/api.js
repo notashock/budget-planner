@@ -274,6 +274,13 @@ export const api = {
       clearApiCache();
     }
   },
+  // Cancels every login of this user, this one too. When it fails nothing is signed out.
+  logoutEverywhere: async () => {
+    const data = await request('/api/auth/logout-everywhere', { method: 'POST' });
+    authEpoch += 1;
+    clearApiCache();
+    return data;
+  },
   getMe: () => {
     const legacyToken = takeLegacyToken();
     return legacyToken
