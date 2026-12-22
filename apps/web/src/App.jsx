@@ -72,35 +72,6 @@ function OnceOpened({ open, children }) {
   return <Suspense fallback={null}>{children}</Suspense>;
 }
 
-/**
- * Planned-bill payload for the part of a bill still owed after a partial
- * payment ("Still owed — keep the rest pending" in the Settle form).
- */
-export function buildRemainderItem(remainder, { bankAccounts = [], wallets = [] } = {}) {
-  if (!remainder || !(remainder.amount > 0)) return null;
-  const isWallet = wallets.some((w) => String(w.id || w._id) === String(remainder.accountId));
-  const isBank = bankAccounts.some((b) => String(b.id || b._id) === String(remainder.accountId));
-  const accountType = isWallet ? 'wallet' : (isBank ? 'bank' : 'unassigned');
-  const day = Number(String(remainder.date || '').slice(8, 10)) || 1;
-  return {
-    type: 'one-time',
-    name: remainder.name,
-    title: remainder.name,
-    amount: Math.round(remainder.amount),
-    date: remainder.date,
-    day,
-    category: remainder.category || undefined,
-    tag: remainder.category || undefined,
-    priority: 1,
-    isFixed: false,
-    isPaid: false,
-    accountType,
-    accountId: isWallet || isBank ? remainder.accountId : undefined,
-    bankAccountId: isBank ? remainder.accountId : null,
-    walletId: isWallet ? remainder.accountId : null
-  };
-}
-
 export function resolveEntryModeFromItem(item) {
   if (!item) return 'log';
   if (item.type === 'income' || item.direction === 'income' || Boolean(item.isIncome)) {
@@ -681,14 +652,9 @@ export default function App() {
 
   const handlePayTransaction = async (txId, payData) => {
     try {
-      const { remainder, ...payment } = payData || {};
-      const res = await api.payTransaction(txId, payment);
-      // A card bill is settled as a transfer, and the server keeps what is left of it planned
-      const remainderItem = res?.origin === 'transfer' ? null : buildRemainderItem(remainder, { bankAccounts, wallets });
-      if (remainderItem && currentMonth) {
-        await api.createItem(currentMonth.year, currentMonth.month, remainderItem);
-      }
-      
+      // payData.remainder is what is still owed: the server keeps it planned in the same step
+      const res = await api.payTransaction(txId, payData || {});
+
       // Reload months to reflect any cycle advancement
       const list = await api.getMonths();
       setMonths(list || []);
@@ -883,7 +849,7 @@ export default function App() {
 
   const handleScheduleGoal = async (goalId, scheduledDate) => {
     try {
-      await api.scheduleGoal(goalId, scheduledDate ? { scheduledDate } : {});
+      await api.scheduleGoal(goalId, scheduledDate ? { date: scheduledDate } : {});
       if (currentMonth) {
         await loadMonthDetails(currentMonth.year, currentMonth.month);
         await loadAccounts();

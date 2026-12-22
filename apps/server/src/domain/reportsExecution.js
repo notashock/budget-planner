@@ -59,6 +59,8 @@ export const ReportsExecution = {
     let totalUnplannedActual = 0;
     let totalMatchedActual = 0;
     let directIncome = 0;
+    // Once the salary is logged it is one of the income entries, so the month's expected salary is not added to it
+    let salaryLogged = false;
     // Held & Lent money: cash that moved but was never income or expense
     const passThrough = { heldIn: 0, heldReturned: 0, lentOut: 0, lentRepaid: 0 };
     const passThroughKey = { held_in: 'heldIn', held_return: 'heldReturned', lent_out: 'lentOut', lent_repaid: 'lentRepaid' };
@@ -84,6 +86,7 @@ export const ReportsExecution = {
       }
       if (tx.isIncome) {
         directIncome += tx.amount;
+        if (tx.origin === 'salary' || tx.category === 'Salary') salaryLogged = true;
         return;
       }
 
@@ -116,7 +119,7 @@ export const ReportsExecution = {
 
     const totalIncome = isAccountSpecific
       ? (directIncome + totalTransferIn)
-      : (month.incomeAmount || 0) + directIncome;
+      : (salaryLogged ? 0 : month.incomeAmount || 0) + directIncome;
 
     const totalExpenses = totalUnplannedActual + totalMatchedActual + totalTransferOut;
     const netCashflow = totalIncome - totalExpenses;
