@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { useBackLayer } from '../hooks/useBackLayer.js';
 import { AccountSelect } from '../components/AccountSelect.jsx';
 import { formatCurrency, formatDisplayDate, evaluateGoalsWithReservation } from '@budget/engine';
 import { PlusIcon, AlertTriangleIcon, CheckCircleIcon, CalendarIcon, XIcon } from '../components/Icons.jsx';
@@ -95,6 +96,7 @@ export function GoalsScreen({
   const groups = { ready: [], saving: [], scheduled: [], later: [], past: [] };
   evaluatedGoals.forEach((g) => groups[kindOf(g)].push(g));
   const openGoal = openId ? evaluatedGoals.find((g) => String(idOf(g)) === String(openId)) : null;
+  useBackLayer(Boolean(openGoal), () => setOpenId(null));
 
   const fundingName = (g) => {
     const fid = g.fundingAccountId || g.fundingBankAccountId?._id || g.fundingBankAccountId || g.fundingWalletId?._id || g.fundingWalletId;

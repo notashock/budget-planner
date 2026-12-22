@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useBackLayer } from '../hooks/useBackLayer.js';
 import { formatCurrency, formatDisplayDate } from '@budget/engine';
 import { AnimatedModal } from '../components/AnimatedModal.jsx';
 import { formatAmount } from '../components/ui/Amount.jsx';
@@ -288,6 +289,7 @@ export function AccountsScreen({
   const bankRows = bankAccounts.map((b) => rowFor(b, 'bank'));
   const walletRows = wallets.map((w) => rowFor(w, 'wallet'));
   const openRow = openId ? [...bankRows, ...walletRows].find((r) => String(r.id) === String(openId)) : null;
+  useBackLayer(Boolean(openRow), () => setOpenId(null));
 
   const recentFor = (id) => transactions
     .filter((t) => t && t.status === 'successful'

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useBackLayer } from '../../hooks/useBackLayer.js';
 
 const EXIT_MS = 180;
 
@@ -37,6 +38,7 @@ export function Sheet({
   const [mounted, setMounted] = useState(isOpen);
   const [phase, setPhase] = useState(isOpen ? 'open' : 'closed');
   const closingRef = useRef(false);
+  const exitTimerRef = useRef(null);
   const panelRef = useRef(null);
   const returnFocusRef = useRef(null);
   const titleId = useId();
@@ -54,8 +56,14 @@ export function Sheet({
     closingRef.current = true;
     setPhase('closing');
     if (prefersReducedMotion()) finishClose(onDone);
-    else setTimeout(() => finishClose(onDone), EXIT_MS);
+    else exitTimerRef.current = setTimeout(() => finishClose(onDone), EXIT_MS);
   }, [finishClose]);
+
+  // A sheet removed from the page mid-exit has nothing left to finish
+  useEffect(() => () => clearTimeout(exitTimerRef.current), []);
+
+  // Back closes the sheet
+  useBackLayer(mounted && phase !== 'closing', () => requestClose());
 
   // Open: mount, then flip to "open" on the next frame so the CSS transition runs.
   useEffect(() => {
