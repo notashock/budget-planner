@@ -54,7 +54,7 @@ class _AuthScreenState extends State<AuthScreen> {
           decoration: InputDecoration.collapsed(
             hintText: hint,
             hintStyle: AppTypography.inter(fontSize: 16, color: p.textMuted),
-          ).copyWith(constraints: const BoxConstraints(minHeight: 44), contentPadding: const EdgeInsets.symmetric(vertical: 12)),
+          ).copyWith(constraints: const BoxConstraints(minHeight: 44), contentPadding: const EdgeInsets.symmetric(vertical: 12), enabledBorder: InputBorder.none, focusedBorder: InputBorder.none),
         );
 
     return Scaffold(

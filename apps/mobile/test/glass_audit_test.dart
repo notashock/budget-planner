@@ -86,6 +86,6 @@ void main() {
     final glass = tester.widget<Glass>(find.byType(Glass));
     expect(glass.rim, isFalse);
     expect(find.text('Add Wallet'), findsOneWidget);
-    expect(find.byTooltip('Close'), findsOneWidget);
+    expect(find.text('Cancel'), findsOneWidget);
   });
 }

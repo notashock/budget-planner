@@ -526,11 +526,11 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
               widthFactor: 1,
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(color: p.indigo.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(999)),
+                decoration: BoxDecoration(color: p.accent.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(999)),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Text(label, style: AppTypography.inter(fontSize: 12, fontWeight: FontWeight.w600, color: p.indigo)),
+                  Text(label, style: AppTypography.inter(fontSize: 12, fontWeight: FontWeight.w600, color: p.accent)),
                   const SizedBox(width: 6),
-                  WebIcon(WebIcons.x, size: 11, color: p.indigo),
+                  WebIcon(WebIcons.x, size: 11, color: p.accent),
                 ]),
               ),
             ),

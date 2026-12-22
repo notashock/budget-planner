@@ -12,7 +12,7 @@ import 'glass.dart';
 const _tabular = [FontFeature.tabularFigures()];
 
 TextStyle _inter(double size, FontWeight weight, Color color, {double? letterSpacing}) =>
-    AppTypography.inter(fontSize: size, fontWeight: weight, color: color, letterSpacing: letterSpacing)
+    AppTypography.inter(fontSize: size, fontWeight: weight, color: color, letterSpacing: letterSpacing ?? 0)
         .copyWith(fontFeatures: _tabular);
 
 /// web's `.summary-card`: surface, 1 px border, 14 radius.

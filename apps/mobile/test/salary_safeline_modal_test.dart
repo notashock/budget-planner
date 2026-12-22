@@ -2,6 +2,7 @@
 import 'package:budget_mobile/models/month_detail.dart';
 import 'package:budget_mobile/models/salary_window.dart';
 import 'package:budget_mobile/modals/salary_safeline_modal.dart';
+import 'package:budget_mobile/widgets/form_rows.dart';
 import 'package:budget_mobile/providers/budget_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -74,14 +75,14 @@ void main() {
     expect(find.textContaining('Next salary can be logged from 25 Nov.'), findsOneWidget);
   });
 
-  testWidgets('inside the window: web labels, Cancel, and the whole schedule saves', (tester) async {
+  testWidgets('inside the window: web labels, Cancel in the header, and the whole schedule saves', (tester) async {
     final budget = await pump(tester, DateTime(2026, 11, 3));
     expect(find.text('Salary schedule'), findsOneWidget);
-    expect(find.text('Salary Credited Account *'), findsOneWidget);
-    expect(find.text('HDFC (HDFC Bank) [Primary]'), findsOneWidget);
-    expect(find.text('Monthly Salary Amount (₹) *'), findsOneWidget);
-    expect(find.text('Safety floor (₹) *'), findsOneWidget);
-    expect(find.text('Date of Salary Credit *'), findsOneWidget);
+    expect(find.text('PAID INTO'), findsOneWidget);
+    expect(find.text('HDFC'), findsOneWidget);
+    expect(find.text('Monthly salary (₹)'), findsOneWidget);
+    expect(find.text('Minimum balance (₹)'), findsOneWidget);
+    expect(find.text('Salary date'), findsOneWidget);
     expect(find.text('Cancel'), findsOneWidget);
     expect(find.byKey(const ValueKey('salary-lock-banner')), findsNothing);
 
@@ -91,14 +92,14 @@ void main() {
     expect(budget.saved, {'income': 8500000, 'floor': 500000, 'bank': 'b1'});
   });
 
-  testWidgets('after the window: locked notice, only the safety floor changes', (tester) async {
+  testWidgets('after the window: locked notice, only the minimum balance changes', (tester) async {
     final budget = await pump(tester, DateTime(2026, 11, 26));
     expect(find.byKey(const ValueKey('salary-lock-banner')), findsOneWidget);
-    expect(find.textContaining('Window closed on Nov 5 Your safety floor can still be changed.'), findsOneWidget);
-    expect(tester.widget<TextField>(find.byKey(const ValueKey('salary-amount-input'))).enabled, isFalse);
+    expect(find.textContaining('Window closed on Nov 5 Your minimum balance can still be changed.'), findsOneWidget);
+    expect(tester.widget<RowInput>(find.byKey(const ValueKey('salary-amount-input'))).enabled, isFalse);
 
     await tester.enterText(find.byKey(const ValueKey('safeline-floor-input')), '6000');
-    await tester.tap(find.text('Update safety floor'));
+    await tester.tap(find.text('Update minimum balance'));
     await tester.pump();
     expect(budget.saved, {'floor': 600000});
   });

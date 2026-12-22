@@ -187,25 +187,23 @@ class _EditAccountModalState extends State<EditAccountModal> {
         footer: 'Min balance is the floor this ${bank ? 'account' : 'wallet'} should not drop below; the plan warns before it does.',
         children: [
           FormRow(
-            label: 'Opening balance',
-            labelWidth: 150,
+            label: 'Opening balance ($moneySymbol)',
+            labelWidth: 170,
             child: RowInput(
               key: const ValueKey('account-opening'),
               controller: _openingCtrl,
               hint: '0',
-              prefix: moneySymbol,
               keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
               onChanged: (_) => setState(() {}),
             ),
           ),
           FormRow(
-            label: 'Min balance',
-            labelWidth: 150,
+            label: 'Min balance ($moneySymbol)',
+            labelWidth: 170,
             child: RowInput(
               key: const ValueKey('account-min-balance'),
               controller: _minBalCtrl,
               hint: '0',
-              prefix: moneySymbol,
               keyboardType: money,
             ),
           ),
@@ -247,17 +245,11 @@ class _EditAccountModalState extends State<EditAccountModal> {
           child: Text(_error!, style: TextStyle(color: p.badInk, fontSize: 13)),
         ),
       const SizedBox(height: 20),
-      Row(children: [
-        Expanded(child: OutlinedButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel'))),
-        const SizedBox(width: 12),
-        Expanded(
-          child: ElevatedButton(
-            key: const ValueKey('add-account-submit'),
-            onPressed: _submitting ? null : _handleSubmit,
-            child: Text(submitLabel),
-          ),
-        ),
-      ]),
+      ElevatedButton(
+        key: const ValueKey('add-account-submit'),
+        onPressed: _submitting ? null : _handleSubmit,
+        child: Text(submitLabel),
+      ),
     ]);
   }
 }

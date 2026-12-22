@@ -7,13 +7,13 @@ import '../models/account.dart';
 import '../theme/app_form.dart';
 import '../theme/app_tokens.dart';
 import '../theme/app_palette.dart';
+import '../widgets/sheet_header.dart';
 import '../widgets/floor_breach_notice.dart';
 import '../widgets/app_date_picker.dart';
 import '../widgets/choice_rail.dart';
 import '../widgets/form_rows.dart';
 import '../widgets/glass.dart';
 import '../widgets/motion.dart';
-import '../theme/app_typography.dart';
 
 String _ymd(DateTime d) {
   String pad(int n) => n.toString().padLeft(2, '0');
@@ -40,16 +40,17 @@ String? defaultPayFromAccountId(List<Account> bankAccounts, List<Account> wallet
 }
 
 /// Shared bottom-sheet frame, in the entry sheet's look: frosted glass with
-/// no edge line, a grabber, a large title with a round close button, and the
-/// form below. The form eases up into place as the sheet opens.
+/// no edge line, a grabber, Cancel and a centred title, and the form below. The form eases up into place as the sheet opens.
 class AppSheet extends StatelessWidget {
   final String title;
   final List<Widget> children;
-  const AppSheet({super.key, required this.title, required this.children});
+
+  /// 'Done' for a sheet that only shows or switches things.
+  final String closeLabel;
+  const AppSheet({super.key, required this.title, required this.children, this.closeLabel = 'Cancel'});
 
   @override
   Widget build(BuildContext context) {
-    final p = context.palette;
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: ConstrainedBox(
@@ -67,29 +68,9 @@ class AppSheet extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Center(
-                    child: Container(
-                      width: 36,
-                      height: 5,
-                      decoration: BoxDecoration(color: p.borderStrong, borderRadius: BorderRadius.circular(3)),
-                    ),
-                  ),
+                  const SheetGrabber(),
                   const SizedBox(height: 10),
-                  Row(children: [
-                    Expanded(
-                      child: Semantics(
-                        header: true,
-                        child: Text(title,
-                            style: AppTypography.inter(fontSize: 20, fontWeight: FontWeight.w700, letterSpacing: -0.4, color: p.text)),
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: 'Close',
-                      style: IconButton.styleFrom(backgroundColor: p.surfaceSubtle, shape: const CircleBorder()),
-                      icon: Icon(Icons.close_rounded, size: 18, color: p.textSecondary),
-                      onPressed: () => Navigator.pop(context),
-                    ),
-                  ]),
+                  SheetHeader(title: title, closeLabel: closeLabel),
                   const SizedBox(height: 8),
                   FadeSlideIn(
                     child: Column(
@@ -258,17 +239,17 @@ class _AddCardModalState extends State<AddCardModal> {
       FormGroup(children: [
         FormRow(label: 'Name', child: RowInput(controller: _name, hint: 'e.g. HDFC Millennia', maxLength: 60, words: true)),
         FormRow(
-          label: 'Credit limit',
+          label: 'Credit limit ($moneySymbol)',
+          labelWidth: 150,
           child: RowInput(
-              controller: _limit, hint: '0', prefix: moneySymbol, keyboardType: const TextInputType.numberWithOptions(decimal: true)),
+              controller: _limit, hint: '0', keyboardType: const TextInputType.numberWithOptions(decimal: true)),
         ),
         FormRow(
-          label: _isEdit ? 'Owed when added' : 'Owed now',
-          labelWidth: 140,
+          label: _isEdit ? 'Owed when added ($moneySymbol)' : 'Owed now ($moneySymbol)',
+          labelWidth: 190,
           child: RowInput(
             controller: _owed,
             hint: '0',
-            prefix: moneySymbol,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             onChanged: (_) => setState(() {}),
           ),
@@ -316,21 +297,17 @@ class _AddCardModalState extends State<AddCardModal> {
           ]),
       ],
       const SizedBox(height: 16),
-      Wrap(alignment: WrapAlignment.end, crossAxisAlignment: WrapCrossAlignment.center, spacing: 0, runSpacing: 8, children: [
-        if (_isEdit && !_confirmRemove)
-          TextButton(
-            onPressed: _saving ? null : () => setState(() => _confirmRemove = true),
-            style: TextButton.styleFrom(foregroundColor: context.palette.badInk),
-            child: const Text('Remove card'),
-          ),
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-        const SizedBox(width: 8),
-        ElevatedButton(
-          key: const ValueKey('card-save'),
-          onPressed: _saving ? null : _save,
-          child: Text(_saving ? 'Saving…' : (_isEdit ? 'Save' : 'Add card')),
+      ElevatedButton(
+        key: const ValueKey('card-save'),
+        onPressed: _saving ? null : _save,
+        child: Text(_saving ? 'Saving…' : (_isEdit ? 'Save' : 'Add card')),
+      ),
+      if (_isEdit && !_confirmRemove)
+        TextButton(
+          onPressed: _saving ? null : () => setState(() => _confirmRemove = true),
+          style: TextButton.styleFrom(foregroundColor: context.palette.badInk),
+          child: const Text('Remove card'),
         ),
-      ]),
     ]);
   }
 }
@@ -412,7 +389,7 @@ class _ConfirmBillModalState extends State<ConfirmBillModal> {
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: active ? p.indigo : p.border, width: active ? 1.5 : 1),
+            border: Border.all(color: active ? p.accent : p.border, width: active ? 1.5 : 1),
           ),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(title, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: p.text)),
@@ -473,7 +450,6 @@ class _ConfirmBillModalState extends State<ConfirmBillModal> {
         ),
       const SizedBox(height: 16),
       Wrap(alignment: WrapAlignment.end, spacing: 8, runSpacing: 8, children: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
         OutlinedButton(
           key: const ValueKey('confirm-and-pay'),
           onPressed: _saving ? null : () => _save(payNext: true),

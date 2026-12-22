@@ -99,7 +99,7 @@ void main() {
     expect(find.text('New spend'), findsOneWidget);
     expect(find.text('Add'), findsOneWidget);
     expect(find.text('Expense Debit'), findsOneWidget);
-    expect(find.text('Add & log another'), findsOneWidget);
+    expect(find.text('Add another'), findsOneWidget);
 
     await tapKey(tester, 'entry-refund-toggle');
     expect(find.text('New refund'), findsOneWidget);

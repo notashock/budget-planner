@@ -64,7 +64,7 @@ void main() {
     final budget = await pump(tester, const RolloverModal());
     await tester.pumpAndSettle();
     expect(find.text('Start January 2027'), findsOneWidget);
-    expect(find.text('Cycle rollover from December 2026'), findsOneWidget);
+    expect(find.textContaining('Advance your budget from December 2026'), findsOneWidget);
     expect(find.text('OPENING BALANCES PREVIEW'), findsOneWidget);
     expect(find.text('Carrying Ending Balances'), findsOneWidget);
     expect(find.textContaining('12,500'), findsOneWidget);
