@@ -34,4 +34,19 @@ describe('paying a planned bill', () => {
     const after = run([{ id: 'u1', name: 'Snacks', amount: 50000, date: '2026-11-09', status: 'successful', origin: 'manual', accountId: 'a1' }]);
     expect(after.totalUnplannedSpent).toBe(50000);
   });
+
+  it('keeps the name of a bill once it is paid, whatever its note or category', () => {
+    const paid = { ...bill, status: 'successful', category: 'Housing', tag: 'Housing' };
+    const labelOf = (t) => run([t]).events.find((e) => e.transactionId === 'b1').label;
+    expect(labelOf(paid)).toBe('Rent');
+    expect(labelOf({ ...paid, note: 'sent by UPI' })).toBe('Rent');
+    expect(labelOf({ ...paid, name: '' })).toBe('Housing');
+  });
+
+  it('tells when an overdue bill was due, next to the day the forecast expects it', () => {
+    const late = run([{ ...bill, date: '2026-11-08', plannedDate: '2026-11-08' }]).events.find((e) => e.transactionId === 'b1');
+    expect(late.isPending).toBe(true);
+    expect(late.dueDate).toBe('2026-11-08');
+    expect(late.date > '2026-11-09').toBe(true);
+  });
 });

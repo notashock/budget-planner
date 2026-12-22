@@ -83,6 +83,7 @@ export function TimelineList({
   selectedAccount = null,
   bankAccounts = [],
   wallets = [],
+  creditCards = [],
   onCreditSalary = null,
   onTogglePaid = null,
   onPayTransaction = null,
@@ -116,8 +117,11 @@ export function TimelineList({
       if (w._id) map.set(String(w._id), w.name);
       if (w.id) map.set(String(w.id), w.name);
     });
+    (creditCards || []).forEach((c) => {
+      if (c.id || c._id) map.set(String(c.id || c._id), c.name);
+    });
     return map;
-  }, [bankAccounts, wallets]);
+  }, [bankAccounts, wallets, creditCards]);
 
   const normSelectedId = String(selectedAccountId || '');
   const isFilteringAccount = Boolean(normSelectedId && normSelectedId !== 'all');
@@ -437,7 +441,9 @@ export function TimelineList({
             const isWallet = Boolean(wId || evt.walletId || evt.accountType === 'wallet' || evt.sourceType === 'wallet');
             const accountName = isFilteringAccount && selectedAccount
               ? selectedAccount.name
-              : (accountMap.get(bId || wId) || (isWallet ? 'Wallet' : 'Bank Account'));
+              : evt.isCardSpend
+                ? (accountMap.get(String(evt.cardAccountId || '')) || 'Credit card')
+                : (accountMap.get(bId || wId) || (isWallet ? 'Wallet' : 'Bank Account'));
 
             // Category detection & relative date badge
             const categoryInfo = getCategoryInfo(evt);
@@ -575,14 +581,6 @@ export function TimelineList({
                           <span>Goal</span>
                         </span>
                       )}
-                      {evt.isPending && (
-                        <span
-                          className="pending-status-pill apple-tx-tag tx-tag tag-overdue"
-                          title={`Scheduled for Day ${evt.originalDay} but unpaid; cash remains in today's balance.`}
-                        >
-                          Pending
-                        </span>
-                      )}
                       {isSalary && evt.isActual && (
                         <span className="apple-tx-tag tx-tag tag-settled tag-credited">
                           <CheckIcon size={11} strokeWidth={2.6} /> Credited
@@ -597,7 +595,10 @@ export function TimelineList({
                         </span>
                       )}
                       {isPlanned && isOverdue && (
-                        <span className="apple-tx-tag tx-tag tag-overdue">
+                        <span
+                          className="apple-tx-tag tx-tag tag-overdue"
+                          title="Past its date and unpaid; the cash is still in today's balance."
+                        >
                           <AlertTriangleIcon size={10} />
                           <span>Overdue</span>
                         </span>
@@ -634,6 +635,10 @@ export function TimelineList({
                           {isTransfer ? (evt.transferDetail || 'Transfer') : (isIncome ? (evt.transferDetail || accountName) : accountName)}
                         </span>
                       </span>
+                      {/* An overdue payment sits on the day the forecast expects it: say when it was due */}
+                      {evt.isPending && evt.dueDate && (
+                        <span className="tabular-nums">• due {formatDisplayDate(evt.dueDate, false)}</span>
+                      )}
                       <span className="tx-date-inline tabular-nums">
                         <span className="tx-meta-dot">•</span>
                         {formatDisplayDate(evt.date, true)}

@@ -314,4 +314,26 @@ describe('Today Transactions Card Redesign (TimelineList)', () => {
       expect(metaRow).toHaveTextContent('5 Nov');
     });
   });
+
+  it('names the card on card spending, and shows an overdue bill with its own due date', () => {
+    render(
+      <TimelineList
+        events={[
+          { sourceIndex: 1, day: 5, date: '2026-11-05', label: 'Shoes', amount: -900, balanceAfter: 100, itemType: 'unplanned-transaction', isActual: true, isCardSpend: true, cardAccountId: 'card-1' },
+          { sourceIndex: 2, day: 23, date: '2026-11-23', dueDate: '2026-11-21', label: 'Electricity bill', amount: -500, balanceAfter: 50, itemType: 'planned-transaction', isPending: true, transactionId: 't2', bankAccountId: 'bank-1' }
+        ]}
+        currencySymbol="₹"
+        currentDay={22}
+        month={mockMonth}
+        bankAccounts={[mockBank]}
+        creditCards={[{ id: 'card-1', name: 'HDFC Millennia' }]}
+      />
+    );
+    expect(screen.getByText('HDFC Millennia')).toBeInTheDocument();
+    expect(screen.queryByText('Bank Account')).toBeNull();
+    const row = screen.getByText('Electricity bill').closest('.tx-card');
+    expect(row).toHaveTextContent('Overdue');
+    expect(row).not.toHaveTextContent('Pending');
+    expect(row).toHaveTextContent('due Nov 21');
+  });
 });

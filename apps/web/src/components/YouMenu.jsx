@@ -1,4 +1,5 @@
-import React, { useState, useMemo, useRef, useEffect } from 'react';
+import React, { useState, useMemo, useRef, useEffect, useLayoutEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { getSalaryWindowStatus } from '@budget/engine';
 import {
   SunIcon,
@@ -11,7 +12,8 @@ import {
   BuildingLibraryIcon
 } from './Icons.jsx';
 
-/** The "You" menu: on the phone dock and at the foot of the web sidebar. Opens upward. */
+/** The "You" menu: on the phone dock and at the foot of the web sidebar. Opens upward,
+ * outside both: the sidebar clips what leaves it, and glass inside the dock's glass shows the page. */
 export function YouMenu({
   user,
   currentMonth,
@@ -25,17 +27,39 @@ export function YouMenu({
   className = ''
 }) {
   const ref = useRef(null);
+  const menuRef = useRef(null);
   const [open, setOpen] = useState(false);
+  const [position, setPosition] = useState(null);
 
   useEffect(() => {
     if (!open) return undefined;
-    const close = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+    const close = (e) => {
+      if (!ref.current?.contains(e.target) && !menuRef.current?.contains(e.target)) setOpen(false);
+    };
+    const closeOnEscape = (e) => { if (e.key === 'Escape') setOpen(false); };
+    const closeOnResize = () => setOpen(false);
+    document.addEventListener('keydown', closeOnEscape);
+    window.addEventListener('resize', closeOnResize);
     document.addEventListener('mousedown', close);
     document.addEventListener('touchstart', close);
     return () => {
       document.removeEventListener('mousedown', close);
       document.removeEventListener('touchstart', close);
+      document.removeEventListener('keydown', closeOnEscape);
+      window.removeEventListener('resize', closeOnResize);
     };
+  }, [open]);
+
+  // Above the button, moved sideways as needed to stay on the screen
+  useLayoutEffect(() => {
+    if (!open || !ref.current || !menuRef.current) return;
+    const button = ref.current.getBoundingClientRect();
+    const width = menuRef.current.offsetWidth;
+    const viewport = document.documentElement.clientWidth;
+    setPosition({
+      left: Math.max(8, Math.min(button.left, viewport - width - 8)),
+      bottom: window.innerHeight - button.top + 8
+    });
   }, [open]);
 
   const salaryLockStatus = useMemo(() => {
@@ -46,7 +70,7 @@ export function YouMenu({
   if (!user) return null;
 
   return (
-    <div ref={ref} className={`you-menu ${className}`.trim()} style={{ position: 'relative', zIndex: open ? 99999 : 'auto' }}>
+    <div ref={ref} className={`you-menu ${className}`.trim()}>
         <button
           type="button"
           className="header-avatar-btn"
@@ -59,10 +83,11 @@ export function YouMenu({
           <UserIcon size={15} />
         </button>
 
-        {open && (
+        {open && createPortal(
           <div
-            className="app-dropdown-menu"
-            style={{ minWidth: '190px' }}
+            ref={menuRef}
+            className="app-dropdown-menu you-menu-panel"
+            style={position || { left: 0, bottom: 0, visibility: 'hidden' }}
             onClick={() => setOpen(false)}
           >
             <div style={{ padding: '8px 12px', borderBottom: '1px solid var(--border)' }}>
@@ -147,7 +172,8 @@ export function YouMenu({
               <LogOutIcon size={13} color="currentColor" />
               <span>Sign out</span>
             </button>
-          </div>
+          </div>,
+          document.body
         )}
       </div>
   );

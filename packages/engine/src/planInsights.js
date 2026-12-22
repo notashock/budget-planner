@@ -257,7 +257,7 @@ export function getUpcomingOutflows(events = [], todayStr, windowDays = 7) {
       outflow: Math.abs(amt),
       isOverdue,
       isDueToday: !isOverdue && evt.date === todayStr,
-      dueDate: evt.isPending && evt.originalDate ? evt.originalDate : evt.date
+      dueDate: evt.isPending ? (evt.dueDate || evt.originalDate || evt.date) : evt.date
     });
   });
 
