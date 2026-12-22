@@ -184,11 +184,11 @@ class _EditAccountModalState extends State<EditAccountModal> {
         ),
       const SizedBox(height: 16),
       FormGroup(
-        footer: 'Min balance is the floor this ${bank ? 'account' : 'wallet'} should not drop below; the plan warns before it does.',
+        footer: 'The plan warns you before this ${bank ? 'account' : 'wallet'} drops below its minimum balance.',
         children: [
           FormRow(
             label: 'Opening balance ($moneySymbol)',
-            labelWidth: 170,
+            labelWidth: 180,
             child: RowInput(
               key: const ValueKey('account-opening'),
               controller: _openingCtrl,
@@ -198,8 +198,8 @@ class _EditAccountModalState extends State<EditAccountModal> {
             ),
           ),
           FormRow(
-            label: 'Min balance ($moneySymbol)',
-            labelWidth: 170,
+            label: 'Minimum balance ($moneySymbol)',
+            labelWidth: 180,
             child: RowInput(
               key: const ValueKey('account-min-balance'),
               controller: _minBalCtrl,
@@ -230,7 +230,7 @@ class _EditAccountModalState extends State<EditAccountModal> {
         children: [
           FormRow(
             label: bank ? 'Primary account' : 'Primary wallet',
-            labelWidth: 170,
+            labelWidth: 180,
             child: Switch(
               key: const ValueKey('account-primary'),
               value: _isPrimary,

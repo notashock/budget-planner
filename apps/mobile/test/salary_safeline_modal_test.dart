@@ -95,7 +95,7 @@ void main() {
   testWidgets('after the window: locked notice, only the minimum balance changes', (tester) async {
     final budget = await pump(tester, DateTime(2026, 11, 26));
     expect(find.byKey(const ValueKey('salary-lock-banner')), findsOneWidget);
-    expect(find.textContaining('Window closed on Nov 5 Your minimum balance can still be changed.'), findsOneWidget);
+    expect(find.textContaining('Window closed on 5 Nov. Your minimum balance can still be changed.'), findsOneWidget);
     expect(tester.widget<RowInput>(find.byKey(const ValueKey('salary-amount-input'))).enabled, isFalse);
 
     await tester.enterText(find.byKey(const ValueKey('safeline-floor-input')), '6000');

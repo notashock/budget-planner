@@ -1923,7 +1923,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
             child: TextButton(
               key: const ValueKey('save-add-another'),
               onPressed: _submitting || noAccounts ? null : () => _handleSubmit(again: true),
-              child: const Text('Add another', overflow: TextOverflow.ellipsis),
+              child: const Text('Add & log another', overflow: TextOverflow.ellipsis),
             ),
           )
         else
