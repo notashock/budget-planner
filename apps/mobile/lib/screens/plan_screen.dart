@@ -12,7 +12,6 @@ import '../theme/app_colors.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_typography.dart';
 import '../engine/plan_insights.dart';
-import '../services/outbox.dart' show WriteResult;
 import '../modals/transaction_detail_modal.dart' show canEditTransaction, openEditTransaction;
 import '../widgets/plan_glance.dart';
 import '../widgets/irregular_dashboard.dart';
@@ -37,9 +36,7 @@ class _PlanScreenState extends State<PlanScreen> {
     try {
       final result = await budget.payTransaction(id, accountId: e.accountId ?? scopeAccountId, amount: -e.amount, date: today);
       messenger.showSnackBar(SnackBar(
-        content: Text(result == WriteResult.queued
-            ? 'No connection. The payment is saved on this phone and will sync.'
-            : 'Marked “$name” paid'),
+        content: Text(result.keptNote('The payment') ?? 'Marked “$name” paid'),
       ));
     } catch (err) {
       messenger.showSnackBar(SnackBar(content: Text('Couldn’t mark “$name” paid: $err')));

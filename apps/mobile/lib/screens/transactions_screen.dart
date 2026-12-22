@@ -14,7 +14,6 @@ import '../widgets/confirm_dialog.dart';
 import '../widgets/min_tap.dart';
 import '../widgets/segmented_pill.dart';
 import '../widgets/web_icons.dart';
-import '../services/outbox.dart' show WriteResult;
 import '../widgets/swipe_row.dart';
 import '../widgets/motion.dart';
 import '../widgets/glass.dart';
@@ -239,11 +238,8 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
       try {
         if (undone) return;
         final result = await budget.payTransaction(tx.id, accountId: from?.id, amount: tx.displayAmount, date: today);
-        if (result == WriteResult.queued) {
-          messenger.showSnackBar(const SnackBar(
-            content: Text('No connection. The payment is saved on this phone and will sync.'),
-          ));
-        }
+        final kept = result.keptNote('The payment');
+        if (kept != null) messenger.showSnackBar(SnackBar(content: Text(kept)));
       } catch (e) {
         messenger.showSnackBar(SnackBar(content: Text('Couldn’t mark “$name” paid: $e')));
       } finally {

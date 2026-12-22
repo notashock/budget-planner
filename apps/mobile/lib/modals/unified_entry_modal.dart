@@ -20,7 +20,6 @@ import '../services/place_service.dart';
 import 'mark_paid_modal.dart';
 import 'salary_safeline_modal.dart';
 import '../services/entry_memory.dart';
-import '../services/outbox.dart';
 import '../widgets/choice_rail.dart';
 import '../widgets/glass.dart';
 import '../widgets/confirm_dialog.dart';
@@ -534,11 +533,8 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
     }
     final messenger = ScaffoldMessenger.of(context);
     unawaited(budget.addTransaction(payload).then((result) {
-      if (result == WriteResult.queued) {
-        messenger.showSnackBar(SnackBar(
-          content: Text('No connection. \u201c$label\u201d is saved on this phone and will sync.'),
-        ));
-      }
+      final kept = result.keptNote('\u201c$label\u201d');
+      if (kept != null) messenger.showSnackBar(SnackBar(content: Text(kept)));
     }, onError: (Object e) {
       messenger.showSnackBar(SnackBar(content: Text('Couldn\u2019t save \u201c$label\u201d: $e')));
     }));
