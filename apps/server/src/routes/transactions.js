@@ -1,9 +1,6 @@
 import express from 'express';
 import { requireAuth } from '../middleware/auth.js';
 import { BudgetExecution } from '../domain/budgetExecution.js';
-import { GeminiAssistantAdapter } from '../ai/geminiAdapter.js';
-import { config } from '../config.js';
-import { ValidationError } from '../utils/errors.js';
 import { route, yearMonth } from './routeHelpers.js';
 
 export const transactionsRouter = express.Router();
@@ -34,22 +31,11 @@ export const transactionHandlers = {
   )),
 
   // Irregular income analytics: trailing 12M, smoothed income, runway, quarters, years
-  irregularReports: route(async (req, res) => res.success(await BudgetExecution.getIrregularReports(req.userId, req.query))),
-
-  // Gemini AI transaction note classification
-  classify: route(async (req, res) => {
-    const { note } = req.body;
-    if (!note || typeof note !== 'string') {
-      throw new ValidationError('Transaction note string is required');
-    }
-    const adapter = new GeminiAssistantAdapter(config.geminiApiKey);
-    return res.success({ category: await adapter.classifyExpenseNote(note) });
-  })
+  irregularReports: route(async (req, res) => res.success(await BudgetExecution.getIrregularReports(req.userId, req.query)))
 };
 
 transactionsRouter.get('/transactions', transactionHandlers.list);
 transactionsRouter.post('/transactions', transactionHandlers.create);
-transactionsRouter.post('/transactions/classify', transactionHandlers.classify);
 transactionsRouter.get('/reports/irregular', transactionHandlers.irregularReports);
 transactionsRouter.get('/months/:year/:month/transactions', transactionHandlers.listForMonth);
 transactionsRouter.post('/months/:year/:month/transactions', transactionHandlers.createForMonth);
