@@ -128,6 +128,9 @@
   justify-content: center;
 }
 
+.event-time-text { white-space: nowrap; }
+.event-time-text .tx-meta-dot { display: inline; margin-right: 4px; }
+
 .event-date-text {
   font-size: var(--fs-xs);
   font-weight: 500;

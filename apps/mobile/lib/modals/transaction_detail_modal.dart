@@ -425,7 +425,10 @@ class _DetailView {
       flow: t.flow,
       amount: t.displayAmount,
       title: t.name.isEmpty ? (t.note.isEmpty ? 'Transaction' : t.note) : t.name,
-      dateLabel: TransactionDetailModal._dateLabel(t.isPlanned ? t.dueDate : t.date),
+      dateLabel: [
+        TransactionDetailModal._dateLabel(t.isPlanned ? t.dueDate : t.date),
+        if (!t.isPlanned) formatEntryTime(t.date, t.loggedAt),
+      ].where((s) => s.isNotEmpty).join(', '),
       category: t.category,
       place: t.location,
       accountLabel: TransactionDetailModal._accountLabel(budget.accountById(t.accountId)),

@@ -85,3 +85,19 @@ export function formatDisplayDate(dateStr, includeWeekday = true) {
   const dayMonth = `${day} ${part({ month: 'short' })}`;
   return includeWeekday ? `${part({ weekday: 'short' })}, ${dayMonth}` : dayMonth;
 }
+
+/**
+ * The time to show next to an entry's date, in the device's time zone: '8:34 AM' when it was
+ * logged on that date, 'logged Nov 23, 3:05 PM' when it was added on a later day. Empty when
+ * no time is known, or the row is older than its date (it was planned ahead).
+ * @param {{ date?: string, loggedAt?: string|null }} entry
+ * @returns {string}
+ */
+export function formatEntryTime(entry) {
+  const at = entry?.loggedAt ? new Date(entry.loggedAt) : null;
+  if (!at || Number.isNaN(at.getTime()) || !entry.date) return '';
+  const day = `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, '0')}-${String(at.getDate()).padStart(2, '0')}`;
+  if (day < entry.date) return '';
+  const time = at.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).replace(/\u202f/g, ' ');
+  return day === entry.date ? time : `logged ${formatDisplayDate(day, false)}, ${time}`;
+}

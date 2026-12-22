@@ -83,6 +83,33 @@ const AUTH_PATHS = ['/api/auth/login', '/api/auth/register', '/api/auth/logout',
 // Bumped on login/logout so cached GET responses never leak across users.
 let authEpoch = 0;
 
+// A new record is sent with an Idempotency-Key. When no answer came back, the save may have
+// gone through all the same: the key is kept, so saving the same thing again gives back the
+// first result instead of adding a second entry. Any real answer ends the key.
+const KEPT_KEY_MS = 10 * 60 * 1000;
+const IN_PROGRESS_WAITS_MS = [500, 1000, 2000, 4000];
+const unansweredKeys = new Map();
+
+function newKey() {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+  return `web-${Date.now()}-${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}`;
+}
+
+/** The key for this save: the one kept from an unanswered attempt at the same thing, or a new one. */
+function idempotencyKeyFor(signature) {
+  const now = Date.now();
+  for (const [sig, kept] of unansweredKeys) {
+    if (now - kept.at > KEPT_KEY_MS) unansweredKeys.delete(sig);
+  }
+  const kept = unansweredKeys.get(signature);
+  if (kept) return kept.key;
+  const key = newKey();
+  unansweredKeys.set(signature, { key, at: now });
+  return key;
+}
+
+const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
+
 async function request(url, options = {}) {
   const method = (options.method || 'GET').toUpperCase();
   const fullUrl = url.startsWith('http') ? url : `${BASE_API_URL}${url}`;
@@ -107,6 +134,11 @@ async function request(url, options = {}) {
     return pendingRequests.get(cacheKey);
   }
 
+  // Only /api/v1 replays a repeated key; edits and deletes are safe to repeat as they are
+  const writeSignature = method === 'POST' && url.startsWith(V1)
+    ? `${authEpoch} ${url} ${options.body || ''}`
+    : null;
+
   const executeRequest = async () => {
     const headers = {
       'Content-Type': 'application/json',
@@ -114,6 +146,7 @@ async function request(url, options = {}) {
       'X-Requested-With': 'fetch',
       // The server works out "today" in the user's timezone (minutes east of UTC)
       'X-Timezone-Offset': String(-new Date().getTimezoneOffset()),
+      ...(writeSignature ? { 'Idempotency-Key': idempotencyKeyFor(writeSignature) } : {}),
       ...options.headers
     };
 
@@ -132,8 +165,8 @@ async function request(url, options = {}) {
       res = await send();
     } catch (err) {
       if (options.signal?.aborted) throw err; // the caller cancelled
-      // A dropped connection on a read is safe to try once more; writes are
-      // not resent (the web app sends no idempotency key).
+      // A dropped connection on a read is safe to try once more; a write is
+      // left to the user, whose retry carries the same Idempotency-Key.
       if (isGet && !isTimeout(err)) {
         try {
           res = await send();
@@ -145,7 +178,22 @@ async function request(url, options = {}) {
       }
     }
 
-    const payload = await res.json().catch(() => ({}));
+    let payload = await res.json().catch(() => ({}));
+    // The first attempt is still being saved: wait for its result
+    for (const ms of IN_PROGRESS_WAITS_MS) {
+      if (!writeSignature || payload?.error?.code !== 'IDEMPOTENCY_IN_PROGRESS') break;
+      await wait(ms);
+      try {
+        res = await send();
+      } catch (err) {
+        throw networkError(err);
+      }
+      payload = await res.json().catch(() => ({}));
+    }
+    // A 5xx can come from a gateway that gave up while the server was still saving
+    if (writeSignature && res.status < 500 && payload?.error?.code !== 'IDEMPOTENCY_IN_PROGRESS') {
+      unansweredKeys.delete(writeSignature);
+    }
     if (!res.ok) {
       if (res.status === 401 && onUnauthorized && !AUTH_PATHS.some((p) => url.startsWith(p))) {
         authEpoch += 1;

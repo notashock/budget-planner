@@ -73,6 +73,9 @@ class UnifiedEntryModal extends StatefulWidget {
   /// A transfer opened from an account page starts from that account (web's "Transfer from Account").
   final String? initialSourceAccountId;
 
+  /// Amount to start with, in minor units (moving an account's whole balance out).
+  final int? initialAmount;
+
   /// Editing: the transaction or planned bill to change. The type is locked
   /// while editing, as on web.
   final Transaction? initialTransaction;
@@ -90,6 +93,7 @@ class UnifiedEntryModal extends StatefulWidget {
     super.key,
     this.initialType = EntryType.transaction,
     this.initialSourceAccountId,
+    this.initialAmount,
     this.initialTransaction,
     this.initialGoal,
     this.carry,
@@ -99,6 +103,9 @@ class UnifiedEntryModal extends StatefulWidget {
   @override
   State<UnifiedEntryModal> createState() => _UnifiedEntryModalState();
 }
+
+/// Minor units as typed in the amount field: 5000 is "50", 5050 is "50.50".
+String _amountInput(num minor) => (minor / 100).toStringAsFixed(minor % 100 == 0 ? 0 : 2);
 
 class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
   late EntryType _activeType;
@@ -262,6 +269,8 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
 
     _destAccountType = wallets.isNotEmpty ? 'wallet' : 'bank';
     _destAccountId = wallets.isNotEmpty ? wallets.first.id : (banks.length > 1 ? banks[1].id : null);
+
+    if (widget.initialAmount != null) _amountCtrl.text = _amountInput(widget.initialAmount!);
 
     final from = widget.initialSourceAccountId;
     final fromWallet = wallets.any((w) => w.id == from);
@@ -441,7 +450,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
 
   void _setAmountText(int minor) {
     final amt = minor.abs();
-    if (amt > 0) _amountCtrl.text = (amt / 100).toStringAsFixed(amt % 100 == 0 ? 0 : 2);
+    if (amt > 0) _amountCtrl.text = _amountInput(amt);
   }
 
   /// Fill the form from the transaction being edited, so saving without changes

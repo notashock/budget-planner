@@ -66,7 +66,7 @@ export async function withTransaction(fn) {
   let broken = false;
   try {
     await client.query('BEGIN');
-    const ctx = { db: drizzle(client, { schema }), client, savepoints: 0, savepointRoot: { queue: Promise.resolve() } };
+    const ctx = { db: drizzle(client, { schema }), client, lockedUsers: new Set(), savepoints: 0, savepointRoot: { queue: Promise.resolve() } };
     const result = await txContext.run(ctx, fn);
     // Postgres answers COMMIT with ROLLBACK when a statement inside failed and the
     // error was caught: report that instead of returning as if it were saved.
@@ -120,6 +120,29 @@ export async function savepoint(fn) {
   }
 }
 
+/**
+ * Makes one user's writes take turns: the lock is held until the open transaction ends.
+ *
+ * Two saves at the same moment each worked out balances, "salary already logged" and
+ * "left to refund" from a state that didn't include the other, so balances drifted and
+ * salaries or refunds went in twice. A no-op outside a transaction, and when this
+ * transaction already holds the lock. Different users never wait for each other.
+ */
+export async function lockUserWrites(userId) {
+  const ctx = txContext.getStore();
+  if (!ctx || typeof userId !== 'string' || !userId || ctx.lockedUsers.has(userId)) return;
+  ctx.lockedUsers.add(userId);
+  await ctx.client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`budget-user-writes:${userId}`]);
+}
+
+/** One transaction in which the user's other writes wait (see lockUserWrites). */
+export function withUserTransaction(userId, fn) {
+  return withTransaction(async () => {
+    await lockUserWrites(userId);
+    return fn();
+  });
+}
+
 /** pool.query, or the open transaction's connection when there is one. */
 export function query(text, params) {
   const ctx = txContext.getStore();
@@ -127,7 +150,8 @@ export function query(text, params) {
 }
 
 /**
- * Wraps the named methods of a service object so each call is one transaction.
+ * Wraps the named methods of a service object so each call is one transaction, run
+ * one at a time per user. Every wrapped method takes the user's id as its first argument.
  * @param {object} service
  * @param {string[]} methodNames
  */
@@ -136,7 +160,7 @@ export function transactional(service, methodNames) {
     const original = service[name];
     if (typeof original !== 'function') throw new Error(`transactional: ${name} is not a method`);
     service[name] = function transactionalMethod(...args) {
-      return withTransaction(() => original.apply(this, args));
+      return withUserTransaction(args[0], () => original.apply(this, args));
     };
   }
   return service;

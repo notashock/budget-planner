@@ -160,9 +160,9 @@
     color: var(--text-muted);
   }
   .tx-col-head,
-  .tx-row { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) 90px 110px 32px; }
+  .tx-row { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) 140px 110px 32px; }
   .tx-list.planned .tx-col-head,
-  .tx-list.planned .tx-row { grid-template-columns: 26px minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) 90px 110px 32px; }
+  .tx-list.planned .tx-row { grid-template-columns: 26px minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) 140px 110px 32px; }
   .tx-col-amount { text-align: right; }
   .tx-col {
     display: block;
@@ -172,5 +172,6 @@
     font-size: var(--fs-caption);
     color: var(--text-secondary, var(--text-muted));
   }
+  .tx-col-time { display: block; color: var(--text-muted); }
   .tx-row-caption { display: none; }
 }

@@ -51,7 +51,7 @@ describe('Reads do not write', () => {
     const [march] = await db.select().from(s.months).where(eq(s.months.userId, userId));
     await db.insert(s.transactions).values([
       { userId, accountId: mainId, name: 'February bill', amount: 1000, date: '2031-02-10', status: 'successful', origin: 'spot' },
-      { userId, accountId: oldId, name: 'Old account spend', amount: 500, date: '2031-02-11', status: 'successful', origin: 'spot' },
+      { userId, accountId: oldId, name: 'Old account spend', amount: 2000, date: '2031-02-11', status: 'successful', origin: 'spot' },
       { userId, accountId: mainId, monthId: march.id, name: 'March rent', amount: 3000, date: '2031-03-05', status: 'successful', origin: 'spot' }
     ]);
 

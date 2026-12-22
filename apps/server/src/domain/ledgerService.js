@@ -1,5 +1,21 @@
 import { query as dbQuery } from '../db/index.js';
 
+/**
+ * What a transaction did to an account's balance, in minor units: the balance trigger's rule
+ * (recompute_account_balance) for one row. Planned and cancelled rows did nothing.
+ */
+export function settledEffect(tx, accountId) {
+  if (tx.status !== 'successful') return 0;
+  const isSource = tx.accountId === accountId;
+  const isDestination = tx.destinationAccountId === accountId;
+  if (!isSource && !isDestination) return 0;
+  const amount = Number(tx.amount) || 0;
+  if (tx.origin === 'held_in' || tx.origin === 'lent_repaid') return Math.abs(amount);
+  if (tx.origin === 'held_return' || tx.origin === 'lent_out') return -Math.abs(amount);
+  if (tx.isIncome) return amount;
+  if (tx.origin === 'transfer' && isDestination) return amount;
+  return -amount;
+}
 
 /**
  * LedgerService: Core Domain Service for Account Balances and Immutable Ledger Operations.

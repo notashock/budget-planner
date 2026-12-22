@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef, useDeferredValue } from 'react';
-import { formatCurrency, formatCurrencyWhole, formatDisplayDate, groupSpendByCategory } from '@budget/engine';
+import { formatCurrency, formatCurrencyWhole, formatDisplayDate, formatEntryTime, groupSpendByCategory } from '@budget/engine';
 import { XIcon, SearchIcon, EyeIcon, CheckIcon } from '../components/Icons.jsx';
 import { SortMenu } from '../components/SortMenu.jsx';
 import { ScreenHeader } from '../components/ScreenHeader.jsx';
@@ -201,7 +201,7 @@ export function TransactionsScreen({
     if (sortType === 'oldest') {
       const dateA = (isPlanned ? (a.plannedDate || a.date) : a.date) || '';
       const dateB = (isPlanned ? (b.plannedDate || b.date) : b.date) || '';
-      return dateA > dateB ? 1 : dateA < dateB ? -1 : 0;
+      return dateA > dateB ? 1 : dateA < dateB ? -1 : (a.loggedAt || '').localeCompare(b.loggedAt || '');
     }
     // Default 'recent'
     if (isPlanned) {
@@ -215,7 +215,8 @@ export function TransactionsScreen({
     }
     const dateA = a.date || '';
     const dateB = b.date || '';
-    return dateB > dateA ? 1 : dateB < dateA ? -1 : 0;
+    // Same day: the last one logged first
+    return dateB > dateA ? 1 : dateB < dateA ? -1 : (b.loggedAt || '').localeCompare(a.loggedAt || '');
   };
 
   // Fast single-pass filtered and sorted successful transactions
@@ -395,7 +396,10 @@ export function TransactionsScreen({
     const refundOriginal = isRefund && tx.refundTargetTransactionId
       ? transactions.find((o) => String(o.id || o._id) === String(tx.refundTargetTransactionId))
       : undefined;
-    const caption = [accountText, categoryText, !isGrouped && formatDisplayDate(tx.date, true), tx.location && `📍 ${tx.location}`, tx.note && tx.note !== tx.name && tx.note]
+    const time = formatEntryTime(tx);
+    // First in the line, so a narrow row never cuts it off
+    const when = [!isGrouped && formatDisplayDate(tx.date, true), time].filter(Boolean).join(', ');
+    const caption = [when, accountText, categoryText, tx.location && `📍 ${tx.location}`, tx.note && tx.note !== tx.name && tx.note]
       .filter(Boolean).join(' · ');
 
     const actions = isReviewMode ? [] : [
@@ -428,7 +432,10 @@ export function TransactionsScreen({
         </div>
         <span className="tx-col tx-col-category">{categoryText}</span>
         <span className="tx-col tx-col-account">{accountText}</span>
-        <span className="tx-col tx-col-date tabular-nums">{formatDisplayDate(tx.date, true)}</span>
+        <span className="tx-col tx-col-date tabular-nums">
+          {formatDisplayDate(tx.date, true)}
+          {time && <span className="tx-col-time">{time}</span>}
+        </span>
         <span className={`tx-amount-display tabular-nums ${amountClass}`}>{formattedAmount}</span>
         <div className="tx-row-actions">
           {actions.length > 0 && <ActionMenu label={`Actions for ${title}`} items={actions} />}

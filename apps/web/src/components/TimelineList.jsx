@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { formatCurrency, formatDisplayDate } from '@budget/engine';
+import { formatCurrency, formatDisplayDate, formatEntryTime } from '@budget/engine';
 import {
   MapPinIcon,
   CheckCircleIcon,
@@ -496,6 +496,7 @@ export function TimelineList({
                         ? 'row-planned'
                         : 'row-settled';
 
+            const entryTime = formatEntryTime(evt);
             const floorVal = safetyFloor || 0;
             const isBreached = evt.isBreach || (floorVal > 0 && evt.displayBalance < floorVal);
             const isNearFloor = !isBreached && floorVal > 0 && evt.displayBalance <= floorVal * 1.15;
@@ -637,6 +638,12 @@ export function TimelineList({
                         <span className="tx-meta-dot">•</span>
                         {formatDisplayDate(evt.date, true)}
                       </span>
+                      {entryTime && (
+                        <span className="event-time-text tabular-nums">
+                          <span className="tx-meta-dot">•</span>
+                          {entryTime}
+                        </span>
+                      )}
                     </div>
                     {/* Running balance: compact status-colored chip as a trailing third line (left zone) */}
                     {evt.displayBalance !== undefined && evt.displayBalance !== null && (
