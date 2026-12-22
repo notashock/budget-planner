@@ -1,9 +1,9 @@
+import { installProcessErrorHandlers } from '../apps/server/src/utils/processErrors.js';
 import { createApp } from '../apps/server/src/app.js';
 import { config } from '../apps/server/src/config.js';
 import { SalaryCycleJob } from '../apps/server/src/services/salaryCycleJob.js';
 import { ensureDatabaseInitialized } from '../apps/server/src/db/index.js';
 import { isCronAuthorized } from '../apps/server/src/utils/cronAuth.js';
-import { installProcessErrorHandlers } from '../apps/server/src/utils/processErrors.js';
 
 installProcessErrorHandlers();
 
