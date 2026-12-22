@@ -2,12 +2,12 @@ import express from 'express';
 import { setAuthCookie, clearAuthCookie } from '../utils/authCookie.js';
 import bcrypt from 'bcryptjs';
 import { rateLimit } from 'express-rate-limit';
-import { eq } from 'drizzle-orm';
-import { db } from '../db/index.js';
+import { and, eq, isNull, sql } from 'drizzle-orm';
+import { db, withTransaction } from '../db/index.js';
 import * as s from '../db/schema.js';
 import { config } from '../config.js';
 import { signToken } from '../utils/jwt.js';
-import { resolveAuthUser, isValidUuid } from '../middleware/auth.js';
+import { resolveAuthUser, requireAuth, isValidUuid } from '../middleware/auth.js';
 import { serialize } from '../utils/serializer.js';
 import { sharedRateLimitStore } from '../middleware/rateLimitStore.js';
 
@@ -100,7 +100,7 @@ authRouter.post('/register', registerLimiter, async (req, res) => {
     });
 
     const token = signToken(
-      { userId: user.id, email: user.email },
+      { userId: user.id, email: user.email, sessionVersion: user.sessionVersion },
       config.jwtSecret,
       config.sessionMaxAgeDays
     );
@@ -138,7 +138,7 @@ authRouter.post('/login', loginLimiter, loginEmailLimiter, async (req, res) => {
     }
 
     const token = signToken(
-      { userId: user.id, email: user.email },
+      { userId: user.id, email: user.email, sessionVersion: user.sessionVersion },
       config.jwtSecret,
       config.sessionMaxAgeDays
     );
@@ -160,6 +160,26 @@ authRouter.post('/logout', (req, res) => {
   res.clearCookie('connect.sid');
   clearAuthCookie(res);
   return res.json({ message: 'Logged out successfully' });
+});
+
+// Sign out everywhere: cancels every login of this user, on this device too, and
+// the capture tokens of their phones. For a lost phone or a login left behind.
+authRouter.post('/logout-everywhere', requireAuth, async (req, res) => {
+  try {
+    await withTransaction(async () => {
+      await db.update(s.users)
+        .set({ sessionVersion: sql`${s.users.sessionVersion} + 1`, updatedAt: new Date() })
+        .where(eq(s.users.id, req.userId));
+      await db.update(s.captureTokens)
+        .set({ revokedAt: new Date() })
+        .where(and(eq(s.captureTokens.userId, req.userId), isNull(s.captureTokens.revokedAt)));
+    });
+    clearAuthCookie(res);
+    return res.json({ message: 'Signed out on every device' });
+  } catch (err) {
+    console.error('Sign out everywhere error:', err);
+    return res.status(500).json({ error: 'Could not sign out everywhere. Please try again.' });
+  }
 });
 
 // Current User & Settings

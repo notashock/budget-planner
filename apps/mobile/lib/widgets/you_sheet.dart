@@ -65,6 +65,26 @@ class YouSheet extends StatelessWidget {
         builder: (_) => const YouSheet(),
       );
 
+  static Future<void> _signOutEverywhere(BuildContext shell) async {
+    final auth = shell.read<AuthProvider>();
+    final messenger = ScaffoldMessenger.maybeOf(shell);
+    final confirmed = await showDialog<bool>(
+      context: shell,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Sign out everywhere?'),
+        content: const Text('Every phone and browser signed in to your account is signed out, including this one. '
+            "You'll need your email and password to sign back in."),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Sign out everywhere')),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    final problem = await auth.logoutEverywhere();
+    if (problem != null) messenger?.showSnackBar(SnackBar(content: Text(problem)));
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = context.watch<ThemeProvider>();
@@ -143,6 +163,7 @@ class YouSheet extends StatelessWidget {
           row('server', Icons.settings_ethernet, 'Server settings',
               () => then((c) => showDialog(context: c, builder: (_) => const ServerSettingsDialog()))),
           const Divider(height: 1),
+          row('signOutEverywhere', Icons.phonelink_erase_outlined, 'Sign out everywhere', () => then(_signOutEverywhere)),
           row('signOut', Icons.logout, 'Sign out', () {
             final auth = context.read<AuthProvider>();
             Navigator.of(context).pop();

@@ -268,6 +268,12 @@ class ApiService {
     }
   }
 
+  /// Cancels every login of this user on the server, this phone's too.
+  /// The caller still clears this phone ([logout]).
+  Future<void> logoutEverywhere() async {
+    await _request('POST', '/api/auth/logout-everywhere');
+  }
+
   Future<Map<String, dynamic>?> getMe() async {
     final data = await _request('GET', '/api/auth/me');
     if (data is Map<String, dynamic>) return data;
