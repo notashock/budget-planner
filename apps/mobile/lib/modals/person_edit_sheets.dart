@@ -18,18 +18,12 @@ const heldLentVerb = {
 String _ymd(DateTime d) =>
     '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
-/// Cancel and Save, as web's hl-form-actions.
-Widget _actions(BuildContext context, {required bool saving, required VoidCallback? onSave}) => Row(children: [
-      Expanded(child: OutlinedButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel'))),
-      const SizedBox(width: 12),
-      Expanded(
-        child: ElevatedButton(
-          key: const ValueKey('hl-save'),
-          onPressed: saving ? null : onSave,
-          child: Text(saving ? 'Saving…' : 'Save'),
-        ),
-      ),
-    ]);
+/// The one full-width Save; Cancel is in the sheet's header.
+Widget _actions({required bool saving, required VoidCallback? onSave}) => ElevatedButton(
+      key: const ValueKey('hl-save'),
+      onPressed: saving ? null : onSave,
+      child: Text(saving ? 'Saving…' : 'Save'),
+    );
 
 Widget _errorLine(BuildContext context, String? error) => error == null
     ? const SizedBox(height: 16)
@@ -114,7 +108,7 @@ class _PersonEditSheetState extends State<PersonEditSheet> {
         ),
       ]),
       _errorLine(context, _error),
-      _actions(context, saving: _saving, onSave: _name.text.trim().isEmpty ? null : _save),
+      _actions(saving: _saving, onSave: _name.text.trim().isEmpty ? null : _save),
     ]);
   }
 }
@@ -169,12 +163,11 @@ class _HeldLentEntryEditSheetState extends State<HeldLentEntryEditSheet> {
     return AppSheet(title: 'Edit “$verb”', children: [
       FormGroup(children: [
         FormRow(
-          label: 'Amount',
+          label: 'Amount ($moneySymbol)',
           child: RowInput(
             key: const ValueKey('hl-entry-amount'),
             controller: _amount,
             hint: '0',
-            prefix: moneySymbol,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
           ),
         ),
@@ -184,7 +177,7 @@ class _HeldLentEntryEditSheetState extends State<HeldLentEntryEditSheet> {
         ),
       ]),
       _errorLine(context, _error),
-      _actions(context, saving: _saving, onSave: _save),
+      _actions(saving: _saving, onSave: _save),
     ]);
   }
 }

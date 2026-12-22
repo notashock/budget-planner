@@ -21,6 +21,7 @@ import 'mark_paid_modal.dart';
 import 'salary_safeline_modal.dart';
 import '../services/entry_memory.dart';
 import '../services/outbox.dart';
+import '../widgets/sheet_header.dart';
 import '../widgets/choice_rail.dart';
 import '../widgets/glass.dart';
 import '../widgets/confirm_dialog.dart';
@@ -717,7 +718,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
               ),
               const SizedBox(height: 4),
               // Pinned header: Top bar + mode tabs + move target selector
-              _buildTopBar(budget, noAccounts),
+              _buildTopBar(budget),
               const SizedBox(height: 12),
 
               if (_isEditing && _activeType != EntryType.goal)
@@ -728,13 +729,13 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
                   decoration: BoxDecoration(color: context.palette.glassFill, borderRadius: BorderRadius.circular(14), border: Border.all(color: context.palette.glassEdge, width: 0.8)),
                   child: Row(
                   children: [
-                    _buildTab(EntryType.transaction, 'Spending', WebIcons.zap, isDark),
+                    _buildTab(EntryType.transaction, 'Spending', isDark),
                     const SizedBox(width: 4),
-                    _buildTab(EntryType.income, 'Income', WebIcons.trendingUp, isDark),
+                    _buildTab(EntryType.income, 'Income', isDark),
                     const SizedBox(width: 4),
-                    _buildTab(EntryType.item, 'Plan', WebIcons.plus, isDark),
+                    _buildTab(EntryType.item, 'Plan', isDark),
                     const SizedBox(width: 4),
-                    _buildTab(EntryType.transfer, 'Move', WebIcons.arrowRightLeft, isDark),
+                    _buildTab(EntryType.transfer, 'Move', isDark),
                   ],
                 ),
                 ),
@@ -1157,45 +1158,8 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
     return 'Add';
   }
 
-  Widget _buildTopBar(BudgetProvider budget, bool noAccounts) {
-    final p = context.palette;
-    return Row(
-      children: [
-        SizedBox(
-          width: 72,
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton(
-              key: const ValueKey('entry-cancel'),
-              // maybePop goes through the discard guard
-              onPressed: () => Navigator.maybePop(context),
-              child: const Text('Cancel'),
-            ),
-          ),
-        ),
-        Expanded(
-          child: Text(
-            _sheetTitle(budget),
-            textAlign: TextAlign.center,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppTypography.inter(fontSize: 16, fontWeight: FontWeight.w700, color: p.text),
-          ),
-        ),
-        SizedBox(
-          width: 72,
-          child: Align(
-            alignment: Alignment.centerRight,
-            child: IconButton(
-              tooltip: 'Close',
-              onPressed: () => Navigator.maybePop(context),
-              icon: WebIcon(WebIcons.x, size: 16, color: p.textSecondary),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
+  Widget _buildTopBar(BudgetProvider budget) =>
+      SheetHeader(title: _sheetTitle(budget), closeKey: const ValueKey('entry-cancel'));
 
   Widget _buildEditBadge() {
     final p = context.palette;
@@ -1978,7 +1942,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
             child: TextButton(
               key: const ValueKey('entry-already-paid'),
               onPressed: () => setState(() => _activeType = EntryType.transaction),
-              child: const Text('Already paid? Log it as spend', overflow: TextOverflow.ellipsis),
+              child: const Text('Already paid?', overflow: TextOverflow.ellipsis),
             ),
           )
         else if (isPlan)
@@ -2020,7 +1984,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
             shape: const StadiumBorder(),
             minimumSize: const Size(120, 50),
             padding: const EdgeInsets.symmetric(horizontal: 28),
-            textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+            textStyle: AppTypography.inter(fontSize: 16, fontWeight: FontWeight.w600),
             backgroundColor: isRefund ? p.goodInk : null,
             foregroundColor: isRefund ? Colors.white : null,
           ),
@@ -2042,9 +2006,9 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
           margin: const EdgeInsets.only(top: 12),
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: warn ? context.palette.warn.withAlpha(25) : context.palette.indigo.withAlpha(20),
+            color: warn ? context.palette.warn.withAlpha(25) : context.palette.accent.withAlpha(20),
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: warn ? context.palette.warn.withAlpha(90) : context.palette.indigo.withAlpha(70)),
+            border: Border.all(color: warn ? context.palette.warn.withAlpha(90) : context.palette.accent.withAlpha(70)),
           ),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(message, style: const TextStyle(fontSize: 13, height: 1.35)),
@@ -2166,7 +2130,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
     if (v == 'card') _cardId ??= budget.simulatedCards.first.account.id;
   }
 
-  Widget _buildTab(EntryType type, String title, WebIconData icon, bool isDark) {
+  Widget _buildTab(EntryType type, String title, bool isDark) {
     final isSelected = _activeType == type;
     final p = context.palette;
     final isMove = type == EntryType.transfer;
@@ -2215,8 +2179,6 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
             ),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               Row(mainAxisSize: MainAxisSize.min, children: [
-                WebIcon(icon, size: 13, color: fg),
-                const SizedBox(width: 4),
                 Flexible(
                   child: SwapLabel(
                     child: Text(title,

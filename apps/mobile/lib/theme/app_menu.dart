@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'app_palette.dart';
+import 'app_typography.dart';
 import 'app_tokens.dart';
 
 /// One menu look for every dropdown and pop-up menu on Android, after
@@ -24,7 +25,7 @@ abstract final class AppMenu {
         ),
         menuPadding: const EdgeInsets.all(5),
         labelTextStyle: WidgetStatePropertyAll(
-          TextStyle(fontSize: 14, color: p.text),
+          AppTypography.inter(fontSize: 14, color: p.text),
         ),
       );
 

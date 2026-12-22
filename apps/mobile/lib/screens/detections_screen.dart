@@ -12,6 +12,7 @@ import '../theme/app_palette.dart';
 import '../theme/app_typography.dart';
 import '../widgets/app_date_picker.dart';
 import '../widgets/place_picker_sheet.dart';
+import '../widgets/screen_header.dart';
 
 /// Detected Transactions (plan section 1.3): bank alerts not answered from the
 /// notification. Each one is logged with a category, as a transfer between
@@ -317,10 +318,7 @@ class _DetectionsScreenState extends State<DetectionsScreen> {
       ),
     );
     if (widget.embedded) return list;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Detected transactions')),
-      body: list,
-    );
+    return SubPage(title: 'Detected transactions', child: list);
   }
 }
 
