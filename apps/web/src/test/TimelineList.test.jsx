@@ -334,6 +334,6 @@ describe('Today Transactions Card Redesign (TimelineList)', () => {
     const row = screen.getByText('Electricity bill').closest('.tx-card');
     expect(row).toHaveTextContent('Overdue');
     expect(row).not.toHaveTextContent('Pending');
-    expect(row).toHaveTextContent('due Nov 21');
+    expect(row).toHaveTextContent('due 21 Nov');
   });
 });

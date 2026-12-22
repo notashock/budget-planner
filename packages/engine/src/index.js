@@ -88,7 +88,7 @@ export function formatDisplayDate(dateStr, includeWeekday = true) {
 
 /**
  * The time to show next to an entry's date, in the device's time zone: '8:34 AM' when it was
- * logged on that date, 'logged Nov 23, 3:05 PM' when it was added on a later day. Empty when
+ * logged on that date, 'logged 23 Nov, 3:05 PM' when it was added on a later day. Empty when
  * no time is known, or the row is older than its date (it was planned ahead).
  * @param {{ date?: string, loggedAt?: string|null }} entry
  * @returns {string}

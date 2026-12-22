@@ -80,7 +80,7 @@ describe('TransactionsScreen', () => {
       r.querySelector('.tx-card-title').textContent, r.querySelector('.tx-row-caption').textContent
     ]);
     expect(captions).toEqual([
-      ['Late entry', 'logged Nov 23, 3:05 PM · HDFC Salary · Food'],
+      ['Late entry', 'logged 23 Nov, 3:05 PM · HDFC Salary · Food'],
       ['Morning tea', '8:34 AM · HDFC Salary · Food'],
       ['No time', 'HDFC Salary · Food']
     ]);
