@@ -18,9 +18,9 @@ function getTodayIso() {
 
 export const SalaryCycleJob = {
   /**
-   * Evaluates salary cycles for a given user.
-   * If salary is linked and the salary date is reached (or credited),
-   * advances the month cycle so the next month starts on the salary linked date.
+   * Moves a user's finished months forward, only on a salary the user has logged.
+   * The job never books a salary and never treats a planned one as paid
+   * (Ashok, 22 Dec 2026): until the salary is logged, the month stays open.
    */
   async processUserSalaryCycles(userId) {
     const todayIso = getTodayIso();
@@ -62,42 +62,30 @@ export const SalaryCycleJob = {
 
       if (!hasLinkedSalary && !template) continue;
 
-      // Determine the effective salary date
-      // In salary_cycle mode, month.incomeCreditDate is when the cycle started; the transition to the next
-      // cycle happens when the cycle period ends (month.endDate).
-      // In calendar_month mode, incomeCreditDate is the expected salary date within the month.
-      const isSalaryCycle = template?.periodType === 'salary_cycle';
-      const salaryLinkedDate = month.salaryCreditedDate ||
-        (isSalaryCycle ? (month.endDate || null) : (month.incomeCreditDate || month.endDate || null));
+      // A salary cycle ends when the next salary is logged, not on a date: logging it
+      // closes this cycle and opens the next one, so there is nothing to do here.
+      // Without a template, a month that does not start on the 1st is such a cycle.
+      const isSalaryCycle = template
+        ? template.periodType === 'salary_cycle'
+        : Boolean(month.startDate && !month.startDate.endsWith('-01'));
+      if (isSalaryCycle) continue;
+
+      // incomeCreditDate is the expected salary date within the calendar month
+      const salaryLinkedDate = month.salaryCreditedDate || month.incomeCreditDate || month.endDate || null;
 
       // 1. In-cycle salary arrival fulfillment (Does NOT close ongoing month)
       const isDateArrived = salaryLinkedDate && (salaryLinkedDate <= todayIso || Boolean(month.isSalaryCredited));
 
       if (isDateArrived && !month.isSalaryCredited) {
-        let salaryTx = await db.query.transactions.findFirst({
+        const salaryTx = await db.query.transactions.findFirst({
           where: and(
             eq(s.transactions.userId, userId),
             eq(s.transactions.monthId, month.id),
+            eq(s.transactions.status, 'successful'),
             salaryTxCondition()
           ),
           orderBy: [desc(s.transactions.date), desc(s.transactions.createdAt)]
         });
-
-        if (!salaryTx && (month.incomeAmount > 0 || template?.amount > 0)) {
-          const [newTx] = await db.insert(s.transactions).values({
-            userId,
-            monthId: month.id,
-            name: 'Monthly Salary',
-            status: 'successful',
-            origin: 'salary',
-            amount: month.incomeAmount || template?.amount || 0,
-            date: salaryLinkedDate,
-            isIncome: true,
-            category: 'Income',
-            accountId: month.salaryAccountId || template?.receivingAccountId
-          }).returning();
-          salaryTx = newTx;
-        }
 
         if (salaryTx) {
           const creditRes = await SalaryTemplateService.onSalaryCredited(userId, salaryTx, salaryLinkedDate);
@@ -113,20 +101,18 @@ export const SalaryCycleJob = {
 
       // 2. Period Expiration & Rollover: ONLY when cycle period has elapsed (todayIso > month.endDate)
       if (month.endDate && todayIso > month.endDate) {
-        let salaryTx = await db.query.transactions.findFirst({
+        const salaryTx = await db.query.transactions.findFirst({
           where: and(
             eq(s.transactions.userId, userId),
             eq(s.transactions.monthId, month.id),
+            eq(s.transactions.status, 'successful'),
             salaryTxCondition()
           ),
           orderBy: [desc(s.transactions.date), desc(s.transactions.createdAt)]
         });
+        if (!salaryTx) continue; // waits for the user to log it
 
-        const advanceRes = await SalaryTemplateService.onSalaryCredited(
-          userId,
-          salaryTx || { amount: month.incomeAmount || 0 },
-          todayIso
-        );
+        const advanceRes = await SalaryTemplateService.onSalaryCredited(userId, salaryTx, todayIso);
         // An elapsed period returns the newly opened one as nextMonth
         if (advanceRes?.nextMonth || advanceRes?.month) {
           advancedAny = advanceRes.nextMonth || advanceRes.month;
