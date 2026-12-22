@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -17,6 +18,7 @@ import 'notification_settings_sheet.dart';
 import 'min_tap.dart';
 import 'server_settings_dialog.dart';
 import 'tab_states.dart';
+import 'screen_header.dart';
 
 /// The profile button at the top right of Accounts, beside +: opens [YouSheet].
 class ProfileButton extends StatelessWidget {
@@ -65,6 +67,26 @@ class YouSheet extends StatelessWidget {
         builder: (_) => const YouSheet(),
       );
 
+  static Future<void> _signOutEverywhere(BuildContext shell) async {
+    final auth = shell.read<AuthProvider>();
+    final messenger = ScaffoldMessenger.maybeOf(shell);
+    final confirmed = await showDialog<bool>(
+      context: shell,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Sign out everywhere?'),
+        content: const Text('Every phone and browser signed in to your account is signed out, including this one. '
+            "You'll need your email and password to sign back in."),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Sign out everywhere')),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    final problem = await auth.logoutEverywhere();
+    if (problem != null) messenger?.showSnackBar(SnackBar(content: Text(problem)));
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = context.watch<ThemeProvider>();
@@ -106,9 +128,10 @@ class YouSheet extends StatelessWidget {
               subtitle: name.isEmpty || email.isEmpty ? null : Text(email),
             ),
           row('goals', Icons.track_changes_outlined, 'Goals', () => then((c) => Navigator.of(c).push(MaterialPageRoute(
-                builder: (_) => Scaffold(
-                  appBar: AppBar(title: const Text('Goals'), actions: const [GoalsHeaderActions(), SizedBox(width: 8)]),
-                  body: const TabStates(child: GoalsScreen()),
+                builder: (_) => const SubPage(
+                  title: 'Goals',
+                  actions: [GoalsHeaderActions()],
+                  child: TabStates(child: GoalsScreen()),
                 ),
               )))),
           row('salary', Icons.payments_outlined, 'Salary schedule', () => then((c) => showModalBottomSheet(
@@ -118,7 +141,7 @@ class YouSheet extends StatelessWidget {
                 builder: (_) => const SalarySafelineModal(),
               ))),
           row('assistant', Icons.auto_awesome_outlined, 'Assistant', () => then((c) => Navigator.of(c).push(MaterialPageRoute(
-                builder: (_) => Scaffold(appBar: AppBar(title: const Text('AI assistant')), body: const AssistantScreen()),
+                builder: (_) => const SubPage(title: 'AI assistant', child: AssistantScreen()),
               )))),
           // Bank SMS capture setup (Android). Its inbox is the Detected tab.
           if (CaptureService.instance.isSupported)
@@ -140,9 +163,12 @@ class YouSheet extends StatelessWidget {
                 value: updates.status == UpdateStatus.available
                     ? 'New version'
                     : (updates.autoUpdate ? 'Auto' : 'Manual')),
-          row('server', Icons.settings_ethernet, 'Server settings',
+          // A developer tool; on a released app the sign-in screen's Advanced has it
+          if (!kReleaseMode)
+            row('server', Icons.settings_ethernet, 'Server settings',
               () => then((c) => showDialog(context: c, builder: (_) => const ServerSettingsDialog()))),
           const Divider(height: 1),
+          row('signOutEverywhere', Icons.phonelink_erase_outlined, 'Sign out everywhere', () => then(_signOutEverywhere)),
           row('signOut', Icons.logout, 'Sign out', () {
             final auth = context.read<AuthProvider>();
             Navigator.of(context).pop();

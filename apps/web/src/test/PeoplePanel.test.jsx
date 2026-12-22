@@ -49,7 +49,7 @@ describe('PeoplePanel (Held & Lent rows with edit and delete)', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'Edit details' }));
     fireEvent.change(await screen.findByLabelText('Name'), { target: { value: 'Rahul K' } });
     fireEvent.change(screen.getByLabelText('Note'), { target: { value: 'Concert tickets' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(api.updatePersonFund).toHaveBeenCalledWith('f1', { personName: 'Rahul K', note: 'Concert tickets', expectedSettleDate: null }));
   });
 
@@ -58,7 +58,7 @@ describe('PeoplePanel (Held & Lent rows with edit and delete)', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Actions for Lent on/ }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Edit' }));
     fireEvent.change(await screen.findByLabelText(/Amount/), { target: { value: '650' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(api.updateTransaction).toHaveBeenCalledWith('t1', { amount: 65000, date: '2026-11-10' }));
   });
 

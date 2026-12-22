@@ -45,7 +45,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   margin-left: 12px;
 }
 
@@ -77,7 +77,7 @@
 }
 
 .review-text {
-  color: var(--bad);
+  color: var(--bad-ink);
   font-size: var(--fs-sm);
   padding: 16px 0;
   text-align: center;
@@ -122,7 +122,7 @@
 }
 
 .review-text-4 {
-  color: var(--good);
+  color: var(--good-ink);
 }
 
 .review-note-4 {

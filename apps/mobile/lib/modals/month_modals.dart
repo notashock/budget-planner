@@ -7,6 +7,8 @@ import '../providers/budget_view.dart';
 import '../theme/app_form.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_typography.dart';
+import '../widgets/glass.dart';
+import '../widgets/sheet_header.dart';
 import '../widgets/web_icons.dart';
 
 const _monthNames = [
@@ -82,40 +84,22 @@ class _RolloverModalState extends State<RolloverModal> {
           ),
         );
 
-    return Container(
-      padding: AppForm.sheetPadding,
-      decoration: BoxDecoration(
-        color: p.surface,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-      ),
+    return Glass(
+      radius: const BorderRadius.vertical(top: Radius.circular(32)),
+      blur: 40,
+      shadow: false,
+      rim: false,
       child: SafeArea(
         top: false,
         child: SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(AppForm.sheetPadding.left, 8, AppForm.sheetPadding.right, AppForm.sheetPadding.bottom),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(children: [
-                Container(
-                  width: 28,
-                  height: 28,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(color: p.good.withAlpha(30), shape: BoxShape.circle),
-                  child: WebIcon(WebIcons.zap, size: 16, color: p.goodInk),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('Start $target', style: AppTypography.inter(fontSize: 16, fontWeight: FontWeight.w600, color: p.text)),
-                    Text('Cycle rollover from $current', style: small(p.textMuted)),
-                  ]),
-                ),
-                IconButton(
-                  tooltip: 'Close',
-                  onPressed: () => Navigator.pop(context),
-                  icon: WebIcon(WebIcons.x, size: 14, color: p.textSecondary),
-                ),
-              ]),
+              const SheetGrabber(),
+              const SizedBox(height: 10),
+              SheetHeader(title: 'Start $target'),
               const SizedBox(height: 12),
               Text.rich(
                 TextSpan(children: [
@@ -175,7 +159,7 @@ class _RolloverModalState extends State<RolloverModal> {
               const SizedBox(height: 12),
               option('rollover-unpaid', _rolloverUnpaid, (v) => setState(() => _rolloverUnpaid = v),
                   'Roll over unpaid planned items',
-                  'Carries forward unfulfilled one-time expenses and re-adjusts initial balances.'),
+                  "Moves one-time payments you haven't made yet into $target."),
               option('carry-balance', _carryBalance, (v) => setState(() => _carryBalance = v),
                   'Carry forward ending account balances',
                   'Snapshots closing balances as new opening balances for $target.'),
@@ -192,22 +176,10 @@ class _RolloverModalState extends State<RolloverModal> {
                 ),
               ],
               const SizedBox(height: 16),
-              Wrap(
-                alignment: WrapAlignment.end,
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  OutlinedButton(
-                    onPressed: _submitting ? null : () => Navigator.pop(context),
-                    child: const Text('Cancel'),
-                  ),
-                  FilledButton.icon(
-                    key: const ValueKey('confirm-rollover'),
-                    onPressed: _submitting ? null : _confirm,
-                    icon: WebIcon(WebIcons.sparkles, size: 14, color: Theme.of(context).colorScheme.onPrimary),
-                    label: Text(_submitting ? 'Starting Month...' : 'Confirm & Start $target'),
-                  ),
-                ],
+              ElevatedButton(
+                key: const ValueKey('confirm-rollover'),
+                onPressed: _submitting ? null : _confirm,
+                child: Text(_submitting ? 'Starting…' : 'Start month'),
               ),
             ],
           ),

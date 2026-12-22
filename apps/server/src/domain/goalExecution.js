@@ -1,4 +1,4 @@
-import { eq, and, asc, isNull } from 'drizzle-orm';
+import { eq, and, asc, desc, inArray, isNull } from 'drizzle-orm';
 import { db, transactional, savepoint } from '../db/index.js';
 import * as s from '../db/schema.js';
 import { recommendPurchaseDate, evaluateGoalsWithReservation, passThroughDeltas } from '@budget/engine';
@@ -30,7 +30,7 @@ async function spendableNow(userId) {
   let planned = 0;
   for (const t of transactions) {
     if (t.status === 'successful') held += passThroughDeltas(t.origin, t.amount).held;
-    if (t.status === 'planned' && !t.isIncome && !cardIds.has(t.accountId)) planned += t.plannedAmount ?? t.amount;
+    if (['planned', 'scheduled'].includes(t.status) && !t.isIncome && !cardIds.has(t.accountId)) planned += t.plannedAmount ?? t.amount;
   }
   return cash.reduce((sum, a) => sum + a.currentBalance, 0)
     - Math.max(0, held) - planned - (settings?.defaultSafetyFloor ?? 0);
@@ -178,6 +178,7 @@ export const GoalExecution = {
 
   /**
    * Schedules a goal by generating a linked planned transaction (origin = 'goal').
+   * A goal that already has an open plan gets that plan moved, never a second one.
    */
   async scheduleGoal(userId, goalId, payload = {}) {
     const goal = await db.query.goals.findFirst({
@@ -195,7 +196,7 @@ export const GoalExecution = {
       throw new NotFoundError('Associated month not found');
     }
 
-    let scheduledDate = payload.date || payload.plannedDate || goal.targetDate;
+    let scheduledDate = payload.date || payload.plannedDate || payload.scheduledDate || goal.targetDate;
     if (!scheduledDate && !month) scheduledDate = getTodayIso();
     if (!scheduledDate) {
       try {
@@ -218,22 +219,38 @@ export const GoalExecution = {
       if (!valid) resolvedAccountId = null;
     }
 
-    const [transaction] = await db.insert(s.transactions).values({
-      userId,
+    const plan = {
       monthId: month?.id ?? null,
       name: goal.name,
       status: 'planned',
-      origin: 'goal',
       amount: goal.targetAmount,
       plannedAmount: goal.targetAmount,
       date: scheduledDate,
       plannedDate: scheduledDate,
-      goalId: goal.id,
-      category: payload.category || 'Goal',
-      note: payload.note || `Scheduled Goal: ${goal.name}`,
-      accountId: resolvedAccountId,
-      isIncome: false
-    }).returning();
+      accountId: resolvedAccountId
+    };
+    const openPlan = await db.query.transactions.findFirst({
+      where: and(
+        eq(s.transactions.userId, userId),
+        eq(s.transactions.goalId, goal.id),
+        inArray(s.transactions.status, ['planned', 'scheduled'])
+      ),
+      orderBy: [desc(s.transactions.createdAt)]
+    });
+    const [transaction] = openPlan
+      ? await db.update(s.transactions)
+        .set({ ...plan, updatedAt: new Date() })
+        .where(eq(s.transactions.id, openPlan.id))
+        .returning()
+      : await db.insert(s.transactions).values({
+        ...plan,
+        userId,
+        origin: 'goal',
+        goalId: goal.id,
+        category: payload.category || 'Goal',
+        note: payload.note || `Scheduled Goal: ${goal.name}`,
+        isIncome: false
+      }).returning();
 
     const [updatedGoal] = await db.update(s.goals)
       .set({ status: 'scheduled', updatedAt: new Date() })

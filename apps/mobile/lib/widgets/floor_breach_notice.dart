@@ -91,7 +91,7 @@ class FloorBreachNotice extends StatelessWidget {
             ),
             child: Text(
               'After this: ${account.name.isEmpty ? 'Account' : account.name} ${formatCurrency(after)}'
-              '${margin != null ? ' · ${formatCurrency(margin)} above floor' : ''}',
+              '${margin != null ? ' · ${formatCurrency(margin)} above minimum' : ''}',
               style: TextStyle(fontSize: 12, color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary),
             ),
           );
@@ -114,7 +114,7 @@ class FloorBreachNotice extends StatelessWidget {
                 child: Text(
                   'This takes ${check.accountName} to ${formatCurrency(check.balanceAfter)}, '
                   '${formatCurrency(check.minimumBalance - check.balanceAfter)} below your '
-                  '${formatCurrency(check.minimumBalance)} safety floor.',
+                  '${formatCurrency(check.minimumBalance)} minimum balance.',
                   style: const TextStyle(fontSize: 13, height: 1.35),
                 ),
               ),

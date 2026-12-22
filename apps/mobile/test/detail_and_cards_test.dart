@@ -54,12 +54,12 @@ void main() {
           })))!;
 
       final expected = {
-        'Groceries': ('EXPENSE OUTFLOW', '-'),
+        'Groceries': ('EXPENSE OUTFLOW', '−'),
         'Freelance': ('INCOME INFLOW', '+'),
         'Groceries refund': ('REFUND', '+'),
         'Inter-Account Transfer': ('INTER-ACCOUNT TRANSFER', '₹'),
         'Holding for Ravi': ('HELD / LENT MONEY IN', '+'),
-        'Lent to Asha': ('HELD / LENT MONEY OUT', '-'),
+        'Lent to Asha': ('HELD / LENT MONEY OUT', '−'),
       };
       for (final entry in expected.entries) {
         await pump(tester, budget, TransactionDetailModal(transaction: named(budget, entry.key)));
@@ -91,7 +91,7 @@ void main() {
       await pump(tester, budget, TransactionDetailModal(timelineEvent: groceries));
       expect(find.byKey(const ValueKey('edit-transaction')), findsOneWidget);
       expect(find.byKey(const ValueKey('detail-remove')), findsOneWidget);
-      expect(find.text('Running Balance'), findsOneWidget);
+      expect(find.text('Balance after'), findsOneWidget);
 
       // The planned salary has no transaction behind it: shown, but read-only.
       final salary = events.firstWhere((e) => e.name == 'Salary');

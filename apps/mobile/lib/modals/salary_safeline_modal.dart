@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '../theme/app_menu.dart';
 import 'package:provider/provider.dart';
 import '../providers/budget_provider.dart';
 import '../providers/budget_view.dart';
@@ -7,7 +6,10 @@ import '../engine/engine.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_typography.dart';
 import '../models/salary_window.dart';
+import '../widgets/choice_rail.dart';
+import '../widgets/form_rows.dart';
 import '../widgets/web_icons.dart';
+import 'card_modals.dart';
 
 /// web's SalarySafelineModal ("Salary schedule"): the salary account, amount,
 /// safety floor and credit date. Outside the salary window only the safety
@@ -126,23 +128,10 @@ class _SalarySafelineModalState extends State<SalarySafelineModal> {
     final status = getSalaryWindowStatus(m.raw, widget.currentDate);
     final window = _window;
     final locked = window != null ? !(window.canLog || (m.isSalaryCredited && window.canEditLast)) : status.isLocked;
-    final lockReason = window != null ? '${window.message}.' : status.reason;
+    final lockReason = window != null ? '${window.message}.' : '${status.reason}.';
     final banks = budget.bankAccountModels;
     final sym = m.currencySymbol;
 
-    TextStyle label() => AppTypography.inter(fontSize: 12, fontWeight: FontWeight.w600, color: p.textSecondary);
-    Widget field(String text, Widget child, {String? hint}) => Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(text, style: label()),
-            const SizedBox(height: 6),
-            child,
-            if (hint != null) ...[
-              const SizedBox(height: 4),
-              Text(hint, style: AppTypography.inter(fontSize: 11, color: p.textMuted)),
-            ],
-          ],
-        );
     Widget notice(WebIconData icon, String title, String body, {Color? bg, Color? border, Key? key}) => Container(
           key: key,
           margin: const EdgeInsets.only(bottom: 14),
@@ -163,164 +152,112 @@ class _SalarySafelineModalState extends State<SalarySafelineModal> {
             ),
           ]),
         );
-    InputDecoration box() => const InputDecoration(hintText: '0.00', isDense: true);
 
-    return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      child: Container(
-        decoration: BoxDecoration(
-          color: p.surface,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+    return AppSheet(title: 'Salary schedule', children: [
+      const SizedBox(height: 8),
+      if (locked)
+        notice(WebIcons.lock, 'Salary logging locked:', '$lockReason Your minimum balance can still be changed.',
+            key: const ValueKey('salary-lock-banner')),
+      if (status.isMidMonthSetup && !locked)
+        notice(
+          WebIcons.shieldAlert,
+          'Notice:',
+          'Because today is outside the 10-day salary window, this initial salary setup will lock immediately upon saving until next month-end.',
+          bg: p.warnSubtle,
+          border: p.warn.withAlpha(77),
+          key: const ValueKey('mid-month-warning-banner'),
         ),
-        child: SafeArea(
-        top: false,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(children: [
-                WebIcon(WebIcons.buildingLibrary, size: 18, color: p.text),
-                const SizedBox(width: 8),
-                Expanded(child: Text('Salary schedule', style: AppTypography.inter(fontSize: 16, fontWeight: FontWeight.w600, color: p.text))),
-                IconButton(
-                  tooltip: 'Close',
-                  onPressed: () => Navigator.pop(context),
-                  icon: WebIcon(WebIcons.x, size: 16, color: p.textSecondary),
-                ),
-              ]),
-              const SizedBox(height: 8),
-              Text(
-                'Designate the bank account that receives your salary and specify the monthly salary details for ${m.month}/${m.year}.',
-                style: AppTypography.inter(fontSize: 12, color: p.textSecondary, height: 1.4),
-              ),
-              const SizedBox(height: 16),
-              if (locked)
-                notice(WebIcons.lock, 'Salary logging locked:', '$lockReason Your safety floor can still be changed.',
-                    key: const ValueKey('salary-lock-banner')),
-              if (status.isMidMonthSetup && !locked)
-                notice(
-                  WebIcons.shieldAlert,
-                  'Notice:',
-                  'Because today is outside the 10-day rollover window (Day -4 to Day 5), this initial salary setup will lock immediately upon saving until next month-end.',
-                  bg: p.warnSubtle,
-                  border: p.warn.withAlpha(77),
-                  key: const ValueKey('mid-month-warning-banner'),
-                ),
-              if (_error != null) notice(WebIcons.shieldAlert, '', _error!),
-              field(
-                'Salary Credited Account *',
-                banks.isEmpty
-                    ? Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(color: p.surfaceSubtle, borderRadius: BorderRadius.circular(8)),
-                        child: Text('No bank accounts registered yet. Please create a bank account first.',
-                            style: AppTypography.inter(fontSize: 12, color: p.textSecondary)),
-                      )
-                    : DropdownButtonFormField<String>(
-                        borderRadius: AppMenu.radius,
-                        dropdownColor: AppMenu.dropdownColor(context),
-                        menuMaxHeight: AppMenu.maxHeight,
-                        key: const ValueKey('salary-credited-bank-select'),
-                        initialValue: _bankId,
-                        isExpanded: true,
-                        decoration: const InputDecoration(isDense: true),
-                        items: [
-                          for (final b in banks)
-                            DropdownMenuItem(
-                              value: b.id,
-                              child: Text(
-                                '${b.name.isEmpty ? 'Account' : b.name} (${(b.institution ?? '').isEmpty ? 'Bank' : b.institution}) ${b.isPrimary ? '[Primary]' : ''}'.trim(),
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                        ],
-                        onChanged: locked ? null : (v) => setState(() => _bankId = v),
-                      ),
-              ),
-              const SizedBox(height: 14),
-              field(
-                'Monthly Salary Amount ($sym) *',
-                TextField(
-                  key: const ValueKey('salary-amount-input'),
-                  controller: _incomeCtrl,
-                  enabled: !locked,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  decoration: box(),
-                ),
-              ),
-              const SizedBox(height: 14),
-              field(
-                'Safety floor ($sym) *',
-                TextField(
-                  key: const ValueKey('safeline-floor-input'),
-                  controller: _floorCtrl,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  decoration: box(),
-                ),
-              ),
-              const SizedBox(height: 14),
-              field(
-                'Date of Salary Credit *',
-                InkWell(
-                  key: const ValueKey('salary-credit-date-input'),
-                  onTap: locked ? null : () => _pickDate(m.year, m.month),
-                  borderRadius: BorderRadius.circular(8),
-                  child: InputDecorator(
-                    decoration: InputDecoration(isDense: true, enabled: !locked),
-                    child: Text(_creditedDate,
-                        style: AppTypography.inter(fontSize: 14, color: locked ? p.textMuted : p.text)),
-                  ),
-                ),
-                hint: 'The exact calendar date your salary is credited (can also be on previous month-end).',
-              ),
-              const SizedBox(height: 14),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                decoration: BoxDecoration(
-                  color: p.surfaceSubtle,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: p.border),
-                ),
-                child: CheckboxListTile(
-                  key: const ValueKey('salary-credited-checkbox'),
-                  dense: true,
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-                  controlAffinity: ListTileControlAffinity.leading,
-                  value: _isSalaryCredited,
-                  onChanged: locked
-                      ? null
-                      : (v) => setState(() {
-                            _isSalaryCredited = v ?? false;
-                            _creditedDirty = true;
-                          }),
-                  title: Text('Salary already credited for this month',
-                      style: AppTypography.inter(fontSize: 12, fontWeight: FontWeight.w600, color: p.text)),
-                ),
-              ),
-              const SizedBox(height: 22),
-              Row(children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: _loading ? null : () => Navigator.pop(context),
-                    child: const Text('Cancel'),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(child: FilledButton(
-                  key: const ValueKey('salary-save'),
-                  onPressed: _loading || (!locked && banks.isEmpty) ? null : () => _submit(locked),
-                  child: Text(locked
-                      ? (_loading ? 'Updating...' : 'Update safety floor')
-                      : (_loading ? 'Saving...' : 'Save salary schedule')),
-                )),
-              ]),
-            ],
+      if (_error != null) notice(WebIcons.shieldAlert, '', _error!),
+      if (banks.isEmpty)
+        notice(WebIcons.buildingLibrary, '', 'Add a bank account first.')
+      else
+        IgnorePointer(
+          ignoring: locked,
+          child: Opacity(
+            opacity: locked ? 0.55 : 1,
+            child: ChoiceRail<String>(
+              key: const ValueKey('salary-credited-bank-select'),
+              label: 'Paid into',
+              value: _bankId,
+              options: [
+                for (final b in banks)
+                  RailOption(b.id, b.name.isEmpty ? 'Account' : b.name,
+                      key: ValueKey('salary-bank-${b.id}'), icon: Icons.account_balance_outlined),
+              ],
+              onSelected: (v) => setState(() => _bankId = v),
+            ),
           ),
         ),
+      const SizedBox(height: 14),
+      FormGroup(
+        footer: 'The day your salary arrives. It can be at the end of the previous month.',
+        children: [
+          FormRow(
+            label: 'Monthly salary ($sym)',
+            labelWidth: 180,
+            child: RowInput(
+              key: const ValueKey('salary-amount-input'),
+              controller: _incomeCtrl,
+              enabled: !locked,
+              hint: '0',
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            ),
+          ),
+          FormRow(
+            label: 'Salary date',
+            child: InkWell(
+              key: const ValueKey('salary-credit-date-input'),
+              onTap: locked ? null : () => _pickDate(m.year, m.month),
+              borderRadius: BorderRadius.circular(8),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 44),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Text(formatDisplayDate(_creditedDate, includeWeekday: false),
+                      style: AppTypography.inter(fontSize: 16, color: locked ? p.textMuted : p.text)),
+                  const SizedBox(width: 8),
+                  Icon(Icons.calendar_today_outlined, size: 16, color: p.textSecondary),
+                ]),
+              ),
+            ),
+          ),
+          FormRow(
+            label: 'Already credited this month',
+            labelWidth: 220,
+            child: Switch(
+              key: const ValueKey('salary-credited-checkbox'),
+              value: _isSalaryCredited,
+              onChanged: locked
+                  ? null
+                  : (v) => setState(() {
+                        _isSalaryCredited = v;
+                        _creditedDirty = true;
+                      }),
+            ),
+          ),
+        ],
       ),
+      const SizedBox(height: 16),
+      FormGroup(
+        footer: 'The plan warns you before your money drops below this.',
+        children: [
+          FormRow(
+            label: 'Minimum balance ($sym)',
+            labelWidth: 180,
+            child: RowInput(
+              key: const ValueKey('safeline-floor-input'),
+              controller: _floorCtrl,
+              hint: '0',
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            ),
+          ),
+        ],
       ),
-    );
+      const SizedBox(height: 20),
+      ElevatedButton(
+        key: const ValueKey('salary-save'),
+        onPressed: _loading || (!locked && banks.isEmpty) ? null : () => _submit(locked),
+        child: Text(_loading ? 'Saving…' : (locked ? 'Update minimum balance' : 'Save salary schedule')),
+      ),
+    ]);
   }
 }

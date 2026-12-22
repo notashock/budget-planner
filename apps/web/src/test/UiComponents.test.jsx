@@ -30,7 +30,7 @@ describe('Shared UI components', () => {
       <>
         <Chip tone="good">Credited</Chip>
         <Chip tone="warning">Tight</Chip>
-        <Chip tone="critical">Below floor</Chip>
+        <Chip tone="critical">Below minimum</Chip>
         <Chip>Note</Chip>
       </>
     );
@@ -42,7 +42,7 @@ describe('Shared UI components', () => {
     expect(chips[2].querySelector('svg')).not.toBeNull();
     // neutral carries no status, so no icon by default
     expect(chips[3].querySelector('svg')).toBeNull();
-    expect(screen.getByText('Below floor')).toBeInTheDocument();
+    expect(screen.getByText('Below minimum')).toBeInTheDocument();
   });
 
   it('Card renders the shared surface', () => {
@@ -52,7 +52,7 @@ describe('Shared UI components', () => {
 
   it('StatTile renders label, value, chips and subtext in one skeleton', () => {
     const { container } = render(
-      <StatTile label="Lowest balance" value="₹5,400" tone="breached" chips={<Chip tone="critical">Below floor</Chip>} subtext="Nov 25" />
+      <StatTile label="Lowest balance" value="₹5,400" tone="breached" chips={<Chip tone="critical">Below minimum</Chip>} subtext="Nov 25" />
     );
     expect(container.firstChild).toHaveClass('kpi-card', 'kpi-card-breached');
     expect(screen.getByText('Lowest balance')).toHaveClass('summary-label');

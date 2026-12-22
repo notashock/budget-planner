@@ -181,7 +181,7 @@ export function AccountSelect({
           )}
           {isFloorBreached && (
             <span
-              title="Below safety floor"
+              title="Below minimum balance"
               style={{
                 display: 'inline-block',
                 width: '6px',
@@ -200,7 +200,7 @@ export function AccountSelect({
             style={{
               fontSize: 'var(--fs-xs)',
               fontWeight: 600,
-              color: isFloorBreached ? 'var(--bad)' : 'var(--text)'
+              color: isFloorBreached ? 'var(--bad-ink)' : 'var(--text)'
             }}
           >
             {isCardActive ? `owes ${formatCurrency(activeBalance, currencySymbol)}` : formatCurrency(activeBalance, currencySymbol)}
@@ -280,7 +280,7 @@ export function AccountSelect({
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
                       {breached && (
-                        <span style={{ fontSize: 'var(--fs-2xs)', color: 'var(--bad)', fontWeight: 500 }}>
+                        <span style={{ fontSize: 'var(--fs-2xs)', color: 'var(--bad-ink)', fontWeight: 500 }}>
                           Below floor
                         </span>
                       )}
@@ -289,7 +289,7 @@ export function AccountSelect({
                         style={{
                           fontSize: 'var(--fs-xs)',
                           fontWeight: isSelected ? 600 : 500,
-                          color: breached ? 'var(--bad)' : isSelected ? 'var(--text)' : 'var(--text-secondary)'
+                          color: breached ? 'var(--bad-ink)' : isSelected ? 'var(--text)' : 'var(--text-secondary)'
                         }}
                       >
                         {formatCurrency(bal, currencySymbol)}

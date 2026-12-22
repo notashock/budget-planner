@@ -87,19 +87,19 @@
 
 .tx-tag.tag-overdue {
   background: rgba(239, 68, 68, 0.1);
-  color: var(--bad);
+  color: var(--bad-ink);
   border: 1px solid rgba(239, 68, 68, 0.2);
 }
 
 .tx-tag.tag-due {
   background: rgba(245, 158, 11, 0.1);
-  color: var(--warn);
+  color: var(--warn-ink);
   border: 1px solid rgba(245, 158, 11, 0.2);
 }
 
 .tx-tag.tag-goal {
   background: rgba(99, 102, 241, 0.1);
-  color: #6366f1;
+  color: var(--indigo-ink);
   border: 1px solid rgba(99, 102, 241, 0.2);
 }
 
@@ -112,7 +112,7 @@
 }
 
 .tx-amount.amount-credit {
-  color: var(--good);
+  color: var(--good-ink);
 }
 
 .tx-btn-icon-subtle {
@@ -180,12 +180,12 @@
 
 .tx-variance-banner.under {
   background: rgba(16, 185, 129, 0.12);
-  color: #10b981;
+  color: var(--good-ink);
 }
 
 .tx-variance-banner.over {
   background: rgba(245, 158, 11, 0.12);
-  color: #f59e0b;
+  color: var(--warn-ink);
 }
 
 .tx-variance-banner.exact {

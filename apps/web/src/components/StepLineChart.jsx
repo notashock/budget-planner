@@ -290,7 +290,7 @@ export function StepLineChart({
     if (insightRow.evts.some((e) => e.isSalary || e.itemType === 'salary')) flags.push({ key: 'pay', text: 'Payday' });
     if (insightRow.outflow > 0 && insightRow.outflow === maxOut) flags.push({ key: 'big', text: 'Biggest spending day' });
     if (safetyFloor > 0 && headroom < 0) {
-      flags.push({ key: 'breach', text: `${formatCurrency(Math.abs(headroom), currencySymbol)} below floor${run && run.startDay !== run.endDay ? ` (${runLabel(run)})` : ''}` });
+      flags.push({ key: 'breach', text: `${formatCurrency(Math.abs(headroom), currencySymbol)} below minimum${run && run.startDay !== run.endDay ? ` (${runLabel(run)})` : ''}` });
     }
     if (typeof safeDailyRate === 'number' && safeDailyRate > 0 && unplannedOut > safeDailyRate) {
       flags.push({ key: 'pace', text: `${formatCurrency(unplannedOut - safeDailyRate, currencySymbol)} over the daily safe amount` });
@@ -383,7 +383,7 @@ export function StepLineChart({
   // line or markers, so the low is stated in a line under the title instead.
   const lowText = lowPoint
     ? (lowUnderFloor
-      ? `${formatCurrencyWhole(safetyFloor - lowOwn, currencySymbol)} under floor · ${fmtDate(lowPoint.date, lowPoint.day)}`
+      ? `${formatCurrencyWhole(safetyFloor - lowOwn, currencySymbol)} below minimum · ${fmtDate(lowPoint.date, lowPoint.day)}`
       : `Low ${formatCurrencyWhole(lowOwn, currencySymbol)} · ${fmtDate(lowPoint.date, lowPoint.day)}`)
     : '';
   let lowLabel = null;
@@ -405,7 +405,7 @@ export function StepLineChart({
   // Floor label: above its line at the left. If the low label would sit on it,
   // try just below the line, then the right end of the line; with no clear spot
   // it is left out (the legend still shows the floor). Text widths estimated at 11px.
-  const floorLabelText = `Safety floor: ${formatCurrency(safetyFloor, currencySymbol)}`;
+  const floorLabelText = `Minimum: ${formatCurrencyWhole(safetyFloor, currencySymbol)}`;
   let floorLabel = safetyFloor > 0 ? { x: paddingLeft + 4, y: floorY - 6, anchor: 'start' } : null;
   if (floorLabel && lowLabel) {
     const textW = (s) => s.length * 6.2;
@@ -633,7 +633,7 @@ export function StepLineChart({
         {hasPaidMarkers && <li><span className="chart-key key-paid" aria-hidden="true" />Paid</li>}
         {lowPoint && <li><span className="chart-key key-low" aria-hidden="true" />{lowName}</li>}
         {safetyFloor > 0 && (
-          <li><span className="chart-key key-floor" aria-hidden="true" /><span>{`Floor: ${formatCurrency(safetyFloor, currencySymbol)}`}</span></li>
+          <li><span className="chart-key key-floor" aria-hidden="true" /><span>{`Minimum balance: ${formatCurrencyWhole(safetyFloor, currencySymbol)}`}</span></li>
         )}
       </ul>
 
@@ -670,11 +670,11 @@ export function StepLineChart({
               <dd className="tabular-nums">
                 <span className="di-up">+{formatCurrency(insight.row.inflow, currencySymbol)}</span>
                 {' / '}
-                <span>-{formatCurrency(insight.row.outflow, currencySymbol)}</span>
+                <span>−{formatCurrency(insight.row.outflow, currencySymbol)}</span>
               </dd>
             </div>
             <div className="di-stat">
-              <dt>{safetyFloor > 0 ? 'Left above minimum' : 'Keep at least'}</dt>
+              <dt>{safetyFloor > 0 ? 'Left above minimum' : 'Minimum balance'}</dt>
               <dd className={`tabular-nums ${safetyFloor > 0 && insight.headroom < 0 ? 'di-down' : ''}`}>
                 {safetyFloor > 0 ? formatCurrency(insight.headroom, currencySymbol) : 'Not set'}
               </dd>

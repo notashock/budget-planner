@@ -27,6 +27,8 @@ export function PlanScreen({
   month,
   items,
   transactions = [],
+  // Without a month: the server's totals over the whole history (transactions holds only the newest)
+  irregularReport = null,
   simulation,
   accountSimulations = {},
   bankAccounts = [],
@@ -67,11 +69,12 @@ export function PlanScreen({
 
   // Compute irregular income & runway metrics client-side deterministically
   const irregularMetrics = useMemo(() => {
+    if (irregularReport) return irregularReport;
     return calculateIrregularMetrics({
       transactions,
       accounts: [...bankAccounts, ...wallets]
     });
-  }, [transactions, bankAccounts, wallets]);
+  }, [irregularReport, transactions, bankAccounts, wallets]);
 
   const isIrregularDashboard = !month || settings?.incomeMode === 'irregular' || viewSubmode === 'irregular';
 
@@ -601,7 +604,7 @@ export function PlanScreen({
                         <td className="plan-text-5">{y.year}</td>
                         <td className="plan-text-6">+{formatCurrency(y.income, currencySymbol)}</td>
                         <td className="plan-box-4">-{formatCurrency(y.spending, currencySymbol)}</td>
-                        <td style={{ padding: '10px 14px', fontWeight: 700, color: y.net >= 0 ? 'var(--good)' : 'var(--bad)' }}>
+                        <td style={{ padding: '10px 14px', fontWeight: 700, color: y.net >= 0 ? 'var(--good-ink)' : 'var(--bad-ink)' }}>
                           {y.net >= 0 ? '+' : ''}{formatCurrency(y.net, currencySymbol)}
                         </td>
                       </tr>
@@ -926,9 +929,11 @@ export function PlanScreen({
             selectedAccount={selectedAccount}
             bankAccounts={bankAccounts}
             wallets={wallets}
+            creditCards={simulation?.cards || []}
             onTogglePaid={onTogglePaid}
             onPayTransaction={onPayTransaction}
             onEditTransaction={onEditTransaction}
+            todayFirst={isCurrentCalendarMonth && !isReviewMode}
           />
         </ErrorBoundary>
       </div>

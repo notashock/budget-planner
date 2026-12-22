@@ -188,7 +188,7 @@ class _HeldLentSectionState extends State<HeldLentSection> {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('${_verb(e)}${e['status'] == 'planned' ? ' (planned)' : ''}', style: TextStyle(fontSize: 13, color: p.text)),
-                Text(_day(e), style: muted),
+                Text(formatEntryDate('${e['date'] ?? ''}', DateTime.tryParse('${e['loggedAt'] ?? ''}'), includeWeekday: false), style: muted),
               ]),
             ),
             Text(

@@ -104,8 +104,8 @@ void main() {
     expect(find.widgetWithText(TextField, '20'), findsOneWidget);
     expect(find.widgetWithText(TextField, 'Tea'), findsOneWidget);
     expect(tester.widget<RailChip>(find.byKey(const ValueKey('entry-pick-Travel'))).selected, isTrue);
-    expect(find.text('Editing Settled Expense'), findsOneWidget);
-    expect(find.text('Type Locked'), findsOneWidget);
+    expect(find.text('Editing spend'), findsOneWidget);
+    expect(find.text("Type can't change"), findsOneWidget);
     expect(find.text('No changes yet'), findsOneWidget);
     expect(find.byKey(const ValueKey('save-add-another')), findsNothing);
 
@@ -150,9 +150,9 @@ void main() {
     await tester.pump();
     expect(find.byKey(const ValueKey('opening-balance-warning')), findsOneWidget);
     expect(find.textContaining('+₹500'), findsOneWidget);
-    await tester.ensureVisible(find.text('Save Changes'));
+    await tester.ensureVisible(find.text('Save changes'));
     await fillPlace(tester);
-    await tester.tap(find.text('Save Changes'));
+    await tester.tap(find.text('Save changes'));
     await tester.pumpAndSettle();
     expect(budget.updated['b1']!['openingBalance'], 1050000);
   });
@@ -162,9 +162,9 @@ void main() {
       tester,
       EditAccountModal(account: Account.fromJson({'_id': 'b1', 'name': 'Main Bank', 'type': 'bank', 'openingBalance': 1000000}), isBank: true),
     );
-    await tester.ensureVisible(find.text('Save Changes'));
+    await tester.ensureVisible(find.text('Save changes'));
     await fillPlace(tester);
-    await tester.tap(find.text('Save Changes'));
+    await tester.tap(find.text('Save changes'));
     await tester.pumpAndSettle();
     expect(budget.updated['b1']!.containsKey('openingBalance'), isFalse);
   });

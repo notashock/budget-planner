@@ -42,7 +42,7 @@
 .apple-timeline-day-chip {
   height: 24px;
   padding: 0 10px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -89,7 +89,7 @@
   padding: 3px;
   background: var(--surface-subtle);
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   box-sizing: border-box;
 }
 
@@ -102,7 +102,7 @@
   padding: 0 12px;
   font-size: var(--fs-xs);
   font-weight: 500;
-  border-radius: 7px;
+  border-radius: var(--radius-control);
   border: none;
   background: transparent;
   color: var(--text-secondary);
@@ -125,7 +125,7 @@
 }
 
 .timeline-segmented-bar .apple-segmented-tab.timeline-filter-btn.active {
-  background: var(--surface);
+  background: color-mix(in srgb, var(--surface) 86%, white); /* lighter than its track in dark mode too */
   color: var(--text);
   font-weight: 600;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08), 0 0.5px 1px rgba(0, 0, 0, 0.04);
@@ -188,7 +188,7 @@
 /* Tag tone for credited salary (replaces the old inline style) */
 .tx-tag.tag-credited {
   background: rgba(16, 185, 129, 0.12);
-  color: var(--good);
+  color: var(--good-ink);
   border-color: rgba(16, 185, 129, 0.25);
 }
 

@@ -150,9 +150,13 @@ class BudgetProvider with ChangeNotifier {
   List<dynamic> _bankAccounts = [];
   bool _accountsKnown = false;
 
+  // Active accounts in any month, sent with the month detail (0 from an older server).
+  int _activeAccountCount = 0;
+
   /// The server answered and the user has no bank account or wallet yet:
   /// first-run setup (web's showOnboarding).
-  bool get needsSetup => _accountsKnown && _bankAccounts.isEmpty && _wallets.isEmpty;
+  /// Not from the lists alone: an earlier month only lists the accounts it had.
+  bool get needsSetup => _accountsKnown && _activeAccountCount == 0 && _bankAccounts.isEmpty && _wallets.isEmpty;
 
   /// Setup creates accounts and settings through the API directly.
   ApiService get api => _api;
@@ -557,6 +561,8 @@ class BudgetProvider with ChangeNotifier {
     _bankAccounts = banks;
     _wallets = wallets;
     _accountsKnown = true;
+    final activeAccounts = detail?['activeAccountCount'];
+    _activeAccountCount = activeAccounts is int ? activeAccounts : 0;
     _transfers = transfers;
     _seed('goals', _evaluatedGoals, goalModels);
     _seed('banks', banks, bankModels);
@@ -690,6 +696,9 @@ class BudgetProvider with ChangeNotifier {
       try {
         await op();
         await (reload ?? refresh)();
+      } on ApiException catch (e) {
+        if (e.kind == ApiErrorKind.unauthorized) _recordLoadFailure(e); // back to sign-in
+        rethrow;
       } finally {
         _pendingWrites--;
         notifyListeners();
@@ -774,8 +783,9 @@ class BudgetProvider with ChangeNotifier {
 
   // Unified Transactions
   /// A spend, refund or income. Captured on the phone first (ADR 0071): it
-  /// returns [WriteResult.queued] when the server can't be reached, and
-  /// throws only when the server refuses it.
+  /// returns [WriteResult.queued] when the server can't be reached,
+  /// [WriteResult.signInNeeded] when the login ran out, and throws only when
+  /// the server refuses it.
   Future<WriteResult> addTransaction(Map<String, dynamic> tx) {
     final isIncome = tx['isIncome'] == true || tx['type'] == 'income';
     final amount = num.tryParse('${tx['amount']}')?.round().abs() ?? 0;
@@ -805,6 +815,25 @@ class BudgetProvider with ChangeNotifier {
       label: tx?.name ?? 'Payment',
       amount: (amount ?? tx?.plannedAmount ?? tx?.amount ?? 0).round().abs(),
     );
+  }
+
+  OutboxEntry? _paymentEntry(String id) {
+    final path = ApiService.payTransactionPath(id);
+    for (final e in _outbox) {
+      if (e.owner == _owner && e.path == path && e.error == null) return e;
+    }
+    return null;
+  }
+
+  /// The payment is on its way, or waits on this phone for a connection.
+  bool isPaymentPending(String id) => _paymentEntry(id) != null;
+
+  /// Takes back [payTransaction]. A payment still waiting on this phone is
+  /// dropped; one the server has becomes a plan again, on [accountId].
+  Future<void> undoPayment(String id, {String? accountId}) async {
+    final waiting = _paymentEntry(id);
+    if (waiting != null && !isSending(waiting.key)) return discardEntry(waiting.key);
+    await _write(() => _api.undoPayment(id, accountId: accountId));
   }
 
   Future<void> cancelTransaction(String id, {String? goalAction}) => _write(() async {
@@ -1049,7 +1078,7 @@ class BudgetProvider with ChangeNotifier {
   static bool _worthRetrying(ApiException e) =>
       e.isTransient ||
       e.kind == ApiErrorKind.unauthorized ||
-      (e.statusCode == 409 && e.code == 'IDEMPOTENCY_IN_PROGRESS');
+      e.isInProgress;
 
   Future<WriteResult> _capture({
     required OutboxKind kind,
@@ -1099,7 +1128,15 @@ class BudgetProvider with ChangeNotifier {
           result = WriteResult.saved;
           _replace(key, null);
         } on ApiException catch (e) {
-          if (_worthRetrying(e)) return; // stays in the outbox
+          if (_worthRetrying(e)) {
+            // Stays in the outbox. An expired login goes to the sign-in screen now,
+            // not at the next load.
+            if (e.kind == ApiErrorKind.unauthorized) {
+              result = WriteResult.signInNeeded;
+              _recordLoadFailure(e);
+            }
+            return;
+          }
           _replace(key, null); // refused: nothing to send again
           rethrow;
         } finally {

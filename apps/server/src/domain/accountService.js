@@ -5,6 +5,7 @@ import { backfillUnassignedTransactions } from '../services/accountMigration.js'
 import { LedgerService } from './ledgerService.js';
 import { NotFoundError, ValidationError } from '../utils/errors.js';
 import { serialize } from '../utils/serializer.js';
+import { moneyValue } from '../middleware/inputRules.js';
 import { localNow } from '../utils/clock.js';
 
 const ACCOUNT_TYPES = ['bank', 'wallet', 'cash', 'credit_card'];
@@ -17,10 +18,16 @@ const WALLET_SUBTYPES = ['cash', 'digital', 'other'];
  */
 export function parseCurrencyInt(val) {
   if (val === undefined || val === null || val === '') return undefined;
-  if (typeof val === 'number') return isNaN(val) ? 0 : Math.round(val);
-  const clean = String(val).replace(/[^0-9.-]+/g, '');
-  const parsed = Number(clean);
-  return isNaN(parsed) ? 0 : Math.round(parsed);
+  const parsed = moneyValue(val);
+  // Never read as 0: that would wipe the figure it was meant to change
+  if (!Number.isFinite(parsed)) throw new ValidationError('Balances and limits must be numbers');
+  return Math.round(parsed);
+}
+
+function isIsoDate(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
 }
 
 function resolveType({ type, accountType }, defaultType) {
@@ -117,6 +124,27 @@ async function demotePrimary(userId, type) {
 }
 
 /**
+ * An archived account leaves Plan and the totals, so money still in it (or owed on a card)
+ * would vanish with it. The user moves it first.
+ */
+function assertEmptyToArchive(account) {
+  const balance = Number(account.currentBalance) || 0;
+  if (account.isArchived || balance === 0) return;
+  const amount = (Math.abs(balance) / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  let message;
+  if (account.type === 'credit_card') {
+    message = balance < 0
+      ? `${account.name} still has ${amount} to pay. Pay it off, then archive the card.`
+      : `${account.name} is overpaid by ${amount}. Move it to another account, then archive the card.`;
+  } else {
+    message = balance > 0
+      ? `${account.name} still holds ${amount}. Move the money to another account, then archive it.`
+      : `${account.name} is overdrawn by ${amount}. Bring it back to zero, then archive it.`;
+  }
+  throw new ValidationError(message, { reason: 'ACCOUNT_NOT_EMPTY', balance });
+}
+
+/**
  * Account lifecycle shared by the legacy /api/bank-accounts and /api/wallets
  * routers and by /api/v1/accounts, so both surfaces behave identically.
  */
@@ -146,6 +174,8 @@ export const AccountService = {
     }
 
     const type = resolveType(body, defaultType);
+    // Plan and the totals leave out an account of type cash, so no new ones; older ones keep working
+    if (type === 'cash') throw new ValidationError('Add cash as a wallet, not as a bank account');
     const isCard = type === 'credit_card';
     // A card is never the primary (default payment) account
     const isPrimary = isCard ? false : Boolean(body.isPrimary);
@@ -221,6 +251,10 @@ export const AccountService = {
     if (typeof name === 'string' && name.trim()) updates.name = name.trim();
     if (typeof institution === 'string') updates.institution = institution.trim();
     if (typeof accountNumberMasked === 'string') updates.accountNumberMasked = accountNumberMasked.trim();
+    if (body.openingBalanceDate) {
+      if (!isIsoDate(body.openingBalanceDate)) throw new ValidationError('The balance date must be a real date, like 2026-12-22');
+      updates.openingBalanceDate = body.openingBalanceDate;
+    }
     const subtype = resolveUpdatedSubtype(account.type, body);
     if (subtype) updates.subtype = subtype;
 
@@ -238,6 +272,7 @@ export const AccountService = {
     if (minimumBalance !== undefined) updates.minimumBalance = minimumBalance;
 
     if (typeof isArchived === 'boolean') {
+      if (isArchived) assertEmptyToArchive(account);
       updates.isArchived = isArchived;
       if (isArchived) updates.isPrimary = false;
     }
@@ -271,9 +306,10 @@ export const AccountService = {
     return serialize(updated);
   },
 
-  /** Soft-archives an account; history stays intact. */
+  /** Soft-archives an account with nothing left in it; history stays intact. */
   async archiveAccount(userId, accountId, { expectedType = null, notFoundMessage = 'Account not found' } = {}) {
     const account = await findOwnedAccount(userId, accountId, expectedType, notFoundMessage);
+    assertEmptyToArchive(account);
     const [updated] = await db.update(s.accounts)
       .set({ isArchived: true, isPrimary: false, updatedAt: new Date() })
       .where(eq(s.accounts.id, account.id))

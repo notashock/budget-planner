@@ -257,7 +257,7 @@ export function getUpcomingOutflows(events = [], todayStr, windowDays = 7) {
       outflow: Math.abs(amt),
       isOverdue,
       isDueToday: !isOverdue && evt.date === todayStr,
-      dueDate: evt.isPending && evt.originalDate ? evt.originalDate : evt.date
+      dueDate: evt.isPending ? (evt.dueDate || evt.originalDate || evt.date) : evt.date
     });
   });
 
@@ -410,7 +410,7 @@ export function getGoalMonthlyReserve(goals = [], { year, month } = {}) {
 export function getMonthVerdict({ lowestBalance = 0, safetyFloor = 0, paceStatus = '', safeRate = 0 } = {}) {
   const headroom = getHeadroom(lowestBalance, safetyFloor);
   const pace = String(paceStatus || '').toLowerCase();
-  if (headroom.status === 'breached') return { key: 'critical', label: 'Below floor', headroom };
+  if (headroom.status === 'breached') return { key: 'critical', label: 'Below minimum', headroom };
   if (headroom.status === 'warning' || pace.includes('contract') || pace.includes('crit') || safeRate <= 0) {
     return { key: 'tight', label: 'Tight month', headroom };
   }

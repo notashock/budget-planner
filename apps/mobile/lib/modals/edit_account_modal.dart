@@ -140,8 +140,8 @@ class _EditAccountModalState extends State<EditAccountModal> {
     final money = const TextInputType.numberWithOptions(decimal: true);
     final shift = _isEdit ? _minor(_openingCtrl) - _originalOpening : 0;
 
-    final title = bank ? (_isEdit ? 'Edit Bank Account' : 'Add Bank Account') : (_isEdit ? 'Edit Wallet' : 'Add Wallet');
-    final submitLabel = _submitting ? 'Saving...' : (_isEdit ? 'Save Changes' : (bank ? 'Create Account' : 'Create Wallet'));
+    final title = bank ? (_isEdit ? 'Edit bank account' : 'Add bank account') : (_isEdit ? 'Edit wallet' : 'Add wallet');
+    final submitLabel = _submitting ? 'Saving…' : (_isEdit ? 'Save changes' : (bank ? 'Create account' : 'Create wallet'));
 
     return AppSheet(title: title, children: [
       FormGroup(children: [
@@ -184,28 +184,26 @@ class _EditAccountModalState extends State<EditAccountModal> {
         ),
       const SizedBox(height: 16),
       FormGroup(
-        footer: 'Min balance is the floor this ${bank ? 'account' : 'wallet'} should not drop below; the plan warns before it does.',
+        footer: 'The plan warns you before this ${bank ? 'account' : 'wallet'} drops below its minimum balance.',
         children: [
           FormRow(
-            label: 'Opening balance',
-            labelWidth: 150,
+            label: 'Opening balance ($moneySymbol)',
+            labelWidth: 180,
             child: RowInput(
               key: const ValueKey('account-opening'),
               controller: _openingCtrl,
               hint: '0',
-              prefix: moneySymbol,
               keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
               onChanged: (_) => setState(() {}),
             ),
           ),
           FormRow(
-            label: 'Min balance',
-            labelWidth: 150,
+            label: 'Minimum balance ($moneySymbol)',
+            labelWidth: 180,
             child: RowInput(
               key: const ValueKey('account-min-balance'),
               controller: _minBalCtrl,
               hint: '0',
-              prefix: moneySymbol,
               keyboardType: money,
             ),
           ),
@@ -232,7 +230,7 @@ class _EditAccountModalState extends State<EditAccountModal> {
         children: [
           FormRow(
             label: bank ? 'Primary account' : 'Primary wallet',
-            labelWidth: 170,
+            labelWidth: 180,
             child: Switch(
               key: const ValueKey('account-primary'),
               value: _isPrimary,
@@ -247,17 +245,11 @@ class _EditAccountModalState extends State<EditAccountModal> {
           child: Text(_error!, style: TextStyle(color: p.badInk, fontSize: 13)),
         ),
       const SizedBox(height: 20),
-      Row(children: [
-        Expanded(child: OutlinedButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel'))),
-        const SizedBox(width: 12),
-        Expanded(
-          child: ElevatedButton(
-            key: const ValueKey('add-account-submit'),
-            onPressed: _submitting ? null : _handleSubmit,
-            child: Text(submitLabel),
-          ),
-        ),
-      ]),
+      ElevatedButton(
+        key: const ValueKey('add-account-submit'),
+        onPressed: _submitting ? null : _handleSubmit,
+        child: Text(submitLabel),
+      ),
     ]);
   }
 }

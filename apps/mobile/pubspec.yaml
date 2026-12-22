@@ -75,7 +75,7 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
-  # Inter and JetBrains Mono (OFL), loaded by google_fonts from here instead
+  # Inter (OFL), loaded by google_fonts from here instead
   # of downloaded at runtime (upgrade plan 2.5).
   assets:
     - google_fonts/

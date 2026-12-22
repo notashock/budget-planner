@@ -9,8 +9,8 @@ import '../theme/app_typography.dart';
 import '../widgets/tab_states.dart';
 import '../widgets/web_icons.dart';
 
-/// Web's MonthEndReviewModal: safety cushion hero, unplanned vs committed,
-/// fixed & recurring commitments, spending by category, next month's cushion
+/// Web's MonthEndReviewModal: free to spend hero, unplanned vs committed,
+/// fixed & recurring commitments, spending by category, next month's spending
 /// and the assistant's insight. The figures come from the server's review.
 void showMonthReviewModal(
   BuildContext context, {
@@ -85,7 +85,7 @@ class _MonthReviewSheetState extends State<MonthReviewSheet> {
   }
 
   int _int(Object? v) => (num.tryParse('${v ?? 0}') ?? 0).round();
-  String _money(int v) => formatCurrency(v, symbol: widget.currencySymbol);
+  String _money(int v) => formatCurrencyWhole(v, symbol: widget.currencySymbol);
 
   @override
   Widget build(BuildContext context) {
@@ -111,6 +111,9 @@ class _MonthReviewSheetState extends State<MonthReviewSheet> {
     final cushion = sv.freeSurplus ?? (review != null ? _int(review['unplannedAllowance']) : 0);
     final perDay = sv.safeDailyAmount;
     final unplanned = review == null ? 0 : _int(review['totalUnplannedActual']);
+    // Spent more than the month's allowance; with no allowance set, nothing left free counts as over
+    final allowance = widget.simulation.unplannedAllowance;
+    final overAllowance = allowance > 0 ? unplanned > allowance : cushion <= 0;
 
     TextStyle label() => AppTypography.inter(fontSize: 11, fontWeight: FontWeight.w600, color: p.textSecondary);
     TextStyle note() => AppTypography.inter(fontSize: 11, color: p.textMuted);
@@ -168,36 +171,35 @@ class _MonthReviewSheetState extends State<MonthReviewSheet> {
           key: const ValueKey('review-hero'),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              Expanded(child: Text('Safety cushion', style: label())),
-              Text(sv.status, style: note()),
+              Expanded(child: Text('Free to spend', style: label())),
             ]),
             const SizedBox(height: 6),
             Text(_money(cushion), style: money(26)),
             const SizedBox(height: 6),
             Wrap(spacing: 12, runSpacing: 4, children: [
               Text('Daily spending limit: ${_money(perDay)}/day', style: note()),
-              Text('Actual unplanned: ${_money(unplanned)}', style: note()),
+              Text('Everyday spending: ${_money(unplanned)}', style: note()),
             ]),
           ]),
         ),
         // 2. Bento row
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          tile('Actual Unplanned Spend', _money(unplanned),
-              unplanned > cushion ? 'Exceeded survival cushion' : 'Within survival limits',
-              color: unplanned > cushion ? p.badInk : null),
+          tile('Everyday spending', _money(unplanned),
+              overAllowance ? 'Over your allowance' : 'Within your allowance',
+              color: overAllowance ? p.badInk : null),
           const SizedBox(width: 10),
-          tile('Committed Obligations', _money(totalRecurring),
-              '${fixed.length} fixed rollovers • ${recurring.length - fixed.length} variable'),
+          tile('Repeating bills', _money(totalRecurring),
+              '${fixed.length} fixed • ${recurring.length - fixed.length} variable'),
         ]),
-        // 3. Fixed & recurring commitments
+        // 3. Bills that repeat
         card(
           key: const ValueKey('review-commitments'),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            header('Fixed & recurring commitments', 'Total: ${_money(totalRecurring)}'),
+            header('Bills that repeat', 'Total: ${_money(totalRecurring)}'),
             Row(children: [
               for (final (title, value, count, word) in [
-                ('Fixed Rollovers', totalFixed, fixed.length, 'fixed'),
-                ('Monthly Variable', totalRecurring - totalFixed, recurring.length - fixed.length, 'variable'),
+                ('Fixed amount', totalFixed, fixed.length, 'fixed'),
+                ('Amount varies', totalRecurring - totalFixed, recurring.length - fixed.length, 'variable'),
               ]) ...[
                 if (word == 'variable') const SizedBox(width: 10),
                 Expanded(
@@ -228,7 +230,7 @@ class _MonthReviewSheetState extends State<MonthReviewSheet> {
                           style: AppTypography.inter(fontSize: 13, color: p.text)),
                     ),
                     if (i['isFixed'] == true) ...[
-                      Text('Fixed Rollover', style: note().copyWith(color: p.goodInk)),
+                      Text('Same every month', style: note().copyWith(color: p.goodInk)),
                       const SizedBox(width: 8),
                     ],
                     Text(_money(amountOf(i)), style: money(13)),
@@ -280,13 +282,13 @@ class _MonthReviewSheetState extends State<MonthReviewSheet> {
           key: const ValueKey('review-next-cushion'),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              Expanded(child: Text('Suggested safety cushion for next month', style: label())),
+              Expanded(child: Text('Suggested everyday spending for next month', style: label())),
               Text('Your pace + 10% buffer', style: note()),
             ]),
             const SizedBox(height: 6),
             Text(_money(_int(review['suggestedNextMonthAllowance'])), style: money(20)),
             const SizedBox(height: 4),
-            Text('Based on how fast you actually spent this month, plus a 10% buffer to protect your safety floor and bills.', style: note()),
+            Text('Based on how fast you actually spent this month, plus a 10% buffer to protect your minimum balance and bills.', style: note()),
           ]),
         ),
         // 6. Assistant insight
@@ -296,7 +298,7 @@ class _MonthReviewSheetState extends State<MonthReviewSheet> {
               Row(children: [
                 WebIcon(WebIcons.sparkles, size: 13, color: p.text),
                 const SizedBox(width: 6),
-                Text('Assistant Spending Insight', style: AppTypography.inter(fontSize: 14, fontWeight: FontWeight.w700, color: p.text)),
+                Text('Assistant\'s spending insight', style: AppTypography.inter(fontSize: 14, fontWeight: FontWeight.w700, color: p.text)),
               ]),
               const SizedBox(height: 6),
               Text(ai, style: AppTypography.inter(fontSize: 13, color: p.textSecondary)),
@@ -319,10 +321,10 @@ class _MonthReviewSheetState extends State<MonthReviewSheet> {
               Row(children: [
                 Text('Month Review', style: AppTypography.inter(fontSize: 17, fontWeight: FontWeight.w700, color: p.text)),
                 const SizedBox(width: 8),
-                Text('Unified View', style: note()),
+                Text('All accounts', style: note()),
               ]),
               const SizedBox(height: 2),
-              Text('How this month went against your plan, your bills and your safety cushion', style: note()),
+              Text('How this month went against your plan, your bills and what was free to spend', style: note()),
             ]),
           ),
           IconButton(

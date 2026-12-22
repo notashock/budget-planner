@@ -25,7 +25,7 @@ export function ChartTooltip({ xPct, yPct, date, day, balance, change, belowFloo
         </span>
       )}
       {belowFloorBy > 0 && (
-        <span className="ct-floor">{formatCurrency(belowFloorBy, currencySymbol)} below floor</span>
+        <span className="ct-floor">{formatCurrency(belowFloorBy, currencySymbol)} below minimum</span>
       )}
     </div>
   );

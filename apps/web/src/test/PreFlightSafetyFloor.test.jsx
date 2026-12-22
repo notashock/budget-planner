@@ -57,14 +57,14 @@ describe('Pre-Flight Account Safety Floor Interception (Rule 4 & TC-ACC-05)', ()
     fillPlace();
 
     // The warning shows as you type, and Add turns into Add anyway
-    expect(screen.getByTestId('consequence-line')).toHaveTextContent(/HDFC Salary Account ₹5,000.00 · ₹5,000.00 below your floor/);
+    expect(screen.getByTestId('consequence-line')).toHaveTextContent(/HDFC Salary Account ₹5,000.00 · ₹5,000.00 below minimum/);
     expect(screen.queryByRole('button', { name: 'Add' })).not.toBeInTheDocument();
     expect(handleLogTx).not.toHaveBeenCalled();
 
     // A smaller amount clears the warning
     fireEvent.change(amountInput, { target: { value: '100' } });
     fillPlace();
-    expect(screen.getByTestId('consequence-line')).not.toHaveTextContent(/below your floor/);
+    expect(screen.getByTestId('consequence-line')).not.toHaveTextContent(/below minimum/);
     expect(screen.getByRole('button', { name: 'Add' })).toBeInTheDocument();
 
     // Back above the floor, Add anyway saves in one tap
@@ -103,7 +103,7 @@ describe('Pre-Flight Account Safety Floor Interception (Rule 4 & TC-ACC-05)', ()
     fireEvent.change(amountInput, { target: { value: '45000' } });
     fillPlace();
 
-    expect(screen.getByTestId('consequence-line')).toHaveTextContent(/below your floor/);
+    expect(screen.getByTestId('consequence-line')).toHaveTextContent(/below minimum/);
     expect(handleCreateTransfer).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Add anyway' }));
 
@@ -167,7 +167,7 @@ describe('Pre-Flight Account Safety Floor Interception (Rule 4 & TC-ACC-05)', ()
     fireEvent.click(submitBtn);
 
     // Verify pre-flight warning modal DOES NOT appear
-    expect(screen.getByTestId('consequence-line')).not.toHaveTextContent(/below your floor/);
+    expect(screen.getByTestId('consequence-line')).not.toHaveTextContent(/below minimum/);
 
     // Verify onLogTransaction is called directly
     await waitFor(() => {
@@ -223,7 +223,7 @@ describe('Pre-Flight Account Safety Floor Interception (Rule 4 & TC-ACC-05)', ()
     fillPlace();
 
     // Warning uses the live balance (₹11,000 − ₹10,500 = ₹500), not the stored one
-    expect(screen.getByTestId('consequence-line')).toHaveTextContent(/₹500.00 · ₹500.00 below your floor/);
+    expect(screen.getByTestId('consequence-line')).toHaveTextContent(/₹500.00 · ₹500.00 below minimum/);
     expect(handleLogTx).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Add anyway' }));
 
@@ -283,7 +283,7 @@ describe('Pre-Flight Account Safety Floor Interception (Rule 4 & TC-ACC-05)', ()
     fireEvent.click(transferSubmitBtn);
 
     // Verify warning does NOT appear
-    expect(screen.getByTestId('consequence-line')).not.toHaveTextContent(/below your floor/);
+    expect(screen.getByTestId('consequence-line')).not.toHaveTextContent(/below minimum/);
 
     await waitFor(() => {
       expect(handleCreateTransfer).toHaveBeenCalledWith(

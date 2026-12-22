@@ -250,9 +250,9 @@ async function runScenario(api) {
   await record('goal.delete', api.deleteGoal(goal2.id));
 
   // --- Transfers ------------------------------------------------------------
-  await record('transfer.create.sameAccount', api.createTransfer({ sourceAccountId: bankA.id, destinationAccountId: bankA.id, amount: 100, date: '2026-11-10' }));
+  await record('transfer.create.sameAccount', api.createTransfer({ sourceAccountId: bankA.id, destinationAccountId: bankA.id, amount: 100, date: '2026-11-08' }));
   const transfer = await record('transfer.create', api.createTransfer({
-    sourceAccountId: bankA.id, destinationAccountId: wallet.id, amount: 5000, date: '2026-11-10', note: 'Top-up', monthId: month.month?.id || month.id
+    sourceAccountId: bankA.id, destinationAccountId: wallet.id, amount: 5000, date: '2026-11-08', note: 'Top-up', monthId: month.month?.id || month.id
   }));
   await record('transfer.list', api.listTransfers(transfer.monthId));
   await record('transfer.update', api.updateTransfer(transfer.id, { amount: 6000, note: 'Top-up (fixed)' }));
@@ -354,7 +354,7 @@ describe('v1 transfers only touch the caller\'s accounts', () => {
     const theirs = (await other.post('/api/v1/accounts', { name: 'Theirs', openingBalance: 10000 })).body.data;
 
     for (const url of ['/api/v1/transfers', '/api/v1/accounts/transfers']) {
-      const res = await owner.post(url, { sourceAccountId: mine.id, destinationAccountId: theirs.id, amount: 500, date: '2026-11-10' });
+      const res = await owner.post(url, { sourceAccountId: mine.id, destinationAccountId: theirs.id, amount: 500, date: '2026-11-08' });
       expect(res.status).toBe(400);
     }
 

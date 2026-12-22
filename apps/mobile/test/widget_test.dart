@@ -107,7 +107,7 @@ void main() {
 
     expect(find.text('CASHFLOW TRAJECTORY'), findsOneWidget);
     expect(find.text('Daily Balance'), findsOneWidget);
-    expect(find.text('Safety Floor'), findsOneWidget);
+    expect(find.text('Minimum balance'), findsOneWidget);
     expect(find.text('Today'), findsOneWidget);
     expect(find.text('Salary Credit'), findsOneWidget);
   });

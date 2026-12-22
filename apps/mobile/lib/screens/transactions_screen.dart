@@ -6,6 +6,7 @@ import '../theme/app_palette.dart';
 import '../theme/app_typography.dart';
 import '../theme/app_tokens.dart';
 import '../modals/mark_paid_modal.dart';
+import '../modals/pay_with_undo.dart';
 import '../modals/reclassify_held_lent_sheet.dart';
 import '../modals/transaction_detail_modal.dart';
 import '../models/transaction.dart';
@@ -14,7 +15,6 @@ import '../widgets/confirm_dialog.dart';
 import '../widgets/min_tap.dart';
 import '../widgets/segmented_pill.dart';
 import '../widgets/web_icons.dart';
-import '../services/outbox.dart' show WriteResult;
 import '../widgets/swipe_row.dart';
 import '../widgets/motion.dart';
 import '../widgets/glass.dart';
@@ -29,8 +29,8 @@ const _sortLabels = {
   TxSort.amountAsc: ('Amount: low to high', 'Amount ↑'),
 };
 
-/// Planned "Status" filter: null is "All statuses", TxSchedule.planned is "Upcoming".
-const _statusLabels = {null: 'All statuses', TxSchedule.due: 'Due', TxSchedule.overdue: 'Overdue', TxSchedule.planned: 'Upcoming'};
+/// Planned "Status" filter: null is "All statuses", TxSchedule.planned is "Planned".
+const _statusLabels = {null: 'All statuses', TxSchedule.due: 'Due', TxSchedule.overdue: 'Overdue', TxSchedule.planned: 'Planned'};
 
 /// The Transactions filters, shared by the header's ⋯ menu and the screen.
 class TxFilters extends ChangeNotifier {
@@ -121,8 +121,7 @@ class TransactionsScreen extends StatefulWidget {
 class _TransactionsScreenState extends State<TransactionsScreen> {
   late final TxFilters _filters = widget.filters ?? TxFilters();
 
-  // Swiped "paid" but still inside the Undo window: hidden from Planned, not
-  // sent yet (upgrade plan 3.7). There is no "unpay", so undo means not sending.
+  // Just marked paid and being sent: already hidden from Planned.
   final Set<String> _paying = {};
 
   final _search = TextEditingController();
@@ -158,7 +157,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
       final action = await showDialog<String>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('Cancel Scheduled Goal'),
+          title: const Text('Cancel this planned goal?'),
           content: Text.rich(TextSpan(children: [
             const TextSpan(text: 'This planned transaction is linked to your goal '),
             TextSpan(text: tx.name, style: const TextStyle(fontWeight: FontWeight.bold)),
@@ -169,12 +168,12 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
             FilledButton(
               key: const ValueKey('goal-cancel-return'),
               onPressed: () => Navigator.pop(ctx, 'return_to_logged'),
-              child: const Text('Return to Logged (Keep goal active to schedule later)', textAlign: TextAlign.center),
+              child: const Text('Keep the goal, plan it later', textAlign: TextAlign.center),
             ),
             TextButton(
               key: const ValueKey('goal-cancel-drop'),
               onPressed: () => Navigator.pop(ctx, 'dropped'),
-              child: Text('Mark as Dropped (Cancel the goal)', style: TextStyle(color: context.palette.badInk)),
+              child: Text('Drop the goal', style: TextStyle(color: context.palette.badInk)),
             ),
           ],
         ),
@@ -194,9 +193,9 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
       await budget.cancelTransaction(tx.id, goalAction: goalAction);
       messenger.showSnackBar(SnackBar(
         content: Text(switch (goalAction) {
-          'return_to_logged' => 'Commitment cancelled; Goal returned to logged',
-          'dropped' => 'Commitment cancelled; Goal dropped',
-          _ => 'Commitment cancelled',
+          'return_to_logged' => 'Payment cancelled. The goal is kept.',
+          'dropped' => 'Payment cancelled and goal dropped.',
+          _ => 'Payment cancelled',
         }),
       ));
     } catch (e) {
@@ -217,39 +216,21 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     }
   }
 
-  /// Swipe right on a planned row: paid in full from its usual account today,
-  /// sent when the Undo snackbar closes without Undo.
-  void _swipePay(BuildContext context, Transaction tx) {
-    final budget = context.read<BudgetProvider>();
-    final messenger = ScaffoldMessenger.of(context);
-    final from = defaultPayFrom(budget, tx);
-    final name = tx.name.isEmpty ? 'Payment' : tx.name;
-    final today = _today();
-    var undone = false;
+  /// Swipe right on a planned row, or its tick: paid in full from its usual account today.
+  Future<void> _quickPay(BuildContext context, Transaction tx) async {
     setState(() => _paying.add(tx.id));
-    messenger.hideCurrentSnackBar(); // an earlier swipe's snackbar closing sends that payment
-    messenger
-        .showSnackBar(SnackBar(
-          content: Text('Marked “$name” paid'),
-          duration: const Duration(seconds: 4),
-          action: SnackBarAction(label: 'Undo', onPressed: () => undone = true),
-        ))
-        .closed
-        .then((_) async {
-      try {
-        if (undone) return;
-        final result = await budget.payTransaction(tx.id, accountId: from?.id, amount: tx.displayAmount, date: today);
-        if (result == WriteResult.queued) {
-          messenger.showSnackBar(const SnackBar(
-            content: Text('No connection. The payment is saved on this phone and will sync.'),
-          ));
-        }
-      } catch (e) {
-        messenger.showSnackBar(SnackBar(content: Text('Couldn’t mark “$name” paid: $e')));
-      } finally {
-        if (mounted) setState(() => _paying.remove(tx.id));
-      }
-    });
+    try {
+      await payWithUndo(
+        context,
+        id: tx.id,
+        name: tx.name.isEmpty ? 'Payment' : tx.name,
+        amount: tx.displayAmount,
+        date: _today(),
+        accountId: defaultPayFrom(context.read<BudgetProvider>(), tx)?.id,
+      );
+    } finally {
+      if (mounted) setState(() => _paying.remove(tx.id));
+    }
   }
 
   void _openMarkPaidModal(BuildContext context, Transaction tx) {
@@ -287,9 +268,9 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     list.sort((a, b) => switch (_sort) {
           TxSort.amountDesc => b.displayAmount - a.displayAmount,
           TxSort.amountAsc => a.displayAmount - b.displayAmount,
-          TxSort.oldest => date(a).compareTo(date(b)),
+          TxSort.oldest => date(a) != date(b) ? date(a).compareTo(date(b)) : compareLoggedAt(a, b),
           TxSort.recent when planned => rank(a) != rank(b) ? rank(a) - rank(b) : date(a).compareTo(date(b)),
-          TxSort.recent => date(b).compareTo(date(a)),
+          TxSort.recent => date(a) != date(b) ? date(b).compareTo(date(a)) : compareLoggedAt(b, a),
         });
   }
 
@@ -306,7 +287,10 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
 
     final paid = _filter(lists.recorded, names);
     _sortList(paid, planned: false);
-    final plannedAll = lists.planned.where((t) => !_paying.contains(t.id)).toList();
+    // A payment waiting on this phone for a connection is no longer "to pay"
+    final waiting = context.select<BudgetProvider, String>(
+        (b) => [for (final t in lists.planned) if (b.isPaymentPending(t.id)) t.id].join(','));
+    final plannedAll = lists.planned.where((t) => !_paying.contains(t.id) && !waiting.contains(t.id)).toList();
     final status = _filters.status;
     final shownPlanned = _filter(plannedAll, names).where((t) => status == null || t.schedule == status).toList();
     _sortList(shownPlanned, planned: true);
@@ -526,11 +510,11 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
               widthFactor: 1,
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(color: p.indigo.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(999)),
+                decoration: BoxDecoration(color: p.accent.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(999)),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Text(label, style: AppTypography.inter(fontSize: 12, fontWeight: FontWeight.w600, color: p.indigo)),
+                  Text(label, style: AppTypography.inter(fontSize: 12, fontWeight: FontWeight.w600, color: p.accent)),
                   const SizedBox(width: 6),
-                  WebIcon(WebIcons.x, size: 11, color: p.indigo),
+                  WebIcon(WebIcons.x, size: 11, color: p.accent),
                 ]),
               ),
             ),
@@ -797,10 +781,13 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     final categoryText = isTransfer
         ? 'Transfer'
         : passTag ?? (tx.isIncome ? 'Income' : (tx.category.isEmpty ? 'Uncategorised' : tx.category));
+    // First in the line, so a narrow row never cuts it off
+    final time = formatEntryTime(tx.date, tx.loggedAt);
+    final when = [if (!grouped) formatDisplayDate(tx.date), if (time.isNotEmpty) time].join(', ');
     final caption = [
+      if (when.isNotEmpty) when,
       accountText,
       categoryText,
-      if (!grouped) formatDisplayDate(tx.date),
       if (tx.location != null) '📍 ${tx.location}',
       if (tx.note.isNotEmpty && tx.note != tx.name) tx.note,
     ].join(' · ');
@@ -832,7 +819,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
               _tag('Refund for ${original?.name ?? 'an earlier spend'}', p.textMuted, p.surfaceSubtle),
           ],
           caption: caption,
-          amount: Text(isTransfer ? amount : '${isCredit ? '+' : '-'}$amount',
+          amount: Text(isTransfer ? amount : '${isCredit ? '+' : '−'}$amount',
               style: AppTypography.inter(
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
@@ -861,14 +848,14 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
 
     return SwipeRow(
       id: tx.id,
-      onMarkPaid: () => _swipePay(context, tx),
+      onMarkPaid: () => _quickPay(context, tx),
       onEdit: canEditTransaction(tx) ? () => openEditTransaction(context, tx) : null,
       child: _rowBody(
         p,
         leading: InkWell(
           key: ValueKey('mark-paid-${tx.id}'),
           customBorder: const CircleBorder(),
-          onTap: () => _openMarkPaidModal(context, tx),
+          onTap: () => _quickPay(context, tx),
           child: MinTap(
             child: Semantics(
               label: 'Mark Paid',
@@ -894,7 +881,10 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
         caption: caption,
         amount: Text(amount,
             style: AppTypography.inter(fontSize: 14, fontWeight: FontWeight.w600, color: isOverdue ? p.bad : p.text)),
-        menu: _rowMenu(p, title, [('Cancel', true, () => _handleCancelPlanned(context, tx))]),
+        menu: _rowMenu(p, title, [
+          ('Mark paid with details', false, () => _openMarkPaidModal(context, tx)),
+          ('Cancel', true, () => _handleCancelPlanned(context, tx)),
+        ]),
       ),
     );
   }
@@ -936,7 +926,7 @@ String dayLabel(String date, String today) {
     0 => 'Today · $short',
     -1 => 'Yesterday · $short',
     1 => 'Tomorrow · $short',
-    _ => '$wd, ${_monthsShort[d.month - 1]} ${d.day}',
+    _ => '$wd, ${d.day} ${_monthsShort[d.month - 1]}',
   };
 }
 

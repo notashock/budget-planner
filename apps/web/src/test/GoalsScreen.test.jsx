@@ -30,13 +30,13 @@ describe('GoalsScreen', () => {
     expect(within(screen.getByRole('region', { name: 'Scheduled' })).getByText('Planned')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Desk/ }));
-    expect(screen.getByRole('note')).toHaveTextContent('Doesn’t fit right now: it would take you ₹2,000.00 below your minimum.');
+    expect(screen.getByRole('note')).toHaveTextContent('Doesn’t fit right now: it would take you ₹2,000 below your minimum.');
     expect(screen.queryByRole('button', { name: 'Defer to next month' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '‹ Goals' }));
 
     fireEvent.click(screen.getByRole('button', { name: 'New goal' }));
-    fireEvent.change(screen.getByLabelText('What do you want to buy?'), { target: { value: 'Lamp' } });
-    fireEvent.change(screen.getByLabelText(/Price/), { target: { value: '500' } });
+    fireEvent.change(await screen.findByLabelText('Goal'), { target: { value: 'Lamp' } });
+    fireEvent.change(screen.getByPlaceholderText('0.00'), { target: { value: '500' } });
     fireEvent.click(screen.getByRole('button', { name: /Set purchase goal/i }));
     await waitFor(() => expect(create).toHaveBeenCalledWith(expect.objectContaining({ name: 'Lamp', targetAmount: 50000 })));
   });
@@ -61,7 +61,7 @@ describe('GoalsScreen', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Goals' })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'New goal' }));
-    const nameInput = await screen.findByPlaceholderText(/e\.g\. Noise Cancelling Headphones, Laptop/i);
+    const nameInput = await screen.findByLabelText('Goal');
     const amountInput = screen.getByPlaceholderText('0.00');
 
     fireEvent.change(nameInput, { target: { value: 'Sony WH-1000XM5' } });
@@ -100,7 +100,7 @@ describe('GoalsScreen layout (Phase D)', () => {
   it('groups goals: Ready to buy shelf, then Saving, Scheduled and Later; past goals behind ⋯', () => {
     renderGoals();
     expect(within(screen.getByRole('region', { name: 'Ready to buy' })).getByText('Headphones')).toBeInTheDocument();
-    expect(within(screen.getByRole('region', { name: 'Saving' })).getByText('₹15,000.00 short this month')).toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: 'Saving' })).getByText('₹15,000 short this month')).toBeInTheDocument();
     expect(within(screen.getByRole('region', { name: 'Scheduled' })).getByText('Desk')).toBeInTheDocument();
     expect(within(screen.getByRole('region', { name: 'Later' })).getByText('Trip')).toBeInTheDocument();
     expect(screen.queryByText('Old phone')).not.toBeInTheDocument();
@@ -115,7 +115,7 @@ describe('GoalsScreen layout (Phase D)', () => {
     renderGoals({ onConvertGoalToItem });
     fireEvent.click(screen.getByRole('button', { name: /Headphones/ }));
     const page = within(screen.getByTestId('goal-page'));
-    expect(page.getByRole('note')).toHaveTextContent(/Fits this month\. Safe to buy from .*Nov 26/);
+    expect(page.getByRole('note')).toHaveTextContent(/Fits this month\. Safe to buy from .*26 Nov/);
     fireEvent.click(page.getByRole('button', { name: 'Schedule' }));
     expect(onConvertGoalToItem).toHaveBeenCalledWith('g1');
   });
@@ -125,7 +125,7 @@ describe('GoalsScreen layout (Phase D)', () => {
     const onDeleteGoal = vi.fn();
     renderGoals({ onDeferGoal, onDeleteGoal });
     fireEvent.click(screen.getByRole('button', { name: /Laptop/ }));
-    expect(screen.getByRole('note')).toHaveTextContent(/Doesn’t fit this month: it would take you ₹15,000\.00 below your minimum/);
+    expect(screen.getByRole('note')).toHaveTextContent(/Doesn’t fit this month: it would take you ₹15,000 below your minimum/);
     fireEvent.click(screen.getByRole('button', { name: 'Defer to next month' }));
     expect(onDeferGoal).toHaveBeenCalledWith('g2');
     fireEvent.click(screen.getByRole('button', { name: 'More actions for Laptop' }));

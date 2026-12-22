@@ -55,6 +55,8 @@ import { SearchableItemPicker } from './SearchableItemPicker.jsx';
 import { AccountChips } from './AccountChips.jsx';
 import { PlaceField } from './PlaceField.jsx';
 import { recentPlaces } from '../utils/places.js';
+import { clearEntryDraft, readEntryDraft, releaseEntryDraft, rememberEntryDraft } from '../utils/entryDraft.js';
+import { useBackLayer } from '../hooks/useBackLayer.js';
 import { api } from '../api.js';
 
 /** Spend and plan categories (the pills; also what suggestions may pick). */
@@ -229,6 +231,33 @@ export function UnifiedEntryModal({
   const [settleError, setSettleError] = useState('');
   // Inline form error (replaces alert())
   const [formError, setFormError] = useState('');
+  // A required field left empty: { id, text }, shown right under that field
+  const [fieldError, setFieldError] = useState(null);
+
+  const goToField = (el) => {
+    el?.scrollIntoView?.({ block: 'center' });
+    el?.focus?.({ preventScroll: true });
+  };
+
+  // Our own message under the field instead of the browser's bubble
+  const handleInvalid = (e) => {
+    e.preventDefault();
+    const el = e.target;
+    // Only the first empty field speaks; the rest wait their turn
+    const first = Array.from(formRef.current?.elements || []).find((f) => f.willValidate && !f.validity.valid);
+    if (el !== first) return;
+    againRef.current = false;
+    const text = el.id === 'entry-amount'
+      ? (el.value ? 'Enter a valid amount.' : 'Enter an amount.')
+      : el.id === 'entry-what-for' ? 'Give the plan a name.' : 'Check this field.';
+    setFieldError({ id: el.id, text });
+    goToField(el);
+  };
+
+  const askForPlace = () => {
+    setFormError(PLACE_REQUIRED);
+    goToField(document.getElementById('entry-place'));
+  };
 
   // Earliest date a planned item may use: today, or the 1st of a later month being planned
   const planMonthStart = month?.year && month?.month
@@ -325,6 +354,37 @@ export function UnifiedEntryModal({
   const isDraggingSheet = useRef(false);
   // A touch that starts inside an open dropdown list scrolls that list, never the sheet
   const touchInDropdown = useRef(false);
+
+  // What is typed survives signing in again and data arriving while the sheet is open
+  const draftKey = `${initialItem ? (initialItem.id || initialItem._id) : 'new'}|${initialMode}`;
+  const typed = Boolean(initialItem) || String(amount || '').trim() !== '' || description.trim() !== '' || place.name.trim() !== '';
+  const skipRememberRef = useRef(false);
+  const restoreDraft = () => {
+    const d = readEntryDraft(draftKey);
+    if (!d) return;
+    setMode(d.mode);
+    setMoveTarget(d.moveTarget);
+    setAmount(d.amount);
+    setDescription(d.description);
+    setDate(d.date);
+    setPlace(d.place);
+    if (d.accountId) { setAccountType(d.accountType); setAccountId(d.accountId); }
+    if (d.destAccountId) { setDestAccountType(d.destAccountType); setDestAccountId(d.destAccountId); }
+    if (d.cardId) setCardId(d.cardId);
+    setTag(d.tag);
+    setIncomeTag(d.incomeTag);
+    setOtherOpen(d.otherOpen);
+    setCustomCategory(d.customCategory);
+    setCategoryTouched(d.categoryTouched);
+    setIsRefund(d.isRefund);
+    setRefundTargetId(d.refundTargetId);
+    setMatchedItemId(d.matchedItemId);
+    setItemType(d.itemType);
+    setDayOfMonth(d.dayOfMonth);
+    setPriority(d.priority);
+    setIsFixed(d.isFixed);
+    setIsPaid(d.isPaid);
+  };
 
   // Initialize or reset state on open / initialItem change
   useEffect(() => {
@@ -526,6 +586,7 @@ export function UnifiedEntryModal({
           const srcIsWallet = (wallets || []).some((w) => String(w._id || w.id) === sid);
           setAccountType(srcIsWallet ? 'wallet' : 'bank');
           setAccountId(sid);
+          if (initialPreset.amount > 0) setAmount((initialPreset.amount / 100).toString());
           const other = [...bankAccounts.map((b) => ({ t: 'bank', id: b._id || b.id })), ...wallets.map((w) => ({ t: 'wallet', id: w._id || w.id }))]
             .find((a) => String(a.id) !== sid && (srcIsWallet ? a.t === 'bank' : a.t === 'wallet'))
             || [...bankAccounts.map((b) => ({ t: 'bank', id: b._id || b.id })), ...wallets.map((w) => ({ t: 'wallet', id: w._id || w.id }))]
@@ -544,8 +605,11 @@ export function UnifiedEntryModal({
         setIsPaid(false);
         setDayOfMonth(now.getDate() || 1);
         setShowVariableInfo(false);
+        restoreDraft();
       }
+      skipRememberRef.current = true; // this render still holds the values from before
     } else {
+      clearEntryDraft();
       triggerExit();
     }
   }, [isOpen, initialItem, initialMode, initialPreset, month, bankAccounts, wallets, todayStr]);
@@ -568,7 +632,26 @@ export function UnifiedEntryModal({
       isFixed, isPaid, isRefund, place: place.name.trim()
     });
     setSnapshotPending(false);
+    restoreDraft();
+    skipRememberRef.current = true;
   }, [snapshotPending]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (skipRememberRef.current) {
+      skipRememberRef.current = false;
+      return;
+    }
+    if (!isOpen || isClosingRef.current || snapshotPending) return;
+    if (!typed) {
+      clearEntryDraft();
+      return;
+    }
+    rememberEntryDraft(draftKey, {
+      mode, moveTarget, amount, description, date, place, accountType, accountId, destAccountType, destAccountId, cardId,
+      tag, incomeTag, otherOpen, customCategory, categoryTouched, isRefund, refundTargetId, matchedItemId,
+      itemType, dayOfMonth, priority, isFixed, isPaid
+    });
+  });
 
   // Click outside and escape key to dismiss variable info popover
   useEffect(() => {
@@ -621,6 +704,7 @@ export function UnifiedEntryModal({
         setShouldRender(false);
         isClosingRef.current = false;
         setIsExpanded(false);
+        clearEntryDraft();
         if (typeof onDone === 'function') onDone();
         onClose?.();
       }
@@ -805,6 +889,17 @@ export function UnifiedEntryModal({
     triggerExit();
   };
 
+  // Back steps out of a picker first, then asks about unsaved input, then closes
+  useBackLayer(isOpen && shouldRender, () => {
+    if (picker) {
+      setPicker(null);
+      return false;
+    }
+    const asks = isDirty && !confirmDiscard;
+    requestClose();
+    return !asks;
+  });
+
   // Keyboard Escape listener
   useEffect(() => {
     if (!shouldRender) return;
@@ -830,6 +925,7 @@ export function UnifiedEntryModal({
   // Clean up GSAP tweens on unmount
   useEffect(() => {
     return () => {
+      releaseEntryDraft();
       if (contentRef.current) gsap.killTweensOf(contentRef.current);
       if (overlayRef.current) gsap.killTweensOf(overlayRef.current);
       if (indicatorRef.current) gsap.killTweensOf(indicatorRef.current);
@@ -898,6 +994,7 @@ export function UnifiedEntryModal({
 
   // Quick Amount Presets
   const handleQuickIncrement = (value) => {
+    setFieldError(null);
     setAmount(String(value));
     amountInputRef.current?.focus?.();
   };
@@ -977,7 +1074,7 @@ export function UnifiedEntryModal({
     if (mode === 'plan') {
       push('Repeat', editSnapshot.itemType === 'recurring' ? 'Monthly' : 'Once', itemType === 'recurring' ? 'Monthly' : 'Once');
       push('Rollover', editSnapshot.isFixed ? 'Fixed' : 'Variable', isFixed ? 'Fixed' : 'Variable');
-      push('Status', editSnapshot.isPaid ? 'Paid' : 'Pending', isPaid ? 'Paid' : 'Pending');
+      push('Status', editSnapshot.isPaid ? 'Paid' : 'Planned', isPaid ? 'Paid' : 'Planned');
     }
     return out;
   })();
@@ -1050,6 +1147,7 @@ export function UnifiedEntryModal({
     const year = month?.year || new Date().getFullYear();
     const monthNum = month?.month || (new Date().getMonth() + 1);
     setRecommending(true);
+    setFormError('');
     setRecNotes([]);
     try {
       const rec = await api.recommendPurchaseDate(year, monthNum, amt > 0 ? amt : 1000);
@@ -1060,14 +1158,10 @@ export function UnifiedEntryModal({
       if (rec?.recommendedDate) {
         setDate(rec.recommendedDate);
       } else {
-        setFormError(rec?.explanation || 'No safe date this month keeps you above your safety floor.');
+        setFormError(rec?.explanation || 'No safe date this month keeps you above your minimum balance.');
       }
     } catch {
-      const nowObj = new Date();
-      const pad = (n) => String(n).padStart(2, '0');
-      const isCurrentMonth = Number(year) === nowObj.getFullYear() && Number(monthNum) === (nowObj.getMonth() + 1);
-      const safeFutureDay = isCurrentMonth ? Math.min(nowObj.getDate() + 1, 28) : 1;
-      setDate(`${year}-${pad(monthNum)}-${pad(safeFutureDay)}`);
+      setFormError('Could not work out a date just now, so the date is unchanged. Try again or pick one.');
     } finally {
       setRecommending(false);
     }
@@ -1116,15 +1210,19 @@ export function UnifiedEntryModal({
   const handleTransactionSubmit = async (e, again = false) => {
     if (e && e.preventDefault) e.preventDefault();
     if (isSubmittingRef.current) return;
-    if (!amount || isNaN(Number(amount))) return;
     setFormError('');
+    // A refund is chosen with its own switch, never with a minus sign
+    if (!(Math.round(Number(amount) * 100) > 0)) {
+      setFormError('Enter an amount above zero.');
+      return;
+    }
 
     if (!accountId) {
       setFormError('Choose the account you paid from.');
       return;
     }
     if (!place.name.trim()) {
-      setFormError(PLACE_REQUIRED);
+      askForPlace();
       return;
     }
 
@@ -1183,7 +1281,7 @@ export function UnifiedEntryModal({
     if (e && e.preventDefault) e.preventDefault();
     if (isSubmittingRef.current) return;
     setFormError('');
-    if (!amount || isNaN(Number(amount)) || Number(amount) <= 0) {
+    if (!(Math.round(Number(amount) * 100) > 0)) {
       setFormError('Enter an amount above zero.');
       return;
     }
@@ -1193,7 +1291,7 @@ export function UnifiedEntryModal({
       return;
     }
     if (!place.name.trim()) {
-      setFormError(PLACE_REQUIRED);
+      askForPlace();
       return;
     }
     if (futureDateError(date)) {
@@ -1324,8 +1422,12 @@ export function UnifiedEntryModal({
     if (isSubmittingRef.current) return;
     setTransferError('');
 
-    if (!amount || Number(amount) <= 0) {
+    if (!(Math.round(Number(amount) * 100) > 0)) {
       setTransferError('Please enter a valid transfer amount.');
+      return;
+    }
+    if (date > todayStr) {
+      setTransferError("A transfer can't be dated in the future.");
       return;
     }
 
@@ -1392,6 +1494,7 @@ export function UnifiedEntryModal({
 
   // Active form submit router
   const handleSubmitRouter = (e) => {
+    setFieldError(null);
     const again = againRef.current && canAddAnother;
     againRef.current = false;
     if (mode === 'log') handleTransactionSubmit(e, again);
@@ -1479,15 +1582,15 @@ export function UnifiedEntryModal({
                   {mode === 'plan' && <PlusIcon size={14} />}
                   {mode === 'transfer' && <ArrowRightLeftIcon size={14} />}
                   <span>
-                    {mode === 'log' && (isRefund ? 'Editing Credit / Refund' : 'Editing Settled Expense')}
-                    {mode === 'income' && (initialItem.origin === 'salary' ? 'Editing Salary Credit' : 'Editing Income Credit')}
-                    {mode === 'plan' && (initialItem.type === 'recurring' ? 'Editing Recurring Commitment' : 'Editing Planned Commitment')}
-                    {mode === 'transfer' && 'Editing Transfer'}
+                    {mode === 'log' && (isRefund ? 'Editing refund' : 'Editing spend')}
+                    {mode === 'income' && (initialItem.origin === 'salary' ? 'Editing salary' : 'Editing income')}
+                    {mode === 'plan' && (initialItem.type === 'recurring' ? 'Editing repeating plan' : 'Editing planned payment')}
+                    {mode === 'transfer' && 'Editing transfer'}
                   </span>
                   <span className="entry-note"
-                    title="Type is locked during edit to maintain ledger consistency"
+                    title="To change the type, delete this entry and add a new one"
                   >
-                    <LockIcon size={11} /> Type Locked
+                    <LockIcon size={11} /> Type can't change
                   </span>
                 </div>
               </div>
@@ -1633,6 +1736,7 @@ export function UnifiedEntryModal({
             id="entry-sheet-form"
             ref={formRef}
             onSubmit={handleSubmitRouter}
+            onInvalidCapture={handleInvalid}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && canAddAnother) {
                 e.preventDefault();
@@ -1645,17 +1749,17 @@ export function UnifiedEntryModal({
                 {/* 1. HERO AMOUNT + QUICK CHIPS */}
                 <div className="form-group entry-box-3">
                   <div className="entry-row-3">
-                    <label className="form-label entry-box-3">
+                    <label className="form-label entry-box-3" htmlFor="entry-amount">
                       {mode === 'log' && `Amount (${currencySymbol})`}
-                      {mode === 'income' && `Income Amount (${currencySymbol}) *`}
+                      {mode === 'income' && `Amount (${currencySymbol})`}
                       {mode === 'plan' && `Planned amount (${currencySymbol})`}
-                      {mode === 'transfer' && `Amount (${currencySymbol}) *`}
+                      {mode === 'transfer' && `Amount (${currencySymbol})`}
                     </label>
                     {mode === 'log' && (
                       <CycleButton
                         label="Type"
                         className={`entry-cycle ${isRefund ? 'is-on credit-active-btn' : ''}`}
-                        options={[{ value: false, label: 'Expense Debit' }, { value: true, label: 'Credit / Refund', icon: CheckCircleIcon }]}
+                        options={[{ value: false, label: 'Spend' }, { value: true, label: 'Refund', icon: CheckCircleIcon }]}
                         value={isRefund}
                         onChange={(v) => {
                           setIsRefund(v);
@@ -1682,12 +1786,15 @@ export function UnifiedEntryModal({
                       inputMode="decimal"
                       step="0.01"
                       min={mode === 'transfer' ? '0.01' : undefined}
+                      id="entry-amount"
                       required
                       autoFocus
                       ref={amountInputRef}
+                      aria-invalid={fieldError?.id === 'entry-amount' || undefined}
+                      aria-describedby={fieldError?.id === 'entry-amount' ? 'entry-amount-error' : undefined}
                       placeholder="0.00"
                       value={amount}
-                      onChange={(e) => setAmount(e.target.value)}
+                      onChange={(e) => { setAmount(e.target.value); setFieldError(null); }}
                       className="tabular-nums modal-amount-input entry-text"
                     />
                     {amount && (
@@ -1701,6 +1808,10 @@ export function UnifiedEntryModal({
                       </button>
                     )}
                   </div>
+
+                  {fieldError?.id === 'entry-amount' && (
+                    <p id="entry-amount-error" className="field-error" role="alert">{fieldError.text}</p>
+                  )}
 
                   <div className="modal-pills-row">
                     <div className="modal-pills-left">
@@ -1812,7 +1923,7 @@ export function UnifiedEntryModal({
                 <div className="sheet-group" role="group" aria-label="Details">
                   <div className="sheet-row">
                     <label className="sheet-row-label" htmlFor="entry-what-for">
-                      {mode === 'plan' ? 'Name *' : mode === 'transfer' ? 'Note' : 'What for'}
+                      {mode === 'plan' ? 'Name' : mode === 'transfer' ? 'Note' : 'What for'}
                     </label>
                     <input autoComplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other"
                       id="entry-what-for"
@@ -1885,10 +1996,10 @@ export function UnifiedEntryModal({
                           style={{ marginLeft: 8 }}
                           onClick={handleRecommendDate}
                           disabled={recommending}
-                          title="Recommend best safe date based on spending pace, balance, and floor buffer"
+                          title="Recommend best safe date that keeps you above your minimum balance"
                         >
                           <SparklesIcon size={11} className={recommending ? 'sparkle-spin-icon' : ''} />
-                          <span>{recommending ? 'Analyzing...' : 'Auto date'}</span>
+                          <span>{recommending ? 'Finding a date…' : 'Pick a safe date'}</span>
                         </button>
                       )}
                     </span>
@@ -1956,6 +2067,7 @@ export function UnifiedEntryModal({
                           onChange={(v) => { setPlace(v); if (formError === PLACE_REQUIRED && v?.name?.trim()) setFormError(''); }}
                           recent={placeChips}
                           required
+                          missing={formError === PLACE_REQUIRED ? PLACE_REQUIRED : ''}
                         />
                       </div>
                     </div>
@@ -2356,8 +2468,10 @@ export function UnifiedEntryModal({
               </div>
             </div>
 
-            {(formError || (mode === 'transfer' && transferError)) && (
-              <div className="form-error" role="alert">{formError || transferError}</div>
+            {((formError && formError !== PLACE_REQUIRED) || (fieldError && fieldError.id !== 'entry-amount') || (mode === 'transfer' && transferError)) && (
+              <div className="form-error" role="alert">
+                {(formError !== PLACE_REQUIRED && formError) || (fieldError?.id !== 'entry-amount' && fieldError?.text) || transferError}
+              </div>
             )}
 
             {/* STICKY BOTTOM FOOTER: LIVE CONSEQUENCE + PRIMARY CTA */}

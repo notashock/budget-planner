@@ -4,8 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 /// Exact typography tokens matching apps/web/src/index.css:
-/// - Inter for UI headings, titles, labels, badges, body text
-/// - JetBrains Mono for tabular numbers, currency amounts, dates, and metric values
+/// Inter for everything; amounts use its tabular figures so digits line up.
 class AppTypography {
   /// The shell's three sizes (Apple-style plan §6, tokens.css --fs-title/body/caption).
   static const double titleSize = 32, bodySize = 15, captionSize = 12;
@@ -16,9 +15,7 @@ class AppTypography {
   static void useBundledFonts() {
     GoogleFonts.config.allowRuntimeFetching = false;
     LicenseRegistry.addLicense(() async* {
-      for (final (family, file) in [('Inter', 'OFL-Inter.txt'), ('JetBrains Mono', 'OFL-JetBrainsMono.txt')]) {
-        yield LicenseEntryWithLineBreaks([family], await rootBundle.loadString('google_fonts/$file'));
-      }
+      yield LicenseEntryWithLineBreaks(['Inter'], await rootBundle.loadString('google_fonts/OFL-Inter.txt'));
     });
   }
 
@@ -27,7 +24,8 @@ class AppTypography {
     double fontSize = 13.0,
     FontWeight fontWeight = FontWeight.normal,
     Color? color,
-    double? letterSpacing,
+    // Not null: a null would inherit Material's wider default spacing
+    double letterSpacing = 0,
     double? height,
   }) {
     return GoogleFonts.inter(
@@ -39,25 +37,27 @@ class AppTypography {
     );
   }
 
-  // Monospace / JetBrains Mono styles (tabular numerals)
+  // Amounts: Inter with tabular figures
   static TextStyle mono({
     double fontSize = 13.0,
     FontWeight fontWeight = FontWeight.normal,
     Color? color,
-    double? letterSpacing,
+    // Not null: a null would inherit Material's wider default spacing
+    double letterSpacing = 0,
     double? height,
   }) {
-    return GoogleFonts.jetBrainsMono(
+    return GoogleFonts.inter(
       fontSize: fontSize,
       fontWeight: fontWeight,
       color: color,
       letterSpacing: letterSpacing,
       height: height,
+      fontFeatures: const [FontFeature.tabularFigures()],
     );
   }
 
   // Common Typography Hierarchy
-  static TextStyle hero({Color? color}) => GoogleFonts.jetBrainsMono(
+  static TextStyle hero({Color? color}) => GoogleFonts.inter(
         fontSize: 26.0,
         fontWeight: FontWeight.w700,
         letterSpacing: -0.6,
@@ -101,7 +101,7 @@ class AppTypography {
     FontWeight fontWeight = FontWeight.w600,
     Color? color,
   }) =>
-      GoogleFonts.jetBrainsMono(
+      GoogleFonts.inter(
         fontSize: fontSize,
         fontWeight: fontWeight,
         color: color,

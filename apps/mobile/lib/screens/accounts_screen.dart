@@ -62,7 +62,7 @@ _AcctRowData _rowFor(BudgetProvider budget, Account acc) {
   final mask = acc.accountNumberMasked;
   final caption = isBank
       ? [acc.institution?.isNotEmpty == true ? acc.institution! : 'Bank', if (mask != null && mask.isNotEmpty) '•••• ${mask.length > 4 ? mask.substring(mask.length - 4) : mask}'].join(' · ')
-      : '${acc.walletType?.isNotEmpty == true ? acc.walletType : 'cash'} wallet';
+      : switch (acc.walletType) { 'digital' => 'Digital wallet', 'other' => 'Wallet', _ => 'Cash wallet' };
   return _AcctRowData(acc, balance, breached, isSalary, caption);
 }
 
@@ -98,8 +98,8 @@ class AccountsAddMenu extends StatelessWidget {
           width: 32,
           height: 34,
           alignment: Alignment.center,
-          decoration: BoxDecoration(color: p.indigo.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(17)),
-          child: WebIcon(WebIcons.plus, size: 16, color: p.indigo),
+          decoration: BoxDecoration(color: p.accent.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(17)),
+          child: WebIcon(WebIcons.plus, size: 16, color: p.accent),
         ),
       ),
     );
@@ -137,7 +137,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
     final nw = _netWorth;
     int v(String k) => (num.tryParse('${nw?[k]}') ?? 0).round();
     final cash = [...banks, ...wallets].fold<int>(0, (s, r) => s + (r.balance ?? 0));
-    String signed(int x) => '${x < 0 ? '−' : ''}${formatCurrency(x.abs())}';
+    String signed(int x) => '${x < 0 ? '−' : ''}${formatCurrencyWhole(x.abs())}';
     final parts = nw == null
         ? const <(String, int)>[]
         : [('Bank & wallets', v('cash')), ('Lent', v('lent')), ('Cards', -v('cardsOwed')), ('Held for others', -v('held'))]
@@ -159,9 +159,9 @@ class _AccountsScreenState extends State<AccountsScreen> {
                       tags: [if (r.acc.isPrimary) 'Primary', if (r.isSalary) 'Salary'],
                       caption: r.balance == null
                           ? 'Balance unavailable'
-                          : (r.breached ? 'Dips below its keep-at-least' : r.caption),
+                          : (r.breached ? 'Dips below its minimum balance' : r.caption),
                       captionColor: r.breached ? p.bad : null,
-                      amount: r.balance == null ? '—' : formatCurrency(r.balance!),
+                      amount: r.balance == null ? '—' : formatCurrencyWhole(r.balance!),
                       onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AccountPage(accountId: r.acc.id))),
                     ),
                 ]),
@@ -178,7 +178,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               AcctLabel(nw != null ? 'Net worth' : 'Bank & wallets'),
               const SizedBox(height: 4),
-              Text(formatCurrency(nw != null ? v('total') : cash),
+              Text(formatCurrencyWhole(nw != null ? v('total') : cash),
                   key: const ValueKey('net-worth'),
                   style: AppTypography.inter(fontSize: 32, fontWeight: FontWeight.w700, letterSpacing: -0.64, height: 1.1, color: p.text)),
               if (parts.length > 1) ...[
@@ -221,7 +221,36 @@ class AccountPage extends StatelessWidget {
         .toList()
       ..sort((a, b) => b.date.compareTo(a.date));
 
+    void openTransfer({int? amount}) => showModalBottomSheet(
+          context: context,
+          isScrollControlled: true,
+          backgroundColor: Colors.transparent,
+          builder: (_) => UnifiedEntryModal(
+              initialType: EntryType.transfer, initialSourceAccountId: acc.id, initialAmount: amount),
+        );
+
     Future<void> archive() async {
+      // Archiving takes an account out of Plan and the totals, so the money in it is moved first
+      final balance = acc.currentBalance ?? 0;
+      if (balance != 0) {
+        final overdrawn = balance < 0;
+        final money = formatCurrency(balance.abs());
+        final move = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: Text(overdrawn ? '$name is overdrawn by $money' : 'Move $money out first'),
+            content: Text(overdrawn
+                ? 'Bring it back to zero, then archive it.'
+                : '$name still holds money. Move it to another account, then archive it.'),
+            actions: [
+              TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: Text(overdrawn ? 'OK' : 'Cancel')),
+              if (!overdrawn) TextButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Move money')),
+            ],
+          ),
+        );
+        if (move == true && context.mounted) openTransfer(amount: balance);
+        return;
+      }
       final ok = await confirmDestructive(
         context,
         title: 'Archive $name?',
@@ -247,8 +276,8 @@ class AccountPage extends StatelessWidget {
               TextButton(
                 key: const ValueKey('account-back'),
                 onPressed: () => Navigator.of(context).pop(),
-                style: TextButton.styleFrom(foregroundColor: p.indigo, padding: const EdgeInsets.symmetric(horizontal: 4), minimumSize: const Size(48, 48)),
-                child: Text('‹ Accounts', style: AppTypography.inter(fontSize: 15, fontWeight: FontWeight.w500, color: p.indigo)),
+                style: TextButton.styleFrom(foregroundColor: p.accent, padding: const EdgeInsets.symmetric(horizontal: 4), minimumSize: const Size(48, 48)),
+                child: Text('‹ Accounts', style: AppTypography.inter(fontSize: 15, fontWeight: FontWeight.w500, color: p.accent)),
               ),
             ]),
             Row(children: [
@@ -260,12 +289,7 @@ class AccountPage extends StatelessWidget {
               ),
               AcctButton('Transfer',
                   icon: WebIcons.arrowRightLeft,
-                  onPressed: () => showModalBottomSheet(
-                        context: context,
-                        isScrollControlled: true,
-                        backgroundColor: Colors.transparent,
-                        builder: (_) => UnifiedEntryModal(initialType: EntryType.transfer, initialSourceAccountId: acc.id),
-                      )),
+                  onPressed: openTransfer),
               const SizedBox(width: 8),
               PopupMenuButton<VoidCallback>(
                 key: ValueKey('account-menu-${acc.id}'),
@@ -293,10 +317,10 @@ class AccountPage extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(top: 4, bottom: 20),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(r.balance == null ? '—' : formatCurrency(r.balance!),
+                Text(r.balance == null ? '—' : formatCurrencyWhole(r.balance!),
                     style: AppTypography.inter(fontSize: 32, fontWeight: FontWeight.w700, letterSpacing: -0.64, height: 1.1, color: p.text)),
                 const SizedBox(height: 4),
-                Text('Projected end of month ${formatCurrency(ending)}', style: AppTypography.inter(fontSize: 12, color: p.textMuted)),
+                Text('Projected end of month ${formatCurrencyWhole(ending)}', style: AppTypography.inter(fontSize: 12, color: p.textMuted)),
                 if (daily.length > 1) ...[
                   const SizedBox(height: 10),
                   SizedBox(
@@ -319,7 +343,7 @@ class AccountPage extends StatelessWidget {
                   Expanded(
                     child: Text(
                       acc.minimumBalance > 0
-                          ? 'Projected to dip below min balance (${formatCurrency(acc.minimumBalance)})'
+                          ? 'Projected to dip below the minimum balance (${formatCurrency(acc.minimumBalance)})'
                           : 'Overdrawn balance (${formatCurrency(r.balance ?? 0)})',
                       style: AppTypography.inter(fontSize: 12, color: p.badInk),
                     ),
@@ -329,7 +353,7 @@ class AccountPage extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(bottom: 20),
               child: AcctInset(children: [
-                _kv(p, const Text('Keep at least'), Text(formatCurrency(acc.minimumBalance))),
+                _kv(p, const Text('Minimum balance'), Text(formatCurrency(acc.minimumBalance))),
               ]),
             ),
             AcctSection(
@@ -350,7 +374,7 @@ class AccountPage extends StatelessWidget {
                                   overflow: TextOverflow.ellipsis,
                                   style: AppTypography.inter(fontSize: 15, fontWeight: FontWeight.w500, color: p.text)),
                               const SizedBox(height: 2),
-                              Text(formatDisplayDate(t.date), style: AppTypography.inter(fontSize: 12, color: p.textMuted)),
+                              Text(formatEntryDate(t.date, t.loggedAt), style: AppTypography.inter(fontSize: 12, color: p.textMuted)),
                             ]),
                             Text('${incoming ? '+' : '−'}${formatCurrency(t.amount.abs())}',
                                 style: AppTypography.inter(fontSize: 15, fontWeight: FontWeight.w600, color: incoming ? p.good : p.text)),

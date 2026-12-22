@@ -5,8 +5,6 @@ import '../providers/budget_provider.dart';
 import '../providers/budget_view.dart';
 import '../engine/engine.dart';
 import '../models/person_fund.dart';
-import '../theme/app_form.dart';
-import '../theme/app_colors.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_typography.dart';
 import '../screens/onboarding_screen.dart' show SetupGroup, SetupRow;
@@ -16,6 +14,7 @@ import '../services/entry_memory.dart';
 import '../widgets/choice_rail.dart';
 import '../widgets/form_rows.dart';
 import '../widgets/cycle_button.dart';
+import 'card_modals.dart';
 
 /// One of the four Held & Lent cash movements (ADR 0069). None is income or spending.
 class HeldLentAction {
@@ -535,41 +534,16 @@ class HeldLentModal extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final text = isDark ? AppColors.darkText : AppColors.lightText;
-    return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-      child: Container(
-        padding: AppForm.sheetPadding,
-        decoration: BoxDecoration(
-          color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-        ),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text('Held & Lent money', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: text)),
-                  IconButton(icon: const Icon(Icons.close, size: 20), onPressed: () => Navigator.pop(context)),
-                ],
-              ),
-              HeldLentForm(
-                initialAction: initialAction,
-                initialFundId: initialFundId,
-                initialAmount: initialAmount,
-                initialNote: initialNote,
-                initialDate: initialDate,
-                initialAccountId: initialAccountId,
-                onSaved: () => Navigator.pop(context, true),
-              ),
-            ],
-          ),
-        ),
+    return AppSheet(title: 'Held & Lent money', children: [
+      HeldLentForm(
+        initialAction: initialAction,
+        initialFundId: initialFundId,
+        initialAmount: initialAmount,
+        initialNote: initialNote,
+        initialDate: initialDate,
+        initialAccountId: initialAccountId,
+        onSaved: () => Navigator.pop(context, true),
       ),
-    );
+    ]);
   }
 }

@@ -27,7 +27,7 @@
 }
 
 /* Menus that open upward grow from their bottom edge */
-.you-menu .app-dropdown-menu,
+.you-menu-panel.app-dropdown-menu,
 .searchable-item-picker-container .app-dropdown-menu,
 .custom-select-dropdown[style*='bottom: 100%'] {
   transform-origin: bottom center;
@@ -54,7 +54,7 @@
   min-height: 34px;
   padding: 6px 30px 6px 10px;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--radius-control);
   background: transparent;
   color: var(--text);
   font: inherit;
@@ -109,7 +109,7 @@
 }
 
 .app-dropdown-item.danger {
-  color: var(--bad);
+  color: var(--bad-ink);
 }
 
 .app-dropdown-item:disabled,
