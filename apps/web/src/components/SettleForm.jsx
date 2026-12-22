@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { formatCurrency, formatDisplayDate } from '@budget/engine';
-import { AccountSelect } from './AccountSelect.jsx';
+import { AccountChips } from './AccountChips.jsx';
 import { DatePicker } from './DatePicker.jsx';
 import { FloorBreachNotice, anywayLabel } from './FloorBreachNotice.jsx';
 import { checkFloor, findCashAccount } from '../utils/floorCheck.js';
@@ -167,7 +167,8 @@ export function SettleForm({
         <div className="sheet-row sheet-row-stack">
           <span className="sheet-row-label">Paid from</span>
           <div className="sheet-row-value">
-            <AccountSelect
+            <AccountChips
+              label="Paid from"
               accountType={accountType}
               accountId={accountId}
               onChange={({ accountType: t, accountId: id }) => {
@@ -193,13 +194,13 @@ export function SettleForm({
       <FloorBreachNotice check={floorCheck} currencySymbol={currencySymbol} />
       {shownError && <div className="form-error" role="alert">{shownError}</div>}
 
-      <div className="form-footer">
-        {onCancel && (
-          <button type="button" className="btn-subtle" onClick={onCancel}>{cancelLabel}</button>
-        )}
+      <div className="sheet-actions">
         <button type="submit" className="btn-primary" disabled={submitting}>
           {submitting ? 'Saving…' : anywayLabel(submitLabel, floorCheck)}
         </button>
+        {onCancel && (
+          <button type="button" className="btn-subtle" onClick={onCancel}>{cancelLabel}</button>
+        )}
       </div>
     </form>
   );

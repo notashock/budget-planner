@@ -11,7 +11,6 @@ import {
   ArrowRightLeftIcon,
   PlusIcon,
   AlertTriangleIcon,
-  XIcon,
   EyeIcon
 } from '../components/Icons.jsx';
 import { ActionMenu } from '../components/ActionMenu.jsx';
@@ -547,17 +546,10 @@ export function AccountsScreen({
         onClose={() => setBankModalOpen(false)}
         maxWidth="440px"
         dataTestId="bank-account-modal"
-        className="ui-sheet-glass acct-sheet"
+        title={editingBank ? 'Edit bank account' : 'Add bank account'}
       >
         {({ requestClose }) => (
           <>
-            <div className="accounts-row-10">
-              <h3 className="accounts-heading acct-sheet-title">{editingBank ? 'Edit Bank Account' : 'Add Bank Account'}</h3>
-              <button type="button" className="btn-icon" onClick={() => requestClose()} title="Close" aria-label="Close">
-                <XIcon size={14} />
-              </button>
-            </div>
-
             <form autoComplete="off" className="accounts-stack acct-form" onSubmit={(e) => handleSaveBank(e, requestClose)}>
               <div className="sheet-group" role="group" aria-label="Account">
                 <div className="sheet-row">
@@ -660,12 +652,9 @@ export function AccountsScreen({
 
               {bankError && <div className="form-error" role="alert">{bankError}</div>}
 
-              <div className="accounts-row-12">
-                <button type="button" className="btn-secondary" onClick={() => requestClose()}>
-                  Cancel
-                </button>
+              <div className="sheet-actions">
                 <button type="submit" className="btn-primary" disabled={isSubmittingBank}>
-                  {isSubmittingBank ? 'Saving...' : (editingBank ? 'Save Changes' : 'Create Account')}
+                  {isSubmittingBank ? 'Saving…' : (editingBank ? 'Save changes' : 'Create account')}
                 </button>
               </div>
             </form>
@@ -677,19 +666,12 @@ export function AccountsScreen({
       <AnimatedModal
         isOpen={walletModalOpen}
         onClose={() => setWalletModalOpen(false)}
-        maxWidth="400px"
+        maxWidth="440px"
         dataTestId="wallet-modal"
-        className="ui-sheet-glass acct-sheet"
+        title={editingWallet ? 'Edit wallet' : 'Add wallet'}
       >
         {({ requestClose }) => (
           <>
-            <div className="accounts-row-10">
-              <h3 className="accounts-heading acct-sheet-title">{editingWallet ? 'Edit Wallet' : 'Add Wallet'}</h3>
-              <button type="button" className="btn-icon" onClick={() => requestClose()} title="Close" aria-label="Close">
-                <XIcon size={14} />
-              </button>
-            </div>
-
             <form autoComplete="off" className="accounts-stack acct-form" onSubmit={(e) => handleSaveWallet(e, requestClose)}>
               <div className="sheet-group" role="group" aria-label="Wallet">
                 <div className="sheet-row">
@@ -767,12 +749,9 @@ export function AccountsScreen({
 
               {walletError && <div className="form-error" role="alert">{walletError}</div>}
 
-              <div className="accounts-row-12">
-                <button type="button" className="btn-secondary" onClick={() => requestClose()}>
-                  Cancel
-                </button>
+              <div className="sheet-actions">
                 <button type="submit" className="btn-primary" disabled={isSubmittingWallet}>
-                  {isSubmittingWallet ? 'Saving...' : (editingWallet ? 'Save Changes' : 'Create Wallet')}
+                  {isSubmittingWallet ? 'Saving…' : (editingWallet ? 'Save changes' : 'Create wallet')}
                 </button>
               </div>
             </form>

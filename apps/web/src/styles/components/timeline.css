@@ -32,9 +32,8 @@
 }
 
 .timeline-filter-btn.active {
-  background: var(--text);
-  color: var(--bg);
-  border-color: var(--text);
+  background: transparent;
+  color: var(--text);
   font-weight: 600;
 }
 

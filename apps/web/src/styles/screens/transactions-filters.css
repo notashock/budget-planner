@@ -67,9 +67,9 @@
 }
 
 .apple-chip.active {
-  background: var(--text);
-  color: var(--bg);
-  border-color: var(--text);
+  background: var(--brand);
+  color: var(--brand-contrast);
+  border-color: var(--brand);
   font-weight: 600;
 }
 

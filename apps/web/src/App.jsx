@@ -1464,6 +1464,7 @@ export default function App() {
             <Suspense fallback={<DashboardSkeleton />}>
               <AssistantScreen
                 settings={settings}
+                onBack={() => setActiveTab('plan')}
                 onToggleAi={handleToggleAi}
                 simulation={activeSimulation}
                 month={currentMonth}

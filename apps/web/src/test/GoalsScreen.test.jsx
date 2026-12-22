@@ -35,7 +35,7 @@ describe('GoalsScreen', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Goals' })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'New goal' }));
-    const nameInput = await screen.findByPlaceholderText(/e\.g\. Noise Cancelling Headphones, Laptop/i);
+    const nameInput = await screen.findByLabelText('Goal');
     const amountInput = screen.getByPlaceholderText('0.00');
 
     fireEvent.change(nameInput, { target: { value: 'Sony WH-1000XM5' } });

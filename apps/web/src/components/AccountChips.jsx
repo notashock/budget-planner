@@ -32,6 +32,7 @@ export function AccountChips({
   simulation = null,
   accountSimulations = {},
   showBalance = true,
+  disabled = false,
   dataTestId,
   className = ''
 }) {
@@ -71,7 +72,8 @@ export function AccountChips({
             role="radio"
             aria-checked={selected}
             className={`entry-choice-pill entry-account-chip ${selected ? 'is-selected' : ''}`}
-            onClick={() => onChange?.({ accountType: type, accountId: id })}
+            disabled={disabled}
+              onClick={() => onChange?.({ accountType: type, accountId: id })}
           >
             <Icon size={14} className="entry-account-chip-icon" />
             <span>{name}</span>

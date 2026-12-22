@@ -1,6 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { AccountSelect } from './AccountSelect.jsx';
-import { BuildingLibraryIcon, ArrowRightLeftIcon, ShieldAlertIcon, XIcon } from './Icons.jsx';
+import { ShieldAlertIcon } from './Icons.jsx';
 import { formatCurrency } from '@budget/engine';
 import { AnimatedModal } from './AnimatedModal.jsx';
 import { CustomSelect } from './CustomSelect.jsx';
@@ -76,36 +76,10 @@ export function TransferCalculationsModal({
       onClose={onClose}
       maxWidth="500px"
       dataTestId="transfer-calculations-modal"
-      style={{ padding: '24px' }}
+      title="Move your balance"
     >
       {({ requestClose }) => (
         <>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <div style={{
-                width: '32px',
-                height: '32px',
-                borderRadius: '50%',
-                background: 'var(--surface-subtle)',
-                border: '1px solid var(--border)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center'
-              }}>
-                <ArrowRightLeftIcon size={16} />
-              </div>
-              <div>
-                <h3 style={{ margin: 0, fontSize: 'var(--fs-input)', fontWeight: 600 }}>Move your balance into an account</h3>
-                <p style={{ margin: 0, fontSize: 'var(--fs-xs)', color: 'var(--text-secondary)' }}>
-                  Single unified migration to your bank ledger
-                </p>
-              </div>
-            </div>
-            <button type="button" className="btn-icon" onClick={() => requestClose()} title="Close" aria-label="Close">
-              <XIcon size={14} />
-            </button>
-          </div>
-
         {error && (
           <div style={{
             padding: '10px 12px',
@@ -228,22 +202,12 @@ export function TransferCalculationsModal({
             </div>
           )}
 
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '10px' }}>
-            <button
-              type="button"
-              className="btn-subtle"
-              onClick={() => requestClose()}
-              disabled={loading}
-            >
-              Cancel
-            </button>
+          <div className="sheet-actions">
             <button
               type="submit"
               className="btn-primary"
               disabled={loading}
-              style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
             >
-              <BuildingLibraryIcon size={14} />
               <span>
                 {loading
                   ? 'Transferring...'

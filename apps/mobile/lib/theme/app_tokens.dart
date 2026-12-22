@@ -41,7 +41,7 @@ abstract final class AppTokens {
   static const lightCatPink = Color(0xFFEC4899);
   static const lightCatBlue = Color(0xFF3B82F6);
   static const lightGlass = Color(0xB8FFFFFF);
-  static const lightGlassSheet = Color(0xCCFFFFFF);
+  static const lightGlassSheet = Color(0xF0F8F9FA);
   static const lightGlassEdge = Color(0x0F000000);
   static const lightScrim = Color(0x99000000);
   static const lightScrimLight = Color(0x47000000);
@@ -82,7 +82,7 @@ abstract final class AppTokens {
   static const darkCatPink = Color(0xFFF472B6);
   static const darkCatBlue = Color(0xFF60A5FA);
   static const darkGlass = Color(0xB818181C);
-  static const darkGlassSheet = Color(0xCC18181C);
+  static const darkGlassSheet = Color(0xE018181C);
   static const darkGlassEdge = Color(0x14FFFFFF);
   static const darkScrim = Color(0x99000000);
   static const darkScrimLight = Color(0x73000000);
