@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:math' as math;
 import '../theme/app_menu.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -31,6 +33,7 @@ import 'held_lent_modal.dart';
 import '../widgets/floor_breach_notice.dart';
 import '../widgets/app_date_picker.dart';
 import '../widgets/entry_summary_chips.dart';
+import '../widgets/reveal_on_show.dart';
 import '../widgets/web_icons.dart';
 import '../widgets/cycle_button.dart';
 import '../theme/app_typography.dart';
@@ -58,6 +61,7 @@ class EntryCarry {
     required this.accountType,
     this.accountId,
     required this.category,
+    this.place = EntryPlace.none,
   });
   final String amountText;
   final DateTime date;
@@ -65,6 +69,7 @@ class EntryCarry {
   final String accountType;
   final String? accountId;
   final String category;
+  final EntryPlace place;
 }
 
 class UnifiedEntryModal extends StatefulWidget {
@@ -488,6 +493,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
   void _prefillFromCarry(BudgetProvider budget, EntryCarry c) {
     _amountCtrl.text = c.amountText;
     _nameCtrl.text = c.note;
+    _setPlace(c.place);
     _selectedDate = c.date;
     if (c.accountId != null && c.accountType != 'credit_card') {
       _accountType = c.accountType;
@@ -570,7 +576,10 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
         })
       : budget.addGoal(payload);
 
-  bool get _isDirty => _amountCtrl.text.trim().isNotEmpty || _nameCtrl.text.trim().isNotEmpty;
+  /// Something would be lost: a changed value while editing, or anything typed into a new entry.
+  bool get _isDirty => _editSnapshot != null
+      ? !mapEquals(_editSnapshot, _editValues(context.read<BudgetProvider>()))
+      : _amountCtrl.text.trim().isNotEmpty || _nameCtrl.text.trim().isNotEmpty;
 
   void _onDescriptionChanged(String value) {
     _clearError();
@@ -683,7 +692,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
       child: ConstrainedBox(
         constraints: BoxConstraints(
-          maxHeight: MediaQuery.sizeOf(context).height * 0.92,
+          maxHeight: _maxHeight(context),
           maxWidth: 820,
         ),
         child: Glass(
@@ -1493,9 +1502,16 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
     ]);
   }
 
+  /// A place was given: take back "Place needed" and its message.
+  void _placeGiven() {
+    if (!_placeMissing) return;
+    _placeMissing = false;
+    _formError = null;
+  }
+
   void _setPlace(EntryPlace place) {
     _place = place;
-    if (!place.isEmpty) _placeMissing = false;
+    if (!place.isEmpty) _placeGiven();
     _placeCtrl.text = place.name;
   }
 
@@ -1530,7 +1546,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
                   // Typing over a GPS name drops its coordinates: they would no longer match
                   onChanged: (v) {
                     _place = EntryPlace(v);
-                    if (_placeMissing && v.trim().isNotEmpty) setState(() => _placeMissing = false);
+                    if (_placeMissing && v.trim().isNotEmpty) setState(_placeGiven);
                   }),
             ),
             const SizedBox(width: 4),
@@ -1777,6 +1793,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
         'Account': budget.accountById(_selectedAccountId)?.name ?? '',
       },
       'Name': _nameCtrl.text.trim(),
+      if (_needsPlace) 'Place': _place.name.trim(),
       if (_activeType == EntryType.transaction || _activeType == EntryType.item)
         'Category': _categoryFor(budget),
       if (_activeType == EntryType.income) 'Source': _incSource,
@@ -1798,7 +1815,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
     final canConvert = widget.initialTransaction != null &&
         (_activeType == EntryType.transaction || _activeType == EntryType.income);
     return AnimatedBuilder(
-      animation: Listenable.merge([_amountCtrl, _nameCtrl, _customCategoryCtrl, _dayCtrl]),
+      animation: Listenable.merge([_amountCtrl, _nameCtrl, _placeCtrl, _customCategoryCtrl, _dayCtrl]),
       builder: (context, _) {
         final now = _editValues(budget);
         final before = _editSnapshot ?? now;
@@ -1867,9 +1884,20 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
     );
   }
 
+  /// The sheet stays below the status bar, also with the keyboard open. The
+  /// sheet's own MediaQuery has the top inset removed, so ask the view.
+  double _maxHeight(BuildContext context) {
+    final view = View.of(context);
+    final height = MediaQuery.sizeOf(context).height;
+    final room = height - MediaQuery.viewInsetsOf(context).bottom - view.viewPadding.top / view.devicePixelRatio - 8;
+    return math.max(0, math.min(height * 0.92, room));
+  }
+
   Widget _inlineConfirm({required Key key, required String text, String? hint, required List<Widget> actions}) {
     final p = context.palette;
-    return Container(
+    // Opens below the last row, so scroll it into view
+    return RevealOnShow(
+      child: Container(
       key: key,
       margin: const EdgeInsets.only(top: 8),
       padding: const EdgeInsets.all(12),
@@ -1883,6 +1911,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
           Text(hint, style: AppTypography.inter(fontSize: 11, color: p.textMuted)),
         ],
       ]),
+      ),
     );
   }
 
@@ -1917,6 +1946,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
       category: _activeType == EntryType.income
           ? _incSource
           : _categoryFor(budget),
+      place: _place,
     );
     final navigator = Navigator.of(context);
     navigator.pop();

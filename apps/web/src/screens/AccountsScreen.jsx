@@ -703,7 +703,7 @@ export function AccountsScreen({
                       value={walletType}
                       onChange={setWalletType}
                       options={[
-                        { value: 'cash', label: 'Cash Envelope' },
+                        { value: 'cash', label: 'Cash Wallet' },
                         { value: 'digital', label: 'Digital Wallet' },
                         { value: 'other', label: 'Other' }
                       ]}

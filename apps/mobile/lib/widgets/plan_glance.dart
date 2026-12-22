@@ -202,7 +202,8 @@ class CashAllocationBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     if (allocation.total <= 0) return const SizedBox.shrink();
-    String money(int v) => formatCurrencyWhole(v, symbol: currencySymbol);
+    // Rounded down, as on web: never show more than there is
+    String money(int v) => formatCurrencyWhole((v / 100).floor() * 100, symbol: currencySymbol);
     final summary = allocation.segments
         .map((s) => '${_segmentLabels[s.key]} ${money(s.amount)} (${(s.amount / allocation.total * 100).round()}%)')
         .join(', ');

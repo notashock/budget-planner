@@ -85,7 +85,8 @@ Future<void> payWithUndo(
               messenger.hideCurrentSnackBar();
               details();
             },
-            style: TextButton.styleFrom(foregroundColor: Theme.of(messenger.context).colorScheme.inversePrimary),
+            style: TextButton.styleFrom(// The colour of Undo beside it: readable on the bar in both themes
+                foregroundColor: Theme.of(messenger.context).snackBarTheme.actionTextColor),
             child: const Text('Details'),
           ),
       ]),

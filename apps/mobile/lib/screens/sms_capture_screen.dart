@@ -372,7 +372,7 @@ class _TestResult extends StatelessWidget {
         'Amount',
         currency == 'INR' ? formatCurrency(amount, symbol: '₹') : '$currency ${(amount / 100).toStringAsFixed(2)}',
       ),
-      ('Date', '${parsed['txnDate']}'),
+      ('Date', formatDisplayDate('${parsed['txnDate']}', includeWeekday: false)),
       if (parsed['last4'] != null)
         ('Account', '${parsed['instrument'] == 'card' ? 'Card' : 'A/c'} ··${parsed['last4']}'),
       if (parsed['counterparty'] != null) ('Merchant', '${parsed['counterparty']}'),

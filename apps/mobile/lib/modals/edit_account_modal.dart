@@ -14,7 +14,7 @@ import 'card_modals.dart' show AppSheet;
 const bankAccountTypes = [('checking', 'Checking'), ('savings', 'Savings'), ('salary', 'Salary'), ('other', 'Other')];
 
 /// Web's wallet types ("Wallet Type").
-const walletTypes = [('cash', 'Cash Envelope'), ('digital', 'Digital Wallet'), ('other', 'Other')];
+const walletTypes = [('cash', 'Cash Wallet'), ('digital', 'Digital Wallet'), ('other', 'Other')];
 
 /// Opens the add / edit sheet for a bank account or wallet.
 Future<void> showAccountForm(BuildContext context, {required bool isBank, Account? account}) => showModalBottomSheet(

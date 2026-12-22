@@ -11,6 +11,7 @@ import 'package:budget_mobile/modals/unified_entry_modal.dart';
 import 'package:budget_mobile/services/entry_memory.dart';
 import 'package:budget_mobile/services/outbox.dart';
 import 'package:budget_mobile/widgets/choice_rail.dart';
+import 'package:budget_mobile/widgets/glass.dart';
 import 'helpers/fill_place.dart';
 
 class FakeBudget extends BudgetProvider {
@@ -78,9 +79,9 @@ Future<void> tapKey(WidgetTester tester, String key) async {
   await tester.pumpAndSettle();
 }
 
-Transaction tea() => Transaction.fromJson(const {
+Transaction tea({String? location}) => Transaction.fromJson({
       '_id': 't1', 'title': 'Tea', 'amount': 2000, 'status': 'successful', 'date': '2026-11-10',
-      'category': 'Food', 'accountId': 'b1',
+      'category': 'Food', 'accountId': 'b1', 'location': location,
     });
 
 Transaction rentPlan() => Transaction.fromJson(const {
@@ -181,7 +182,8 @@ void main() {
   });
 
   testWidgets('Change type reopens as income with the same values and replaces the spend on save', (tester) async {
-    final budget = await pumpSheet(tester, UnifiedEntryModal(initialType: EntryType.transaction, initialTransaction: tea()));
+    final budget = await pumpSheet(
+        tester, UnifiedEntryModal(initialType: EntryType.transaction, initialTransaction: tea(location: 'Office canteen')));
     await tapKey(tester, 'entry-change-type');
     expect(find.text('The spend is replaced once the new entry is saved.'), findsOneWidget);
     final incomeChoice = find.widgetWithText(OutlinedButton, 'Income');
@@ -191,12 +193,59 @@ void main() {
 
     expect(find.text('New income'), findsOneWidget);
     expect(find.widgetWithText(TextField, '20'), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'Office canteen'), findsOneWidget);
     await tapKey(tester, 'entry-primary');
     expect(budget.created.single['isIncome'], isTrue);
     expect(budget.created.single['amount'], 2000);
     // The server deletes the original in the same step, never the phone in a second one
     expect(budget.created.single['replaces'], {'transactionId': 't1'});
     expect(budget.deleted, isEmpty);
+  });
+
+  testWidgets('typing a place takes back the message that asked for it', (tester) async {
+    await pumpSheet(tester, const UnifiedEntryModal());
+    await tester.enterText(find.byKey(const ValueKey('entry-amount')), '20');
+    final save = find.byKey(const ValueKey('entry-primary'));
+    await tester.ensureVisible(save);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Add a place'), findsOneWidget);
+    await tester.enterText(find.byKey(const ValueKey('entry-place')), 'Office');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Add a place'), findsNothing);
+    expect(find.text('Place needed'), findsNothing);
+  });
+
+  testWidgets('leaving an edit asks only when something changed', (tester) async {
+    Future<void> back() async {
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+    }
+
+    await pumpSheet(tester, UnifiedEntryModal(initialType: EntryType.transaction, initialTransaction: tea()));
+    await back();
+    expect(find.byType(UnifiedEntryModal), findsNothing);
+
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('entry-place')), 'Home');
+    await back();
+    expect(find.text('Discard this entry?'), findsOneWidget);
+  });
+
+  testWidgets('with the keyboard open the sheet stays below the status bar, and Change type shows its choices', (tester) async {
+    await pumpSheet(tester, UnifiedEntryModal(initialType: EntryType.transaction, initialTransaction: tea()));
+    tester.view.viewPadding = const FakeViewPadding(top: 120);
+    tester.view.padding = const FakeViewPadding(top: 120);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 1000);
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(find.byType(Glass).first).dy, greaterThanOrEqualTo(40));
+
+    await tester.ensureVisible(find.byKey(const ValueKey('entry-change-type')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('entry-change-type')));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(OutlinedButton, 'Income').hitTestable(), findsOneWidget);
   });
 
   testWidgets('editing a plan: the Payment pending switch marks it paid', (tester) async {
