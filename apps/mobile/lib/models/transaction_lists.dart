@@ -6,6 +6,10 @@ enum RecordedFilter { all, expense, income }
 /// Filters on the "planned" tab.
 enum PlannedFilter { all, due, overdue, goal }
 
+/// Same-day order: by the time logged, entries without one first.
+int compareLoggedAt(Transaction a, Transaction b) =>
+    (a.loggedAt?.millisecondsSinceEpoch ?? 0).compareTo(b.loggedAt?.millisecondsSinceEpoch ?? 0);
+
 /// The Transactions screen's lists, built once per load instead of on every
 /// rebuild. Each chip count uses the same test as the list it opens, so they
 /// always agree.
@@ -24,7 +28,9 @@ class TransactionLists {
     final recorded = all.where((t) => t.isSuccessful).toList()
       ..sort((a, b) {
         final byDate = b.date.compareTo(a.date);
-        return byDate != 0 ? byDate : a.id.compareTo(b.id);
+        if (byDate != 0) return byDate;
+        final byTime = compareLoggedAt(b, a);
+        return byTime != 0 ? byTime : a.id.compareTo(b.id);
       });
     final planned = all.where((t) => t.isPlanned).toList()
       ..sort((a, b) {

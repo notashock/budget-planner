@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { formatCurrency, formatDisplayDate } from '@budget/engine';
+import { formatCurrency, formatDisplayDate, formatEntryTime } from '@budget/engine';
 import { AnimatedModal } from '../components/AnimatedModal.jsx';
 import { formatAmount } from '../components/ui/Amount.jsx';
 import { CycleButton } from '../components/ui/CycleButton.jsx';
@@ -20,6 +20,7 @@ import { api } from '../api.js';
 import { PeoplePanel } from '../components/PeoplePanel.jsx';
 import { CardsPanel } from '../components/CardsPanel.jsx';
 import { liveBalance } from '../utils/liveBalance.js';
+import { useBackLayer } from '../hooks/useBackLayer.js';
 
 
 export function AccountsScreen({
@@ -288,6 +289,7 @@ export function AccountsScreen({
   const bankRows = bankAccounts.map((b) => rowFor(b, 'bank'));
   const walletRows = wallets.map((w) => rowFor(w, 'wallet'));
   const openRow = openId ? [...bankRows, ...walletRows].find((r) => String(r.id) === String(openId)) : null;
+  useBackLayer(Boolean(openRow), () => setOpenId(null));
 
   const recentFor = (id) => transactions
     .filter((t) => t && t.status === 'successful'
@@ -433,7 +435,7 @@ export function AccountsScreen({
                   <li key={t._id || t.id} className="acct-kv">
                     <span className="acct-row-main">
                       <span className="acct-row-title">{t.name || t.category || 'Transaction'}</span>
-                      <span className="acct-row-caption tabular-nums">{formatDisplayDate(t.date, true)}</span>
+                      <span className="acct-row-caption tabular-nums">{[formatDisplayDate(t.date, true), formatEntryTime(t)].filter(Boolean).join(', ')}</span>
                     </span>
                     <span className={`tabular-nums acct-amount${incoming ? ' positive' : ''}`}>
                       {incoming ? '+' : '−'}{formatCurrency(Math.abs(Number(t.amount) || 0), currencySymbol)}

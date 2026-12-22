@@ -4,6 +4,7 @@ import { db, savepoint } from '../db/index.js';
 import * as schema from '../db/schema.js';
 import { serialize } from '../utils/serializer.js';
 import { loadAccountTypeMap, attachAccountTypes } from '../utils/accountTypes.js';
+import { LedgerService } from './ledgerService.js';
 import { attachAccountOpeningsToMonth, resolveCurrentDay } from './monthHelpers.js';
 import { localNow } from '../utils/clock.js';
 import { PersonFundService } from './personFundService.js';
@@ -52,6 +53,7 @@ export function buildSimulationSettings({
     salaryBankAccountId: month.salaryAccountId,
     isSalaryCredited: Boolean(month.isSalaryCredited),
     salaryCreditedDate: month.salaryCreditedDate,
+    salaryNeedsLogging: true,
     safetyFloor: month.safetyFloor,
     unplannedAllowance: month.unplannedAllowance || 0,
     currentDay,
@@ -66,6 +68,28 @@ export function buildSimulationSettings({
     nextIncome: cards.nextIncome || null,
     currencySymbol: month.currencySymbol || '₹'
   };
+}
+
+/**
+ * Archived accounts this month still has to replay: emptied and archived part-way, their
+ * opening and the transfer that emptied them belong to the month's total. Without them the
+ * money counted twice, once in the opening and once where it was moved to.
+ * @returns {Promise<object[]>} accounts, each with its balance at the month's start as openingBalance
+ */
+export async function loadArchivedAccountsInMonth(userId, month, transactions = []) {
+  const archived = (await db.query.accounts.findMany({
+    where: and(eq(schema.accounts.userId, userId), eq(schema.accounts.isArchived, true), inArray(schema.accounts.type, ['bank', 'wallet']))
+  })).filter((a) => Number(a.currentBalance) === 0);
+  if (archived.length === 0) return [];
+  const openings = new Map((month.accountOpeningBalances || []).map((o) => [o.accountId, Number(o.amount) || 0]));
+  const used = new Set(transactions.flatMap((t) => [t.accountId, t.destinationAccountId]).filter(Boolean));
+  const inMonth = archived.filter((a) => openings.get(a.id) || used.has(a.id));
+  const unstored = inMonth.filter((a) => !openings.has(a.id)).map((a) => a.id);
+  const startDate = month.startDate || `${month.year}-${String(month.month).padStart(2, '0')}-01`;
+  const ledger = await LedgerService.balancesAtMonthStart(userId, unstored, startDate, month.id);
+  return inMonth.map((a) => ({
+    ...a, openingBalance: openings.get(a.id) ?? ledger[a.id] ?? 0, minimumBalance: 0, isPrimary: false
+  }));
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -132,6 +156,7 @@ export async function loadRecommenderInputs(userId, rawMonth, opts = {}) {
     const cash = [...bankAccounts, ...wallets];
     if (cash.length > 0) month.salaryAccountId = (cash.find((a) => a.isPrimary) || cash[0]).id;
   }
+  const archived = await loadArchivedAccountsInMonth(userId, month, rawTransactions);
   const currentDay = opts.currentDay !== undefined ? opts.currentDay : resolveCurrentDay(month, localNow());
   const transfers = serialize(attachAccountTypes(rawTransfers, accountTypes));
 
@@ -140,8 +165,8 @@ export async function loadRecommenderInputs(userId, rawMonth, opts = {}) {
     settings: {
       ...buildSimulationSettings({
         month,
-        bankAccounts,
-        wallets,
+        bankAccounts: [...bankAccounts, ...archived.filter((a) => a.type === 'bank')],
+        wallets: [...wallets, ...archived.filter((a) => a.type === 'wallet')],
         accountOpenings: month.accountOpeningBalances || [],
         transfers,
         currentDay,
@@ -174,6 +199,7 @@ export const SimulationService = {
     month,
     bankAccounts = [],
     wallets = [],
+    archivedAccounts = [],
     accountOpenings = [],
     items = [],
     transactions = [],
@@ -191,7 +217,8 @@ export const SimulationService = {
     ));
     const allAccounts = [
       ...bankAccounts.map((b) => ({ ...b, type: 'bank' })),
-      ...wallets.map((w) => ({ ...w, type: 'wallet' }))
+      ...wallets.map((w) => ({ ...w, type: 'wallet' })),
+      ...archivedAccounts
     ];
 
     const simulation = simulate(
@@ -203,6 +230,15 @@ export const SimulationService = {
       serialize(transfers),
       allAccounts
     );
+
+    // Archived accounts only make the totals right; they aren't shown
+    if (archivedAccounts.length > 0) {
+      const hidden = new Set(archivedAccounts.map((a) => String(a.id)));
+      simulation.accountSummaries = (simulation.accountSummaries || []).filter((a) => !hidden.has(String(a.id)));
+      simulation.accountSimulations = Object.fromEntries(
+        Object.entries(simulation.accountSimulations || {}).filter(([id]) => !hidden.has(id))
+      );
+    }
 
     return {
       simulation,

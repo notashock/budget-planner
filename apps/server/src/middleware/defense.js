@@ -39,14 +39,36 @@ function inspectAndSanitize(val, path = '') {
 }
 
 /**
+ * What the web app's pages may load: only this site. Inline styles are allowed
+ * because React components set them. vercel.json sends the same headers for the
+ * hosted pages, which don't pass through this server (security_headers.test.js
+ * keeps the two equal).
+ */
+export const PAGE_SECURITY_HEADERS = {
+  'Content-Security-Policy': [
+    "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob:",
+    "font-src 'self' data:",
+    "connect-src 'self'",
+    "object-src 'none'",
+    "base-uri 'none'",
+    "form-action 'self'",
+    "frame-ancestors 'none'"
+  ].join('; '),
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'no-referrer',
+  'Strict-Transport-Security': 'max-age=31536000; includeSubDomains'
+};
+
+/**
  * Defensive Security Firewall Middleware
  */
 export function defenseFirewall(req, res, next) {
   // 1. Apply Defense-in-Depth Security Headers
-  res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('X-Frame-Options', 'DENY');
-  res.setHeader('Referrer-Policy', 'no-referrer');
-  res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  for (const [name, value] of Object.entries(PAGE_SECURITY_HEADERS)) res.setHeader(name, value);
   res.setHeader('X-XSS-Protection', '0');
 
   // 2. Deep-inspect parameters, query strings, and body payloads

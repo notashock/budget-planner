@@ -80,6 +80,18 @@ describe('Today Transactions Card Redesign (TimelineList)', () => {
     }
   ];
 
+  it('survives the timeline emptying and filling up, and draws a long one in steps', () => {
+    const many = Array.from({ length: 130 }, (_, i) => ({ ...sampleEvents[0], sourceIndex: i, label: `Lunch ${i}` }));
+    const { container, rerender } = render(<TimelineList events={[]} month={mockMonth} />);
+    rerender(<TimelineList events={many} month={mockMonth} />);
+    expect(container.textContent).toContain('Lunch 99');
+    expect(container.textContent).not.toContain('Lunch 100');
+    fireEvent.click(screen.getByRole('button', { name: 'Show more (30 left)' }));
+    expect(container.textContent).toContain('Lunch 129');
+    rerender(<TimelineList events={[]} month={mockMonth} />);
+    expect(screen.getByText('No Timeline Events')).toBeInTheDocument();
+  });
+
   it('renders the 3-zone transaction card architecture (tx-card)', () => {
     const { container } = render(
       <TimelineList
@@ -313,5 +325,27 @@ describe('Today Transactions Card Redesign (TimelineList)', () => {
       expect(metaRow).toHaveTextContent('HDFC Salary Checking');
       expect(metaRow).toHaveTextContent('Nov 5');
     });
+  });
+
+  it('names the card on card spending, and shows an overdue bill with its own due date', () => {
+    render(
+      <TimelineList
+        events={[
+          { sourceIndex: 1, day: 5, date: '2026-11-05', label: 'Shoes', amount: -900, balanceAfter: 100, itemType: 'unplanned-transaction', isActual: true, isCardSpend: true, cardAccountId: 'card-1' },
+          { sourceIndex: 2, day: 23, date: '2026-11-23', dueDate: '2026-11-21', label: 'Electricity bill', amount: -500, balanceAfter: 50, itemType: 'planned-transaction', isPending: true, transactionId: 't2', bankAccountId: 'bank-1' }
+        ]}
+        currencySymbol="₹"
+        currentDay={22}
+        month={mockMonth}
+        bankAccounts={[mockBank]}
+        creditCards={[{ id: 'card-1', name: 'HDFC Millennia' }]}
+      />
+    );
+    expect(screen.getByText('HDFC Millennia')).toBeInTheDocument();
+    expect(screen.queryByText('Bank Account')).toBeNull();
+    const row = screen.getByText('Electricity bill').closest('.tx-card');
+    expect(row).toHaveTextContent('Overdue');
+    expect(row).not.toHaveTextContent('Pending');
+    expect(row).toHaveTextContent('due Nov 21');
   });
 });

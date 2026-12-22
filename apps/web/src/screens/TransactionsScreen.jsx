@@ -1,13 +1,14 @@
 import React, { useState, useMemo, useEffect, useRef, useDeferredValue } from 'react';
-import { formatCurrency, formatCurrencyWhole, formatDisplayDate, groupSpendByCategory } from '@budget/engine';
+import { formatCurrency, formatCurrencyWhole, formatDisplayDate, formatEntryTime, groupSpendByCategory } from '@budget/engine';
 import { XIcon, SearchIcon, EyeIcon, CheckIcon } from '../components/Icons.jsx';
 import { SortMenu } from '../components/SortMenu.jsx';
 import { ScreenHeader } from '../components/ScreenHeader.jsx';
 import { AnimatedModal } from '../components/AnimatedModal.jsx';
 import { useConfirm } from '../components/ui/ConfirmDialog.jsx';
 import { ReclassifyHeldLentModal } from '../components/ReclassifyHeldLentModal.jsx';
-import { SettleForm } from '../components/SettleForm.jsx';
+import { SettleSheet, needsPayDetails } from '../components/SettleSheet.jsx';
 import { ActionMenu } from '../components/ActionMenu.jsx';
+import { useGrowingList } from '../hooks/useGrowingList.jsx';
 import { CategoryBreakdown } from '../components/CategoryBreakdown.jsx';
 
 // Held & Lent money (ADR 0069): moves cash, never income or spending
@@ -68,6 +69,7 @@ export function TransactionsScreen({
   onOpenUnifiedEntry,
   onEditTransaction,
   onPayTransaction,
+  onQuickPay,
   onCancelTransaction,
   onDeleteTransaction,
   onHeldLentChanged,
@@ -75,7 +77,9 @@ export function TransactionsScreen({
   onRelogHeldLent,
   creditCards = [],
   simulation = null,
-  month = null
+  month = null,
+  // Given while older entries are still on the server: loads the next part
+  onLoadEarlier
 }) {
   const confirm = useConfirm();
   // Main view segment: 'transactions' (successful) vs 'planned' (commitments)
@@ -83,6 +87,7 @@ export function TransactionsScreen({
   
   // Search & Filtering States
   const [searchQuery, setSearchQuery] = useState('');
+  const [loadingEarlier, setLoadingEarlier] = useState(false);
   const [originFilter, setOriginFilter] = useState('all'); // 'all' | 'spot' | 'planned' | 'goal'
   const [reclassifyTx, setReclassifyTx] = useState(null);
   const [relogTx, setRelogTx] = useState(null);
@@ -95,10 +100,6 @@ export function TransactionsScreen({
 
   // Modals for Actions
   const [payingTx, setPayingTx] = useState(null);
-  const [settleError, setSettleError] = useState('');
-  const [settleSubmitting, setSettleSubmitting] = useState(false);
-  // Errors from one-tap actions (quick mark paid), shown above the list
-  const [actionError, setActionError] = useState('');
   const [cancellingGoalTx, setCancellingGoalTx] = useState(null);
 
   const now = new Date();
@@ -143,20 +144,17 @@ export function TransactionsScreen({
     return plannedTransactions.filter((t) => t.derivedStatus === 'overdue').length;
   }, [plannedTransactions]);
 
-  // Quick Mark as Paid handler: settles instantly with planned amount and today's date
-  const handleQuickMarkPaid = async (tx) => {
-    try {
-      const amt = tx.plannedAmount !== undefined && tx.plannedAmount !== null ? tx.plannedAmount : Math.abs(tx.amount || 0);
-      const primaryAcc = allAccounts.find((a) => a.isPrimary) || allAccounts[0];
-      await onPayTransaction?.(tx.id || tx._id, {
-        amount: amt,
-        date: todayStr,
-        accountId: tx.accountId || primaryAcc?.id || primaryAcc?._id
-      });
-      setActionError('');
-    } catch (err) {
-      setActionError(err?.message || `Could not mark ${tx.name || 'this bill'} as paid.`);
+  // One tap pays the planned amount today; App's message has Undo and Details
+  const handleQuickMarkPaid = (tx) => {
+    if (needsPayDetails(tx)) {
+      setPayingTx(tx);
+      return;
     }
+    onQuickPay?.(tx.id || tx._id, {
+      amount: tx.plannedAmount ?? Math.abs(tx.amount || 0),
+      date: todayStr,
+      accountId: tx.accountId || undefined
+    });
   };
 
   // O(1) Indexed Account Map for lightning-fast search & filtering
@@ -201,7 +199,7 @@ export function TransactionsScreen({
     if (sortType === 'oldest') {
       const dateA = (isPlanned ? (a.plannedDate || a.date) : a.date) || '';
       const dateB = (isPlanned ? (b.plannedDate || b.date) : b.date) || '';
-      return dateA > dateB ? 1 : dateA < dateB ? -1 : 0;
+      return dateA > dateB ? 1 : dateA < dateB ? -1 : (a.loggedAt || '').localeCompare(b.loggedAt || '');
     }
     // Default 'recent'
     if (isPlanned) {
@@ -215,7 +213,8 @@ export function TransactionsScreen({
     }
     const dateA = a.date || '';
     const dateB = b.date || '';
-    return dateB > dateA ? 1 : dateB < dateA ? -1 : 0;
+    // Same day: the last one logged first
+    return dateB > dateA ? 1 : dateB < dateA ? -1 : (b.loggedAt || '').localeCompare(a.loggedAt || '');
   };
 
   // Fast single-pass filtered and sorted successful transactions
@@ -287,27 +286,6 @@ export function TransactionsScreen({
     return list.sort((a, b) => compareTransactions(a, b, sortBy, true));
   }, [plannedTransactions, originFilter, selectedAccountFilter, plannedFilter, searchTokens, accountLookupMap, sortBy]);
 
-  // Payment prompt opener
-  const openPayPrompt = (tx) => {
-    setSettleError('');
-    setPayingTx(tx);
-  };
-
-  // Payment confirmation (from the Settle form)
-  const handleConfirmPay = async (payment) => {
-    if (!payingTx) return;
-    setSettleError('');
-    setSettleSubmitting(true);
-    try {
-      await onPayTransaction?.(payingTx.id || payingTx._id, payment);
-      setPayingTx(null);
-    } catch (err) {
-      setSettleError(err?.message || 'Could not mark this bill as paid.');
-    } finally {
-      setSettleSubmitting(false);
-    }
-  };
-
   // Cancellation prompt
   const handlePromptCancel = async (tx) => {
     if (tx.origin === 'goal' || tx.goalId) {
@@ -326,6 +304,22 @@ export function TransactionsScreen({
   };
 
   const hasUrgentCommitments = overdueCount > 0 || dueCount > 0;
+
+  // Only the open tab is drawn, and a long one in steps
+  const listKey = [activeSegment, originFilter, selectedAccountFilter, plannedFilter, sortBy, deferredSearch].join('|');
+  const [shownRows, listEnd] = useGrowingList(activeSegment === 'planned' ? displayedPlanned : displayedSuccessful, listKey);
+
+  // Without a month the list is the whole history, loaded a part at a time
+  const earlierEntries = onLoadEarlier && (
+    <div className="list-more">
+      <button type="button" className="btn-subtle" disabled={loadingEarlier} onClick={async () => {
+        setLoadingEarlier(true);
+        try { await onLoadEarlier(); } finally { setLoadingEarlier(false); }
+      }}>
+        {loadingEarlier ? 'Loading…' : 'Show earlier entries'}
+      </button>
+    </div>
+  );
 
   const accountName = (id) => accountLookupMap.get(String(id))?.name;
   // Day headers only make sense when the list is in date order
@@ -395,7 +389,10 @@ export function TransactionsScreen({
     const refundOriginal = isRefund && tx.refundTargetTransactionId
       ? transactions.find((o) => String(o.id || o._id) === String(tx.refundTargetTransactionId))
       : undefined;
-    const caption = [accountText, categoryText, !isGrouped && formatDisplayDate(tx.date, true), tx.location && `📍 ${tx.location}`, tx.note && tx.note !== tx.name && tx.note]
+    const time = formatEntryTime(tx);
+    // First in the line, so a narrow row never cuts it off
+    const when = [!isGrouped && formatDisplayDate(tx.date, true), time].filter(Boolean).join(', ');
+    const caption = [when, accountText, categoryText, tx.location && `📍 ${tx.location}`, tx.note && tx.note !== tx.name && tx.note]
       .filter(Boolean).join(' · ');
 
     const actions = isReviewMode ? [] : [
@@ -428,7 +425,10 @@ export function TransactionsScreen({
         </div>
         <span className="tx-col tx-col-category">{categoryText}</span>
         <span className="tx-col tx-col-account">{accountText}</span>
-        <span className="tx-col tx-col-date tabular-nums">{formatDisplayDate(tx.date, true)}</span>
+        <span className="tx-col tx-col-date tabular-nums">
+          {formatDisplayDate(tx.date, true)}
+          {time && <span className="tx-col-time">{time}</span>}
+        </span>
         <span className={`tx-amount-display tabular-nums ${amountClass}`}>{formattedAmount}</span>
         <div className="tx-row-actions">
           {actions.length > 0 && <ActionMenu label={`Actions for ${title}`} items={actions} />}
@@ -454,7 +454,7 @@ export function TransactionsScreen({
           <button
             type="button"
             className="tx-mark-paid"
-            onClick={() => openPayPrompt(tx)}
+            onClick={() => handleQuickMarkPaid(tx)}
             title={tx.isIncome ? 'Confirm salary deposit' : 'Mark as paid'}
             aria-label="Mark Paid"
           >
@@ -479,7 +479,10 @@ export function TransactionsScreen({
           {!isReviewMode && (
             <ActionMenu
               label={`Actions for ${title}`}
-              items={[{ label: 'Cancel', ariaLabel: 'Cancel commitment', danger: true, onClick: () => handlePromptCancel(tx) }]}
+              items={[
+                { label: 'Mark paid with details', ariaLabel: 'Mark paid with details', onClick: () => setPayingTx(tx) },
+                { label: 'Cancel', ariaLabel: 'Cancel commitment', danger: true, onClick: () => handlePromptCancel(tx) }
+              ]}
             />
           )}
         </div>
@@ -505,15 +508,6 @@ export function TransactionsScreen({
 
   return (
     <div className="transactions-screen" style={{ paddingBottom: '90px' }}>
-      {actionError && (
-        <div className="form-error tx-action-error" role="alert">
-          <span>{actionError}</span>
-          <button type="button" className="tx-btn-icon-subtle" onClick={() => setActionError('')} aria-label="Dismiss">
-            <XIcon size={12} />
-          </button>
-        </div>
-      )}
-
       <div className="apple-tx-header-row-1">
         <ScreenHeader
           className="apple-tx-title-group tx-desktop-header"
@@ -629,7 +623,9 @@ export function TransactionsScreen({
               <div className="apple-tx-empty-title tx-empty-text">Nothing here yet</div>
               <p className="apple-tx-empty-sub">No paid transactions match this filter.</p>
             </div>
-          ) : renderList(displayedSuccessful, (tx) => tx.date, renderPaidRow, false)}
+          ) : renderList(shownRows, (tx) => tx.date, renderPaidRow, false)}
+          {listEnd}
+          {!listEnd && earlierEntries}
         </div>
       ) : (
         <div id="panel-planned" role="tabpanel" aria-labelledby="tab-planned">
@@ -638,48 +634,21 @@ export function TransactionsScreen({
               <div className="apple-tx-empty-title tx-empty-text">All settled</div>
               <p className="apple-tx-empty-sub">No planned payments match this filter.</p>
             </div>
-          ) : renderList(displayedPlanned, (tx) => tx.plannedDate || tx.date, renderPlannedRow, true)}
+          ) : renderList(shownRows, (tx) => tx.plannedDate || tx.date, renderPlannedRow, true)}
+          {listEnd}
         </div>
       )}
 
-      {/* Settle (mark as paid): the shared Settle form */}
-      <AnimatedModal
-        isOpen={Boolean(payingTx)}
+      <SettleSheet
+        bill={payingTx}
         onClose={() => setPayingTx(null)}
-        maxWidth="440px"
-      >
-        {payingTx && (
-          <div className="settle-modal">
-            <div className="settle-modal-head">
-              <div>
-                <h3 className="settle-modal-title">Confirm payment</h3>
-                <span className="settle-modal-sub">Enter what you actually paid and when</span>
-              </div>
-              <button
-                type="button"
-                className="tx-btn-icon-subtle"
-                onClick={() => setPayingTx(null)}
-                title="Close"
-                aria-label="Close"
-              >
-                <XIcon size={14} />
-              </button>
-            </div>
-            <SettleForm
-              bill={payingTx}
-              bankAccounts={bankAccounts}
-              wallets={wallets}
-              creditCards={creditCards}
-              currencySymbol={currencySymbol}
-              simulation={simulation}
-              onSubmit={handleConfirmPay}
-              onCancel={() => setPayingTx(null)}
-              submitting={settleSubmitting}
-              error={settleError}
-            />
-          </div>
-        )}
-      </AnimatedModal>
+        onPay={onPayTransaction}
+        bankAccounts={bankAccounts}
+        wallets={wallets}
+        creditCards={creditCards}
+        currencySymbol={currencySymbol}
+        simulation={simulation}
+      />
 
       {/* Goal Cancellation Destination Prompt Modal */}
       <AnimatedModal

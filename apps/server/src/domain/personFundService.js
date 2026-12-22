@@ -84,7 +84,7 @@ function summarize(fund, txs) {
   };
 }
 
-export async function resolveCoveringMonth(userId, date) {
+export async function resolveCoveringMonth(userId, date, entry) {
   let month = await db.query.months.findFirst({
     where: and(eq(s.months.userId, userId), lte(s.months.startDate, date), gte(s.months.endDate, date))
   });
@@ -100,7 +100,7 @@ export async function resolveCoveringMonth(userId, date) {
   if (month && month.isClosed) {
     throw new ValidationError(`Cannot log money dated inside closed review period ${month.year}-${month.month}. Review periods are read-only.`);
   }
-  return (await monthAfterSalary(userId, month, date)) || null;
+  return (await monthAfterSalary(userId, month, date, entry)) || null;
 }
 
 /**
@@ -108,17 +108,18 @@ export async function resolveCoveringMonth(userId, date) {
  * user is looking at (body.year/body.month) when that month is open; otherwise the
  * month that covers its date. Filing a 31 Oct entry under October while its
  * siblings sit in November left the cash out of November's balance.
+ * On payday the salary decides, as for every entry (monthAfterSalary).
  */
-async function resolveEntryMonth(userId, body, date) {
+async function resolveEntryMonth(userId, body, date, entry) {
   const year = Number(body.year);
   const monthNum = Number(body.month);
   if (Number.isInteger(year) && Number.isInteger(monthNum) && monthNum >= 1 && monthNum <= 12) {
     const viewed = await db.query.months.findFirst({
       where: and(eq(s.months.userId, userId), eq(s.months.year, year), eq(s.months.month, monthNum))
     });
-    if (viewed && !viewed.isClosed) return viewed;
+    if (viewed && !viewed.isClosed) return monthAfterSalary(userId, viewed, date, entry);
   }
-  return resolveCoveringMonth(userId, date);
+  return resolveCoveringMonth(userId, date, entry);
 }
 
 // The same entry sent twice within this window is a double submit, not a second payment
@@ -414,7 +415,7 @@ export const PersonFundService = {
       }
     }
 
-    const month = await resolveEntryMonth(userId, body, date);
+    const month = await resolveEntryMonth(userId, body, date, { settled: status === 'successful' });
     const verbs = { held_in: 'Holding for', held_return: 'Returned to', lent_out: 'Lent to', lent_repaid: 'Repaid by' };
     const [tx] = await db.insert(s.transactions).values({
       userId,

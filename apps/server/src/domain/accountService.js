@@ -5,6 +5,7 @@ import { backfillUnassignedTransactions } from '../services/accountMigration.js'
 import { LedgerService } from './ledgerService.js';
 import { NotFoundError, ValidationError } from '../utils/errors.js';
 import { serialize } from '../utils/serializer.js';
+import { moneyValue } from '../middleware/inputRules.js';
 import { localNow } from '../utils/clock.js';
 
 const ACCOUNT_TYPES = ['bank', 'wallet', 'cash', 'credit_card'];
@@ -17,10 +18,10 @@ const WALLET_SUBTYPES = ['cash', 'digital', 'other'];
  */
 export function parseCurrencyInt(val) {
   if (val === undefined || val === null || val === '') return undefined;
-  if (typeof val === 'number') return isNaN(val) ? 0 : Math.round(val);
-  const clean = String(val).replace(/[^0-9.-]+/g, '');
-  const parsed = Number(clean);
-  return isNaN(parsed) ? 0 : Math.round(parsed);
+  const parsed = moneyValue(val);
+  // Never read as 0: that would wipe the figure it was meant to change
+  if (!Number.isFinite(parsed)) throw new ValidationError('Balances and limits must be numbers');
+  return Math.round(parsed);
 }
 
 function resolveType({ type, accountType }, defaultType) {
@@ -114,6 +115,27 @@ async function demotePrimary(userId, type) {
   await db.update(s.accounts)
     .set({ isPrimary: false, updatedAt: new Date() })
     .where(and(eq(s.accounts.userId, userId), eq(s.accounts.type, type)));
+}
+
+/**
+ * An archived account leaves Plan and the totals, so money still in it (or owed on a card)
+ * would vanish with it. The user moves it first.
+ */
+function assertEmptyToArchive(account) {
+  const balance = Number(account.currentBalance) || 0;
+  if (account.isArchived || balance === 0) return;
+  const amount = (Math.abs(balance) / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  let message;
+  if (account.type === 'credit_card') {
+    message = balance < 0
+      ? `${account.name} still has ${amount} to pay. Pay it off, then archive the card.`
+      : `${account.name} is overpaid by ${amount}. Move it to another account, then archive the card.`;
+  } else {
+    message = balance > 0
+      ? `${account.name} still holds ${amount}. Move the money to another account, then archive it.`
+      : `${account.name} is overdrawn by ${amount}. Bring it back to zero, then archive it.`;
+  }
+  throw new ValidationError(message, { reason: 'ACCOUNT_NOT_EMPTY', balance });
 }
 
 /**
@@ -238,6 +260,7 @@ export const AccountService = {
     if (minimumBalance !== undefined) updates.minimumBalance = minimumBalance;
 
     if (typeof isArchived === 'boolean') {
+      if (isArchived) assertEmptyToArchive(account);
       updates.isArchived = isArchived;
       if (isArchived) updates.isPrimary = false;
     }
@@ -271,9 +294,10 @@ export const AccountService = {
     return serialize(updated);
   },
 
-  /** Soft-archives an account; history stays intact. */
+  /** Soft-archives an account with nothing left in it; history stays intact. */
   async archiveAccount(userId, accountId, { expectedType = null, notFoundMessage = 'Account not found' } = {}) {
     const account = await findOwnedAccount(userId, accountId, expectedType, notFoundMessage);
+    assertEmptyToArchive(account);
     const [updated] = await db.update(s.accounts)
       .set({ isArchived: true, isPrimary: false, updatedAt: new Date() })
       .where(eq(s.accounts.id, account.id))

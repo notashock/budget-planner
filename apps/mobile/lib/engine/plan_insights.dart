@@ -129,7 +129,7 @@ String _addDays(String date, int n) =>
     final isOverdue = isPending || e.date.compareTo(today) < 0;
     final inWindow = e.date.compareTo(today) >= 0 && e.date.compareTo(windowEnd) <= 0;
     if (!isOverdue && !inWindow) continue;
-    final original = r['originalDate']?.toString();
+    final original = (r['dueDate'] ?? r['originalDate'])?.toString();
     items.add(UpcomingItem(e, -e.amount, isOverdue, !isOverdue && e.date == today,
         isPending && original != null ? original : e.date));
   }

@@ -9,6 +9,7 @@ import { CycleButton } from '../components/ui/CycleButton.jsx';
 import { GoalEditForm } from '../components/GoalEditForm.jsx';
 import { ActionMenu } from '../components/ActionMenu.jsx';
 import { recommendationNotes } from '../utils/recommendationNotes.js';
+import { useBackLayer } from '../hooks/useBackLayer.js';
 
 const PAST = new Set(['completed', 'achieved', 'cancelled', 'dropped']);
 const idOf = (g) => g._id || g.id;
@@ -29,6 +30,7 @@ export function GoalsScreen({
   wallets = [],
   isReviewMode = false,
   onCreateGoal,
+  onPlanPurchase,
   onConvertGoalToItem,
   onDeferGoal,
   onReactivateGoal,
@@ -95,6 +97,7 @@ export function GoalsScreen({
   const groups = { ready: [], saving: [], scheduled: [], later: [], past: [] };
   evaluatedGoals.forEach((g) => groups[kindOf(g)].push(g));
   const openGoal = openId ? evaluatedGoals.find((g) => String(idOf(g)) === String(openId)) : null;
+  useBackLayer(Boolean(openGoal), () => setOpenId(null));
 
   const fundingName = (g) => {
     const fid = g.fundingAccountId || g.fundingBankAccountId?._id || g.fundingBankAccountId || g.fundingWalletId?._id || g.fundingWalletId;
@@ -236,7 +239,7 @@ export function GoalsScreen({
             title="Goals"
             actions={(
               <>
-                {!isReviewMode && (
+                {!isReviewMode && month && (
                   <IconButton tone="tinted" label="New goal" onClick={() => { setGoalError(''); setNewOpen(true); }}>
                     <PlusIcon size={16} />
                   </IconButton>
@@ -272,7 +275,15 @@ export function GoalsScreen({
           {goalList('Later', groups.later)}
           {showPast && goalList('Past goals', groups.past)}
 
-          {!hasCurrent && !(showPast && groups.past.length) && (
+          {!month && (
+            <div className="acct-inset acct-empty goal-no-month">
+              <strong>Goals need a monthly salary</strong>
+              <p>A goal is checked against one month&rsquo;s salary and bills. Your income is variable, so plan the purchase as a payment instead.</p>
+              <button type="button" className="acct-empty-add" onClick={() => onPlanPurchase?.()}>+ Plan a purchase</button>
+            </div>
+          )}
+
+          {month && !hasCurrent && !(showPast && groups.past.length) && (
             <div className="acct-inset acct-empty">
               {isReviewMode ? <span>No purchase goals this month</span> : (
                 <button type="button" className="acct-empty-add" onClick={() => { setGoalError(''); setNewOpen(true); }}>+ Add something you want to buy</button>

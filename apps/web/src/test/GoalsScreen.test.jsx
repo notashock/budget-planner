@@ -15,6 +15,15 @@ describe('GoalsScreen', () => {
     currencySymbol: '₹'
   };
 
+  it('without a month, explains and offers a planned payment instead of a goal that cannot be saved', () => {
+    const plan = vi.fn();
+    render(<GoalsScreen month={null} goals={[]} onCreateGoal={vi.fn()} onPlanPurchase={plan} />);
+    expect(screen.getByText('Goals need a monthly salary')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'New goal' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '+ Plan a purchase' }));
+    expect(plan).toHaveBeenCalled();
+  });
+
   it('renders GoalsScreen and submits a new purchase goal without reference errors', async () => {
     const handleCreateGoal = vi.fn().mockResolvedValue({});
 

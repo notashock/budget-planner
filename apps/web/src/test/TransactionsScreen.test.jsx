@@ -64,6 +64,28 @@ describe('TransactionsScreen', () => {
     }
   ];
 
+  it('shows when each entry was logged, the last one first within a day', () => {
+    const base = { ...mockTransactions[0], date: '2026-10-15' };
+    render(
+      <TransactionsScreen
+        transactions={[
+          { ...base, _id: 'a', name: 'Morning tea', loggedAt: new Date(2026, 9, 15, 8, 34).toISOString() },
+          { ...base, _id: 'b', name: 'Late entry', loggedAt: new Date(2026, 10, 23, 15, 5).toISOString() },
+          { ...base, _id: 'c', name: 'No time' }
+        ]}
+        currencySymbol="₹" bankAccounts={mockBankAccounts} wallets={mockWallets}
+      />
+    );
+    const captions = [...document.querySelectorAll('.tx-row')].map((r) => [
+      r.querySelector('.tx-card-title').textContent, r.querySelector('.tx-row-caption').textContent
+    ]);
+    expect(captions).toEqual([
+      ['Late entry', 'logged Nov 23, 3:05 PM · HDFC Salary · Food'],
+      ['Morning tea', '8:34 AM · HDFC Salary · Food'],
+      ['No time', 'HDFC Salary · Food']
+    ]);
+  });
+
   it('renders filter & sort controls and displays successful transactions by default', () => {
     render(
       <TransactionsScreen
@@ -114,48 +136,29 @@ describe('TransactionsScreen', () => {
     expect(screen.getByText('Due')).toBeInTheDocument();
   });
 
-  it('opens confirmation modal and settles transaction on one-tap Mark as Paid', async () => {
-    const handlePay = vi.fn().mockResolvedValue({});
-
+  it('pays a planned bill in one tap with its planned amount, today, from its account', () => {
+    const quickPay = vi.fn();
     render(
-      <TransactionsScreen
-        transactions={mockTransactions}
-        currencySymbol="₹"
-        bankAccounts={mockBankAccounts}
-        wallets={mockWallets}
-        onOpenUnifiedEntry={vi.fn()}
-        onEditTransaction={vi.fn()}
-        onPayTransaction={handlePay}
-        onCancelTransaction={vi.fn()}
-        onDeleteTransaction={vi.fn()}
-      />
+      <TransactionsScreen transactions={mockTransactions} currencySymbol="₹" bankAccounts={mockBankAccounts} wallets={mockWallets} onQuickPay={quickPay} />
     );
-
-    // Open Filter & Sort dropdown and switch to planned
     fireEvent.click(screen.getByTestId('tab-planned'));
-
-    // Find and click "Mark Paid" for Broadband Bill
-    const markPaidButtons = screen.getAllByRole('button', { name: /Mark Paid/i });
-    fireEvent.click(markPaidButtons[0]);
-
-    // Modal opens
-    expect(screen.getByText('Confirm payment')).toBeInTheDocument();
-
-    // Submit payment
-    const confirmBtn = screen.getByRole('button', { name: /Confirm Paid/i });
-    fireEvent.click(confirmBtn);
-
-    await waitFor(() => {
-      expect(handlePay).toHaveBeenCalledWith(
-        'tx-3',
-        expect.objectContaining({
-          amount: 80000,
-          date: expect.any(String),
-          accountId: 'bank-1'
-        })
-      );
-    });
+    fireEvent.click(screen.getAllByRole('button', { name: /Mark Paid/i })[0]);
+    expect(quickPay).toHaveBeenCalledWith('tx-3', { amount: 80000, date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), accountId: 'bank-1' });
+    expect(screen.queryByText('Confirm payment')).not.toBeInTheDocument();
   });
+
+  it.each([['income', { isIncome: true }], ['a payment into another account', { destinationAccountId: 'card-1' }]])(
+    'opens the details for %s, which one tap could not take back', (_kind, extra) => {
+      const quickPay = vi.fn();
+      const plan = { ...mockTransactions.find((t) => t._id === 'tx-3'), ...extra };
+      render(
+        <TransactionsScreen transactions={[plan]} currencySymbol="₹" bankAccounts={mockBankAccounts} wallets={mockWallets} onQuickPay={quickPay} />
+      );
+      fireEvent.click(screen.getByTestId('tab-planned'));
+      fireEvent.click(screen.getByRole('button', { name: /Mark Paid/i }));
+      expect(screen.getByText('Confirm payment')).toBeInTheDocument();
+      expect(quickPay).not.toHaveBeenCalled();
+    });
 
   it('prompts user with return-to-logged vs mark-dropped when cancelling a goal transaction', async () => {
     const handleCancel = vi.fn().mockResolvedValue({});
@@ -214,7 +217,7 @@ describe('TransactionsScreen', () => {
     expect(screen.getByText('Broadband Bill')).toBeInTheDocument();
   });
 
-  it('settles planned transaction on unified Mark as Paid with pre-filled planned values', async () => {
+  it('opens the details from the row menu, filled with the planned values', async () => {
     const handlePay = vi.fn().mockResolvedValue({});
 
     render(
@@ -230,9 +233,9 @@ describe('TransactionsScreen', () => {
     // Switch to planned via tab
     fireEvent.click(screen.getByTestId('tab-planned'));
 
-    // Click unified Mark as Paid button on the first planned transaction (tx-3, Cloud Storage: 80000)
-    const markPaidBtns = screen.getAllByRole('button', { name: /Mark Paid/i });
-    fireEvent.click(markPaidBtns[0]);
+    const name = mockTransactions.find((t) => t._id === 'tx-3').name;
+    openActions(name);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Mark paid with details' }));
 
     // Modal opens pre-filled with 800 (80000 / 100)
     const confirmBtn = screen.getByRole('button', { name: /Confirm Paid/i });
@@ -457,6 +460,29 @@ describe('TransactionsScreen', () => {
     expect(screen.queryByText('Coffee & Snacks')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Remove filter Paytm Cash' }));
     expect(screen.getByText('Coffee & Snacks')).toBeInTheDocument();
+  });
+
+  it('draws a long list in steps and starts again when the filter changes', () => {
+    const many = Array.from({ length: 250 }, (_, i) => ({ id: `n${i}`, name: `Entry ${i}`, amount: 100, status: 'successful', date: '2026-10-05' }));
+    const { container } = render(<TransactionsScreen transactions={many} currencySymbol="₹" bankAccounts={mockBankAccounts} wallets={mockWallets} />);
+    const rows = () => container.querySelectorAll('.tx-row').length;
+    expect(rows()).toBe(100);
+    fireEvent.click(screen.getByRole('button', { name: 'Show more (150 left)' }));
+    expect(rows()).toBe(200);
+    expect(screen.getByTestId('tab-transactions')).toHaveTextContent('250');
+    fireEvent.click(screen.getByRole('button', { name: /Show more/ }));
+    expect(rows()).toBe(250);
+    expect(screen.queryByRole('button', { name: /Show more/ })).toBeNull();
+    fireEvent.change(screen.getByPlaceholderText('Search'), { target: { value: 'Entry' } });
+    expect(rows()).toBe(100);
+  });
+
+  it('offers earlier entries when the server has more', async () => {
+    const load = vi.fn().mockResolvedValue();
+    render(<TransactionsScreen transactions={mockTransactions} currencySymbol="₹" bankAccounts={mockBankAccounts} wallets={mockWallets} onLoadEarlier={load} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Show earlier entries' }));
+    expect(load).toHaveBeenCalled();
+    expect(await screen.findByRole('button', { name: 'Show earlier entries' })).toBeEnabled();
   });
 });
 

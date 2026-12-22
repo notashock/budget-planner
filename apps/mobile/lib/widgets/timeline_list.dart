@@ -335,6 +335,7 @@ class _TimelineListWidgetState extends State<TimelineListWidget> {
   String _accountLine(_Row r) {
     final raw = r.e.raw;
     final name = widget.accountName ??
+        (raw['isCardSpend'] == true ? widget.accountNames['${raw['cardAccountId']}'] ?? 'Credit card' : null) ??
         widget.accountNames[(raw['bankAccountId'] ?? raw['walletId'] ?? r.e.accountId ?? '').toString()] ??
         (r.isWallet ? 'Wallet' : 'Bank Account');
     if (r.isTransfer) {
@@ -343,7 +344,7 @@ class _TimelineListWidgetState extends State<TimelineListWidget> {
           '${n(raw['destinationBankAccountId'] ?? raw['destinationWalletId'])}';
     }
     final income = r.isSalary || r.itemType == 'actual-income' || r.e.type == 'income' || r.itemType == 'income';
-    if (!income) return name;
+    if (!income) return r.isPending && raw['dueDate'] != null ? '$name · due ${formatDisplayDate('${raw['dueDate']}')}' : name;
     final base = r.itemType == 'actual-income'
         ? 'income • actual credited'
         : r.isSalary
@@ -370,7 +371,6 @@ class _TimelineListWidgetState extends State<TimelineListWidget> {
       if (r.isTransfer)
         _tag('Transfer', p.accent, const Color(0x1F6366F1), const Color(0x406366F1), icon: WebIcons.arrowRightLeft),
       if (r.isGoal) _tag('Goal', const Color(0xFF8B5CF6), const Color(0x1A8B5CF6), const Color(0x408B5CF6), icon: WebIcons.target),
-      if (r.isPending) _tag('Pending', red, const Color(0x1FEF4444), const Color(0x47EF4444), weight: FontWeight.w700),
       if (r.isSalary && r.isActual)
         _tag('Credited', p.good, p.good.withValues(alpha: 0.12), p.good.withValues(alpha: 0.25), icon: WebIcons.check),
       if (r.isPaid && originalDay != null && originalDay != r.e.day && !r.isPending)
@@ -396,6 +396,7 @@ class _TimelineListWidgetState extends State<TimelineListWidget> {
             : (formatCurrency(r.e.amount, symbol: widget.currencySymbol), p.text);
     final balance = '${r.isBreach ? 'below floor · ' : ''}bal ${formatCurrency(r.e.runningBalance, symbol: widget.currencySymbol)}';
     final balanceColour = r.isBreach ? p.bad : (r.isNearFloor ? p.warn : p.textMuted);
+    final time = formatEntryTime(r.e.date, DateTime.tryParse('${r.e.raw['loggedAt'] ?? ''}'));
     final rowBg = selected ? p.surfaceHover : (r.isBreach ? p.badSubtle : null);
 
     return Material(
@@ -444,7 +445,7 @@ class _TimelineListWidgetState extends State<TimelineListWidget> {
                   const SizedBox(height: 2),
                   Text.rich(
                     TextSpan(children: [
-                      TextSpan(text: '${_accountLine(r)} · '),
+                      TextSpan(text: '${time.isEmpty ? '' : '$time · '}${_accountLine(r)} · '),
                       TextSpan(text: balance, style: TextStyle(color: balanceColour, fontWeight: r.isBreach ? FontWeight.w600 : null)),
                     ]),
                     maxLines: 1,

@@ -42,6 +42,13 @@ export function serialize(data) {
       out.category = out.tag;
     }
 
+    // When a settled transaction was logged. Left out for one that began as a plan: its row is
+    // older than the payment. The raw createdAt is never sent (publicFields.js).
+    if ('plannedItemId' in out && 'transferId' in out && 'createdAt' in out) {
+      const wasPlanned = out.status !== 'successful' || out.plannedDate || out.origin === 'planned' || out.origin === 'goal';
+      out.loggedAt = wasPlanned ? null : out.createdAt;
+    }
+
     // Date / Day bridges
     if (out.date && typeof out.date === 'string') {
       const parts = out.date.split('-');
