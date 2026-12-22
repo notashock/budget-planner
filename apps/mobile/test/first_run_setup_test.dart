@@ -52,6 +52,15 @@ void main() {
     expect(find.text('Welcome to Budget Planner'), findsOneWidget);
   });
 
+  testWidgets('an earlier month without accounts is not first-run setup', (tester) async {
+    final budget = (await tester.runAsync(() => FixtureBudget().load(edit: (f) {
+          f['accounts_bank'] = <dynamic>[];
+          f['accounts_wallet'] = <dynamic>[];
+          (f['month_detail'] as Map<String, dynamic>)['activeAccountCount'] = 1;
+        })))!;
+    expect(budget.needsSetup, isFalse);
+  });
+
   testWidgets('an account is required; the salary path saves the template once', (tester) async {
     final (fb, budget) = await newUser(tester);
     await pumpShell(tester, budget);
