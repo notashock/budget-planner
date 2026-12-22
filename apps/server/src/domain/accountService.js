@@ -24,6 +24,12 @@ export function parseCurrencyInt(val) {
   return Math.round(parsed);
 }
 
+function isIsoDate(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
+}
+
 function resolveType({ type, accountType }, defaultType) {
   if (type === 'cash' || accountType === 'cash') return 'cash';
   if (ACCOUNT_TYPES.includes(type)) return type;
@@ -168,6 +174,8 @@ export const AccountService = {
     }
 
     const type = resolveType(body, defaultType);
+    // Plan and the totals leave out an account of type cash, so no new ones; older ones keep working
+    if (type === 'cash') throw new ValidationError('Add cash as a wallet, not as a bank account');
     const isCard = type === 'credit_card';
     // A card is never the primary (default payment) account
     const isPrimary = isCard ? false : Boolean(body.isPrimary);
@@ -243,6 +251,10 @@ export const AccountService = {
     if (typeof name === 'string' && name.trim()) updates.name = name.trim();
     if (typeof institution === 'string') updates.institution = institution.trim();
     if (typeof accountNumberMasked === 'string') updates.accountNumberMasked = accountNumberMasked.trim();
+    if (body.openingBalanceDate) {
+      if (!isIsoDate(body.openingBalanceDate)) throw new ValidationError('The balance date must be a real date, like 2026-12-22');
+      updates.openingBalanceDate = body.openingBalanceDate;
+    }
     const subtype = resolveUpdatedSubtype(account.type, body);
     if (subtype) updates.subtype = subtype;
 

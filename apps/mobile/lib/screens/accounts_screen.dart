@@ -62,7 +62,7 @@ _AcctRowData _rowFor(BudgetProvider budget, Account acc) {
   final mask = acc.accountNumberMasked;
   final caption = isBank
       ? [acc.institution?.isNotEmpty == true ? acc.institution! : 'Bank', if (mask != null && mask.isNotEmpty) '•••• ${mask.length > 4 ? mask.substring(mask.length - 4) : mask}'].join(' · ')
-      : '${acc.walletType?.isNotEmpty == true ? acc.walletType : 'cash'} wallet';
+      : switch (acc.walletType) { 'digital' => 'Digital wallet', 'other' => 'Wallet', _ => 'Cash wallet' };
   return _AcctRowData(acc, balance, breached, isSalary, caption);
 }
 

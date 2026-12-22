@@ -23,6 +23,8 @@ import { liveBalance } from '../utils/liveBalance.js';
 import { useBackLayer } from '../hooks/useBackLayer.js';
 
 
+const walletLabel = (type) => ({ digital: 'Digital wallet', other: 'Wallet' })[type] || 'Cash wallet';
+
 export function AccountsScreen({
   bankAccounts = [],
   transactions = [],
@@ -283,7 +285,7 @@ export function AccountsScreen({
       && String(month.salaryBankAccountId._id || month.salaryBankAccountId) === String(id);
     const caption = kind === 'bank'
       ? [acc.institution || 'Bank', acc.accountNumberMasked ? `•••• ${acc.accountNumberMasked.slice(-4)}` : null]
-      : [`${acc.walletType || 'cash'} wallet`];
+      : [walletLabel(acc.walletType)];
     return { acc, id, kind, simAcc, snap, balance, minBal, breached, isSalary, caption: caption.filter(Boolean).join(' · ') };
   };
   const bankRows = bankAccounts.map((b) => rowFor(b, 'bank'));
