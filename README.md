@@ -47,6 +47,7 @@ cp apps/web/.env.example apps/web/.env
 | `SESSION_MAX_AGE_DAYS` | `14` | Login lifetime in days |
 | `CORS_ORIGIN` | `http://localhost:3000` | Allowed origins, comma-separated. `*` is refused in production |
 | `GEMINI_API_KEY` | _(empty)_ | Optional Google Gemini API key for assistant features |
+| `GEMINI_MODEL` | `gemini-3.8-flash` | Gemini model the assistant uses |
 
 ### Web Client Variables (`apps/web/.env`)
 

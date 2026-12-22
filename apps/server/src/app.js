@@ -21,6 +21,7 @@ import { goalsRouter } from './routes/goals.js';
 import { bankAccountsRouter } from './routes/bankAccounts.js';
 import { walletsRouter } from './routes/wallets.js';
 import { transfersRouter } from './routes/transfers.js';
+import { cronRouter } from './routes/cron.js';
 import { salaryTemplatesRouter } from './routes/salaryTemplates.js';
 import { v1AccountsRouter } from './routes/v1/accounts.js';
 import { v1TransactionsRouter } from './routes/v1/transactions.js';
@@ -93,6 +94,9 @@ export function createApp(options = {}) {
       next();
     });
   }
+
+  // Before the user routes: those answer 401 to anyone not signed in, the scheduler included
+  app.use('/api/cron', cronRouter);
 
   // Before the idempotency replay below, which answers without reaching a route
   if (config.databaseUrl) app.use('/api', rejectCancelledLogins);

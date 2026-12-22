@@ -1,8 +1,6 @@
 import { createApp } from '../apps/server/src/app.js';
 import { config } from '../apps/server/src/config.js';
-import { SalaryCycleJob } from '../apps/server/src/services/salaryCycleJob.js';
 import { ensureDatabaseInitialized } from '../apps/server/src/db/index.js';
-import { isCronAuthorized } from '../apps/server/src/utils/cronAuth.js';
 
 // Process-level shields to prevent unhandled driver rejections from crashing the serverless lambda
 process.on('unhandledRejection', (reason) => {
@@ -49,29 +47,6 @@ async function ensureDatabase() {
 }
 
 const app = createApp();
-
-// Vercel Cron endpoint: automated hourly check for salary cycle advancement
-app.get('/api/cron/salary-cycle', async (req, res) => {
-  // Closed unless CRON_SECRET is set and matches (see utils/cronAuth.js)
-  if (!isCronAuthorized(req.headers['authorization'], process.env.CRON_SECRET)) {
-    return res.status(401).json({ status: 'error', message: 'Unauthorized cron request' });
-  }
-
-  try {
-    const result = await SalaryCycleJob.runJob();
-    return res.json({
-      status: 'success',
-      timestamp: new Date().toISOString(),
-      result: result || 'SalaryCycleJob executed'
-    });
-  } catch (err) {
-    console.error('Vercel Cron SalaryCycleJob error:', err);
-    return res.status(500).json({
-      status: 'error',
-      message: err.message || 'Cron job execution failed'
-    });
-  }
-});
 
 export default async function handler(req, res) {
   await ensureDatabase();
