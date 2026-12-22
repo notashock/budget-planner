@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
 import { runMigrations, pool } from '../src/db/index.js';
@@ -319,6 +319,81 @@ describe('Money fixes from the milestone 1 audit', () => {
       const { rows: [g] } = await pool.query('SELECT status FROM goals WHERE id = $1', [goalId]);
       expect(g.status).toBe('logged');
       expect(await u.balance(mine.id)).toBe(99900);
+    });
+  });
+
+  // Ashok, 22 Dec: "2 transactions before the salary log and 2 after, both should land in their respective cycles"
+  describe('Payday: the moment the salary is logged splits the day', () => {
+    const PAYDAY = '2026-11-30';
+    afterEach(() => vi.setSystemTime(new Date(`${TODAY}T06:00:00Z`)));
+
+    async function onPayday({ nextStarted = false } = {}) {
+      vi.setSystemTime(new Date(`${PAYDAY}T04:00:00Z`));
+      const u = await newUser();
+      const bank = await u.account({ name: 'Main', type: 'bank', openingBalance: 1000000, isPrimary: true });
+      const wallet = await u.account({ name: 'Cash', type: 'wallet', openingBalance: 100000 });
+      await u.month(2026, 11, { incomeAmount: 5000000, incomeCreditDate: '2026-10-30', salaryAccountId: bank.id });
+      await u.cycle(2026, 11, '2026-10-30', '2026-11-29');
+      if (nextStarted) {
+        await u.month(2026, 12, { incomeAmount: 5000000, incomeCreditDate: PAYDAY, salaryAccountId: bank.id });
+        await u.cycle(2026, 12, PAYDAY, '2026-12-29');
+      }
+      const person = await u.ok('post', '/api/v1/person-funds', { personName: 'Ravi', direction: 'held' });
+      const fundId = (person.fund || person).id;
+      const logAll = async (tag, viewed) => {
+        await u.spend({ name: `${tag} global`, amount: 100, date: PAYDAY, accountId: bank.id });
+        await u.ok('post', `/api/months/2026/${viewed}/transactions`, { name: `${tag} viewed`, amount: 100, date: PAYDAY, origin: 'spot', status: 'successful', accountId: bank.id });
+        await u.ok('post', '/api/v1/transfers', { sourceAccountId: bank.id, destinationAccountId: wallet.id, amount: 100, date: PAYDAY, note: `${tag} transfer` });
+        await u.ok('post', `/api/v1/person-funds/${fundId}/entries`, { origin: 'held_in', amount: 100, date: PAYDAY, accountId: bank.id, name: `${tag} held`, allowDuplicate: true, year: 2026, month: viewed });
+      };
+      const cycles = async (tag) => {
+        const { rows } = await pool.query(
+          `SELECT m.month FROM transactions t LEFT JOIN months m ON m.id = t.month_id
+           WHERE t.user_id = $1 AND (t.name LIKE $2 OR t.note LIKE $2)`, [u.id, `${tag}%`]);
+        return rows.map((r) => r.month);
+      };
+      const logSalary = async () => {
+        vi.setSystemTime(new Date(`${PAYDAY}T07:00:00Z`));
+        await u.ok('post', `/api/v1/periods/2026/${nextStarted ? 12 : 11}/credit-salary`, { amount: 5000000, date: PAYDAY, accountId: bank.id, advance: false });
+        vi.setSystemTime(new Date(`${PAYDAY}T09:00:00Z`));
+      };
+      return { u, bank, logAll, cycles, logSalary };
+    }
+
+    it.each([[false], [true]])('puts entries on the right side (next cycle already started: %s)', async (nextStarted) => {
+      const { u, bank, logAll, cycles, logSalary } = await onPayday({ nextStarted });
+      if (!nextStarted) {
+        // The first cycle has its own salary, so payday pays the next one
+        await pool.query(`INSERT INTO transactions (user_id, month_id, name, origin, status, category, amount, date, is_income, account_id)
+          SELECT $1, id, 'Monthly Salary', 'salary', 'successful', 'Salary', 5000000, '2026-10-30', true, $2 FROM months WHERE user_id = $1 AND month = 11`, [u.id, bank.id]);
+        await pool.query("UPDATE months SET is_salary_credited = true, salary_credited_date = '2026-10-30' WHERE user_id = $1 AND month = 11", [u.id]);
+      }
+      await logAll('Morning', nextStarted ? 12 : 11);
+      expect(await cycles('Morning')).toEqual([11, 11, 11, 11]);
+      const before = await u.balance(bank.id);
+
+      await logSalary();
+      expect(await cycles('Monthly Salary')).toContain(12);
+      expect(await u.balance(bank.id)).toBe(before + 5000000);
+      await logAll('Evening', 12);
+      expect(await cycles('Evening')).toEqual([12, 12, 12, 12]);
+      expect(await cycles('Morning')).toEqual([11, 11, 11, 11]);
+    });
+
+    it('keeps to the time an entry was logged when its date is corrected to payday', async () => {
+      const { u, bank, cycles, logSalary } = await onPayday({ nextStarted: true });
+      const early = await u.spend({ name: 'Early', amount: 100, date: '2026-11-28', accountId: bank.id });
+      await logSalary();
+      const late = await u.spend({ name: 'Late', amount: 100, date: '2026-11-28', accountId: bank.id });
+      for (const t of [early, late]) await u.ok('patch', `/api/v1/transactions/${t.id}`, { date: PAYDAY });
+      expect(await cycles('Early')).toEqual([11]);
+      expect(await cycles('Late')).toEqual([12]);
+    });
+
+    it('leaves a plan dated on payday in the cycle it was made for', async () => {
+      const { u, bank, cycles } = await onPayday({ nextStarted: true });
+      await u.ok('post', '/api/months/2026/12/transactions', { name: 'Rent', amount: 100, plannedDate: PAYDAY, origin: 'planned', status: 'planned', accountId: bank.id });
+      expect(await cycles('Rent')).toEqual([12]);
     });
   });
 });

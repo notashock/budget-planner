@@ -49,19 +49,46 @@ export async function isNextCycleCredit(userId, month, creditDate) {
   return Boolean(earlier);
 }
 
-/**
- * Once next month's salary has landed (e.g. 30 Nov pays December), anything dated on or
- * after that day belongs to next month. Returns next month then, else [month] unchanged.
- */
-export async function monthAfterSalary(userId, month, date) {
-  if (!month || !date) return month;
-  const nextYear = month.month === 12 ? month.year + 1 : month.year;
-  const nextMonthNum = month.month === 12 ? 1 : month.month + 1;
-  const next = await db.query.months.findFirst({
-    where: and(eq(s.months.userId, userId), eq(s.months.year, nextYear), eq(s.months.month, nextMonthNum))
+const findMonth = (userId, year, monthNum) => db.query.months.findFirst({
+  where: and(eq(s.months.userId, userId), eq(s.months.year, year), eq(s.months.month, monthNum))
+});
+
+/** Whether an entry saved at `loggedAt` was already there when the month's salary was logged. */
+async function loggedBeforeSalary(userId, month, loggedAt) {
+  if (!loggedAt) return false;
+  const salary = await db.query.transactions.findFirst({
+    where: and(eq(s.transactions.userId, userId), eq(s.transactions.monthId, month.id), salaryTxCondition())
   });
-  const landed = next && !next.isClosed && next.isSalaryCredited && next.salaryCreditedDate;
-  return landed && date >= next.salaryCreditedDate ? next : month;
+  return Boolean(salary) && new Date(loggedAt) < new Date(salary.createdAt);
+}
+
+/**
+ * The cycle an entry belongs to around payday. The moment the salary is logged splits that
+ * day: entries logged before it stay in the old cycle, entries logged after it (and anything
+ * dated later) go to the new one. `month` is the cycle the date or the screen points at.
+ * @param {object} [entry]
+ * @param {boolean} [entry.settled] money already moved. A plan dated on payday stays in the cycle it was made for.
+ * @param {Date|string} [entry.loggedAt] when an existing entry was saved; leave out for a new one
+ */
+export async function monthAfterSalary(userId, month, date, { settled = false, loggedAt = null } = {}) {
+  if (!month || !date) return month;
+  const next = month.month === 12
+    ? await findMonth(userId, month.year + 1, 1)
+    : await findMonth(userId, month.year, month.month + 1);
+  if (next && !next.isClosed && next.isSalaryCredited && next.salaryCreditedDate && date >= next.salaryCreditedDate) {
+    const early = settled && date === next.salaryCreditedDate && await loggedBeforeSalary(userId, next, loggedAt);
+    return early ? month : next;
+  }
+
+  // The new cycle's own first day, when that is its payday
+  const payday = month.isSalaryCredited ? month.salaryCreditedDate : month.incomeCreditDate;
+  const firstDay = month.startDate || `${month.year}-${pad(month.month)}-01`;
+  if (!settled || date !== payday || date !== firstDay || !(month.incomeAmount > 0)) return month;
+  if (month.isSalaryCredited && !(await loggedBeforeSalary(userId, month, loggedAt))) return month;
+  const previous = month.month === 1
+    ? await findMonth(userId, month.year - 1, 12)
+    : await findMonth(userId, month.year, month.month - 1);
+  return previous && !previous.isClosed ? previous : month;
 }
 
 export function getTodayIso() {

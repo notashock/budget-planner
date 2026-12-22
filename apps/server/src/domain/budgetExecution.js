@@ -62,9 +62,17 @@ async function verifyRefundTarget(userId, targetId, amount) {
  * new entry. Cycles follow the salary, so the date's calendar month can be a different cycle.
  * Null when no month covers the date, and the entry stays where it is.
  */
-async function monthForNewDate(userId, newDate, oldDate) {
-  if (!newDate || newDate === oldDate) return null;
-  return resolveCoveringMonth(userId, newDate);
+async function monthForNewDate(userId, newDate, entry) {
+  if (!newDate || newDate === entry.date) return null;
+  const settled = entry.status ? entry.status === 'successful' : Boolean(entry.isPaid);
+  return resolveCoveringMonth(userId, newDate, { settled, loggedAt: entry.createdAt });
+}
+
+/** A new entry whose money has already moved. The salary itself isn't one: it decides the cycle. */
+function isSettledEntry({ origin, status, isIncome, category }) {
+  if (origin === 'salary' || (isIncome && category === 'Salary')) return false;
+  if (origin === 'spot' || origin === 'transfer') return true;
+  return status === 'successful' || (!origin && status !== 'planned');
 }
 
 /** Goals in priority order (0 = high), oldest first within a priority. */
@@ -237,10 +245,11 @@ export const BudgetExecution = {
 
     await assertOwnedLinks(userId, { goalId: payload.goalId, transferId: payload.transferId });
 
-    // Dated on/after next month's salary: it belongs to next month
+    // Around payday, the salary decides which cycle it belongs to
     const todayDate = localNow();
     const month = await monthAfterSalary(userId, viewedMonth,
-      date || plannedDate || `${todayDate.getFullYear()}-${pad(todayDate.getMonth() + 1)}-${pad(todayDate.getDate())}`);
+      date || plannedDate || `${todayDate.getFullYear()}-${pad(todayDate.getMonth() + 1)}-${pad(todayDate.getDate())}`,
+      { settled: isSettledEntry(payload) });
     year = month.year;
     monthNum = month.month;
 
@@ -809,7 +818,7 @@ export const BudgetExecution = {
       if (payload.date) {
         updates.date = String(payload.date).trim();
         // A salary stays with the cycle it pays, even when it lands a few days before it
-        const targetMonth = tx.origin === 'salary' ? null : await monthForNewDate(userId, updates.date, tx.date);
+        const targetMonth = tx.origin === 'salary' ? null : await monthForNewDate(userId, updates.date, tx);
         if (targetMonth) {
           updates.monthId = targetMonth.id;
           // A first occurrence held for a later cycle, now dated in one that exists
@@ -958,7 +967,7 @@ export const BudgetExecution = {
     if (payload.amount !== undefined) itemUpdates.amount = Math.round(Number(payload.amount));
     if (payload.date) {
       itemUpdates.date = String(payload.date).trim();
-      const targetMonth = await monthForNewDate(userId, itemUpdates.date, item.date);
+      const targetMonth = await monthForNewDate(userId, itemUpdates.date, item);
       if (targetMonth) itemUpdates.monthId = targetMonth.id;
     }
     if (payload.category) itemUpdates.category = String(payload.category).trim();
@@ -1394,7 +1403,7 @@ export const BudgetExecution = {
             where: and(eq(s.months.userId, userId), eq(s.months.year, txYr), eq(s.months.month, txMo))
           })
         : null;
-      const linkedMonth = await monthAfterSalary(userId, coveringMonth || calendarMonth, txDate);
+      const linkedMonth = await monthAfterSalary(userId, coveringMonth || calendarMonth, txDate, { settled: isSettledEntry(payload) });
       if (linkedMonth) {
         if (linkedMonth.isClosed) {
           throw new ValidationError(`Cannot log transactions dated inside closed review period ${linkedMonth.year}-${linkedMonth.month} (${linkedMonth.startDate} to ${linkedMonth.endDate}). Review periods are strictly read-only.`);
