@@ -396,4 +396,19 @@ describe('Money fixes from the milestone 1 audit', () => {
       expect(await cycles('Rent')).toEqual([12]);
     });
   });
+
+  it('sends when a settled entry was logged, on its row and in the plan timeline, but not for a plan', async () => {
+    const u = await newUser();
+    const bank = await u.account({ name: 'Main', type: 'bank', openingBalance: 100000, isPrimary: true });
+    await u.month(2026, 12);
+    const spend = await u.spend({ amount: 100, accountId: bank.id });
+    const bill = await u.ok('post', '/api/v1/periods/2026/12/transactions', { name: 'Bill', amount: 100, plannedDate: TODAY, origin: 'planned', status: 'planned', accountId: bank.id });
+    await u.ok('post', `/api/v1/transactions/${bill.id}/pay`, { amount: 100, accountId: bank.id, date: TODAY });
+
+    const { transactions, simulation } = await u.plan(2026, 12);
+    const loggedAt = transactions.find((t) => t.id === spend.id).loggedAt;
+    expect(loggedAt).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d/);
+    expect(simulation.events.find((e) => e.transactionId === spend.id).loggedAt).toBe(loggedAt);
+    expect(transactions.find((t) => t.id === bill.id).loggedAt).toBeNull();
+  });
 });

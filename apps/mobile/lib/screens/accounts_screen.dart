@@ -374,7 +374,7 @@ class AccountPage extends StatelessWidget {
                                   overflow: TextOverflow.ellipsis,
                                   style: AppTypography.inter(fontSize: 15, fontWeight: FontWeight.w500, color: p.text)),
                               const SizedBox(height: 2),
-                              Text(formatDisplayDate(t.date), style: AppTypography.inter(fontSize: 12, color: p.textMuted)),
+                              Text(formatEntryDate(t.date, t.loggedAt), style: AppTypography.inter(fontSize: 12, color: p.textMuted)),
                             ]),
                             Text('${incoming ? '+' : '−'}${formatCurrency(t.amount.abs())}',
                                 style: AppTypography.inter(fontSize: 15, fontWeight: FontWeight.w600, color: incoming ? p.good : p.text)),

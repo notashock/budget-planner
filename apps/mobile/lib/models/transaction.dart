@@ -57,6 +57,9 @@ class Transaction {
 
   /// Effective date ('YYYY-MM-DD'); for a planned transaction, its date so far.
   final String date;
+
+  /// When a settled entry was logged; null for a plan, or one that began as a plan.
+  final DateTime? loggedAt;
   final int? plannedAmount;
   final String? plannedDate;
   final String category;
@@ -94,6 +97,7 @@ class Transaction {
     required this.origin,
     required this.amount,
     required this.date,
+    this.loggedAt,
     this.plannedAmount,
     this.plannedDate,
     this.category = 'Other',
@@ -165,6 +169,7 @@ class Transaction {
       origin: origin,
       amount: r.money('amount'),
       date: r.date('date'),
+      loggedAt: DateTime.tryParse(r.optString('loggedAt') ?? ''),
       plannedAmount: r.optMoney('plannedAmount'),
       plannedDate: r.optDate('plannedDate'),
       category: r.optString('category', aliases: ['tag']) ?? 'Other',

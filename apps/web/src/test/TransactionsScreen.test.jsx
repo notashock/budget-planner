@@ -64,6 +64,28 @@ describe('TransactionsScreen', () => {
     }
   ];
 
+  it('shows when each entry was logged, the last one first within a day', () => {
+    const base = { ...mockTransactions[0], date: '2026-10-15' };
+    render(
+      <TransactionsScreen
+        transactions={[
+          { ...base, _id: 'a', name: 'Morning tea', loggedAt: new Date(2026, 9, 15, 8, 34).toISOString() },
+          { ...base, _id: 'b', name: 'Late entry', loggedAt: new Date(2026, 10, 23, 15, 5).toISOString() },
+          { ...base, _id: 'c', name: 'No time' }
+        ]}
+        currencySymbol="₹" bankAccounts={mockBankAccounts} wallets={mockWallets}
+      />
+    );
+    const captions = [...document.querySelectorAll('.tx-row')].map((r) => [
+      r.querySelector('.tx-card-title').textContent, r.querySelector('.tx-row-caption').textContent
+    ]);
+    expect(captions).toEqual([
+      ['Late entry', 'logged Nov 23, 3:05 PM · HDFC Salary · Food'],
+      ['Morning tea', '8:34 AM · HDFC Salary · Food'],
+      ['No time', 'HDFC Salary · Food']
+    ]);
+  });
+
   it('renders filter & sort controls and displays successful transactions by default', () => {
     render(
       <TransactionsScreen

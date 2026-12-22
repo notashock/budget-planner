@@ -396,6 +396,7 @@ class _TimelineListWidgetState extends State<TimelineListWidget> {
             : (formatCurrency(r.e.amount, symbol: widget.currencySymbol), p.text);
     final balance = '${r.isBreach ? 'below floor · ' : ''}bal ${formatCurrency(r.e.runningBalance, symbol: widget.currencySymbol)}';
     final balanceColour = r.isBreach ? p.bad : (r.isNearFloor ? p.warn : p.textMuted);
+    final time = formatEntryTime(r.e.date, DateTime.tryParse('${r.e.raw['loggedAt'] ?? ''}'));
     final rowBg = selected ? p.surfaceHover : (r.isBreach ? p.badSubtle : null);
 
     return Material(
@@ -444,7 +445,7 @@ class _TimelineListWidgetState extends State<TimelineListWidget> {
                   const SizedBox(height: 2),
                   Text.rich(
                     TextSpan(children: [
-                      TextSpan(text: '${_accountLine(r)} · '),
+                      TextSpan(text: '${time.isEmpty ? '' : '$time · '}${_accountLine(r)} · '),
                       TextSpan(text: balance, style: TextStyle(color: balanceColour, fontWeight: r.isBreach ? FontWeight.w600 : null)),
                     ]),
                     maxLines: 1,

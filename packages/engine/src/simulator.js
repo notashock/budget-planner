@@ -971,6 +971,7 @@ export function simulate(
   });
   const totalCardLiability = () => Object.values(cardRunning).reduce((sum, v) => sum + Math.max(0, v), 0);
 
+  const loggedAtByTx = new Map((transactions || []).map((t) => [String(t.id || t._id), t.loggedAt || null]));
   const events = rawEvents.map((evt) => {
     currentBalance += evt.isCardSpend ? 0 : evt.amount;
     const balanceAfter = currentBalance;
@@ -1093,6 +1094,7 @@ export function simulate(
       isActual: evt.isActual,
       itemId: evt.itemId || null,
       transactionId: evt.transactionId || null,
+      loggedAt: loggedAtByTx.get(String(evt.transactionId)) || null,
       plannedItemId: evt.plannedItemId || null,
       accountId: evt.accountId || evt.bankAccountId || evt.walletId || (targetBankId ? targetBankId : null),
       accountType: evt.accountType || null,
