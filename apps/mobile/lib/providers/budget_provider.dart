@@ -161,6 +161,7 @@ class BudgetProvider with ChangeNotifier {
   /// Setup creates accounts and settings through the API directly.
   ApiService get api => _api;
   List<dynamic> _wallets = [];
+  List<dynamic> _archived = [];
   List<dynamic> _transfers = [];
   List<dynamic> _creditCards = [];
   Map<String, dynamic> _userSettings = {};
@@ -255,6 +256,19 @@ class BudgetProvider with ChangeNotifier {
     }
     return null;
   }
+
+  /// Archived accounts this month's entries still name. Never offered as a choice.
+  List<Account> get _archivedAccounts => _typedList(
+      'archived', _archived, (a) => Account.fromJson(a, fallbackKind: AccountKind.wallet));
+
+  /// Like [accountById], for naming an entry: also finds an account archived since.
+  Account? accountForEntry(String? id) =>
+      accountById(id) ?? _archivedAccounts.where((a) => a.id == id).firstOrNull;
+
+  /// Every account's name by id for lists of entries, archived accounts included.
+  Map<String, String> get accountNamesById => {
+        for (final a in [..._archivedAccounts, ...bankAccountModels, ...walletModels, ...cardAccountModels]) a.id: a.name,
+      };
 
   /// Name of a bank, wallet or card by id, for lists that only carry ids
   /// (transfers); null when the account is not loaded.
@@ -354,6 +368,7 @@ class BudgetProvider with ChangeNotifier {
     _bankAccounts = [];
     _accountsKnown = false;
     _wallets = [];
+    _archived = [];
     _transfers = [];
     _creditCards = const [];
     _userSettings = {};
@@ -480,29 +495,32 @@ class BudgetProvider with ChangeNotifier {
     }
     final missing = detail == null;
 
-    final List<dynamic> banks, wallets, transfers, goals;
+    final List<dynamic> banks, wallets, archived, transfers, goals;
     var entries = const <dynamic>[];
     if (missing) {
       final parts = await Future.wait([
-        _api.getBankAccounts(),
-        _api.getWallets(),
+        _api.getBankAccounts(true),
+        _api.getWallets(true),
         if (_months.isEmpty) ...[_api.getAllTransactions(), _api.getGoals()],
       ]);
-      banks = parts[0];
-      wallets = parts[1];
+      bool isArchived(dynamic a) => a is Map && a['isArchived'] == true;
+      banks = parts[0].where((a) => !isArchived(a)).toList();
+      wallets = parts[1].where((a) => !isArchived(a)).toList();
+      archived = [...parts[0], ...parts[1]].where(isArchived).toList();
       if (parts.length > 2) entries = parts[2];
       transfers = const [];
       goals = parts.length > 3 ? parts[3] : const [];
     } else {
       banks = _listIn(detail, 'bankAccounts');
       wallets = _listIn(detail, 'wallets');
+      archived = _archivedIn(detail);
       transfers = _listIn(detail, 'transfers');
       goals = await goalsFuture;
     }
 
     if (generation != _loadGeneration) return;
 
-    _apply(detail, goals: goals, banks: banks, wallets: wallets, transfers: transfers, entries: entries);
+    _apply(detail, goals: goals, banks: banks, wallets: wallets, archived: archived, transfers: transfers, entries: entries);
     _recordLoadSuccess();
     if (detail != null) _saveCache(year, month, detail, goals, owner);
   }
@@ -515,6 +533,7 @@ class BudgetProvider with ChangeNotifier {
     required List<dynamic> goals,
     required List<dynamic> banks,
     required List<dynamic> wallets,
+    required List<dynamic> archived,
     required List<dynamic> transfers,
     List<dynamic> entries = const [],
   }) {
@@ -560,6 +579,7 @@ class BudgetProvider with ChangeNotifier {
     }
     _bankAccounts = banks;
     _wallets = wallets;
+    _archived = archived;
     _accountsKnown = true;
     final activeAccounts = detail?['activeAccountCount'];
     _activeAccountCount = activeAccounts is int ? activeAccounts : 0;
@@ -600,6 +620,7 @@ class BudgetProvider with ChangeNotifier {
         goals: saved['goals'] as List,
         banks: _listIn(detail, 'bankAccounts'),
         wallets: _listIn(detail, 'wallets'),
+        archived: _archivedIn(detail),
         transfers: _listIn(detail, 'transfers'),
       );
       _currentYear = year;
@@ -629,6 +650,12 @@ class BudgetProvider with ChangeNotifier {
 
   Map<String, dynamic>? _monthOf(Map<String, dynamic> detail) =>
       detail['month'] is Map ? Map<String, dynamic>.from(detail['month'] as Map) : detail;
+
+  /// Only names: an older server, or a month saved by an older app, has none.
+  static List<dynamic> _archivedIn(Map<String, dynamic> detail) {
+    final list = detail['archivedAccounts'];
+    return list is List ? list : const [];
+  }
 
   /// A list the month detail must carry; a missing one is an unreadable
   /// response, not an empty list (an empty account list would look real).
@@ -802,8 +829,10 @@ class BudgetProvider with ChangeNotifier {
       await _api.updateTransaction(id, updates);
   });
 
-  /// Marks a planned transaction paid; captured like [addTransaction].
-  Future<WriteResult> payTransaction(String id, {String? accountId, num? amount, String? date}) {
+  /// Marks a planned transaction paid; captured like [addTransaction]. [remainder] is
+  /// what is still owed: the server keeps it planned in the same step.
+  Future<WriteResult> payTransaction(String id,
+      {String? accountId, num? amount, String? date, Map<String, dynamic>? remainder}) {
     Transaction? tx;
     for (final t in transactionModels) {
       if (t.id == id) tx = t;
@@ -811,7 +840,7 @@ class BudgetProvider with ChangeNotifier {
     return _capture(
       kind: OutboxKind.markPaid,
       path: ApiService.payTransactionPath(id),
-      body: ApiService.payBody(accountId: accountId, amount: amount, date: date),
+      body: ApiService.payBody(accountId: accountId, amount: amount, date: date, remainder: remainder),
       label: tx?.name ?? 'Payment',
       amount: (amount ?? tx?.plannedAmount ?? tx?.amount ?? 0).round().abs(),
     );

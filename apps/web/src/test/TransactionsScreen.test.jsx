@@ -499,4 +499,18 @@ describe('groupByDay', () => {
     expect(groups[2].items.map((t) => t.id)).toEqual(['b']);
     expect(dayLabel('2026-11-24', '2026-11-23')).toBe('Tomorrow · Tue 24');
   });
+
+  it('names an archived account on an old transfer', () => {
+    render(
+      <TransactionsScreen
+        transactions={[{
+          id: 't1', name: 'Inter-Account Transfer', status: 'successful', origin: 'transfer', category: 'Transfer',
+          amount: 5000, date: '2026-11-10', accountId: 'b1', destinationAccountId: 'old'
+        }]}
+        bankAccounts={[{ id: 'b1', name: 'Main' }]}
+        archivedAccounts={[{ id: 'old', name: 'Travel cash', type: 'wallet', isArchived: true }]}
+      />
+    );
+    expect(screen.getAllByText(/Main → Travel cash/).length).toBeGreaterThan(0);
+  });
 });

@@ -33,6 +33,7 @@ export function PlanScreen({
   accountSimulations = {},
   bankAccounts = [],
   wallets = [],
+  archivedAccounts = [],
   settings = null,
   migrationEligible = false,
   isReviewMode = false,
@@ -929,6 +930,7 @@ export function PlanScreen({
             selectedAccount={selectedAccount}
             bankAccounts={bankAccounts}
             wallets={wallets}
+            archivedAccounts={archivedAccounts}
             creditCards={simulation?.cards || []}
             onTogglePaid={onTogglePaid}
             onPayTransaction={onPayTransaction}

@@ -272,7 +272,9 @@ export const GoalExecution = {
   },
 
   /**
-   * Updates an existing purchase goal.
+   * Updates an existing purchase goal. If it is scheduled, its open planned payment follows:
+   * the name, amount and account change with the goal, except one the user has since
+   * changed on the payment itself.
    */
   async updateGoal(userId, goalId, payload) {
     const existing = await db.query.goals.findFirst({
@@ -302,6 +304,28 @@ export const GoalExecution = {
       .set(updates)
       .where(eq(s.goals.id, goalId))
       .returning();
+
+    const openPlans = await db.query.transactions.findMany({
+      where: and(
+        eq(s.transactions.userId, userId),
+        eq(s.transactions.goalId, goalId),
+        inArray(s.transactions.status, ['planned', 'scheduled'])
+      )
+    });
+    for (const plan of openPlans) {
+      const follow = {};
+      if (updated.name !== existing.name && plan.name === existing.name) follow.name = updated.name;
+      if (updated.targetAmount !== existing.targetAmount && (plan.plannedAmount ?? plan.amount) === existing.targetAmount) {
+        follow.amount = updated.targetAmount;
+        follow.plannedAmount = updated.targetAmount;
+      }
+      if (updated.fundingAccountId && updated.fundingAccountId !== existing.fundingAccountId && plan.accountId === existing.fundingAccountId) {
+        follow.accountId = updated.fundingAccountId;
+      }
+      if (Object.keys(follow).length > 0) {
+        await db.update(s.transactions).set({ ...follow, updatedAt: new Date() }).where(eq(s.transactions.id, plan.id));
+      }
+    }
 
     return serialize(updated);
   },

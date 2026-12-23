@@ -391,4 +391,19 @@ describe('Today Transactions Card Redesign (TimelineList)', () => {
     rerender(<TimelineList events={[]} month={mockMonth} />);
     expect(screen.getByText('No Timeline Events')).toBeInTheDocument();
   });
+
+  it('names an archived account on an old transfer', () => {
+    render(
+      <TimelineList
+        events={[{
+          sourceIndex: 1, day: 10, date: '2026-11-10', label: 'Inter-Account Transfer', amount: 0, transferAmount: 5000,
+          itemType: 'transfer', isActual: true, sourceBankAccountId: 'bank-1', destinationWalletId: 'old-wallet'
+        }]}
+        month={mockMonth}
+        bankAccounts={[mockBank]}
+        archivedAccounts={[{ id: 'old-wallet', name: 'Travel cash', type: 'wallet', isArchived: true }]}
+      />
+    );
+    expect(screen.getByText(/HDFC Salary Checking → Travel cash/)).toBeInTheDocument();
+  });
 });

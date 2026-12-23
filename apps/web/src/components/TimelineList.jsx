@@ -26,6 +26,7 @@ export function TimelineList({
   bankAccounts = [],
   wallets = [],
   creditCards = [],
+  archivedAccounts = [],
   onCreditSalary = null,
   onTogglePaid = null,
   onPayTransaction = null,
@@ -51,9 +52,10 @@ export function TimelineList({
     return evt;
   };
 
-  // Fast lookup map for account names (banks and wallets)
+  // Fast lookup map for account names; old entries keep the name of an archived account
   const accountMap = useMemo(() => {
     const map = new Map();
+    (archivedAccounts || []).forEach((a) => map.set(String(a.id || a._id), a.name));
     (bankAccounts || []).forEach((b) => {
       if (b._id) map.set(String(b._id), b.name);
       if (b.id) map.set(String(b.id), b.name);
@@ -66,7 +68,7 @@ export function TimelineList({
       if (c.id || c._id) map.set(String(c.id || c._id), c.name);
     });
     return map;
-  }, [bankAccounts, wallets, creditCards]);
+  }, [bankAccounts, wallets, creditCards, archivedAccounts]);
 
   const normSelectedId = String(selectedAccountId || '');
   const isFilteringAccount = Boolean(normSelectedId && normSelectedId !== 'all');

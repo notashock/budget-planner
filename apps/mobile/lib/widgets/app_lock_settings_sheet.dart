@@ -49,11 +49,10 @@ class AppLockSettingsSheet extends StatelessWidget {
               onChanged: !lock.isAvailable || lock.isAuthenticating
                   ? null
                   : (on) async {
-                      if (!on) return lock.disable();
-                      final ok = await lock.enable();
+                      final ok = on ? await lock.enable() : await lock.disable();
                       if (!ok && context.mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text("App lock is off: couldn't confirm it's you.")),
+                          SnackBar(content: Text("App lock is ${on ? 'off' : 'still on'}: couldn't confirm it's you.")),
                         );
                       }
                     },

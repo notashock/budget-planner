@@ -2407,7 +2407,8 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
           'date': dateStr,
           'note': _nameCtrl.text.trim().isNotEmpty
               ? _nameCtrl.text.trim()
-              : (toCard ? '${_selectedCard(budget)?.account.name ?? 'Card'} bill' : name),
+              // No description stays empty, as on web: the last category used isn't about a transfer
+              : (toCard ? '${_selectedCard(budget)?.account.name ?? 'Card'} bill' : ''),
         }));
       }
 

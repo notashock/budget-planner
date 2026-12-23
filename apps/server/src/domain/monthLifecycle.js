@@ -119,7 +119,7 @@ export const MonthLifecycle = {
    */
   async getMonthDetails(userId, year, monthNum) {
     // Parallelize month header lookup and user account discovery
-    const [rawMonth, allAccounts] = await Promise.all([
+    const [rawMonth, everyAccount] = await Promise.all([
       db.query.months.findFirst({
         where: and(
           eq(s.months.userId, userId),
@@ -128,10 +128,11 @@ export const MonthLifecycle = {
         )
       }),
       db.query.accounts.findMany({
-        where: and(eq(s.accounts.userId, userId), eq(s.accounts.isArchived, false)),
+        where: eq(s.accounts.userId, userId),
         orderBy: [desc(s.accounts.isPrimary), asc(s.accounts.createdAt)]
       })
     ]);
+    const allAccounts = everyAccount.filter((a) => !a.isArchived);
 
     if (!rawMonth) {
       throw new NotFoundError(`Month ${year}-${monthNum} not found`);
@@ -264,6 +265,10 @@ export const MonthLifecycle = {
       transfers: serialize(transfers),
       bankAccounts: serialize(bankAccounts),
       wallets: serialize(wallets),
+      // Only for naming this month's entries: an archived account can't be chosen, and is in no total
+      archivedAccounts: serialize(everyAccount
+        .filter((a) => a.isArchived && touchedAccountIds.has(String(a.id)))
+        .map(({ id, name, type, isArchived }) => ({ id, name, type, isArchived }))),
       // Every active bank account and wallet, also those opened after this month: the lists above
       // only hold accounts that existed in it, so empty lists do not mean "no accounts yet".
       activeAccountCount: allAccounts.filter((a) => a.type !== 'credit_card').length,

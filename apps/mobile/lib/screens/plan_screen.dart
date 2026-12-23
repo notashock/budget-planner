@@ -237,7 +237,7 @@ class _PlanScreenState extends State<PlanScreen> {
                 periodEnd: periodEnd,
                 events: activeEvents,
                 accountNames: {
-                  for (final a in [...budget.bankAccountModels, ...budget.walletModels]) a.id: a.name,
+                  ...budget.accountNamesById,
                   for (final c in budget.simulatedCards) c.account.id: c.account.name,
                 },
                 accountName: isFilteringAccount ? selectedAccount!.name : null,

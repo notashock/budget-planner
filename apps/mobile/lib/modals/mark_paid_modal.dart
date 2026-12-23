@@ -30,6 +30,9 @@ class _MarkPaidModalState extends State<MarkPaidModal> {
   String? _selectedAccountId;
   bool _submitting = false;
 
+  /// Paid less than planned: keep the rest as a planned bill, or let it go.
+  bool _keepRest = false;
+
   /// Shown in the sheet: a snackbar would be drawn on the page under it.
   String? _error;
 
@@ -38,6 +41,7 @@ class _MarkPaidModalState extends State<MarkPaidModal> {
     super.initState();
     final tx = widget.transaction;
     _amountCtrl.text = (tx.displayAmount / 100).toStringAsFixed(2);
+    _amountCtrl.addListener(() => setState(() {}));
     _selectedDate = DateTime.now();
 
     final budget = Provider.of<BudgetProvider>(context, listen: false);
@@ -53,6 +57,30 @@ class _MarkPaidModalState extends State<MarkPaidModal> {
     _amountCtrl.dispose();
     super.dispose();
   }
+
+  /// Paid less than planned: what is left of the plan, else 0.
+  int get _rest {
+    final paid = ((double.tryParse(_amountCtrl.text.trim()) ?? 0) * 100).round();
+    final rest = widget.transaction.displayAmount - paid;
+    return paid > 0 && rest > 0 ? rest : 0;
+  }
+
+  /// The rest as a planned bill, as web's SettleForm sends it.
+  Map<String, dynamic>? _remainder(String paidOn) {
+    final tx = widget.transaction;
+    if (_rest == 0 || !_keepRest || !_canChooseRest) return null;
+    return {
+      'amount': _rest,
+      'name': '${tx.name.isEmpty ? 'Bill' : tx.name} (remainder)',
+      if (tx.category.isNotEmpty) 'category': tx.category,
+      'date': tx.dueDate.compareTo(paidOn) > 0 ? tx.dueDate : paidOn,
+      'accountId': ?_selectedAccountId,
+    };
+  }
+
+  /// A payment into another account (a card bill) always keeps its rest planned,
+  /// and income that came in short is not owed by the user.
+  bool get _canChooseRest => !widget.transaction.isIncome && widget.transaction.destinationAccountId == null;
 
   String _formatDateYmd(DateTime d) {
     String pad(int n) => n.toString().padLeft(2, '0');
@@ -81,6 +109,7 @@ class _MarkPaidModalState extends State<MarkPaidModal> {
         accountId: _selectedAccountId,
         amount: amountInCents,
         date: dateStr,
+        remainder: _remainder(dateStr),
       );
       if (mounted) {
         Navigator.of(context).pop(true);
@@ -228,6 +257,20 @@ class _MarkPaidModalState extends State<MarkPaidModal> {
                   contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                 ),
               ),
+              if (_rest > 0 && !tx.isIncome) ...[
+                const SizedBox(height: 12),
+                if (_canChooseRest)
+                  _RestChoice(
+                    rest: formatCurrency(_rest, symbol: currency),
+                    keep: _keepRest,
+                    onChanged: (keep) => setState(() => _keepRest = keep),
+                  )
+                else
+                  Text(
+                    '${formatCurrency(_rest, symbol: currency)} less than planned. The rest stays planned.',
+                    style: TextStyle(fontSize: 13, color: context.palette.textMuted),
+                  ),
+              ],
               const SizedBox(height: 16),
 
               // Payment Date Picker
@@ -291,6 +334,44 @@ class _MarkPaidModalState extends State<MarkPaidModal> {
         ),
       ),
     );
+  }
+}
+
+/// Web's "What about the rest?" for a bill paid with less than planned.
+class _RestChoice extends StatelessWidget {
+  const _RestChoice({required this.rest, required this.keep, required this.onChanged});
+
+  final String rest;
+  final bool keep;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text('$rest less than planned. What about the rest?',
+          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: p.textSecondary)),
+      RadioGroup<bool>(
+        groupValue: keep,
+        onChanged: (v) => onChanged(v ?? false),
+        child: Column(children: [
+          RadioListTile<bool>(
+            key: const ValueKey('rest-release'),
+            contentPadding: EdgeInsets.zero,
+            value: false,
+            title: Text('Done, release $rest'),
+            subtitle: const Text('The bill is paid; the rest goes back to your spending money.'),
+          ),
+          RadioListTile<bool>(
+            key: const ValueKey('rest-keep'),
+            contentPadding: EdgeInsets.zero,
+            value: true,
+            title: Text('Still owed, keep $rest pending'),
+            subtitle: const Text('Adds a planned bill for the rest.'),
+          ),
+        ]),
+      ),
+    ]);
   }
 }
 
