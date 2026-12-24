@@ -59,7 +59,7 @@ export function buildCashAllocation({
   const committedNeed = Math.max(0, toInt(committedUpcomingItems));
   // Money held for other people is owed back, so it is set aside like a bill
   const heldNeed = Math.max(0, toInt(heldReserve));
-  // What you owe on cards is set aside like a bill
+  // A card bill that is due is set aside like any bill (unbilled swipes are not)
   const cardNeed = Math.max(0, toInt(cardReserve));
   const floorNeed = Math.max(0, toInt(safetyFloor));
   const goalNeed = Math.max(0, toInt(goalReserve));

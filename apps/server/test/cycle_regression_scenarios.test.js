@@ -146,7 +146,7 @@ describe('Cycle carryover, safetyFloor, held/goals, and cross-year regression sc
     expect(decDetail.body.data.simulation.safeVelocity.heldReserve).toBe(0);
   });
 
-  it('shows cardReserve in Nov until Nov-Dec starts, then moves it to Nov-Dec only', async () => {
+  it('shows unbilled card spending in Nov until Nov-Dec starts, then moves it to Nov-Dec only', async () => {
     vi.setSystemTime(new Date('2030-11-25T06:00:00Z'));
     const { auth, salaryAcc } = await setupUser(100000);
 
@@ -161,10 +161,10 @@ describe('Cycle carryover, safetyFloor, held/goals, and cross-year regression sc
     });
     expect(cardRes.status).toBe(201);
 
-    // Before Nov-Dec starts: Nov owns the 750000 cardReserve
+    // Before Nov-Dec starts: Nov owns the 750000 unbilled card spending
     const novBefore = await request(app).get('/api/months/2030/11').set('Authorization', auth);
     expect(novBefore.status).toBe(200);
-    expect(novBefore.body.data.simulation.safeVelocity.cardReserve).toBe(750000);
+    expect(novBefore.body.data.simulation.cardUnbilled).toBe(750000);
 
     // Nov-Dec starts on Nov 30
     vi.setSystemTime(new Date('2030-11-30T06:00:00Z'));
@@ -173,10 +173,10 @@ describe('Cycle carryover, safetyFloor, held/goals, and cross-year regression sc
     expect(credit.status).toBe(200);
 
     const decDetail = await request(app).get('/api/months/2030/12').set('Authorization', auth);
-    expect(decDetail.body.data.simulation.safeVelocity.cardReserve).toBe(750000);
+    expect(decDetail.body.data.simulation.cardUnbilled).toBe(750000);
 
     const novAfter = await request(app).get('/api/months/2030/11').set('Authorization', auth);
-    expect(novAfter.body.data.simulation.safeVelocity.cardReserve).toBe(0);
+    expect(novAfter.body.data.simulation.cardUnbilled).toBe(0);
   });
 
   it('confirming a draft card bill schedules a planned transaction on a recommended date between bill date and due date', async () => {
@@ -228,7 +228,7 @@ describe('Cycle carryover, safetyFloor, held/goals, and cross-year regression sc
     expect(reconfirm.body.data.plannedTransaction.date).toBe('2030-11-15');
   });
 
-  it('dynamically reduces cardReserve on partial/full payments and across multiple cards with different cycles', async () => {
+  it('dynamically reduces unbilled card spending on partial/full payments and across multiple cards with different cycles', async () => {
     vi.setSystemTime(new Date('2030-11-30T06:00:00Z'));
     const { auth, salaryAcc } = await setupUser(100000);
 
@@ -243,14 +243,14 @@ describe('Cycle carryover, safetyFloor, held/goals, and cross-year regression sc
       .send({ amount: 600000, date: '2030-11-30' });
 
     const beforePay = await request(app).get('/api/months/2030/12').set('Authorization', auth);
-    expect(beforePay.body.data.simulation.safeVelocity.cardReserve).toBe(750000);
+    expect(beforePay.body.data.simulation.cardUnbilled).toBe(750000);
 
     // Partial payment of 200000 on Card A
     await request(app).post('/api/v1/transfers').set('Authorization', auth).send({
       sourceAccountId: salaryAcc.id, destinationAccountId: cardA.id, amount: 200000, date: '2030-11-30', note: 'Partial A'
     });
     const afterPartial = await request(app).get('/api/months/2030/12').set('Authorization', auth);
-    expect(afterPartial.body.data.simulation.safeVelocity.cardReserve).toBe(550000);
+    expect(afterPartial.body.data.simulation.cardUnbilled).toBe(550000);
 
     // Full payoff of both cards
     await request(app).post('/api/v1/transfers').set('Authorization', auth).send({
@@ -260,7 +260,7 @@ describe('Cycle carryover, safetyFloor, held/goals, and cross-year regression sc
       sourceAccountId: salaryAcc.id, destinationAccountId: cardB.id, amount: 250000, date: '2030-11-30', note: 'Payoff B'
     });
     const afterFull = await request(app).get('/api/months/2030/12').set('Authorization', auth);
-    expect(afterFull.body.data.simulation.safeVelocity.cardReserve).toBe(0);
+    expect(afterFull.body.data.simulation.cardUnbilled).toBe(0);
   });
 
   it('recommendBillPayDate picks salary date inside [cycleEnd, dueDate] and falls back to dueDate otherwise', async () => {

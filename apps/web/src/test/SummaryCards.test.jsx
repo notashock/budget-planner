@@ -3,6 +3,7 @@ import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MonthHealthHero } from '../components/MonthHealthHero.jsx';
 import { CashAllocationBar } from '../components/CashAllocationBar.jsx';
+import { UnbilledCardsNotice } from '../components/UnbilledCardsNotice.jsx';
 
 describe('SummaryCards components', () => {
   describe('MonthHealthHero', () => {
@@ -103,6 +104,22 @@ describe('SummaryCards components', () => {
       expect(screen.getByText('Goal savings')).toBeInTheDocument();
       expect(screen.getByText('₹2,000')).toBeInTheDocument();
       expect(screen.getByText('₹3,400')).toBeInTheDocument();
+    });
+  });
+
+  describe('UnbilledCardsNotice', () => {
+    it('shows the amount, the due date and what paying it now would cost', () => {
+      const message = 'Can be paid now using ₹4,000 of goal savings';
+      render(<UnbilledCardsNotice unbilled={{ amount: 1600000, status: 'savings', dueDate: '2026-12-08', message }} currencySymbol="₹" />);
+      expect(screen.getByText('₹16,000')).toBeInTheDocument();
+      expect(screen.getByText('Due 8 Dec')).toBeInTheDocument();
+      expect(screen.getByText(message)).toBeInTheDocument();
+      expect(screen.getByTestId('unbilled-notice')).toHaveClass('is-warn');
+    });
+
+    it('shows nothing when nothing is unbilled', () => {
+      const { container } = render(<UnbilledCardsNotice unbilled={null} currencySymbol="₹" />);
+      expect(container).toBeEmptyDOMElement();
     });
   });
 });
