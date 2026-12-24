@@ -83,7 +83,7 @@ describe("Consistent navigation and page titles", () => {
     const onLogoutEverywhere = vi.fn();
     render(<YouMenu user={{ email: 'test@example.com' }} onLogout={onLogout} onLogoutEverywhere={onLogoutEverywhere} />);
     fireEvent.click(screen.getByLabelText('Account Settings'));
-    fireEvent.click(screen.getByRole('button', { name: 'Sign out everywhere' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Sign out everywhere' }));
     expect(onLogoutEverywhere).toHaveBeenCalledTimes(1);
     expect(onLogout).not.toHaveBeenCalled();
   });

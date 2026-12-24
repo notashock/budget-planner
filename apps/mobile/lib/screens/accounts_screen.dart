@@ -6,6 +6,7 @@ import '../providers/budget_view.dart';
 import '../engine/engine.dart';
 import '../models/account.dart';
 import '../models/transaction.dart' show TxOrigin;
+import '../theme/app_menu.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_typography.dart';
 import '../modals/unified_entry_modal.dart';
@@ -83,15 +84,14 @@ class AccountsAddMenu extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    return PopupMenuButton<VoidCallback>(
+    return AppMenuButton(
       key: const ValueKey('accounts-add-menu'),
       tooltip: 'Add',
-      onSelected: (apply) => apply(),
-      itemBuilder: (_) => [
-        PopupMenuItem(value: () => showAccountForm(context, isBank: true), child: const Text('Bank account')),
-        PopupMenuItem(value: () => showAccountForm(context, isBank: false), child: const Text('Wallet')),
-        PopupMenuItem(value: () => _sheet(context, const AddCardModal()), child: const Text('Card')),
-        PopupMenuItem(value: () => _sheet(context, const HeldLentModal(initialAction: 'hold')), child: const Text('Person')),
+      entries: () => [
+        AppMenuItem('Bank account', onTap: () => showAccountForm(context, isBank: true)),
+        AppMenuItem('Wallet', onTap: () => showAccountForm(context, isBank: false)),
+        AppMenuItem('Card', onTap: () => _sheet(context, const AddCardModal())),
+        AppMenuItem('Person', onTap: () => _sheet(context, const HeldLentModal(initialAction: 'hold'))),
       ],
       child: MinTap(
         child: Container(
@@ -292,16 +292,13 @@ class AccountPage extends StatelessWidget {
                   icon: WebIcons.arrowRightLeft,
                   onPressed: openTransfer),
               const SizedBox(width: 8),
-              PopupMenuButton<VoidCallback>(
+              AppMenuButton(
                 key: ValueKey('account-menu-${acc.id}'),
                 tooltip: 'More actions for $name',
-                onSelected: (apply) => apply(),
-                itemBuilder: (_) => [
-                  PopupMenuItem(
-                    value: () => showAccountForm(context, isBank: isBank, account: acc),
-                    child: Text(isBank ? 'Edit account' : 'Edit wallet'),
-                  ),
-                  PopupMenuItem(value: archive, child: Text('Archive', style: TextStyle(color: p.bad))),
+                entries: () => [
+                  AppMenuItem(isBank ? 'Edit account' : 'Edit wallet',
+                      onTap: () => showAccountForm(context, isBank: isBank, account: acc)),
+                  AppMenuItem('Archive', danger: true, onTap: archive),
                 ],
                 child: const MinTap(child: AcctDots()),
               ),

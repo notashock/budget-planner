@@ -810,19 +810,6 @@
   gap: 2px;
 }
 
-.sheet-picker .app-dropdown-menu.is-inline,
-.sheet-picker .datepicker-popover.is-inline {
-  position: static;
-  width: 100%;
-  max-width: none;
-  min-width: 0;
-  margin: 0;
-  box-shadow: none;
-  animation: none;
-  border: 1px solid var(--border);
-  border-radius: var(--field-radius);
-}
-
 /* A row that opens a picker: the whole row is the button, value and chevron on the right */
 .sheet-row-button {
   width: 100%;

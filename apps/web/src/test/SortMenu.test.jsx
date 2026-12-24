@@ -31,10 +31,13 @@ describe('SortMenu', () => {
     render(<SortMenu value="recent" options={OPTIONS} onChange={onChange} label="Sort" />);
 
     fireEvent.keyDown(screen.getByRole('button'), { key: 'ArrowDown' });
-    const list = screen.getByRole('listbox');
-    fireEvent.keyDown(list, { key: 'ArrowDown' });
-    fireEvent.keyDown(list, { key: 'ArrowDown' });
-    fireEvent.keyDown(list, { key: 'Enter' });
+    // The arrows start at the chosen row and move the focus
+    fireEvent.keyDown(document.activeElement, { key: 'ArrowDown' });
+    expect(screen.getByRole('option', { name: 'Most recent' })).toHaveFocus();
+    fireEvent.keyDown(document.activeElement, { key: 'ArrowDown' });
+    fireEvent.keyDown(document.activeElement, { key: 'End' });
+    expect(screen.getByRole('option', { name: 'Amount: high to low' })).toHaveFocus();
+    fireEvent.click(document.activeElement);
     expect(onChange).toHaveBeenCalledWith('amount-desc');
 
     fireEvent.keyDown(screen.getByRole('button'), { key: 'ArrowDown' });

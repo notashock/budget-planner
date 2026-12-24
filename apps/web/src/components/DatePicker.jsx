@@ -1,6 +1,7 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { formatDate, getRelativeDay } from '@budget/engine';
-import { CalendarIcon, ChevronDownIcon, ChevronUpIcon, ChevronLeftIcon, ChevronRightIcon } from './Icons.jsx';
+import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon } from './Icons.jsx';
+import { MenuChevron, MenuPanel, openWithArrows } from './ui/Menu.jsx';
 
 export function DatePicker({
   value = '',
@@ -12,15 +13,11 @@ export function DatePicker({
   maxDate = null,
   minDate = null,
   compact = false,
-  inline = false, // calendar only, laid flat (a page pushed inside the entry sheet)
   id = undefined,
-  label = undefined, // names the trigger for screen readers
-  onOpen = null // when set, the trigger calls it instead of opening the popover
+  label = undefined // names the trigger for screen readers
 }) {
   const [isOpen, setIsOpen] = useState(false);
-  const [placement, setPlacement] = useState('down');
-  const [alignRight, setAlignRight] = useState(false);
-  const containerRef = useRef(null);
+  const triggerRef = useRef(null);
 
   // Parse current value or fallback to today/month
   const today = new Date();
@@ -46,112 +43,6 @@ export function DatePicker({
       }
     }
   }, [value]);
-
-  // Dynamically evaluate whether popover should pop up or down based on available space
-  const updatePlacement = useCallback(() => {
-    if (!containerRef.current) return;
-    const rect = containerRef.current.getBoundingClientRect();
-
-    // If zeroed (e.g. unmounted or headless test runner)
-    if (rect.top === 0 && rect.bottom === 0 && rect.width === 0 && rect.height === 0) {
-      return;
-    }
-
-    // Horizontal bounds: if opening to the right would overflow the viewport, align right
-    const POPOVER_WIDTH = 270;
-    if (rect.left + POPOVER_WIDTH > window.innerWidth - 12) {
-      setAlignRight(true);
-    } else {
-      setAlignRight(false);
-    }
-
-    // Find scrollable parent (e.g. .modal-content or element with overflow-y)
-    let parent = containerRef.current.parentElement;
-    let scrollParent = null;
-    while (parent && parent !== document.body) {
-      const style = window.getComputedStyle(parent);
-      if (['auto', 'scroll'].includes(style.overflowY) || parent.classList.contains('modal-content')) {
-        scrollParent = parent;
-        break;
-      }
-      parent = parent.parentElement;
-    }
-
-    const spaceAboveViewport = rect.top;
-    const spaceBelowViewport = window.innerHeight - rect.bottom;
-
-    let spaceAbove = spaceAboveViewport;
-    let spaceBelow = spaceBelowViewport;
-
-    if (scrollParent) {
-      const pRect = scrollParent.getBoundingClientRect();
-      spaceAbove = Math.min(spaceAboveViewport, rect.top - pRect.top);
-      spaceBelow = Math.min(spaceBelowViewport, pRect.bottom - rect.bottom);
-    }
-
-    const POPOVER_HEIGHT = 280;
-
-    // Prefer popping down if there is adequate room, otherwise pop up
-    if (spaceBelow >= POPOVER_HEIGHT) {
-      setPlacement('down');
-    } else if (spaceAbove >= POPOVER_HEIGHT) {
-      setPlacement('up');
-    } else if (spaceBelow >= spaceAbove) {
-      setPlacement('down');
-    } else {
-      setPlacement('up');
-    }
-  }, []);
-
-  useEffect(() => {
-    if (isOpen) {
-      updatePlacement();
-      const parentFormGroup = containerRef.current?.closest('.form-group');
-      const parentFormRow = containerRef.current?.closest('.form-row');
-      if (parentFormGroup) {
-        parentFormGroup.classList.add('has-open-datepicker');
-      }
-      if (parentFormRow) {
-        parentFormRow.classList.add('has-open-datepicker');
-      }
-      window.addEventListener('resize', updatePlacement);
-      window.addEventListener('scroll', updatePlacement, true);
-      return () => {
-        if (parentFormGroup) {
-          parentFormGroup.classList.remove('has-open-datepicker');
-        }
-        if (parentFormRow) {
-          parentFormRow.classList.remove('has-open-datepicker');
-        }
-        window.removeEventListener('resize', updatePlacement);
-        window.removeEventListener('scroll', updatePlacement, true);
-      };
-    }
-  }, [isOpen, updatePlacement]);
-
-  // Click outside to close
-  useEffect(() => {
-    if (!isOpen) return;
-
-    const handleClickOutside = (e) => {
-      if (containerRef.current && !containerRef.current.contains(e.target)) {
-        setIsOpen(false);
-      }
-    };
-
-    const handleKeyDown = (e) => {
-      if (e.key === 'Escape') {
-        setIsOpen(false);
-      }
-    };
-
-    document.addEventListener('mousedown', handleClickOutside);
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [isOpen]);
 
   const monthNames = [
     'January', 'February', 'March', 'April', 'May', 'June',
@@ -292,15 +183,16 @@ export function DatePicker({
   };
 
   return (
-    <div ref={containerRef} className={`datepicker-container ${compact ? 'compact' : ''} ${isOpen ? 'open is-open' : ''}`}>
-      {!inline && (
+    <div className={`datepicker-container ${compact ? 'compact' : ''}`}>
       <button
+        ref={triggerRef}
         id={id}
         aria-label={label ? `${label}: ${value || placeholder}` : undefined}
         type="button"
         className={`datepicker-trigger ${compact ? 'compact' : ''} ${isOpen ? 'open' : ''}`}
         disabled={disabled}
-        onClick={() => (onOpen ? onOpen() : setIsOpen(!isOpen))}
+        onClick={() => setIsOpen((v) => !v)}
+        onKeyDown={openWithArrows(() => setIsOpen(true))}
         aria-haspopup="dialog"
         aria-expanded={isOpen}
       >
@@ -308,123 +200,125 @@ export function DatePicker({
           <CalendarIcon size={14} color="var(--text-secondary)" />
           {compact ? renderCompactLabel() : renderTriggerLabel()}
         </span>
-        <span style={{ display: 'inline-flex', color: 'var(--text-muted)', marginLeft: compact ? '4px' : '8px' }}>
-          {isOpen ? <ChevronUpIcon size={12} /> : <ChevronDownIcon size={12} />}
-        </span>
+        <MenuChevron />
       </button>
-      )}
 
-      {(isOpen || inline) && (
-        <div className={`datepicker-popover ${inline ? 'is-inline' : ''} placement-${placement} ${alignRight || compact ? 'align-right' : ''}`} role="dialog" aria-label="Choose Date">
-          {/* Quick Shortcuts Header */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', paddingBottom: '6px', borderBottom: '1px solid var(--border)' }}>
+      <MenuPanel
+        open={isOpen}
+        onClose={() => setIsOpen(false)}
+        anchorRef={triggerRef}
+        align={compact ? 'end' : 'start'}
+        className="datepicker-popover"
+        role="dialog"
+        aria-label="Choose Date"
+      >
+        {/* Quick Shortcuts Header */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', paddingBottom: '6px', borderBottom: '1px solid var(--border)' }}>
+          <button
+            type="button"
+            className="btn-subtle"
+            disabled={Boolean(maxDate && todayStr > maxDate) || Boolean(minDate && todayStr < minDate)}
+            style={{
+              flex: 1,
+              fontSize: 'var(--fs-2xs)',
+              padding: '3px 8px',
+              justifyContent: 'center',
+              opacity: (maxDate && todayStr > maxDate) || (minDate && todayStr < minDate) ? 0.3 : 1
+            }}
+            onClick={handleSelectToday}
+          >
+            Today
+          </button>
+          <button
+            type="button"
+            className="btn-subtle"
+            disabled={Boolean((minDate && yesterdayStr < minDate) || (maxDate && yesterdayStr > maxDate))}
+            style={{
+              flex: 1,
+              fontSize: 'var(--fs-2xs)',
+              padding: '3px 8px',
+              justifyContent: 'center',
+              opacity: (minDate && yesterdayStr < minDate) ? 0.3 : 1
+            }}
+            onClick={handleSelectYesterday}
+          >
+            Yesterday
+          </button>
+          {!required && value && (
             <button
               type="button"
               className="btn-subtle"
-              disabled={Boolean(maxDate && todayStr > maxDate) || Boolean(minDate && todayStr < minDate)}
-              style={{
-                flex: 1,
-                fontSize: 'var(--fs-2xs)',
-                padding: '3px 8px',
-                justifyContent: 'center',
-                opacity: (maxDate && todayStr > maxDate) || (minDate && todayStr < minDate) ? 0.3 : 1
-              }}
-              onClick={handleSelectToday}
+              style={{ fontSize: 'var(--fs-2xs)', padding: '3px 8px', color: 'var(--text-muted)' }}
+              onClick={handleClear}
+              title="Clear date selection"
             >
-              Today
+              Clear
             </button>
-            <button
-              type="button"
-              className="btn-subtle"
-              disabled={Boolean((minDate && yesterdayStr < minDate) || (maxDate && yesterdayStr > maxDate))}
-              style={{
-                flex: 1,
-                fontSize: 'var(--fs-2xs)',
-                padding: '3px 8px',
-                justifyContent: 'center',
-                opacity: (minDate && yesterdayStr < minDate) ? 0.3 : 1
-              }}
-              onClick={handleSelectYesterday}
-            >
-              Yesterday
-            </button>
-            {!required && value && (
-              <button
-                type="button"
-                className="btn-subtle"
-                style={{ fontSize: 'var(--fs-2xs)', padding: '3px 8px', color: 'var(--text-muted)' }}
-                onClick={handleClear}
-                title="Clear date selection"
-              >
-                Clear
-              </button>
-            )}
-          </div>
-
-          {/* Month Navigator */}
-          <div className="datepicker-header">
-            <button
-              type="button"
-              className="datepicker-nav-btn"
-              onClick={handlePrevMonth}
-              title="Previous month"
-              aria-label="Previous month"
-            >
-              <ChevronLeftIcon size={12} />
-            </button>
-            <span className="datepicker-title">
-              {monthNames[viewMonth]} {viewYear}
-            </span>
-            <button
-              type="button"
-              className="datepicker-nav-btn"
-              onClick={handleNextMonth}
-              title="Next month"
-              aria-label="Next month"
-            >
-              <ChevronRightIcon size={12} />
-            </button>
-          </div>
-
-          {/* Weekday labels */}
-          <div className="datepicker-weekdays">
-            <span>Su</span>
-            <span>Mo</span>
-            <span>Tu</span>
-            <span>We</span>
-            <span>Th</span>
-            <span>Fr</span>
-            <span>Sa</span>
-          </div>
-
-          {/* Days Grid */}
-          <div className="datepicker-days-grid">
-            {days.map((item, index) => {
-              const pad = (n) => String(n).padStart(2, '0');
-              const cellDateStr = `${item.year}-${pad(item.month + 1)}-${pad(item.day)}`;
-              const isSelected = value === cellDateStr;
-              const isToday = todayStr === cellDateStr;
-              const isPastMax = maxDate && cellDateStr > maxDate;
-              const isBeforeMin = minDate && cellDateStr < minDate;
-              const isDisabledDay = Boolean(isPastMax || isBeforeMin);
-
-              return (
-                <button
-                  key={`${item.year}-${item.month}-${item.day}-${index}`}
-                  type="button"
-                  disabled={isDisabledDay}
-                  className={`datepicker-day ${item.isCurrentMonth ? '' : 'outside-month'} ${isSelected ? 'selected' : ''} ${isToday ? 'today' : ''}`}
-                  onClick={() => !isDisabledDay && handleSelectDay(item.day, item.year, item.month)}
-                  style={isDisabledDay ? { opacity: 0.25, cursor: 'not-allowed', textDecoration: 'line-through' } : {}}
-                >
-                  {item.day}
-                </button>
-              );
-            })}
-          </div>
+          )}
         </div>
-      )}
+
+        {/* Month Navigator */}
+        <div className="datepicker-header">
+          <button
+            type="button"
+            className="datepicker-nav-btn"
+            onClick={handlePrevMonth}
+            title="Previous month"
+            aria-label="Previous month"
+          >
+            <ChevronLeftIcon size={12} />
+          </button>
+          <span className="datepicker-title">
+            {monthNames[viewMonth]} {viewYear}
+          </span>
+          <button
+            type="button"
+            className="datepicker-nav-btn"
+            onClick={handleNextMonth}
+            title="Next month"
+            aria-label="Next month"
+          >
+            <ChevronRightIcon size={12} />
+          </button>
+        </div>
+
+        {/* Weekday labels */}
+        <div className="datepicker-weekdays">
+          <span>Su</span>
+          <span>Mo</span>
+          <span>Tu</span>
+          <span>We</span>
+          <span>Th</span>
+          <span>Fr</span>
+          <span>Sa</span>
+        </div>
+
+        {/* Days Grid */}
+        <div className="datepicker-days-grid">
+          {days.map((item, index) => {
+            const pad = (n) => String(n).padStart(2, '0');
+            const cellDateStr = `${item.year}-${pad(item.month + 1)}-${pad(item.day)}`;
+            const isSelected = value === cellDateStr;
+            const isToday = todayStr === cellDateStr;
+            const isPastMax = maxDate && cellDateStr > maxDate;
+            const isBeforeMin = minDate && cellDateStr < minDate;
+            const isDisabledDay = Boolean(isPastMax || isBeforeMin);
+
+            return (
+              <button
+                key={`${item.year}-${item.month}-${item.day}-${index}`}
+                type="button"
+                disabled={isDisabledDay}
+                className={`datepicker-day ${item.isCurrentMonth ? '' : 'outside-month'} ${isSelected ? 'selected' : ''} ${isToday ? 'today' : ''}`}
+                onClick={() => !isDisabledDay && handleSelectDay(item.day, item.year, item.month)}
+                style={isDisabledDay ? { opacity: 0.25, cursor: 'not-allowed', textDecoration: 'line-through' } : {}}
+              >
+                {item.day}
+              </button>
+            );
+          })}
+        </div>
+      </MenuPanel>
     </div>
   );
 }
-

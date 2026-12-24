@@ -2234,7 +2234,6 @@ export function UnifiedEntryModal({
                             currencySymbol={currencySymbol}
                             placeholder="Not linked to a spend"
                             noneLabel="Not linked"
-                            noneSub="A credit not tied to one spend"
                             searchPlaceholder="Search your spends..."
                             emptyText="No spends match"
                             showDate

@@ -204,15 +204,11 @@ class _TransferCalculationsModalState extends State<TransferCalculationsModal> {
         ),
         const SizedBox(width: 10),
         Expanded(
-          child: DropdownButtonFormField<String>(
-            borderRadius: AppMenu.radius,
-            dropdownColor: AppMenu.dropdownColor(context),
-            menuMaxHeight: AppMenu.maxHeight,
-            initialValue: _type,
-            isExpanded: true,
+          child: AppSelectField<String>(
+            value: _type,
             decoration: const InputDecoration(labelText: 'Account Type'),
-            items: [for (final (v, l) in bankAccountTypes) DropdownMenuItem(value: v, child: Text(l))],
-            onChanged: (v) => setState(() => _type = v ?? _type),
+            options: [for (final (v, l) in bankAccountTypes) AppSelectOption(v, l)],
+            onChanged: (v) => setState(() => _type = v),
           ),
         ),
       ]),

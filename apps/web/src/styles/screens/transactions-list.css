@@ -1,7 +1,7 @@
 /* Transactions, Phase B: Paid/Planned, ⋯ filter, spending shelf, day-grouped list. */
 
 /* ⋯ menu: row actions and the filter */
-.action-menu { position: relative; display: inline-flex; }
+.action-menu { display: inline-flex; }
 .action-menu-trigger {
   width: 32px;
   height: 32px;
@@ -16,27 +16,6 @@
 .action-menu-trigger:hover,
 .action-menu-trigger[aria-expanded='true'] { background: var(--surface-hover, rgba(127, 127, 127, 0.12)); color: var(--text); }
 .action-menu-trigger:focus-visible { outline: none; box-shadow: var(--focus-ring); }
-.action-menu .action-menu-list {
-  left: auto;
-  right: 0;
-  top: calc(100% + 4px);
-  min-width: 190px;
-  max-width: calc(100vw - 32px);
-  max-height: min(60vh, 360px);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  z-index: 60;
-}
-.action-menu-list .app-dropdown-item { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-.action-menu-list .app-dropdown-item.danger { color: var(--bad-ink); }
-.action-menu-heading {
-  padding: 8px 12px 4px;
-  font-size: var(--fs-caption);
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
 .tx-filter-menu .action-menu-trigger { background: var(--surface-subtle); }
 
 /* Paid / Planned and the active-filter chips */

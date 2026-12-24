@@ -84,7 +84,6 @@
   .filter-pill,
   .modal-tab-btn,
   .app-sidebar-item,
-  .app-dropdown-item,
   .sheet-row-button,
   a
 ) {
@@ -135,7 +134,7 @@
 }
 
 /* Dropdown chevrons turn instead of jumping */
-:where(.sort-menu-chevron, .acct-row-chev, .app-select-trigger svg) {
+:where(.app-menu-chevron, .acct-row-chev) {
   transition: transform var(--dur-base) var(--ease-spring);
 }
 

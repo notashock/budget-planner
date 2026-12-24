@@ -115,9 +115,8 @@
   flex-shrink: 0;
 }
 
-/* Sort menu (styled listbox inside the search capsule) */
+/* Sort button inside the search capsule */
 .sort-menu {
-  position: relative;
   flex-shrink: 0;
 }
 
@@ -151,77 +150,6 @@
   outline-offset: 1px;
 }
 
-.sort-menu-chevron {
-  color: var(--text-muted);
-  transition: transform 0.15s ease;
-}
-
-.sort-menu-trigger.is-open .sort-menu-chevron {
-  transform: rotate(180deg);
-}
-
-.sort-menu-list {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: -4px;
-  z-index: 60;
-  min-width: 200px;
-  margin: 0;
-  padding: 6px;
-  list-style: none;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-card);
-  box-shadow: var(--shadow-lg);
-  outline: none;
-  animation: sortMenuIn 0.14s var(--ease-spring);
-}
-
-@keyframes sortMenuIn {
-  from { opacity: 0; transform: translateY(-4px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .sort-menu-list { animation: none; }
-}
-
-.sort-menu-heading {
-  padding: 6px 10px 4px;
-  font-size: var(--fs-2xs);
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
-
-.sort-menu-option {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 8px 10px;
-  border-radius: var(--radius-control);
-  font-size: var(--fs-sm);
-  color: var(--text);
-  cursor: pointer;
-  user-select: none;
-}
-
-.sort-menu-option.is-active {
-  background: var(--surface-subtle);
-}
-
-.sort-menu-option.is-selected {
-  font-weight: 600;
-}
-
-.sort-menu-check {
-  width: 14px;
-  text-align: center;
-  font-weight: 700;
-  color: var(--text);
-}
 
 /* Desktop-only New Entry Pill */
 .apple-tx-add-btn {

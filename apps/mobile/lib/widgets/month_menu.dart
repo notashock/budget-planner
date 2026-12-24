@@ -5,6 +5,7 @@ import '../modals/month_modals.dart';
 import '../modals/salary_safeline_modal.dart';
 import '../providers/budget_provider.dart' show isFuturePeriod;
 import '../providers/budget_view.dart';
+import '../theme/app_menu.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_typography.dart';
 import 'acct_inset.dart' show AcctTag;
@@ -53,74 +54,41 @@ class MonthMenu extends StatelessWidget {
     final next = month == 12 ? _name(year + 1, 1) : _name(year, month + 1);
     final selectedIsPast = past.any((m) => '${m['year']}' == '$year' && '${m['month']}' == '$month');
 
-    PopupMenuItem<String> heading(String text) => PopupMenuItem<String>(
-          enabled: false,
-          height: 28,
-          child: Text(text.toUpperCase(),
-              style: AppTypography.inter(fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 0.5, color: p.textMuted)),
-        );
-
-    PopupMenuItem<String> monthItem(Map m, String tag) {
+    AppMenuItem monthItem(Map m, String tag) {
       final y = (num.tryParse('${m['year']}') ?? year).toInt();
       final mo = (num.tryParse('${m['month']}') ?? month).toInt();
-      final selected = y == year && mo == month;
       final label = formatPeriodLabel(m);
-      return PopupMenuItem<String>(
+      return AppMenuItem(
+        label.isNotEmpty ? label : _name(y, mo),
         key: ValueKey('month-$y-$mo'),
-        value: '$y-$mo',
-        child: Row(children: [
-          Text(label.isNotEmpty ? label : _name(y, mo),
-              style: AppTypography.inter(
-                  fontSize: 13, fontWeight: selected ? FontWeight.w600 : FontWeight.w400, color: selected ? p.accent : p.text)),
-          const SizedBox(width: 6),
-          AcctTag(tag),
-          const Spacer(),
-          if (selected) Text('●', style: TextStyle(fontSize: 10, color: p.text)),
-        ]),
+        tag: tag,
+        checked: y == year && mo == month,
+        onTap: () => budget.switchMonth(y, mo),
       );
     }
 
-    return PopupMenuButton<String>(
+    return AppMenuButton(
       key: const ValueKey('header-month'),
       tooltip: 'Select month',
-      constraints: const BoxConstraints(minWidth: 240),
-      onSelected: (val) {
-        if (val == '__start__') {
-          showModalBottomSheet(
-            context: context,
-            isScrollControlled: true,
-            backgroundColor: Colors.transparent,
-            // No month to go on from: a salary opens the first one
-            builder: (_) => months.isEmpty ? const SalarySafelineModal() : const RolloverModal(),
-          );
-          return;
-        }
-        final parts = val.split('-');
-        if (parts.length == 2) budget.switchMonth(int.parse(parts[0]), int.parse(parts[1]));
-      },
-      itemBuilder: (context) => [
-        heading('Active planning cycle'),
-        if (active.isEmpty) ...[
-          PopupMenuItem<String>(
-            enabled: false,
-            height: 28,
-            child: Text('No active planning cycle', style: AppTypography.inter(fontSize: 12, color: p.textMuted)),
-          ),
-          PopupMenuItem<String>(
+      entries: () => [
+        const AppMenuHeading('Active planning cycle'),
+        for (final m in active) monthItem(m, 'Current'),
+        if (active.isEmpty)
+          AppMenuItem(
+            months.isEmpty ? 'Set up a monthly salary' : 'Start $next',
             key: const ValueKey('header-start-month'),
-            value: '__start__',
-            child: Row(children: [
-              WebIcon(WebIcons.plus, size: 13, color: p.accent),
-              const SizedBox(width: 6),
-              Text(months.isEmpty ? 'Set up a monthly salary' : 'Start $next',
-                  style: AppTypography.inter(fontSize: 12, fontWeight: FontWeight.w600, color: p.accent)),
-            ]),
+            icon: WebIcons.plus,
+            onTap: () => showModalBottomSheet(
+              context: context,
+              isScrollControlled: true,
+              backgroundColor: Colors.transparent,
+              // No month to go on from: a salary opens the first one
+              builder: (_) => months.isEmpty ? const SalarySafelineModal() : const RolloverModal(),
+            ),
           ),
-        ] else
-          for (final m in active) monthItem(m, 'Current'),
         if (past.isNotEmpty) ...[
-          const PopupMenuDivider(),
-          heading('Previous'),
+          const AppMenuDivider(),
+          const AppMenuHeading('Previous'),
           for (final m in past) monthItem(m, 'Preview'),
         ],
       ],
@@ -141,7 +109,7 @@ class MonthMenu extends StatelessWidget {
             ),
             if (selectedIsPast) ...[const SizedBox(width: 6), const AcctTag('Preview')],
             const SizedBox(width: 6),
-            WebIcon(WebIcons.chevronDown, size: 11, color: p.text.withValues(alpha: 0.5)),
+            const AppMenuChevron(),
           ]),
         ),
       ),

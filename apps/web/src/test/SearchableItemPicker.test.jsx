@@ -34,7 +34,7 @@ describe('SearchableItemPicker component', () => {
     );
 
     expect(screen.getByText('Apartment Rent')).toBeInTheDocument();
-    expect(screen.getByText('(₹25,000.00)')).toBeInTheDocument();
+    expect(screen.getByText('₹25,000.00')).toBeInTheDocument();
     expect(screen.getByText('Fixed')).toBeInTheDocument();
   });
 

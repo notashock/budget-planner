@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../providers/budget_provider.dart';
 import '../engine/engine.dart';
 import '../models/person_fund.dart';
+import '../theme/app_menu.dart';
 import '../theme/app_palette.dart';
 import '../modals/held_lent_modal.dart';
 import '../modals/person_edit_sheets.dart';
@@ -144,17 +145,10 @@ class _HeldLentSectionState extends State<HeldLentSection> {
   static int _abs(Map<String, dynamic> e) => ((e['amount'] as num?) ?? 0).toInt().abs();
   static String _day(Map<String, dynamic> e) => formatDisplayDate('${e['date'] ?? ''}', includeWeekday: false);
 
-  Widget _menu(String label, List<(String, bool, VoidCallback)> items, {Key? key}) => PopupMenuButton<VoidCallback>(
+  Widget _menu(String label, List<(String, bool, VoidCallback)> items, {Key? key}) => AppMenuButton(
         key: key,
         tooltip: label,
-        onSelected: (run) => run(),
-        itemBuilder: (_) => [
-          for (final (text, danger, run) in items)
-            PopupMenuItem(
-              value: run,
-              child: Text(text, style: danger ? TextStyle(color: context.palette.bad) : null),
-            ),
-        ],
+        entries: () => [for (final (text, danger, run) in items) AppMenuItem(text, danger: danger, onTap: run)],
         child: const MinTap(child: AcctDots()),
       );
 

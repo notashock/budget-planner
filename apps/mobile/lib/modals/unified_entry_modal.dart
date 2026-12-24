@@ -426,20 +426,13 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
       );
     }
     final valid = targets.any((t) => t.id == _refundTargetId);
-    return DropdownButtonFormField<String?>(
-      borderRadius: AppMenu.radius,
-      dropdownColor: AppMenu.dropdownColor(context),
-      menuMaxHeight: AppMenu.maxHeight,
+    return AppSelectField<String?>(
       key: const ValueKey('refund-for'),
-      initialValue: valid ? _refundTargetId : null,
-      isExpanded: true,
+      value: valid ? _refundTargetId : null,
       decoration: const InputDecoration(labelText: 'Refund for'),
-      items: [
-        const DropdownMenuItem<String?>(value: null, child: Text('Not linked to a spend')),
-        ...targets.map((t) => DropdownMenuItem<String?>(
-              value: t.id,
-              child: Text(_txLabel(t, remaining: _refundRemaining(budget, t)), overflow: TextOverflow.ellipsis),
-            )),
+      options: [
+        const AppSelectOption(null, 'Not linked to a spend'),
+        for (final t in targets) AppSelectOption(t.id, _txLabel(t, remaining: _refundRemaining(budget, t))),
       ],
       onChanged: (id) => setState(() {
         _refundTargetId = id;

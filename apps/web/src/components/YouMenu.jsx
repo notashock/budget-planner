@@ -1,5 +1,4 @@
-import React, { useState, useMemo, useRef, useEffect, useLayoutEffect } from 'react';
-import { createPortal } from 'react-dom';
+import React, { useState, useMemo, useRef } from 'react';
 import { getSalaryWindowStatus } from '@budget/engine';
 import {
   SunIcon,
@@ -11,9 +10,9 @@ import {
   UserIcon,
   BuildingLibraryIcon
 } from './Icons.jsx';
+import { MenuDivider, MenuItem, MenuPanel, openWithArrows } from './ui/Menu.jsx';
 
-/** The "You" menu: on the phone dock and at the foot of the web sidebar. Opens upward,
- * outside both: the sidebar clips what leaves it, and glass inside the dock's glass shows the page. */
+/** The "You" menu: on the phone dock and at the foot of the web sidebar. */
 export function YouMenu({
   user,
   currentMonth,
@@ -28,41 +27,8 @@ export function YouMenu({
   onSelectTab,
   className = ''
 }) {
-  const ref = useRef(null);
-  const menuRef = useRef(null);
+  const triggerRef = useRef(null);
   const [open, setOpen] = useState(false);
-  const [position, setPosition] = useState(null);
-
-  useEffect(() => {
-    if (!open) return undefined;
-    const close = (e) => {
-      if (!ref.current?.contains(e.target) && !menuRef.current?.contains(e.target)) setOpen(false);
-    };
-    const closeOnEscape = (e) => { if (e.key === 'Escape') setOpen(false); };
-    const closeOnResize = () => setOpen(false);
-    document.addEventListener('keydown', closeOnEscape);
-    window.addEventListener('resize', closeOnResize);
-    document.addEventListener('mousedown', close);
-    document.addEventListener('touchstart', close);
-    return () => {
-      document.removeEventListener('mousedown', close);
-      document.removeEventListener('touchstart', close);
-      document.removeEventListener('keydown', closeOnEscape);
-      window.removeEventListener('resize', closeOnResize);
-    };
-  }, [open]);
-
-  // Above the button, moved sideways as needed to stay on the screen
-  useLayoutEffect(() => {
-    if (!open || !ref.current || !menuRef.current) return;
-    const button = ref.current.getBoundingClientRect();
-    const width = menuRef.current.offsetWidth;
-    const viewport = document.documentElement.clientWidth;
-    setPosition({
-      left: Math.max(8, Math.min(button.left, viewport - width - 8)),
-      bottom: window.innerHeight - button.top + 8
-    });
-  }, [open]);
 
   const salaryLockStatus = useMemo(() => {
     return getSalaryWindowStatus(currentMonth);
@@ -71,124 +37,59 @@ export function YouMenu({
 
   if (!user) return null;
 
+  const pick = (run) => () => {
+    setOpen(false);
+    run?.();
+  };
+  const ThemeIcon = themeMode === 'system' ? MonitorIcon : themeMode === 'dark' ? MoonIcon : SunIcon;
+  const SalaryIcon = salaryLockStatus.isLocked ? LockIcon : BuildingLibraryIcon;
+
   return (
-    <div ref={ref} className={`you-menu ${className}`.trim()}>
-        <button
-          type="button"
-          className="header-avatar-btn"
-          onClick={() => setOpen((v) => !v)}
-          title={`Account: ${user.name || user.email || 'User'}`}
-          aria-label="Account Settings"
-          aria-haspopup="true"
-          aria-expanded={open}
-        >
-          <UserIcon size={15} />
-        </button>
+    <div className={`you-menu ${className}`.trim()}>
+      <button
+        ref={triggerRef}
+        type="button"
+        className="header-avatar-btn"
+        onClick={() => setOpen((v) => !v)}
+        onKeyDown={openWithArrows(() => setOpen(true))}
+        title={`Account: ${user.name || user.email || 'User'}`}
+        aria-label="Account Settings"
+        aria-haspopup="menu"
+        aria-expanded={open}
+      >
+        <UserIcon size={15} />
+      </button>
 
-        {open && createPortal(
-          <div
-            ref={menuRef}
-            className="app-dropdown-menu you-menu-panel"
-            style={position || { left: 0, bottom: 0, visibility: 'hidden' }}
-            onClick={() => setOpen(false)}
-          >
-            <div style={{ padding: '8px 12px', borderBottom: '1px solid var(--border)' }}>
-              <div style={{ fontSize: 'var(--fs-xs)', fontWeight: 600, color: 'var(--text)' }}>
-                {user.name || 'User'}
-              </div>
-              {user.email && (
-                <div style={{ fontSize: 'var(--fs-2xs)', color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                  {user.email}
-                </div>
-              )}
-            </div>
+      <MenuPanel open={open} onClose={() => setOpen(false)} anchorRef={triggerRef} role="menu" aria-label="Account Settings">
+        <div className="app-dropdown-profile">
+          <div className="app-dropdown-profile-name">{user.name || 'User'}</div>
+          {user.email && <div className="app-dropdown-profile-mail">{user.email}</div>}
+        </div>
+        <MenuDivider />
 
-            {(currentMonth || canSetUpSalary) && (
-              <button
-                type="button"
-                className="app-dropdown-item"
-                data-testid="link-salary-safeline-btn"
-                style={{ fontSize: 'var(--fs-xs)' }}
-                onClick={() => {
-                  onOpenSalarySafeline?.();
-                }}
-              >
-                {salaryLockStatus.isLocked ? <LockIcon size={13} /> : <BuildingLibraryIcon size={13} />}
-                <span>Salary schedule</span>
-              </button>
-            )}
-
-            <button
-              type="button"
-              className="app-dropdown-item"
-              data-testid="open-assistant-btn"
-              style={{ fontSize: 'var(--fs-xs)' }}
-              onClick={() => onSelectTab?.('assistant')}
-            >
-              <SparklesIcon size={13} />
-              <span>Assistant</span>
-            </button>
-
-            <button
-              type="button"
-              className="app-dropdown-item"
-              data-testid="cycle-theme-btn"
-              style={{ fontSize: 'var(--fs-xs)' }}
-              onClick={onCycleTheme}
-            >
-              {themeMode === 'system' ? <MonitorIcon size={13} /> : themeMode === 'dark' ? <MoonIcon size={13} /> : <SunIcon size={13} />}
-              <span>Appearance: {themeMode === 'system' ? 'System' : themeMode === 'dark' ? 'Dark' : 'Light'}</span>
-            </button>
-
-            {onCycleAccent && (
-              <button
-                type="button"
-                className="app-dropdown-item"
-                data-testid="cycle-accent-btn"
-                style={{ fontSize: 'var(--fs-xs)' }}
-                onClick={onCycleAccent}
-              >
-                <span
-                  aria-hidden="true"
-                  style={{
-                    width: 11,
-                    height: 11,
-                    borderRadius: '50%',
-                    background: 'var(--brand)',
-                    display: 'inline-block',
-                    flexShrink: 0
-                  }}
-                />
-                <span>Accent: {accentMode === 'system' ? 'System colors' : 'Green'}</span>
-              </button>
-            )}
-
-            <div className="app-dropdown-divider" />
-
-            {onLogoutEverywhere && (
-              <button
-                type="button"
-                className="app-dropdown-item"
-                style={{ fontSize: 'var(--fs-xs)' }}
-                onClick={onLogoutEverywhere}
-              >
-                <LogOutIcon size={13} color="currentColor" />
-                <span>Sign out everywhere</span>
-              </button>
-            )}
-
-            <button
-              type="button"
-              className="app-dropdown-item"
-              style={{ fontSize: 'var(--fs-xs)', color: 'var(--bad-ink)' }}
-              onClick={onLogout}
-            >
-              <LogOutIcon size={13} color="currentColor" />
-              <span>Sign out</span>
-            </button>
-          </div>,
-          document.body
+        {(currentMonth || canSetUpSalary) && (
+          <MenuItem data-testid="link-salary-safeline-btn" icon={<SalaryIcon size={14} />} onClick={pick(onOpenSalarySafeline)}>
+            Salary schedule
+          </MenuItem>
         )}
-      </div>
+        <MenuItem data-testid="open-assistant-btn" icon={<SparklesIcon size={14} />} onClick={pick(() => onSelectTab?.('assistant'))}>
+          Assistant
+        </MenuItem>
+        <MenuItem data-testid="cycle-theme-btn" icon={<ThemeIcon size={14} />} onClick={pick(onCycleTheme)}>
+          {`Appearance: ${themeMode === 'system' ? 'System' : themeMode === 'dark' ? 'Dark' : 'Light'}`}
+        </MenuItem>
+        {onCycleAccent && (
+          <MenuItem data-testid="cycle-accent-btn" icon={<span className="app-dropdown-dot" />} onClick={pick(onCycleAccent)}>
+            {`Accent: ${accentMode === 'system' ? 'System colors' : 'Green'}`}
+          </MenuItem>
+        )}
+
+        <MenuDivider />
+        {onLogoutEverywhere && (
+          <MenuItem icon={<LogOutIcon size={14} />} onClick={pick(onLogoutEverywhere)}>Sign out everywhere</MenuItem>
+        )}
+        <MenuItem icon={<LogOutIcon size={14} />} danger onClick={pick(onLogout)}>Sign out</MenuItem>
+      </MenuPanel>
+    </div>
   );
 }

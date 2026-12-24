@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'app_menu.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../widgets/glass.dart';
@@ -131,10 +130,7 @@ class AppTheme {
           textStyle: AppTypography.inter(fontSize: 14, fontWeight: FontWeight.w500),
         ),
       ),
-      // One menu look (AppMenu): surface panel, 12px corners, hairline edge, opens under its trigger.
       canvasColor: p.surface,
-      popupMenuTheme: AppMenu.popupTheme(p, isDark: isDark),
-      menuTheme: AppMenu.menuTheme(p),
       // Web's .modal-content on phones: surface, 18px top corners, 1px top border.
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: p.surface,

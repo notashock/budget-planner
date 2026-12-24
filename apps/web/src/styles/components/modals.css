@@ -116,11 +116,6 @@
   }
 }
 
-/* A list scrolled to its end inside a sheet stops there instead of scrolling the sheet */
-.modal-content .app-dropdown-menu {
-  overscroll-behavior: contain;
-}
-
 /* 3-Tier Modal Form Architecture */
 .modal-form-scroll-body {
   overflow-y: auto;
@@ -530,13 +525,6 @@
 .variable-info-gotit:hover {
   background: var(--surface-hover);
   border-color: var(--border-strong);
-}
-
-/* Modal Stacking Protections */
-.modal-overlay .custom-select-dropdown,
-.modal-overlay .app-dropdown-menu,
-.modal-overlay .datepicker-popover {
-  z-index: var(--z-modal-popover);
 }
 
 /* Mobile (< 768px): chips keep their 36px touch height from --control-h-sm */

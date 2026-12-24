@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/budget_provider.dart';
 import '../engine/engine.dart';
+import '../theme/app_menu.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_typography.dart';
 import '../theme/app_tokens.dart';
@@ -57,37 +58,22 @@ class TxFilterMenu extends StatelessWidget {
     final p = context.palette;
     return ListenableBuilder(
       listenable: filters,
-      builder: (context, _) => PopupMenuButton<VoidCallback>(
+      builder: (context, _) => AppMenuButton(
         key: const ValueKey('tx-filter-menu'),
         tooltip: 'Filter transactions',
-        onSelected: (apply) => apply(),
-        itemBuilder: (context) {
-          final names = context.read<BudgetProvider>().accountNamesById;
-          PopupMenuEntry<VoidCallback> heading(String t) => PopupMenuItem(
-                enabled: false,
-                height: 32,
-                child: Text(t.toUpperCase(),
-                    style: AppTypography.inter(fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: 0.5, color: p.textMuted)),
-              );
-          PopupMenuEntry<VoidCallback> option(String label, bool checked, VoidCallback apply) => PopupMenuItem(
-                value: apply,
-                child: Row(children: [
-                  Expanded(child: Text(label, overflow: TextOverflow.ellipsis)),
-                  if (checked) WebIcon(WebIcons.check, size: 13, color: p.text),
-                ]),
-              );
-          return [
-            heading('Account'),
-            option('All accounts', filters.accountId == null, () => filters.update(clearAccount: true)),
-            for (final e in names.entries)
-              option(e.value, filters.accountId == e.key, () => filters.update(accountId: e.key)),
-            if (filters.planned) ...[
-              heading('Status'),
-              for (final e in _statusLabels.entries)
-                option(e.value, filters.status == e.key, () => filters.update(status: e.key, clearStatus: e.key == null)),
-            ],
-          ];
-        },
+        entries: () => [
+          const AppMenuHeading('Account'),
+          AppMenuItem('All accounts', checked: filters.accountId == null, onTap: () => filters.update(clearAccount: true)),
+          for (final e in context.read<BudgetProvider>().accountNamesById.entries)
+            AppMenuItem(e.value, checked: filters.accountId == e.key, onTap: () => filters.update(accountId: e.key)),
+          if (filters.planned) ...[
+            const AppMenuHeading('Status'),
+            for (final e in _statusLabels.entries)
+              AppMenuItem(e.value,
+                  checked: filters.status == e.key,
+                  onTap: () => filters.update(status: e.key, clearStatus: e.key == null)),
+          ],
+        ],
         child: MinTap(
           child: Container(
             width: 32,
@@ -409,25 +395,13 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
             ),
           Container(width: 1, height: 18, color: p.border),
           const SizedBox(width: 4),
-          PopupMenuButton<TxSort>(
+          AppMenuButton(
             key: const ValueKey('tx-sort'),
             tooltip: 'Sort transactions: ${_sortLabels[_sort]!.$1}',
-            onSelected: (s) => setState(() => _sort = s),
-            itemBuilder: (context) => [
-              PopupMenuItem(
-                enabled: false,
-                height: 32,
-                child: Text('SORT BY',
-                    style: AppTypography.inter(fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: 0.5, color: p.textMuted)),
-              ),
+            entries: () => [
+              const AppMenuHeading('Sort by'),
               for (final s in TxSort.values)
-                PopupMenuItem(
-                  value: s,
-                  child: Row(children: [
-                    Expanded(child: Text(_sortLabels[s]!.$1)),
-                    if (s == _sort) WebIcon(WebIcons.check, size: 13, strokeWidth: 2.4, color: p.text),
-                  ]),
-                ),
+                AppMenuItem(_sortLabels[s]!.$1, checked: s == _sort, onTap: () => setState(() => _sort = s)),
             ],
             child: MinTap(
               child: Padding(
@@ -438,7 +412,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                   Text(_sortLabels[_sort]!.$2,
                       style: AppTypography.inter(fontSize: 12, fontWeight: FontWeight.w500, color: p.textSecondary)),
                   const SizedBox(width: 5),
-                  WebIcon(WebIcons.chevronDown, size: 10, color: p.textSecondary),
+                  const AppMenuChevron(size: 10),
                 ]),
               ),
             ),
@@ -740,12 +714,10 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
 
   Widget _rowMenu(AppPalette p, String title, List<(String, bool, VoidCallback)> items) {
     if (items.isEmpty) return const SizedBox(width: MinTap.size);
-    return PopupMenuButton<VoidCallback>(
+    return AppMenuButton(
       tooltip: 'Actions for $title',
-      onSelected: (apply) => apply(),
-      itemBuilder: (context) => [
-        for (final (label, danger, apply) in items)
-          PopupMenuItem(value: apply, child: Text(label, style: TextStyle(color: danger ? p.bad : null))),
+      entries: () => [
+        for (final (label, danger, apply) in items) AppMenuItem(label, danger: danger, onTap: apply),
       ],
       child: MinTap(child: _Dots(color: p.textMuted)),
     );

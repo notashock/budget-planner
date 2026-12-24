@@ -1,6 +1,7 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useRef, useState } from 'react';
 import { formatCurrency } from '@budget/engine';
-import { BuildingLibraryIcon, WalletIcon, ChevronDownIcon, CreditCardIcon } from './Icons.jsx';
+import { BuildingLibraryIcon, WalletIcon, CreditCardIcon } from './Icons.jsx';
+import { MenuChevron, MenuHeading, MenuItem, MenuPanel, openWithArrows } from './ui/Menu.jsx';
 
 /**
  * Unified Grouped Account Selector.
@@ -20,53 +21,10 @@ export function AccountSelect({
   disabled = false,
   id,
   dataTestId,
-  className = '',
-  style = {},
-  dropUp = false,
-  inline = false, // list only, laid flat (a page pushed inside the entry sheet)
-  onOpen = null // when set, the trigger calls it instead of opening the dropdown
+  className = ''
 }) {
   const [isOpen, setIsOpen] = useState(false);
-  const containerRef = useRef(null);
-  const [computedDropUp, setComputedDropUp] = useState(dropUp);
-
-  // Close when clicking outside
-  useEffect(() => {
-    function handleClickOutside(e) {
-      if (containerRef.current && !containerRef.current.contains(e.target)) {
-        setIsOpen(false);
-      }
-    }
-    if (isOpen) {
-      if (containerRef.current) {
-        const rect = containerRef.current.getBoundingClientRect();
-        const spaceBelow = window.innerHeight - rect.bottom;
-        if (!dropUp && spaceBelow < 240 && rect.top > 220) {
-          setComputedDropUp(true);
-        } else if (!dropUp) {
-          setComputedDropUp(false);
-        }
-      }
-      document.addEventListener('mousedown', handleClickOutside);
-      document.addEventListener('touchstart', handleClickOutside);
-      return () => {
-        document.removeEventListener('mousedown', handleClickOutside);
-        document.removeEventListener('touchstart', handleClickOutside);
-      };
-    }
-  }, [isOpen, dropUp]);
-
-  // Keyboard Escape listener
-  useEffect(() => {
-    if (!isOpen) return;
-    function handleKeyDown(e) {
-      if (e.key === 'Escape') {
-        setIsOpen(false);
-      }
-    }
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen]);
+  const triggerRef = useRef(null);
 
   // Find active selected account
   const selectedAccount = accountType === 'credit_card'
@@ -119,7 +77,7 @@ export function AccountSelect({
     return (
       <div
         className={`app-select-trigger disabled ${className}`}
-        style={{ opacity: 0.6, cursor: 'not-allowed', ...style }}
+        style={{ opacity: 0.6, cursor: 'not-allowed' }}
       >
         <span className="app-select-placeholder">No Accounts Available</span>
       </div>
@@ -131,275 +89,71 @@ export function AccountSelect({
   const activeMinBal = activeAccount?.minimumBalance || 0;
   const isFloorBreached = activeMinBal > 0 && activeBalance < activeMinBal;
 
+  const nameOf = (a) => `${a.name}${a.accountNumberMasked ? ` (••••${a.accountNumberMasked})` : ''}`;
+  const iconOf = { bank: BuildingLibraryIcon, wallet: WalletIcon, credit_card: CreditCardIcon };
+  const ActiveIcon = iconOf[activeType];
+  const sections = [
+    ['bank', 'Bank accounts', bankAccounts],
+    ['wallet', 'Wallets', wallets],
+    ['credit_card', 'Credit cards', creditCards]
+  ].filter(([, , list]) => list.length > 0);
+
   return (
-    <div
-      ref={containerRef}
-      className={`custom-select-container ${isOpen ? 'is-open' : ''} ${className}`}
-      style={{
-        position: 'relative',
-        width: '100%',
-        zIndex: isOpen ? 80 : 1,
-        ...style
-      }}
-    >
-      {!inline && (
+    <div className={`custom-select-container ${className}`.trim()}>
       <button
+        ref={triggerRef}
         id={id}
         type="button"
         disabled={disabled}
         data-testid={dataTestId}
         className={`app-select-trigger ${isOpen ? 'active' : ''}`}
-        onClick={() => !disabled && (onOpen ? onOpen() : setIsOpen(!isOpen))}
+        onClick={() => setIsOpen((v) => !v)}
+        onKeyDown={openWithArrows(() => setIsOpen(true))}
         aria-haspopup="listbox"
         aria-expanded={isOpen}
-        style={disabled ? { opacity: 0.6, cursor: 'not-allowed' } : undefined}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0, overflow: 'hidden' }}>
-          <span style={{ display: 'inline-flex', alignItems: 'center', flexShrink: 0, color: 'var(--text-secondary)' }}>
-            {isCardActive ? <CreditCardIcon size={14} /> : (activeType === 'bank' ? <BuildingLibraryIcon size={14} /> : <WalletIcon size={14} />)}
-          </span>
-          <span className="app-select-value">
-            {activeAccount?.name || 'Select Account'}
-            {activeAccount?.accountNumberMasked ? ` (••••${activeAccount.accountNumberMasked})` : ''}
-          </span>
-          {activeAccount?.isPrimary && (
-            <span
-              style={{
-                fontSize: 'var(--fs-2xs)',
-                padding: '1px 5px',
-                borderRadius: '3px',
-                background: 'var(--surface-subtle)',
-                color: 'var(--text-secondary)',
-                fontWeight: 600,
-                textTransform: 'uppercase',
-                letterSpacing: '0.04em',
-                flexShrink: 0
-              }}
-            >
-              Primary
-            </span>
-          )}
-          {isFloorBreached && (
-            <span
-              title="Below minimum balance"
-              style={{
-                display: 'inline-block',
-                width: '6px',
-                height: '6px',
-                borderRadius: '50%',
-                background: 'var(--bad)',
-                flexShrink: 0
-              }}
-            />
-          )}
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0, marginLeft: '8px' }}>
-          <span
-            className="tabular-nums"
-            style={{
-              fontSize: 'var(--fs-xs)',
-              fontWeight: 600,
-              color: isFloorBreached ? 'var(--bad-ink)' : 'var(--text)'
-            }}
-          >
-            {isCardActive ? `owes ${formatCurrency(activeBalance, currencySymbol)}` : formatCurrency(activeBalance, currencySymbol)}
-          </span>
-          <span
-            style={{
-              display: 'inline-flex',
-              color: 'var(--text-secondary)',
-              transition: 'transform 0.15s ease',
-              transform: isOpen ? 'rotate(180deg)' : 'none'
-            }}
-          >
-            <ChevronDownIcon size={12} />
-          </span>
-        </div>
+        <span className="app-dropdown-icon"><ActiveIcon size={14} /></span>
+        <span className="app-select-value">{activeAccount ? nameOf(activeAccount) : 'Select Account'}</span>
+        {activeAccount?.isPrimary && <span className="app-dropdown-tag">Primary</span>}
+        <span className={`app-dropdown-detail tabular-nums${isFloorBreached ? ' is-bad' : ''}`}>
+          {isCardActive ? `owes ${formatCurrency(activeBalance, currencySymbol)}` : formatCurrency(activeBalance, currencySymbol)}
+        </span>
+        <MenuChevron />
       </button>
-      )}
 
-      {(isOpen || inline) && (
-        <div
-          className={`app-dropdown-menu custom-select-dropdown ${inline ? 'is-inline' : ''}`}
-          role="listbox"
-          style={inline ? undefined : {
-            position: 'absolute',
-            ...(computedDropUp ? { bottom: '100%', top: 'auto', marginBottom: '6px' } : { top: '100%', marginTop: '6px' }),
-            left: 0,
-            right: 0,
-            width: '100%',
-            maxHeight: '260px',
-            overflowY: 'auto',
-            zIndex: 1000
-          }}
-        >
-          {/* Section: Bank Accounts */}
-          {bankAccounts.length > 0 && (
-            <div>
-              <div className="app-dropdown-heading">
-                Bank Accounts
-              </div>
-              {bankAccounts.map((b) => {
-                const bId = b._id || b.id;
-                const isSelected = activeType === 'bank' && String(activeAccount?._id || activeAccount?.id) === String(bId);
-                const bal = getAccountBalance(b);
-                const breached = (b.minimumBalance || 0) > 0 && bal < b.minimumBalance;
-
+      <MenuPanel open={isOpen} onClose={() => setIsOpen(false)} anchorRef={triggerRef} matchWidth role="listbox">
+        {sections.map(([type, title, list]) => {
+          const Icon = iconOf[type];
+          return (
+            <React.Fragment key={type}>
+              <MenuHeading>{title}</MenuHeading>
+              {list.map((a) => {
+                const aId = a._id || a.id;
+                const isCard = type === 'credit_card';
+                const bal = isCard ? cardOwed(a) : getAccountBalance(a);
+                const breached = type === 'bank' && (a.minimumBalance || 0) > 0 && bal < a.minimumBalance;
                 return (
-                  <button
-                    key={`bank-${bId}`}
-                    type="button"
+                  <MenuItem
+                    key={aId}
                     role="option"
-                    aria-selected={isSelected}
-                    className={`app-dropdown-item ${isSelected ? 'active' : ''}`}
-                    onClick={() => handleSelect('bank', bId)}
+                    checked={activeType === type && String(activeAccount?._id || activeAccount?.id) === String(aId)}
+                    icon={<Icon size={14} />}
+                    tag={a.isPrimary ? 'Primary' : null}
+                    detail={(
+                      <span className={breached ? 'is-bad' : undefined}>
+                        {isCard ? 'owes ' : ''}{formatCurrency(bal, currencySymbol)}
+                      </span>
+                    )}
+                    onClick={() => handleSelect(type, aId)}
                   >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0, overflow: 'hidden' }}>
-                      <span style={{ display: 'inline-flex', color: 'var(--text-secondary)', flexShrink: 0 }}>
-                        <BuildingLibraryIcon size={14} />
-                      </span>
-                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: isSelected ? 600 : 400 }}>
-                        {b.name}{b.accountNumberMasked ? ` (••••${b.accountNumberMasked})` : ''}
-                      </span>
-                      {b.isPrimary && (
-                        <span
-                          style={{
-                            fontSize: 'var(--fs-2xs)',
-                            padding: '1px 4px',
-                            borderRadius: '3px',
-                            background: 'var(--surface-subtle)',
-                            color: 'var(--text-secondary)',
-                            fontWeight: 600,
-                            flexShrink: 0
-                          }}
-                        >
-                          Primary
-                        </span>
-                      )}
-                    </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
-                      {breached && (
-                        <span style={{ fontSize: 'var(--fs-2xs)', color: 'var(--bad-ink)', fontWeight: 500 }}>
-                          Below floor
-                        </span>
-                      )}
-                      <span
-                        className="tabular-nums"
-                        style={{
-                          fontSize: 'var(--fs-xs)',
-                          fontWeight: isSelected ? 600 : 500,
-                          color: breached ? 'var(--bad-ink)' : isSelected ? 'var(--text)' : 'var(--text-secondary)'
-                        }}
-                      >
-                        {formatCurrency(bal, currencySymbol)}
-                      </span>
-                    </div>
-                  </button>
+                    {nameOf(a)}
+                  </MenuItem>
                 );
               })}
-            </div>
-          )}
-
-          {/* Section: Wallets */}
-          {wallets.length > 0 && (
-            <div style={{ marginTop: bankAccounts.length > 0 ? '4px' : '0' }}>
-              <div className="app-dropdown-heading">
-                Wallets & Envelopes
-              </div>
-              {wallets.map((w) => {
-                const wId = w._id || w.id;
-                const isSelected = activeType === 'wallet' && String(activeAccount?._id || activeAccount?.id) === String(wId);
-                const bal = getAccountBalance(w);
-
-                return (
-                  <button
-                    key={`wallet-${wId}`}
-                    type="button"
-                    role="option"
-                    aria-selected={isSelected}
-                    className={`app-dropdown-item ${isSelected ? 'active' : ''}`}
-                    onClick={() => handleSelect('wallet', wId)}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0, overflow: 'hidden' }}>
-                      <span style={{ display: 'inline-flex', color: 'var(--text-secondary)', flexShrink: 0 }}>
-                        <WalletIcon size={14} />
-                      </span>
-                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: isSelected ? 600 : 400 }}>
-                        {w.name}
-                      </span>
-                      {w.isPrimary && (
-                        <span
-                          style={{
-                            fontSize: 'var(--fs-2xs)',
-                            padding: '1px 4px',
-                            borderRadius: '3px',
-                            background: 'var(--surface-subtle)',
-                            color: 'var(--text-secondary)',
-                            fontWeight: 600,
-                            flexShrink: 0
-                          }}
-                        >
-                          Primary
-                        </span>
-                      )}
-                    </div>
-                    <span
-                      className="tabular-nums"
-                      style={{
-                        fontSize: 'var(--fs-xs)',
-                        fontWeight: isSelected ? 600 : 500,
-                        color: isSelected ? 'var(--text)' : 'var(--text-secondary)',
-                        flexShrink: 0
-                      }}
-                    >
-                      {formatCurrency(bal, currencySymbol)}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-
-          {/* Section: Credit cards (spending only; the bill is paid later from a bank) */}
-          {creditCards.length > 0 && (
-            <div style={{ marginTop: '4px' }}>
-              <div className="app-dropdown-heading">
-                Credit Cards
-              </div>
-              {creditCards.map((c) => {
-                const cId = c._id || c.id;
-                const isSelected = activeType === 'credit_card' && String(activeAccount?._id || activeAccount?.id) === String(cId);
-                return (
-                  <button
-                    key={`card-${cId}`}
-                    type="button"
-                    role="option"
-                    aria-selected={isSelected}
-                    className={`app-dropdown-item ${isSelected ? 'active' : ''}`}
-                    onClick={() => handleSelect('credit_card', cId)}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0, overflow: 'hidden' }}>
-                      <span style={{ display: 'inline-flex', color: 'var(--text-secondary)', flexShrink: 0 }}>
-                        <CreditCardIcon size={14} />
-                      </span>
-                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: isSelected ? 600 : 400 }}>
-                        {c.name}
-                      </span>
-                    </div>
-                    <span
-                      className="tabular-nums"
-                      style={{ fontSize: 'var(--fs-xs)', fontWeight: isSelected ? 600 : 500, color: 'var(--text-secondary)', flexShrink: 0 }}
-                    >
-                      owes {formatCurrency(cardOwed(c), currencySymbol)}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      )}
+            </React.Fragment>
+          );
+        })}
+      </MenuPanel>
     </div>
   );
 }
