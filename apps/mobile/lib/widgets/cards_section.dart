@@ -47,23 +47,20 @@ class _CardsSectionState extends State<CardsSection> {
   List<CreditCardSummary> _cards = [];
   String? _error;
   String? _expanded;
-  int? _loadedYear;
-  int? _loadedMonth;
+  int? _loadedVersion;
 
   @override
   void initState() {
     super.initState();
     widget.reload?.addListener(_load);
-    _load();
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final budget = Provider.of<BudgetProvider>(context);
-    if (_loadedYear != budget.currentYear || _loadedMonth != budget.currentMonth) {
-      _loadedYear = budget.currentYear;
-      _loadedMonth = budget.currentMonth;
+    final version = Provider.of<BudgetProvider>(context).dataVersion;
+    if (_loadedVersion != version) {
+      _loadedVersion = version;
       _load();
     }
   }

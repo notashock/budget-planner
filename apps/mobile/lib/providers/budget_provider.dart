@@ -175,6 +175,10 @@ class BudgetProvider with ChangeNotifier {
   // Bumped whenever loaded month data is replaced (upgrade plan 2.2).
   int _dataVersion = 0;
 
+  /// Grows whenever the month's data is loaded again (after a save, a pull to
+  /// refresh, a new month): sections with their own requests reload on it.
+  int get dataVersion => _dataVersion;
+
   /// What the tab screens and the header draw from, as one comparable value:
   /// `context.select((b) => b.viewState)` rebuilds them when data, the month,
   /// loading or the load error change, and not for a save in flight or the

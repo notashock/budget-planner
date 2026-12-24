@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:budget_mobile/modals/edit_account_modal.dart';
 import 'package:budget_mobile/modals/unified_entry_modal.dart';
 import 'package:budget_mobile/providers/budget_provider.dart';
+import 'package:budget_mobile/screens/accounts_screen.dart';
 import 'package:budget_mobile/screens/plan_screen.dart';
 import 'package:budget_mobile/widgets/cards_section.dart';
 import 'package:budget_mobile/widgets/held_lent_section.dart';
@@ -171,6 +172,22 @@ void main() {
     await pump(tester, budget, const UnifiedEntryModal(initialType: EntryType.transfer, initialSourceAccountId: upi));
     // The transfer form's "From" row (phase 1 layout) names the source account.
     expect(find.descendant(of: find.byKey(const ValueKey('move-from')), matching: find.text('UPI')), findsOneWidget);
+  });
+
+  testWidgets('a refresh reloads cards, people and net worth, even when no bank balance changed', (tester) async {
+    final fb = FixtureBudget();
+    final budget = (await tester.runAsync(fb.load))!;
+    await pump(tester, budget, const SizedBox(height: 1500, child: AccountsScreen()));
+    await settle(tester);
+    const paths = ['/api/v1/cards', '/api/v1/person-funds', '/summary'];
+    int asked(String path) => fb.requests.where((r) => r.url.path.endsWith(path)).length;
+    final before = [for (final p in paths) asked(p)];
+
+    await tester.runAsync(budget.refresh);
+    await settle(tester);
+    for (final (i, path) in paths.indexed) {
+      expect(asked(path), before[i] + 1, reason: path);
+    }
   });
 
   testWidgets('Confirm & pay confirms the bill, then opens Pay on it', (tester) async {
