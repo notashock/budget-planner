@@ -28,6 +28,9 @@ class DetectionsScreen extends StatefulWidget {
   /// A tab of the app shell (its header is the shell's), not a pushed page.
   final bool embedded;
 
+  /// Bumped when the tab is opened again (the shell keeps its tabs alive).
+  static final reopened = ValueNotifier<int>(0);
+
   @override
   State<DetectionsScreen> createState() => _DetectionsScreenState();
 }
@@ -58,7 +61,18 @@ class _DetectionsScreenState extends State<DetectionsScreen> {
   @override
   void initState() {
     super.initState();
+    DetectionsScreen.reopened.addListener(_reload);
     _load();
+  }
+
+  @override
+  void dispose() {
+    DetectionsScreen.reopened.removeListener(_reload);
+    super.dispose();
+  }
+
+  void _reload() {
+    if (mounted && !_loading) _load();
   }
 
   Future<void> _load() async {
@@ -189,14 +203,28 @@ class _DetectionsScreenState extends State<DetectionsScreen> {
     _accountPicks.remove(id);
   });
 
+  /// The account to log to: the one on the card, else asked for now ('' with no
+  /// accounts at all). Null = backed out.
+  Future<String?> _ensureAccount(Map<String, dynamic> d) async {
+    final picked = _accountFor(d);
+    if (picked != null) return picked;
+    final accounts = _accounts(context.read<BudgetProvider>());
+    if (accounts.isEmpty) return '';
+    final id = await _pickAccount(context, accounts, title: d['direction'] == 'debit' ? 'Paid from' : 'Into');
+    if (id == null || !mounted) return null;
+    setState(() => _accountPicks['${d['id']}'] = id);
+    return id;
+  }
+
   Future<void> _category(Map<String, dynamic> d, String category, String as) async {
+    final account = await _ensureAccount(d);
+    if (account == null) return;
     final place = _placeKinds.contains(as) ? await _placeFor(d) : const <String, dynamic>{};
     if (place == null) return;
-    final account = _accountFor(d);
     await _submit(d, {
       'as': as,
       'category': category,
-      if (account != null) 'accountId': account,
+      if (account.isNotEmpty) 'accountId': account,
       ...place,
     }, done: 'Logged as $category');
   }
@@ -225,21 +253,22 @@ class _DetectionsScreenState extends State<DetectionsScreen> {
   }
 
   Future<void> _transfer(Map<String, dynamic> d, {String? otherAccountId}) async {
+    final account = await _ensureAccount(d);
+    if (account == null || !mounted) return;
     final accounts = _accounts(context.read<BudgetProvider>());
     var other = otherAccountId;
     if (other == null) {
-      final own = _accountFor(d) ?? '';
+      final own = account;
       other = await _pickAccount(context, [
         for (final a in accounts)
           if (a.id != own) a,
       ], title: d['direction'] == 'debit' ? 'Moved to which account?' : 'Moved from which account?');
       if (other == null) return;
     }
-    final account = _accountFor(d);
     await _submit(d, {
       'as': 'transfer',
       'otherAccountId': other,
-      if (account != null) 'accountId': account,
+      if (account.isNotEmpty) 'accountId': account,
     }, done: 'Logged as a transfer');
   }
 

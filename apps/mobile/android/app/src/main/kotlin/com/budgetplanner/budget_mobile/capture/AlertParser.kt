@@ -64,20 +64,25 @@ object AlertParser {
     private val MASKED = Regex("\\b\\d{0,6}(?:[x*]{2,}[ -]?)+(\\d{3,5})\\b", I)
     private val TRANSFER = Regex("\\b(neft|imps|rtgs|fund(?:s)? transfer|transferred|self[- ]?transfer|own a/c|own account)\\b", I)
     private val REFERENCE = Regex(
-        "\\b(?:upi\\s*ref(?:erence)?(?:\\s*no\\.?)?|upi|ref(?:erence)?(?:\\s*(?:no|number))?\\.?|rrn|utr|txn\\s*id)[\\s.:#-]*([a-z0-9]{6,22})\\b",
+        "\\b(?:upi/[a-z0-9]{2,5}/|upi\\s*ref(?:erence)?(?:\\s*no\\.?)?|upi|ref(?:erence)?(?:\\s*(?:no|number))?\\.?|rrn|utr|txn\\s*id)[\\s.:#-]*([a-z0-9]{6,22})\\b",
         I,
     )
     private val COUNTERPARTY = Regex(
         "\\b(?:to|at|towards|by|from|info:?)\\s+(?:vpa\\s+)?([a-z0-9@._&' -]{3,40}?)(?=\\s+(?:on|ref|upi|via|avl|is|for|thru|using|at|by)\\b|[.;,()]|\\s*$)",
         I,
     )
+    // "UPI/P2M/998877665501/CHAI POINT": the payee is the part after the reference
+    private val UPI_PAYEE = Regex("\\bupi/[a-z0-9]{2,5}/\\d{6,}/([a-z0-9@._&' -]{2,40}?)(?=\\s*[./]|\\s*$)", I)
+
+    // "Not you? SMS BLOCK 2211 to 919951860002": the bank's footer names no payee
+    private val FOOTER = Regex("\\b(?:not you|if not (?:you|u|done by you)|not done by you|sms block|to block|to dispute|call \\d)", I)
     private val ISO_DATE = Regex("\\b(20\\d{2})-(\\d{2})-(\\d{2})\\b")
     private val DATE = Regex("\\b(\\d{1,2})(?:[-/ ]?([a-z]{3})[-/ ,]*|[-/ ](\\d{1,2})[-/ ,]+)(\\d{2,4})\\b", I)
     private val MONTHS = listOf("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
 
     private val NEAR_BALANCE = Regex("\\b(bal|balance|limit|lmt)\\b")
     private val HAS_LONG_NUMBER = Regex("\\d{6,}")
-    private val NOT_A_PAYEE = Regex("^(your|a/c|ac|acct|account|card)\\b", I)
+    private val NOT_A_PAYEE = Regex("^(your|a/c|ac|acct|account|card)\\b|^[+\\d]", I)
     private val SPACES = Regex("[\\s\\u00A0\\u2007\\u202F]+")
     private val DIGIT_RUN = Regex("\\d{5,}")
     private val WHOLE = Regex("^\\d+$")
@@ -193,7 +198,8 @@ object AlertParser {
         val acct = ACCOUNT.find(body)
         val masked = if (acct == null) MASKED.find(body) else null
         val ref = REFERENCE.find(body)
-        val cp = COUNTERPARTY.find(body)
+        val head = FOOTER.find(body)?.let { body.substring(0, it.range.first) } ?: body
+        val cp = UPI_PAYEE.find(head) ?: COUNTERPARTY.find(head)
         val bal = BALANCE.find(body)
         val counterparty = cp?.groupValues?.get(1)?.trim() ?: ""
         val last4 = (acct?.groupValues?.get(2) ?: masked?.groupValues?.get(1))?.takeLast(4)

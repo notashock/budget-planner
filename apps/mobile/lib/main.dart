@@ -199,8 +199,13 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   // A capture notification tapped while the app was in the background.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) onShellOpened(context);
+    if (state != AppLifecycleState.resumed) return;
+    onShellOpened(context);
+    if (_currentIndex == _detectedTab) DetectionsScreen.reopened.value++;
   }
+
+  /// The Detected tab's place in [_screens].
+  static const _detectedTab = 2;
 
   @override
   Widget build(BuildContext context) {
@@ -246,7 +251,14 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
           ),
         ],
       ),
-      bottomNavigationBar: AppDock(index: _currentIndex, onTab: (i) => setState(() => _currentIndex = i)),
+      bottomNavigationBar: AppDock(
+        index: _currentIndex,
+        onTab: (i) {
+          // Tabs stay alive: the Detected list reloads each time it is opened
+          if (i == _detectedTab) DetectionsScreen.reopened.value++;
+          setState(() => _currentIndex = i);
+        },
+      ),
     );
   }
 }

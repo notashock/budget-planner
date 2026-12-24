@@ -46,8 +46,12 @@ const MASKED_ALL = new RegExp(MASKED.source, 'gi');
 // Bank-to-bank rails and wording. Whether it was between the user's OWN accounts
 // is decided on the server, which knows their accounts (detectionService).
 const TRANSFER = /\b(neft|imps|rtgs|fund(?:s)? transfer|transferred|self[- ]?transfer|own a\/c|own account)\b/i;
-const REFERENCE = /\b(?:upi\s*ref(?:erence)?(?:\s*no\.?)?|upi|ref(?:erence)?(?:\s*(?:no|number))?\.?|rrn|utr|txn\s*id)[\s.:#-]*([a-z0-9]{6,22})\b/i;
+const REFERENCE = /\b(?:upi\/[a-z0-9]{2,5}\/|upi\s*ref(?:erence)?(?:\s*no\.?)?|upi|ref(?:erence)?(?:\s*(?:no|number))?\.?|rrn|utr|txn\s*id)[\s.:#-]*([a-z0-9]{6,22})\b/i;
 const COUNTERPARTY = /\b(?:to|at|towards|by|from|info:?)\s+(?:vpa\s+)?([a-z0-9@._&' -]{3,40}?)(?=\s+(?:on|ref|upi|via|avl|is|for|thru|using|at|by)\b|[.;,()]|\s*$)/i;
+// "UPI/P2M/998877665501/CHAI POINT": the payee is the part after the reference
+const UPI_PAYEE = /\bupi\/[a-z0-9]{2,5}\/\d{6,}\/([a-z0-9@._&' -]{2,40}?)(?=\s*[./]|\s*$)/i;
+// "Not you? SMS BLOCK 2211 to 919951860002": the bank's footer names no payee
+const FOOTER = /\b(?:not you|if not (?:you|u|done by you)|not done by you|sms block|to block|to dispute|call \d)/i;
 const ISO_DATE = /\b(20\d{2})-(\d{2})-(\d{2})\b/;
 const DATE = /\b(\d{1,2})(?:[-/ ]?([a-z]{3})[-/ ,]*|[-/ ](\d{1,2})[-/ ,]+)(\d{2,4})\b/i;
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
@@ -132,7 +136,9 @@ export function parseMessage(text, { receivedAt = new Date() } = {}) {
   const acct = ACCOUNT.exec(body);
   const masked = acct ? null : MASKED.exec(body);
   const ref = REFERENCE.exec(body);
-  const cp = COUNTERPARTY.exec(body);
+  const footer = FOOTER.exec(body);
+  const head = footer ? body.slice(0, footer.index) : body;
+  const cp = UPI_PAYEE.exec(head) || COUNTERPARTY.exec(head);
   const bal = BALANCE.exec(body);
   const counterparty = cp ? cp[1].trim() : '';
   const last4 = acct ? acct[2].slice(-4) : masked ? masked[1].slice(-4) : null;
@@ -145,7 +151,7 @@ export function parseMessage(text, { receivedAt = new Date() } = {}) {
     last4,
     instrument: acct ? (/card/i.test(acct[1]) ? 'card' : 'account') : masked ? (CARD_WORD.test(body) ? 'card' : 'account') : null,
     reference: ref && /\d{6,}/.test(ref[1]) ? ref[1] : null,
-    counterparty: /^(your|a\/c|ac|acct|account|card)\b/i.test(counterparty) ? '' : counterparty.slice(0, 60),
+    counterparty: /^(your|a\/c|ac|acct|account|card)\b|^[+\d]/i.test(counterparty) ? '' : counterparty.slice(0, 60),
     txnDate: parseDate(body, receivedAt),
     balanceAfter: bal ? toMinor(bal[1]) : null,
     isReversal: REVERSAL.test(body),

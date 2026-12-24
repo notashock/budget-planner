@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:budget_mobile/modals/unified_entry_modal.dart';
+import 'package:budget_mobile/models/account.dart';
 import 'package:budget_mobile/providers/budget_provider.dart';
 import 'package:budget_mobile/screens/detections_screen.dart';
 import 'package:budget_mobile/services/api_service.dart';
@@ -123,10 +124,10 @@ void main() {
     messenger.setMockMethodCallHandler(channel, null);
   });
 
-  Future<void> open(WidgetTester tester) async {
+  Future<void> open(WidgetTester tester, {BudgetProvider Function()? budget}) async {
     await tester.pumpWidget(
-      ChangeNotifierProvider(
-        create: (_) => BudgetProvider(),
+      ChangeNotifierProvider<BudgetProvider>(
+        create: (_) => (budget ?? BudgetProvider.new)(),
         child: MaterialApp(theme: AppTheme.build(Brightness.light), home: const DetectionsScreen()),
       ),
     );
@@ -257,6 +258,30 @@ void main() {
     expect(find.descendant(of: card, matching: find.byKey(const ValueKey('detection-cat-Coffee'))), findsOneWidget);
   });
 
+  testWidgets('with no account matched, a category asks for the account first', (tester) async {
+    await open(tester, budget: _TwoBanks.new);
+    final card = find.byKey(const ValueKey('detection-d1'));
+    await reveal(tester, find.descendant(of: card, matching: find.text('Food')));
+    await tester.tap(find.descendant(of: card, matching: find.text('Food')));
+    await tester.pumpAndSettle();
+    expect(find.text('Paid from'), findsWidgets);
+    expect(sent.where((r) => r.url.path.endsWith('/confirm')), isEmpty);
+    await tester.tap(find.byKey(const ValueKey('pick-account-axis')));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pumpAndSettle();
+    final confirm = sent.singleWhere((r) => r.url.path == '/api/v1/detections/d1/confirm');
+    expect(jsonDecode(confirm.body), {'as': 'spend', 'category': 'Food', 'accountId': 'axis'});
+  });
+
+  testWidgets('opening the tab again reloads the list', (tester) async {
+    await open(tester);
+    final before = sent.where((r) => r.url.path == '/api/v1/detections').length;
+    DetectionsScreen.reopened.value++;
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pumpAndSettle();
+    expect(sent.where((r) => r.url.path == '/api/v1/detections').length, before + 1);
+  });
+
   test('the entry sheet\'s values become the confirm request', () {
     final d = {'id': 'd1', 'direction': 'debit'};
     expect(
@@ -305,4 +330,13 @@ void main() {
       {'amount': 250000, 'date': '2026-12-15', 'as': 'transfer', 'accountId': 'sbi', 'otherAccountId': 'hdfc'},
     );
   });
+}
+
+/// Two banks, neither matched to the SMS.
+class _TwoBanks extends BudgetProvider {
+  @override
+  List<Account> get bankAccountModels => [
+    Account.fromJson({'id': 'hdfc', 'name': 'HDFC Savings', 'type': 'bank', 'isPrimary': true}),
+    Account.fromJson({'id': 'axis', 'name': 'Axis', 'type': 'bank', 'accountNumberMasked': 'XX7788'}),
+  ];
 }

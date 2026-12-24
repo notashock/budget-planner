@@ -245,7 +245,8 @@
         "amount": 89900,
         "last4": "9988",
         "instrument": "card",
-        "txnDate": "2026-12-06"
+        "txnDate": "2026-12-06",
+        "counterparty": ""
       }
     },
     {
@@ -268,8 +269,22 @@
         "amount": 65000,
         "last4": "2211",
         "instrument": "card",
-        "txnDate": "2026-12-06"
+        "txnDate": "2026-12-06",
+        "counterparty": ""
       }
+    },
+    {
+      "sender": "VK-AXISBK-S",
+      "text": "INR 120.00 debited from A/c no. XX7788 on 06-12-26 at 09:14:22 IST. UPI/P2M/998877665501/CHAI POINT. Not you? SMS BLOCKUPI to 919951860002 - Axis Bank",
+      "expect": {
+        "direction": "debit",
+        "amount": 12000,
+        "last4": "7788",
+        "instrument": "account",
+        "counterparty": "CHAI POINT",
+        "reference": "998877665501"
+      },
+      "why": "the payee is in the UPI path; the footer's number is not a shop"
     }
   ]
 }
