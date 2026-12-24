@@ -178,21 +178,21 @@ class CashAllocationBar extends StatelessWidget {
 
   Color _colour(AppPalette p, String key) => switch (key) {
         'committed' || 'held' => p.indigo,
-        'cards' => p.warn,
+        'cards' => p.accent,
         'floor' => p.borderStrong,
         'goals' => p.goal,
         'free' => p.good,
         _ => p.bad,
       };
 
-  /// web hatches the floor (muted 45° lines) and cards, and dots held money,
+  /// web hatches the floor (muted 45° lines), bands cards and dots held money,
   /// so the bar never relies on colour alone.
   Widget _swatch(AppPalette p, String key, BoxConstraints c) => Container(
         constraints: c,
         color: _colour(p, key),
         child: switch (key) {
           'floor' => CustomPaint(painter: _Pattern(p.textMuted, dots: false)),
-          'cards' => CustomPaint(painter: _Pattern(p.surface.withValues(alpha: 0.55), dots: false)),
+          'cards' => Center(child: FractionallySizedBox(widthFactor: 1, heightFactor: 0.3, child: ColoredBox(color: p.surface))),
           'held' => CustomPaint(painter: _Pattern(p.surface.withValues(alpha: 0.6), dots: true)),
           _ => null,
         },
@@ -252,6 +252,47 @@ class CashAllocationBar extends StatelessWidget {
             ),
         ],
       ),
+    );
+  }
+}
+
+/// web's UnbilledCardsNotice: card spending not on a bill yet (ADR 0083). Never
+/// part of the bar above; it says whether today's balance could clear it.
+class UnbilledCardsNotice extends StatelessWidget {
+  const UnbilledCardsNotice({super.key, required this.unbilled, required this.currencySymbol});
+  final UnbilledCards unbilled;
+  final String currencySymbol;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final ok = unbilled.status == 'free';
+    return PlanCard(
+      key: const ValueKey('unbilled-notice'),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Expanded(child: Text('Unbilled on cards', style: _inter(13, FontWeight.w600, p.text))),
+          Text(formatCurrencyWhole(unbilled.amount, symbol: currencySymbol), style: _inter(13, FontWeight.w600, p.text)),
+        ]),
+        if (unbilled.dueDate != null) ...[
+          const SizedBox(height: 2),
+          Text('Due ${formatDisplayDate(unbilled.dueDate!, includeWeekday: false)}',
+              style: AppTypography.inter(fontSize: 12, color: p.textMuted)),
+        ],
+        const SizedBox(height: 10),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(color: ok ? p.accent.withValues(alpha: 0.14) : p.warnSubtle, borderRadius: BorderRadius.circular(10)),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 1),
+              child: WebIcon(ok ? WebIcons.checkCircle : WebIcons.alertTriangle, size: 14, color: ok ? p.accent : p.warnInk),
+            ),
+            const SizedBox(width: 8),
+            Expanded(child: Text(unbilled.message, style: _inter(12, FontWeight.w400, ok ? p.text : p.warnInk).copyWith(height: 1.45))),
+          ]),
+        ),
+      ]),
     );
   }
 }

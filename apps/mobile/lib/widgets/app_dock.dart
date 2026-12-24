@@ -51,7 +51,12 @@ class AppDock extends StatelessWidget {
         minimum: const EdgeInsets.only(bottom: 10),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Row(children: [
+          // Right to left, so the bubble is painted first and tucks away under
+          // the island instead of over its Accounts tab.
+          child: Row(textDirection: TextDirection.rtl, children: [
+            // The profile bubble: detached from the island, shown on Plan only.
+            // On other tabs it shrinks away and the island takes the room.
+            _ProfileBubble(visible: index == 0),
             Expanded(child: Glass(
             radius: BorderRadius.circular(24),
             child: SizedBox(
@@ -91,9 +96,6 @@ class AppDock extends StatelessWidget {
               }),
             ),
             )),
-            // The profile bubble: detached from the island, shown on Plan only.
-            // On other tabs it shrinks away and the island takes the room.
-            _ProfileBubble(visible: index == 0),
           ]),
         ),
       ),
@@ -122,33 +124,32 @@ class _ProfileBubble extends StatelessWidget {
       curve: visible ? AppMotion.spring : AppTokens.easeOut,
       width: visible ? AppDock._height + 10 : 0,
       height: AppDock._height,
-      child: ClipRect(
-        child: OverflowBox(
-          alignment: Alignment.centerRight,
-          minWidth: AppDock._height,
-          maxWidth: AppDock._height,
-          child: IgnorePointer(
-            ignoring: !visible,
-            child: ExcludeSemantics(
-              excluding: !visible,
-              child: AnimatedSlide(
+      // Not clipped: a clip cuts the bubble's round shadow into a square.
+      child: OverflowBox(
+        alignment: Alignment.centerRight,
+        minWidth: AppDock._height,
+        maxWidth: AppDock._height,
+        child: IgnorePointer(
+          ignoring: !visible,
+          child: ExcludeSemantics(
+            excluding: !visible,
+            child: AnimatedSlide(
+              duration: duration,
+              curve: visible ? Curves.easeOutCubic : Curves.easeInCubic,
+              offset: visible ? Offset.zero : const Offset(-0.7, 0),
+              child: AnimatedScale(
                 duration: duration,
-                curve: visible ? Curves.easeOutCubic : Curves.easeInCubic,
-                offset: visible ? Offset.zero : const Offset(-0.7, 0),
-                child: AnimatedScale(
+                curve: visible ? Curves.easeOutBack : Curves.easeInCubic,
+                scale: visible ? 1 : 0.3,
+                child: AnimatedRotation(
                   duration: duration,
-                  curve: visible ? Curves.easeOutBack : Curves.easeInCubic,
-                  scale: visible ? 1 : 0.3,
-                  child: AnimatedRotation(
-                    duration: duration,
-                    curve: Curves.easeOutCubic,
-                    turns: visible ? 0 : -0.15,
-                    child: AnimatedOpacity(
-                      duration: AppMotion.of(context, AppTokens.durBase),
-                      curve: visible ? Curves.easeOut : Curves.easeIn,
-                      opacity: visible ? 1 : 0,
-                      child: bubble,
-                    ),
+                  curve: Curves.easeOutCubic,
+                  turns: visible ? 0 : -0.15,
+                  child: AnimatedOpacity(
+                    duration: AppMotion.of(context, AppTokens.durBase),
+                    curve: visible ? Curves.easeOut : Curves.easeIn,
+                    opacity: visible ? 1 : 0,
+                    child: bubble,
                   ),
                 ),
               ),

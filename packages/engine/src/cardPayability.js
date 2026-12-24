@@ -188,3 +188,51 @@ export function scoreCardPayability({
     statement: parts.join(' ')
   };
 }
+
+/**
+ * Splits what is owed on a card into the part already billed (a bill to set aside
+ * for) and the part that will only be on the next bill (ADR 0083). A payment
+ * already planned is set aside too; it is the same money as the bill, counted once.
+ */
+export function splitCardDebt({ owed = 0, billed = 0, plannedPayments = 0 }) {
+  const total = Math.max(0, toInt(owed));
+  const planned = Math.max(0, toInt(plannedPayments));
+  const onBill = billed === Infinity ? total : Math.min(total, Math.max(0, toInt(billed)));
+  return {
+    billed: Math.max(onBill, planned),
+    unbilled: Math.max(0, total - Math.max(onBill, planned))
+  };
+}
+
+/**
+ * Could the unbilled card spending be paid off today, and what would that cost?
+ * Free money goes first, then this month's goal savings. Bills, held money and the
+ * minimum balance are never used. Nothing is reserved: this is only a notice.
+ *
+ * @param {object} p
+ * @param {number} p.unbilled - owed on cards but not billed yet
+ * @param {number} p.spare - today's balance less bills, held money, card bills and the minimum balance
+ * @param {number} [p.goalSavings=0] - this month's goal savings, still inside `spare`
+ * @param {string} [p.dueDate] - when the bill these swipes land on is due
+ * @returns {object|null} status: 'free' | 'savings' | 'partial' | 'none'; null with nothing unbilled
+ */
+export function unbilledPayoff({ unbilled = 0, spare = 0, goalSavings = 0, dueDate = null, currencySymbol = '₹' }) {
+  const amount = Math.max(0, toInt(unbilled));
+  if (amount === 0) return null;
+  const available = Math.max(0, toInt(spare));
+  const savings = Math.min(available, Math.max(0, toInt(goalSavings)));
+  const free = available - savings;
+  const fromFree = Math.min(amount, free);
+  const fromSavings = Math.min(amount - fromFree, savings);
+  const shortfall = amount - fromFree - fromSavings;
+  const status = shortfall === 0 ? (fromSavings > 0 ? 'savings' : 'free') : (shortfall < amount ? 'partial' : 'none');
+  const m = (v) => rupees(v, currencySymbol);
+
+  const message = {
+    free: `Can be paid now, ${m(free - fromFree)} left to spend`,
+    savings: `Can be paid now using ${m(fromSavings)} of goal savings`,
+    partial: `${m(shortfall)} short to pay now${fromSavings > 0 ? ', even with goal savings' : ''}`,
+    none: "Can't be paid from your balance now"
+  }[status];
+  return { amount, status, fromFree, fromSavings, shortfall, freeAfter: free - fromFree, savingsAfter: savings - fromSavings, dueDate, message };
+}

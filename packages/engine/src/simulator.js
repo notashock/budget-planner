@@ -19,7 +19,7 @@ import {
   passThroughCashSign,
   passThroughDeltas
 } from './simulatorParts.js';
-import { projectCycleSpend, scoreCardPayability, daysBetween } from './cardPayability.js';
+import { projectCycleSpend, scoreCardPayability, daysBetween, splitCardDebt, unbilledPayoff } from './cardPayability.js';
 
 // Re-exported so existing imports from './simulator.js' keep working
 export { deriveTransactionState, isDiscretionarySpend, summarizeLowPoints };
@@ -1367,7 +1367,8 @@ export function simulate(
   const lentEnding = events.length > 0 ? events[events.length - 1].lentAfter : lentOpeningBalance;
   const heldReserve = heldAtDay(heldByDay, heldOpeningBalance, heldEnding);
 
-  // What you owe on cards today: ring-fenced out of Safe-to-Spend from the swipe day.
+  // What you owe on cards today. Only what is already billed is ring-fenced out of
+  // Safe-to-Spend; unbilled swipes are the next bill and are only reported (ADR 0083).
   // Once a cycle is superseded by a newer started cycle, unpaid card debt moves
   // to the new cycle only so it isn't shown as owed in both cycles.
   const cardEndingBalances = events.length > 0 ? events[events.length - 1].cardBalances : cardOpeningBalances;
@@ -1377,18 +1378,32 @@ export function simulate(
     return cardBalancesByDay[currentDay] || cardEndingBalances;
   })();
   const isCardCycleSuperseded = creditCards.some((c) => c.superseded);
-  // Upcoming planned bill payments are already in committedUpcomingItems; leave them out here
+  // A generated bill planned for a later day is owed on cards, not an upcoming bill
   const reserveDay = currentDay || 1;
   const plannedBillsAhead = {};
+  // Bill payments expected by today have already left the simulated card balance,
+  // but not the server's open bill
+  const expectedByToday = {};
   events.forEach((e) => {
-    if (e.cardPaymentFor && e.itemType !== 'card-bill' && !e.isActual && e.day > reserveDay) {
+    if (!e.cardPaymentFor || e.isActual) return;
+    if (!e.isPaid && (currentDay === null || (currentDay >= 1 && e.day <= currentDay))) {
+      expectedByToday[e.cardPaymentFor] = (expectedByToday[e.cardPaymentFor] || 0) + Math.abs(e.amount);
+    }
+    if (e.itemType !== 'card-bill' && e.day > reserveDay && e.amount < 0) {
       plannedBillsAhead[e.cardPaymentFor] = (plannedBillsAhead[e.cardPaymentFor] || 0) + Math.abs(e.amount);
     }
   });
-  const cardReserve = isCardCycleSuperseded
-    ? 0
-    : Object.entries(cardBalancesToday || {})
-        .reduce((sum, [id, v]) => sum + Math.max(0, v - (plannedBillsAhead[id] || 0)), 0);
+  const cardDebt = creditCards.map((c) => ({
+    card: c,
+    ...splitCardDebt({
+      owed: isCardCycleSuperseded ? 0 : (cardBalancesToday || {})[c.id],
+      // A period that has not started yet is the one these swipes are billed in
+      billed: currentDay === 0 ? Infinity : (Number(c.openBill?.remaining) || 0) - (expectedByToday[c.id] || 0),
+      plannedPayments: plannedBillsAhead[c.id]
+    })
+  }));
+  const cardReserve = cardDebt.reduce((sum, d) => sum + d.billed, 0);
+  const cardUnbilled = cardDebt.reduce((sum, d) => sum + d.unbilled, 0);
   const lentToday = (() => {
     if (currentDay === 0) return lentOpeningBalance;
     let lent = lentOpeningBalance;
@@ -1422,7 +1437,7 @@ export function simulate(
   let committedUpcomingItems = 0;
   events.forEach((evt) => {
     // Consider all upcoming planned expenses as committed bills; strictly future events (day > effectiveDay)
-    if (evt.day > effectiveDay && !evt.isActual && evt.amount < 0 && evt.passThroughKind !== 'held_return' && evt.itemType !== 'card-bill') {
+    if (evt.day > effectiveDay && !evt.isActual && evt.amount < 0 && evt.passThroughKind !== 'held_return' && evt.itemType !== 'card-bill' && !evt.cardPaymentFor) {
       committedUpcomingItems += Math.abs(evt.amount);
     }
   });
@@ -1434,6 +1449,17 @@ export function simulate(
   const { freeSurplus, rate: safeVelocityPerDay } = dailyLimit({
     balance: todayBalance, committed: committedUpcomingItems, floor: safetyFloor, goalReserve: activeGoalsCost, heldReserve, cardReserve, daysLeft
   });
+
+  // Could today's balance clear the unbilled swipes, and what would it cost? Only for the running period.
+  const unbilledCards = typeof currentDay === 'number' && currentDay >= 1
+    ? unbilledPayoff({
+        unbilled: cardUnbilled,
+        spare: todayBalance - committedUpcomingItems - heldReserve - cardReserve - safetyFloor,
+        goalSavings: activeGoalsCost,
+        dueDate: cardDebt.filter((d) => d.unbilled > 0).map((d) => d.card.cycleDueDate).filter(Boolean).sort()[0] || null,
+        currencySymbol: settings.currencySymbol || '₹'
+      })
+    : null;
 
   let totalAllSpentToDate = 0;
   (transactions || []).forEach((tx) => {
@@ -1494,6 +1520,7 @@ export function simulate(
     let accIncome = 0;
     let accExpenses = 0;
     let accCommitted = 0;
+    let accCardReserve = 0; // card bills this account will pay
     events.forEach((evt) => {
       const evtBank = getCanonicalAccId(evt.bankAccountId);
       const evtWall = getCanonicalAccId(evt.walletId);
@@ -1527,7 +1554,8 @@ export function simulate(
         if (!isPt && !isCardMove) accExpenses += Math.abs(evt.amount);
         // Consider all upcoming planned expenses as committed bills; strictly future events (day > effectiveDay)
         if (evt.day > effectiveDay && !evt.isActual && evt.passThroughKind !== 'held_return') {
-          accCommitted += Math.abs(evt.amount);
+          if (evt.cardPaymentFor) accCardReserve += Math.abs(evt.amount);
+          else accCommitted += Math.abs(evt.amount);
         }
       }
     });
@@ -1592,7 +1620,7 @@ export function simulate(
     const accHeld = heldAtDay(accountHeldByDay[accId] || {}, accountHeldOpening[accId] || 0, accHeldEnding);
 
     const { freeSurplus: accFreeSurplus, rate: accSafeVelocity } = dailyLimit({
-      balance: accToday, committed: accCommitted, floor: minBal, goalReserve: accGoals, heldReserve: accHeld, daysLeft
+      balance: accToday, committed: accCommitted, floor: minBal, goalReserve: accGoals, heldReserve: accHeld, cardReserve: accCardReserve, daysLeft
     });
     const accBurnRate = accSpentToDate > 0 ? Math.round(accSpentToDate / daysElapsed) : 0;
     const accPaceStatus = classifyPace(accSafeVelocity, accBurnRate);
@@ -1647,6 +1675,7 @@ export function simulate(
         allowanceLeft: accFreeSurplus,
         activeGoalsCost: accGoals,
         heldReserve: accHeld,
+        cardReserve: accCardReserve,
         daysLeft,
         daysElapsed
       }
@@ -1793,7 +1822,7 @@ export function simulate(
       daysRemaining: Math.min(...cardDrafts.filter((dd) => dd.projection).map((dd) => dd.projection.daysRemaining)),
       plannedOnCard: cardDrafts.reduce((sum, dd) => sum + (dd.projection ? dd.projection.plannedOnCard : 0), 0),
       creditLimit: totalLimit,
-      outstanding: cardReserve,
+      outstanding: cardReserve + cardUnbilled,
       history: [],
       dueDate: dueDates[0] || null,
       currencySymbol: settings.currencySymbol || '₹'
@@ -1876,7 +1905,9 @@ export function simulate(
     })(),
     // Credit cards (ADR 0070)
     cardReserve,
-    cardLiability: cardReserve,
+    cardUnbilled,
+    cardLiability: cardReserve + cardUnbilled,
+    unbilledCards,
     cards: cardSummaries,
     cardPayability,
     // Held & Lent money (pass-through): never income or expense

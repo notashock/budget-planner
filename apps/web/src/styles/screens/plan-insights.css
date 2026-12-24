@@ -86,7 +86,8 @@
   min-width: 0;
 }
 
-.plan-glance-main .alloc {
+.plan-glance-main .alloc,
+.unbilled-notice {
   padding: 14px 16px;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
@@ -115,6 +116,46 @@
   border-radius: var(--radius);
 }
 
+
+/* ---- Unbilled card spending: a notice, never part of the bar ---- */
+.unbilled-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text);
+}
+
+.unbilled-sub {
+  margin: 2px 0 0;
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+}
+
+.unbilled-message {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--brand-subtle);
+  color: var(--text);
+  font-size: var(--fs-xs);
+  line-height: 1.45;
+}
+
+.unbilled-message svg {
+  color: var(--brand);
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+/* A warning keeps the warning colours, whatever the accent */
+.unbilled-notice.is-warn .unbilled-message { background: var(--warn-subtle); color: var(--warn-ink); }
+.unbilled-notice.is-warn .unbilled-message svg { color: inherit; }
 
 /* ---- Cash allocation: thin segmented bar + legend ---- */
 .alloc {
@@ -158,10 +199,11 @@
 .alloc-committed { background: var(--indigo); }
 .alloc-free { background: var(--good); }
 .alloc-goals { background: var(--goal); }
-/* Owed on cards: a bill already run up; amber with diagonal stripes */
+/* Owed on cards: billed and unpaid; the accent with a band along the middle, like a
+   card's stripe, so a grey accent never reads as the hatched floor */
 .alloc-cards {
-  background-color: var(--warn);
-  background-image: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.35) 0 2px, transparent 2px 5px);
+  background-color: var(--brand);
+  background-image: linear-gradient(transparent 35%, var(--surface) 35% 65%, transparent 65%);
 }
 /* Held for others: not yours to spend; indigo with a dotted pattern so it never reads as free cash */
 .alloc-held {
@@ -967,7 +1009,7 @@
 
 /* ---- Mobile reading order: verdict → KPIs → what's next → chart → detail ---- */
 @media (max-width: 1023px) {
-  .alloc { order: 1; }
+  .alloc, .unbilled-notice { order: 1; }
   .dashboard-chart-panel { order: 4; }
   .plan-pace-card { order: 5; }
   .plan-category-card { order: 6; }

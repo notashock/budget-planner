@@ -196,6 +196,10 @@ class _PlanScreenState extends State<PlanScreen> {
                 ),
                 currencySymbol: currencySymbol,
               ),
+              if (!isFilteringAccount && activeSimulation.unbilledCards != null) ...[
+                const SizedBox(height: 12),
+                UnbilledCardsNotice(unbilled: activeSimulation.unbilledCards!, currencySymbol: currencySymbol),
+              ],
               if (upcomingToday != null) ...[
                 const SizedBox(height: 12),
                 DueSoonCard(
