@@ -163,7 +163,7 @@ class BalanceSparkline extends CustomPainter {
 const _segmentLabels = {
   'committed': 'Upcoming bills',
   'held': 'Held for others',
-  'cards': 'Owed on cards',
+  'cards': 'Card bill due',
   'floor': 'Minimum balance',
   'goals': 'Goal savings',
   'free': 'Free to spend',
@@ -252,6 +252,47 @@ class CashAllocationBar extends StatelessWidget {
             ),
         ],
       ),
+    );
+  }
+}
+
+/// web's UnbilledCardsNotice: card spending not on a bill yet (ADR 0083). Never
+/// part of the bar above; it says whether today's balance could clear it.
+class UnbilledCardsNotice extends StatelessWidget {
+  const UnbilledCardsNotice({super.key, required this.unbilled, required this.currencySymbol});
+  final UnbilledCards unbilled;
+  final String currencySymbol;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final ok = unbilled.status == 'free';
+    final ink = ok ? p.goodInk : p.warnInk;
+    final due = unbilled.dueDate == null ? '' : ', due ${formatDisplayDate(unbilled.dueDate!, includeWeekday: false)}';
+    return PlanCard(
+      key: const ValueKey('unbilled-notice'),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Expanded(child: Text('Unbilled on cards', style: _inter(13, FontWeight.w600, p.text))),
+          Text(formatCurrencyWhole(unbilled.amount, symbol: currencySymbol), style: _inter(13, FontWeight.w600, p.text)),
+        ]),
+        const SizedBox(height: 2),
+        Text('Goes on your next bill$due. Not taken out of your balance.',
+            style: AppTypography.inter(fontSize: 12, color: p.textMuted)),
+        const SizedBox(height: 10),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(color: ok ? p.goodSubtle : p.warnSubtle, borderRadius: BorderRadius.circular(10)),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 1),
+              child: WebIcon(ok ? WebIcons.checkCircle : WebIcons.alertTriangle, size: 14, color: ink),
+            ),
+            const SizedBox(width: 8),
+            Expanded(child: Text(unbilled.message, style: _inter(12, FontWeight.w400, ink).copyWith(height: 1.45))),
+          ]),
+        ),
+      ]),
     );
   }
 }

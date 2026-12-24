@@ -5,11 +5,13 @@ import {
   projectCycleSpend,
   coverageScore,
   buildCashAllocation,
+  splitCardDebt,
+  unbilledPayoff,
   groupSpendByCategory
 } from '../src/index.js';
 
-// Credit cards (ADR 0070): a swipe is spending on the swipe day and lowers
-// Safe-to-Spend, but moves no cash. Paying the bill is a transfer, never a
+// Credit cards (ADR 0070, 0083): a swipe is spending on the swipe day but moves
+// no cash and leaves Safe-to-Spend alone until it is billed. Paying the bill is a transfer, never a
 // second expense.
 const bank = { id: 'b1', type: 'bank', name: 'Bank', isPrimary: true, openingBalance: 10000000 };
 const MONTH = { year: 2026, month: 11 };
@@ -55,12 +57,17 @@ describe('card swipes', () => {
     expect(day5.totalOutflow).toBe(0);
   });
 
-  it('lower Safe-to-Spend straight away', () => {
+  it('leave Safe-to-Spend alone until billed, and are reported as unbilled', () => {
     const base = run([]);
     const r = run([swipe('s1', 500000, '2026-11-05')]);
-    expect(r.cardReserve).toBe(500000);
-    expect(r.safeVelocity.cardReserve).toBe(500000);
-    expect(r.safeVelocity.freeSurplus).toBe(base.safeVelocity.freeSurplus - 500000);
+    expect(r.cardReserve).toBe(0);
+    expect(r.safeVelocity.cardReserve).toBe(0);
+    expect(r.safeVelocity.freeSurplus).toBe(base.safeVelocity.freeSurplus);
+    expect(r.safeToSpendPerDay).toBe(base.safeToSpendPerDay);
+    expect(r.cardUnbilled).toBe(500000);
+    expect(r.cardLiability).toBe(500000);
+    expect(r.unbilledCards).toMatchObject({ amount: 500000, status: 'free', freeAfter: 8500000, dueDate: '2026-12-08' });
+    expect(base.unbilledCards).toBeNull();
   });
 
   it('never reach a cash account balance', () => {
@@ -84,6 +91,7 @@ describe('paying the card bill', () => {
     expect(r.todayBalance).toBe(base.todayBalance - 500000);
     expect(r.totalExpenses).toBe(500000);
     expect(r.cardReserve).toBe(0);
+    expect(r.unbilledCards).toBeNull();
     // Same Safe-to-Spend as having paid cash for it
     expect(r.safeVelocity.freeSurplus).toBe(base.safeVelocity.freeSurplus - 500000);
     expect(r.accounts.b1.todayBalance).toBe(10000000 - 500000);
@@ -121,10 +129,79 @@ describe('a confirmed bill', () => {
     expect(r.events.find((e) => e.itemType === 'card-bill').isPending).toBe(true);
   });
 
+  it('sets aside the bill but not the swipes after it', () => {
+    const r = run([swipe('s1', 200000, '2026-11-05')], [billed]);
+    expect(r.cardReserve).toBe(800000);
+    expect(r.cardUnbilled).toBe(200000);
+  });
+
+  it('keeps later swipes unbilled when an overdue bill is expected today', () => {
+    // The projected payment has already left the simulated card and the cash
+    const r = run([swipe('s1', 200000, '2026-11-05')], [card({ openingOutstanding: 800000, openBill: { remaining: 800000, dueDate: '2026-11-02' } })]);
+    expect(r.todayBalance).toBe(10000000 - 800000);
+    expect(r.cardReserve).toBe(0);
+    expect(r.cardUnbilled).toBe(200000);
+  });
+
+  it('sets everything owed aside in a period that has not started', () => {
+    const r = run([], [card({ openingOutstanding: 300000 })], { currentDay: 0 });
+    expect(r.cardReserve).toBe(300000);
+    expect(r.unbilledCards).toBeNull();
+  });
+
   it('cash allocation sets card dues aside', () => {
     const alloc = buildCashAllocation({ todayBalance: 5000, safetyFloor: 1000, cardReserve: 1500 });
     expect(alloc.cards).toBe(1500);
     expect(alloc.free).toBe(2500);
+  });
+});
+
+describe('paying off unbilled spending today (ADR 0083)', () => {
+  // Balance 50,000 - bills 15,000 - held 5,000 - minimum 10,000 = 20,000 spare, 8,000 of it goal savings
+  const payoff = (unbilled, extra = {}) => unbilledPayoff({ unbilled, spare: 2000000, goalSavings: 800000, ...extra });
+
+  it('uses free money first', () => {
+    const p = payoff(900000);
+    expect(p).toMatchObject({ status: 'free', fromFree: 900000, fromSavings: 0, freeAfter: 300000, savingsAfter: 800000, shortfall: 0 });
+    expect(p.message).toContain('₹3,000 left to spend');
+  });
+
+  it('then gives up goal savings', () => {
+    const p = payoff(1600000);
+    expect(p).toMatchObject({ status: 'savings', fromFree: 1200000, fromSavings: 400000, freeAfter: 0, savingsAfter: 400000, shortfall: 0 });
+    expect(p.message).toContain('giving up ₹4,000 of your ₹8,000 goal savings');
+  });
+
+  it('never goes past the spare money', () => {
+    expect(payoff(2600000)).toMatchObject({ status: 'partial', shortfall: 600000 });
+    expect(payoff(2600000).message).toContain('₹20,000 of this now');
+    expect(payoff(100000, { spare: -500000 })).toMatchObject({ status: 'none', fromFree: 0, fromSavings: 0, shortfall: 100000 });
+    expect(payoff(0)).toBeNull();
+  });
+
+  it('splits what is owed into billed, planned and unbilled', () => {
+    expect(splitCardDebt({ owed: 1000, billed: 700 })).toEqual({ billed: 700, unbilled: 300 });
+    expect(splitCardDebt({ owed: 1000, billed: 700, plannedPayments: 700 })).toEqual({ billed: 0, unbilled: 300 });
+    expect(splitCardDebt({ owed: 1000, billed: 700, plannedPayments: 1000 })).toEqual({ billed: 0, unbilled: 0 });
+    // A refund after the bill leaves less owed than billed
+    expect(splitCardDebt({ owed: 500, billed: 700 })).toEqual({ billed: 500, unbilled: 0 });
+  });
+
+  it('keeps minimum balance, held money, bills and goal savings out of it', () => {
+    const goals = [{ id: 'g1', name: 'Phone', status: 'logged', targetAmount: 100000, targetDate: '2026-11-30' }];
+    const planned = { id: 'p1', name: 'Rent', status: 'planned', origin: 'planned', amount: 1500000, date: '2026-11-20', plannedDate: '2026-11-20', plannedAmount: 1500000, accountId: 'b1', isIncome: false };
+    const sim = (txs) => simulate({
+      openingBalance: 5000000, safetyFloor: 1000000, currentDay: 10, heldOpeningBalance: 500000,
+      accountOpeningBalances: [{ accountId: 'b1', amount: 5000000 }], creditCards: [card()]
+    }, [], MONTH, [planned, ...txs], goals, [], [{ ...bank, openingBalance: 5000000 }]);
+    const before = sim([]);
+    const after = sim([swipe('s1', 500000, '2026-11-05')]);
+    for (const k of ['freeSurplus', 'committedUpcomingItems', 'goalReserve', 'heldReserve', 'cardReserve', 'rate']) {
+      expect(after.safeVelocity[k]).toBe(before.safeVelocity[k]);
+    }
+    expect(before.safeVelocity).toMatchObject({ committedUpcomingItems: 1500000, heldReserve: 500000 });
+    const spare = 5000000 - 1500000 - 500000 - 1000000;
+    expect(after.unbilledCards.freeAfter + after.unbilledCards.savingsAfter).toBe(spare - 500000);
   });
 });
 

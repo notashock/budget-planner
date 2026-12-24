@@ -4,6 +4,7 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { DetailedKpiGrid } from '../components/SummaryCards.jsx';
 import { MonthHealthHero } from '../components/MonthHealthHero.jsx';
 import { CashAllocationBar } from '../components/CashAllocationBar.jsx';
+import { UnbilledCardsNotice } from '../components/UnbilledCardsNotice.jsx';
 
 describe('SummaryCards components', () => {
   describe('MonthHealthHero', () => {
@@ -104,6 +105,22 @@ describe('SummaryCards components', () => {
       expect(screen.getByText('Goal savings')).toBeInTheDocument();
       expect(screen.getByText('₹2,000')).toBeInTheDocument();
       expect(screen.getByText('₹3,400')).toBeInTheDocument();
+    });
+  });
+
+  describe('UnbilledCardsNotice', () => {
+    it('shows the amount, the due date and what paying it now would cost', () => {
+      const message = 'Your balance can pay this now, but only by giving up ₹4,000 of your ₹8,000 goal savings.';
+      render(<UnbilledCardsNotice unbilled={{ amount: 1600000, status: 'savings', dueDate: '2026-12-08', message }} currencySymbol="₹" />);
+      expect(screen.getByText('₹16,000')).toBeInTheDocument();
+      expect(screen.getByText(/due 8 Dec.*Not taken out of your balance/)).toBeInTheDocument();
+      expect(screen.getByText(message)).toBeInTheDocument();
+      expect(screen.getByTestId('unbilled-notice')).toHaveClass('is-warn');
+    });
+
+    it('shows nothing when nothing is unbilled', () => {
+      const { container } = render(<UnbilledCardsNotice unbilled={null} currencySymbol="₹" />);
+      expect(container).toBeEmptyDOMElement();
     });
   });
 

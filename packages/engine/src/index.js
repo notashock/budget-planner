@@ -1,6 +1,6 @@
 export { simulate, deriveTransactionState, summarizeLowPoints, isDiscretionarySpend } from './simulator.js';
 export { PASS_THROUGH_ORIGINS, isPassThrough, passThroughCashSign, passThroughDeltas } from './simulatorParts.js';
-export { scoreCardPayability, projectCycleSpend, coverageScore, bandFor, daysBetween, PAYABILITY_BANDS } from './cardPayability.js';
+export { scoreCardPayability, projectCycleSpend, splitCardDebt, unbilledPayoff, coverageScore, bandFor, daysBetween, PAYABILITY_BANDS } from './cardPayability.js';
 export { calculateFuelEfficiency } from './fuelLog.js';
 export { getNetWorth } from './netWorth.js';
 export { getRefundedAmount, getRefundableRemaining } from './refunds.js';

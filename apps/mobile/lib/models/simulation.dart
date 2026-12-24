@@ -188,6 +188,28 @@ class SafeVelocity {
   }
 }
 
+/// Card spending not on a bill yet, and whether today's balance could clear it
+/// (engine's unbilledPayoff, ADR 0083). The wording comes from the engine too.
+class UnbilledCards {
+  const UnbilledCards({required this.amount, required this.status, required this.message, this.dueDate});
+  final int amount;
+  final String status; // free | savings | partial | none
+  final String message;
+  final String? dueDate;
+
+  static UnbilledCards? fromJson(dynamic json) {
+    if (json is! Map) return null;
+    final amount = (num.tryParse('${json['amount']}') ?? 0).round();
+    if (amount <= 0) return null;
+    return UnbilledCards(
+      amount: amount,
+      status: '${json['status'] ?? ''}',
+      message: '${json['message'] ?? ''}',
+      dueDate: json['dueDate'] is String ? json['dueDate'] as String : null,
+    );
+  }
+}
+
 class SimulationResult {
   final int openingBalance;
   final int closingBalance;
@@ -206,8 +228,10 @@ class SimulationResult {
   final int heldReserve;
   /// Money other people owe you today
   final int lentOutstanding;
-  /// Owed on credit cards today: set aside from Safe-to-Spend from the swipe day
+  /// Billed and unpaid on credit cards: set aside from Safe-to-Spend
   final int cardReserve;
+  /// Not billed yet: shown as a notice, never set aside. Null when there is none
+  final UnbilledCards? unbilledCards;
   /// Today's day in the period's own frame (day 1 = its first day); 0 = not started, null = over or unknown
   final int? currentDay;
   /// Unplanned allowance for the period and how much of it is spent (the pace meter)
@@ -236,6 +260,7 @@ class SimulationResult {
     this.heldReserve = 0,
     this.lentOutstanding = 0,
     this.cardReserve = 0,
+    this.unbilledCards,
     this.currentDay,
     this.unplannedAllowance = 0,
     this.totalUnplannedSpent = 0,
@@ -290,6 +315,7 @@ class SimulationResult {
       heldReserve: (num.tryParse('${json['heldReserve'] ?? 0}') ?? 0).round(),
       lentOutstanding: (num.tryParse('${json['lentOutstanding'] ?? 0}') ?? 0).round(),
       cardReserve: (num.tryParse('${json['cardReserve'] ?? 0}') ?? 0).round(),
+      unbilledCards: UnbilledCards.fromJson(json['unbilledCards']),
       currentDay: json['currentDay'] is num ? (json['currentDay'] as num).toInt() : null,
       unplannedAllowance: (num.tryParse('${json['unplannedAllowance'] ?? 0}') ?? 0).round(),
       totalUnplannedSpent: (num.tryParse('${json['totalUnplannedSpent'] ?? 0}') ?? 0).round(),

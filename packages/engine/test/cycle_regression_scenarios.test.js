@@ -50,7 +50,7 @@ describe('Salary-cycle, carryover, floor, and label regression scenarios', () =>
         ],
         transfers: [],
         heldOpeningBalance: 50000,
-        creditCards: [{ id: 'c1', name: 'Card', openingOutstanding: 100000 }]
+        creditCards: [{ id: 'c1', name: 'Card', openingOutstanding: 100000, openBill: { statementId: 'st1', remaining: 100000, dueDate: '2027-01-05' } }]
       },
       [],
       { year: 2026, month: 12, startDate: '2026-11-30', endDate: '2026-12-29' },
@@ -155,7 +155,7 @@ describe('Salary-cycle, carryover, floor, and label regression scenarios', () =>
     // Paying the planned bill clears the card in the simulation
     expect(sim.cards[0].endingOutstanding).toBe(0);
 
-    // Swipes beyond the billed amount stay owed on cards
+    // Swipes beyond the billed amount are unbilled, not set aside
     const partial = simulate(
       {
         openingBalance: 1000000, incomeAmount: 0, safetyFloor: 0, currentDay: 1, scale: 100,
@@ -168,7 +168,8 @@ describe('Salary-cycle, carryover, floor, and label regression scenarios', () =>
       { year: 2026, month: 12, startDate: '2026-11-30', endDate: '2026-12-29' },
       [plannedBillTx], [], [], [bankA]
     );
-    expect(partial.safeVelocity.cardReserve).toBe(50000);
+    expect(partial.safeVelocity.cardReserve).toBe(0);
+    expect(partial.cardUnbilled).toBe(50000);
 
     const supersededSim = simulate(
       {

@@ -127,7 +127,7 @@ export function isSameTransaction(tx, other) {
  */
 export function dailyLimit({ balance, committed = 0, floor = 0, goalReserve = 0, heldReserve = 0, cardReserve = 0, daysLeft = 1 }) {
   // heldReserve: money held for other people is in the balance but is not yours to spend
-  // cardReserve: what you owe on credit cards today, set aside from the swipe day
+  // cardReserve: billed and unpaid on credit cards; unbilled swipes are not set aside (ADR 0083)
   const freeSurplus = Math.max(0, balance - committed - floor - goalReserve - Math.max(0, heldReserve) - Math.max(0, cardReserve));
   const rate = Math.max(0, Math.floor(freeSurplus / Math.max(1, daysLeft)));
   return { freeSurplus, rate };

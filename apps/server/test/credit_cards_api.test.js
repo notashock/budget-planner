@@ -145,7 +145,7 @@ describe('Credit cards API', () => {
     expect(res.body.data.card.openBill.remaining).toBe(210000);
   });
 
-  it('a swipe this month lowers Safe-to-Spend but not the bank balance', async () => {
+  it('a swipe this month lowers neither Safe-to-Spend nor the bank balance', async () => {
     const before = await sim();
     const res = await request(app)
       .post(`/api/months/${year}/${month}/transactions`)
@@ -155,9 +155,11 @@ describe('Credit cards API', () => {
     const after = await sim();
     expect(after.todayBalance).toBe(before.todayBalance);
     expect(after.totalExpenses).toBe(before.totalExpenses + 50000);
-    // The confirmed 210000 bill is a planned bill (committed), so only the swipe is owed on cards
-    expect(after.cardReserve).toBe(50000);
-    expect(after.safeVelocity.freeSurplus).toBe(Math.max(0, before.safeVelocity.freeSurplus - 50000));
+    // The confirmed 210000 bill is a planned bill (committed), and the swipe is not billed yet
+    expect(after.cardReserve).toBe(0);
+    expect(after.cardUnbilled).toBe(50000);
+    expect(after.unbilledCards.amount).toBe(50000);
+    expect(after.safeVelocity.freeSurplus).toBe(before.safeVelocity.freeSurplus);
     const card = after.cards.find((c) => c.id === cardId);
     expect(card.outstanding).toBe(260000);
     expect(card.payability).toBeTruthy();
@@ -201,7 +203,8 @@ describe('Credit cards API', () => {
     const after = await sim();
     expect(after.todayBalance).toBe(before.todayBalance - 210000);
     expect(after.totalExpenses).toBe(before.totalExpenses);
-    expect(after.cardReserve).toBe(50000);
+    expect(after.cardReserve).toBe(0);
+    expect(after.cardUnbilled).toBe(50000);
     // Cash and what is owed both fell by the bill: Safe-to-Spend is unchanged
     expect(after.safeVelocity.freeSurplus).toBe(before.safeVelocity.freeSurplus);
   });
