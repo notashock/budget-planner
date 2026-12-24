@@ -251,11 +251,18 @@ describe('A salary for a user without months', () => {
     await waitFor(() => expect(screen.getByTestId('plan')).toHaveTextContent('no month'));
     await act(async () => { calls.menu.onOpenRollover(); });
     fireEvent.change(await screen.findByLabelText(/Monthly salary/), { target: { value: '50000' } });
-    api.getMonths.mockResolvedValue([thisMonth]);
+    // An income that may be this salary is asked about first
+    api.saveSalaryTemplate.mockRejectedValueOnce(Object.assign(new Error('Maybe'), {
+      code: 'SALARY_MAY_BE_LOGGED', details: { entry: { id: 'pay', name: 'Pay', amount: 5050000, date: '2026-12-20' } }
+    }));
     await act(async () => { fireEvent.submit(screen.getByTestId('salary-setup-form')); });
+    expect(screen.getByRole('alert')).toHaveTextContent('You already logged ₹50,500.00 as “Pay”');
+    api.getMonths.mockResolvedValue([thisMonth]);
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Yes, use that entry' })); });
+    expect(api.saveSalaryTemplate.mock.calls[0][0]).not.toHaveProperty('loggedSalaryId');
     const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     expect(api.saveSalaryTemplate).toHaveBeenCalledWith({
-      amount: 5000000, expectedCreditDay: now.getDate(), receivingAccountId: 'b1', periodType: 'salary_cycle', effectiveDate: today, markCredited: true
+      amount: 5000000, expectedCreditDay: now.getDate(), receivingAccountId: 'b1', periodType: 'salary_cycle', effectiveDate: today, markCredited: true, loggedSalaryId: 'pay'
     });
     await waitFor(() => expect(screen.getByTestId('plan')).toHaveTextContent(label(thisMonth)));
   });

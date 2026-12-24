@@ -9,7 +9,7 @@ Status: accepted (Ashok, 22 Dec 2026)
 - Such a goal is checked against the money there is today: bank and wallet balances, less money held for others, unpaid plans and the minimum balance. Goals are checked in priority order, and one that fits keeps its price from the ones after it.
 - Scheduling plans the payment for today, or the wanted date, without a month. There is no next month to defer to.
 - When the user gets a first month, these goals join it, with their planned payments dated in it. So do the entries and plans dated in it, and unpaid plans from before; its opening balances are what older entries left.
-- The first month comes from setting up a salary (Salary schedule, or the month menu). A salary already logged by hand for that payday is used, not added again.
+- The first month comes from setting up a salary (Salary schedule, or the month menu). A salary already logged by hand (same day, amount and account) is used, not added again. An income within a week and a fifth of the amount is asked about first.
 
 ## Why
 

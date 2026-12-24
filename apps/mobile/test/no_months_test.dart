@@ -9,6 +9,7 @@ import 'package:budget_mobile/services/storage_service.dart';
 import 'package:budget_mobile/widgets/month_menu.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
 
 import 'helpers/fixture_budget.dart';
@@ -144,6 +145,36 @@ void main() {
       'periodType': 'salary_cycle', 'effectiveDate': iso(DateTime.now()), 'markCredited': true,
     });
     expect(find.text('Salary schedule'), findsNothing);
+  });
+
+  testWidgets('a similar income already logged is asked about before the salary is added', (tester) async {
+    late FixtureBudget fb;
+    late BudgetProvider budget;
+    await tester.runAsync(() async => (fb, budget) = await load());
+    fb.onWrite = (req) async => (jsonDecode(req.body) as Map).containsKey('loggedSalaryId')
+        ? http.Response('{"status":"success","data":{}}', 201)
+        : http.Response(jsonEncode({'status': 'error', 'error': {'code': 'SALARY_MAY_BE_LOGGED', 'message': 'Maybe',
+            'details': {'entry': {'id': 'pay', 'name': 'Pay', 'amount': 5050000, 'date': '2026-12-20'}}}}), 409);
+    Future<void> tap(String key) async {
+      await tester.runAsync(() async {
+        await tester.tap(find.byKey(ValueKey(key)));
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      });
+      await tester.pumpAndSettle();
+    }
+
+    await show(tester, budget, const SalarySafelineModal());
+    await tester.enterText(find.byKey(const ValueKey('salary-setup-amount')), '50000');
+    await tap('salary-setup-save');
+    expect(find.textContaining('You already logged'), findsOneWidget);
+    expect(find.textContaining('50,500'), findsOneWidget);
+
+    await tester.enterText(find.byKey(const ValueKey('salary-setup-amount')), '50001');
+    await tester.pump();
+    expect(find.textContaining('You already logged'), findsNothing, reason: 'the question was about the old amount');
+    await tap('salary-setup-save');
+    await tap('salary-setup-same');
+    expect((jsonDecode(fb.requests.lastWhere((r) => r.method == 'POST').body) as Map)['loggedSalaryId'], 'pay');
   });
 
   testWidgets('Salary schedule says so when the month has not loaded', (tester) async {

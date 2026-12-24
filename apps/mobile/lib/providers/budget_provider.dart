@@ -746,7 +746,15 @@ class BudgetProvider with ChangeNotifier {
   }, reload: loadInitialData);
 
   /// A salary for a user without months: the server opens the first one, from [paidOn].
-  Future<void> setUpSalary({required int amount, required String accountId, required DateTime paidOn}) => _write(() async {
+  /// It asks (SALARY_MAY_BE_LOGGED) when an income entry may already be this salary;
+  /// [answered] sends the reply, [loggedId]: that entry, or null to add the salary too.
+  Future<void> setUpSalary({
+    required int amount,
+    required String accountId,
+    required DateTime paidOn,
+    bool answered = false,
+    String? loggedId,
+  }) => _write(() async {
       await _api.saveSalaryTemplate({
         'amount': amount,
         'expectedCreditDay': paidOn.day,
@@ -754,6 +762,7 @@ class BudgetProvider with ChangeNotifier {
         'periodType': 'salary_cycle',
         'effectiveDate': '${paidOn.year}-${'${paidOn.month}'.padLeft(2, '0')}-${'${paidOn.day}'.padLeft(2, '0')}',
         'markCredited': true,
+        if (answered) 'loggedSalaryId': loggedId,
       });
   }, reload: loadInitialData);
 

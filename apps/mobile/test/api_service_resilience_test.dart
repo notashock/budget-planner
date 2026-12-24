@@ -138,7 +138,7 @@ void main() {
         api.getMonths(),
         throwsA(isA<ApiException>()
             .having((e) => e.kind, 'kind', ApiErrorKind.offline)
-            .having((e) => '$e', 'text', 'No internet connection. Check it and try again.')),
+            .having((e) => '$e', 'text', 'Can’t reach the server. Check your connection and try again.')),
       );
       expect(sent, hasLength(2));
     });

@@ -22,9 +22,10 @@ describe('First month after entries without one', () => {
     return res.body.data;
   };
   const entry = (body) => send('post', '/api/v1/transactions', { accountId: bankId, ...body });
-  const setUp = (daysAgo = 5) => send('post', '/api/salary-templates', {
+  const setUp = (daysAgo = 5, more = {}) => send('post', '/api/salary-templates', salary(daysAgo, more));
+  const salary = (daysAgo, more) => ({
     amount: 500000, expectedCreditDay: Number(iso(daysAgo).slice(8)), receivingAccountId: bankId,
-    periodType: 'salary_cycle', effectiveDate: iso(daysAgo), markCredited: true
+    periodType: 'salary_cycle', effectiveDate: iso(daysAgo), markCredited: true, ...more
   });
   const onlyMonth = async () => {
     const months = await send('get', '/api/v1/periods');
@@ -83,6 +84,46 @@ describe('First month after entries without one', () => {
     expect(detail.month.isSalaryCredited).toBe(true);
     const main = await db.query.accounts.findFirst({ where: eq(s.accounts.id, bankId) });
     expect(main.currentBalance).toBe(1500000);
+  });
+
+  describe.each([
+    ['a day later', { amount: 500000, daysAgo: 4 }],
+    ['days earlier, before the month', { amount: 500000, daysAgo: 8 }],
+    ['for a slightly different amount', { amount: 505000, daysAgo: 5 }]
+  ])('a salary logged %s', (_, { amount, daysAgo }) => {
+    const balance = async () => (await db.query.accounts.findFirst({ where: eq(s.accounts.id, bankId) })).currentBalance;
+    let pay;
+    beforeEach(async () => { pay = await entry({ name: 'Pay', amount, isIncome: true, date: iso(daysAgo) }); });
+
+    it('is asked about, and nothing is saved until then', async () => {
+      const res = await request(app).post('/api/salary-templates').set(auth).send(salary(5));
+      expect(res.status).toBe(409);
+      expect(res.body.error).toMatchObject({
+        code: 'SALARY_MAY_BE_LOGGED', details: { entry: { id: pay.id, name: 'Pay', amount, date: iso(daysAgo) } }
+      });
+      expect(await send('get', '/api/v1/periods')).toEqual([]);
+      expect(await send('get', '/api/salary-templates')).toBeNull();
+    });
+
+    it('is used when it is the same one', async () => {
+      await setUp(5, { loggedSalaryId: pay.id });
+      const { month, transactions, simulation } = await onlyMonth();
+      expect(month.isSalaryCredited).toBe(true);
+      expect(transactions.filter((t) => t.isIncome)).toHaveLength(1);
+      expect(await balance()).toBe(1000000 + amount);
+      expect(simulation.todayBalance).toBe(1000000 + amount);
+    });
+
+    it('is kept beside the salary when it is another income', async () => {
+      await setUp(5, { loggedSalaryId: null });
+      expect(await balance()).toBe(1000000 + amount + 500000);
+    });
+  });
+
+  it('an unrelated income is not asked about', async () => {
+    await entry({ name: 'Gift', amount: 100000, isIncome: true, date: iso(4) });
+    await setUp();
+    expect((await onlyMonth()).transactions).toHaveLength(2);
   });
 
   it('a scheduled goal is counted once in the advice for another', async () => {

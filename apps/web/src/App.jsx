@@ -1260,14 +1260,16 @@ export default function App() {
 
 
   // A salary for someone without months: the server opens the first one, from the last payday
-  const handleSetUpSalary = async ({ amount, accountId, paidOn }) => {
+  const handleSetUpSalary = async ({ amount, accountId, paidOn, loggedSalaryId }) => {
     await api.saveSalaryTemplate({
       amount,
       expectedCreditDay: Number(paidOn.slice(8)),
       receivingAccountId: accountId,
       periodType: 'salary_cycle',
       effectiveDate: paidOn,
-      markCredited: true
+      markCredited: true,
+      // The answer to "is that this salary?": the entry, or null to add the salary too
+      ...(loggedSalaryId !== undefined ? { loggedSalaryId } : {})
     });
     setSettings(await api.getSettings());
     await loadAccounts();

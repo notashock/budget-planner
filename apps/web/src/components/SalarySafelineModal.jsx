@@ -3,7 +3,7 @@ import { AccountChips } from './AccountChips.jsx';
 import { DatePicker } from './DatePicker.jsx';
 import { Switch } from './ui/Switch.jsx';
 import { ShieldAlertIcon, LockIcon } from './Icons.jsx';
-import { formatCurrency, getSalaryWindowStatus } from '@budget/engine';
+import { formatCurrency, formatDisplayDate, getSalaryWindowStatus } from '@budget/engine';
 import { AnimatedModal } from './AnimatedModal.jsx';
 
 function localTodayIso() {
@@ -26,13 +26,17 @@ function SalarySetupForm({ bankAccounts, wallets, currencySymbol, onSetUp, onDon
   const [paidOn, setPaidOn] = useState(today);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  // The income entry that may already be this salary, while the user is asked
+  const [maybeLogged, setMaybeLogged] = useState(null);
+  useEffect(() => { setMaybeLogged(null); }, [amount, paidOn, account]);
+  const chosen = [...bankAccounts, ...wallets].find((a) => String(a._id || a.id) === String(account.accountId));
+  const balanceDate = chosen?.openingBalanceDate;
   // An older payday would only open a month that is already over
   const [y, m, d] = today.split('-').map(Number);
   const lastDay = new Date(y, m - 1, 0);
   const minDate = `${lastDay.getFullYear()}-${String(lastDay.getMonth() + 1).padStart(2, '0')}-${String(Math.min(d, lastDay.getDate())).padStart(2, '0')}`;
 
-  const submit = async (e) => {
-    e.preventDefault();
+  const save = async (loggedSalaryId) => {
     if (saving) return;
     const minor = Math.round(Number(amount || 0) * 100);
     if (!(minor > 0)) {
@@ -42,16 +46,17 @@ function SalarySetupForm({ bankAccounts, wallets, currencySymbol, onSetUp, onDon
     setSaving(true);
     setError('');
     try {
-      await onSetUp({ amount: minor, accountId: account.accountId, paidOn });
+      await onSetUp({ amount: minor, accountId: account.accountId, paidOn, loggedSalaryId });
       onDone();
     } catch (err) {
-      setError(err?.message || 'Failed to save your salary.');
+      if (err?.code === 'SALARY_MAY_BE_LOGGED' && err.details?.entry) setMaybeLogged(err.details.entry);
+      else setError(err?.message || 'Failed to save your salary.');
       setSaving(false);
     }
   };
 
   return (
-    <form autoComplete="off" className="form-stack" onSubmit={submit} data-testid="salary-setup-form">
+    <form autoComplete="off" className="form-stack" onSubmit={(e) => { e.preventDefault(); if (!maybeLogged) save(); }} data-testid="salary-setup-form">
       <p className="acct-form-note">Get a fixed monthly salary? Set it up here and your plan runs from payday to payday.</p>
       <div>
         <div className="sheet-group" role="group" aria-label="Salary">
@@ -83,14 +88,30 @@ function SalarySetupForm({ bankAccounts, wallets, currencySymbol, onSetUp, onDon
             </div>
           </div>
         </div>
-        <p className="acct-form-note">This salary is logged as income on that day, and your first month starts from it. If you already logged it, it is not added twice.</p>
+        <p className="acct-form-note">
+          {balanceDate && paidOn < balanceDate
+            ? `${chosen.name}’s starting balance is from ${formatDisplayDate(balanceDate, false)}, so it already holds this salary. It is not logged again, and your first month starts on that date.`
+            : 'This salary is logged as income on that day, and your first month starts from it.'}
+        </p>
       </div>
       {error && <div className="form-error" role="alert">{error}</div>}
-      <div className="sheet-actions">
-        <button type="submit" className="btn-primary" disabled={saving || !account.accountId}>
-          {saving ? 'Saving…' : 'Save salary schedule'}
-        </button>
-      </div>
+      {maybeLogged ? (
+        <>
+          <p role="alert">
+            You already logged {formatCurrency(maybeLogged.amount, currencySymbol)} as “{maybeLogged.name}” on {formatDisplayDate(maybeLogged.date, false)}. Is that this salary?
+          </p>
+          <div className="sheet-actions">
+            <button type="button" className="btn-primary" disabled={saving} onClick={() => save(maybeLogged.id)}>Yes, use that entry</button>
+            <button type="button" className="btn-subtle" disabled={saving} onClick={() => save(null)}>No, add this salary too</button>
+          </div>
+        </>
+      ) : (
+        <div className="sheet-actions">
+          <button type="submit" className="btn-primary" disabled={saving || !account.accountId}>
+            {saving ? 'Saving…' : 'Save salary schedule'}
+          </button>
+        </div>
+      )}
     </form>
   );
 }

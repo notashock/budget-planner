@@ -6,6 +6,7 @@ import '../engine/engine.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_typography.dart';
 import '../models/salary_window.dart';
+import '../services/api_service.dart' show ApiException;
 import '../widgets/choice_rail.dart';
 import '../widgets/form_rows.dart';
 import '../widgets/web_icons.dart';
@@ -287,12 +288,16 @@ class _SalarySetupSheetState extends State<SalarySetupSheet> {
   bool _loading = false;
   String? _error;
 
+  /// The income entry that may already be this salary, while the user is asked.
+  Map? _maybeLogged;
+
   @override
   void initState() {
     super.initState();
     final budget = context.read<BudgetProvider>();
     final accounts = [...budget.bankAccountModels, ...budget.walletModels];
     _accountId = (accounts.where((a) => a.isPrimary).firstOrNull ?? accounts.firstOrNull)?.id;
+    _amount.addListener(_changed);
     final now = DateTime.now();
     _paidOn = DateTime(now.year, now.month, now.day);
   }
@@ -303,15 +308,24 @@ class _SalarySetupSheetState extends State<SalarySetupSheet> {
     super.dispose();
   }
 
+  /// The question was about what was typed before.
+  void _changed() {
+    if (_maybeLogged != null) setState(() => _maybeLogged = null);
+  }
+
   Future<void> _pickDate() async {
     final now = DateTime.now();
     // An older payday would only open a month that is already over
     final picked = await showDatePicker(
         context: context, initialDate: _paidOn, firstDate: DateTime(now.year, now.month - 1, now.day), lastDate: now);
-    if (picked != null) setState(() => _paidOn = picked);
+    if (picked == null) return;
+    setState(() {
+      _paidOn = picked;
+      _maybeLogged = null;
+    });
   }
 
-  Future<void> _submit() async {
+  Future<void> _submit({bool answered = false, String? loggedId}) async {
     final amount = toMinorUnits(num.tryParse(_amount.text.replaceAll(',', '').trim()) ?? 0);
     if (amount <= 0) {
       setState(() => _error = 'Enter your monthly salary.');
@@ -322,13 +336,17 @@ class _SalarySetupSheetState extends State<SalarySetupSheet> {
       _error = null;
     });
     try {
-      await context.read<BudgetProvider>().setUpSalary(amount: amount, accountId: _accountId!, paidOn: _paidOn);
+      await context.read<BudgetProvider>()
+          .setUpSalary(amount: amount, accountId: _accountId!, paidOn: _paidOn, answered: answered, loggedId: loggedId);
       if (mounted) Navigator.pop(context);
     } catch (e) {
       if (mounted) {
+        final details = e is ApiException && e.code == 'SALARY_MAY_BE_LOGGED' ? e.details : null;
+        final entry = details is Map ? details['entry'] : null;
         setState(() {
           _loading = false;
-          _error = '$e'.replaceFirst('Exception: ', '');
+          _maybeLogged = entry is Map ? entry : null;
+          if (_maybeLogged == null) _error = '$e'.replaceFirst('Exception: ', '');
         });
       }
     }
@@ -341,6 +359,12 @@ class _SalarySetupSheetState extends State<SalarySetupSheet> {
     final accounts = [...budget.bankAccountModels, ...budget.walletModels];
     final sym = '${budget.userSettings['currencySymbol'] ?? kDefaultCurrencySymbol}';
     final day = '${_paidOn.year}-${'${_paidOn.month}'.padLeft(2, '0')}-${'${_paidOn.day}'.padLeft(2, '0')}';
+    final account = accounts.where((a) => a.id == _accountId).firstOrNull;
+    final balanceDate = account?.raw['openingBalanceDate']?.toString();
+    final footer = balanceDate != null && day.compareTo(balanceDate) < 0
+        ? '${account!.name}’s starting balance is from ${formatDisplayDate(balanceDate, includeWeekday: false)}, so it already holds this salary. It is not logged again, and your first month starts on that date.'
+        : 'This salary is logged as income on that day, and your first month starts from it.';
+    final logged = _maybeLogged;
     return AppSheet(title: 'Salary schedule', children: [
       const SizedBox(height: 8),
       Text('Get a fixed monthly salary? Set it up here and your plan runs from payday to payday.',
@@ -356,11 +380,14 @@ class _SalarySetupSheetState extends State<SalarySetupSheet> {
             for (final a in accounts)
               RailOption(a.id, a.name.isEmpty ? 'Account' : a.name, key: ValueKey('salary-setup-account-${a.id}')),
           ],
-          onSelected: (v) => setState(() => _accountId = v),
+          onSelected: (v) => setState(() {
+            _accountId = v;
+            _maybeLogged = null;
+          }),
         ),
       const SizedBox(height: 14),
       FormGroup(
-        footer: 'This salary is logged as income on that day, and your first month starts from it. If you already logged it, it is not added twice.',
+        footer: footer,
         children: [
           FormRow(
             label: 'Monthly salary ($sym)',
@@ -395,9 +422,30 @@ class _SalarySetupSheetState extends State<SalarySetupSheet> {
         Semantics(liveRegion: true, child: Text(_error!, style: AppTypography.inter(fontSize: 13, color: p.badInk))),
       ],
       const SizedBox(height: 20),
+      if (logged != null) ...[
+        Semantics(
+          liveRegion: true,
+          child: Text(
+            'You already logged ${formatCurrency((num.tryParse('${logged['amount']}') ?? 0).round(), symbol: sym)} as “${logged['name']}” on ${formatDisplayDate('${logged['date']}', includeWeekday: false)}. Is that this salary?',
+            style: AppTypography.inter(fontSize: 14, color: p.text),
+          ),
+        ),
+        const SizedBox(height: 12),
+        ElevatedButton(
+          key: const ValueKey('salary-setup-same'),
+          onPressed: _loading ? null : () => _submit(answered: true, loggedId: '${logged['id']}'),
+          child: const Text('Yes, use that entry'),
+        ),
+        const SizedBox(height: 8),
+        TextButton(
+          key: const ValueKey('salary-setup-other'),
+          onPressed: _loading ? null : () => _submit(answered: true),
+          child: const Text('No, add this salary too'),
+        ),
+      ] else
       ElevatedButton(
         key: const ValueKey('salary-setup-save'),
-        onPressed: _loading || _accountId == null ? null : _submit,
+        onPressed: _loading || _accountId == null ? null : () => _submit(),
         child: Text(_loading ? 'Saving…' : 'Save salary schedule'),
       ),
     ]);
