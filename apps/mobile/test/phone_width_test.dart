@@ -162,7 +162,7 @@ void main() {
     expect(find.text('Create Month'), findsNothing);
     expect(find.text('Rollover Month'), findsNothing, reason: 'web has no rollover item');
     expect(find.text('No active planning cycle'), findsOneWidget);
-    expect(find.text('Start Next Month'), findsOneWidget, reason: 'web offers a start only with no active cycle');
+    expect(find.text('Set up a monthly salary'), findsOneWidget, reason: 'there is no month to go on from');
   });
 
   testWidgets('the month menu lists the current cycle as web does, without rollover', (tester) async {

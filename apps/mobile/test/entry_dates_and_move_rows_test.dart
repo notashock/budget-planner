@@ -45,6 +45,15 @@ void main() {
     expect(find.text("Moving money between your own accounts doesn't change your total cash."), findsOneWidget);
   });
 
+  testWidgets('Move: From takes the account out of To, and To changes when it was that one', (tester) async {
+    await pumpSheet(tester, const UnifiedEntryModal(initialType: EntryType.transfer));
+    expect(find.byKey(const ValueKey('move-to-w1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('move-to-b1')), findsNothing);
+    await tapKey(tester, 'move-from-w1');
+    expect(find.byKey(const ValueKey('move-to-b1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('move-to-w1')), findsNothing);
+  });
+
   testWidgets('a transfer without a description is saved without a note', (tester) async {
     final budget = _MoveBudget();
     tester.view.physicalSize = const Size(1080, 2600);

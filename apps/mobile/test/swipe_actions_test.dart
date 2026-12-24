@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:budget_mobile/modals/unified_entry_modal.dart';
+import 'package:budget_mobile/modals/mark_paid_modal.dart';
 import 'package:budget_mobile/providers/budget_provider.dart';
 import 'package:budget_mobile/screens/transactions_screen.dart';
 import 'package:budget_mobile/services/storage_service.dart';
@@ -89,6 +90,32 @@ void main() {
 
     expect(jsonDecode(undos(fb).single), {'accountId': rent.accountId});
     expect(find.text('Rent'), findsOneWidget);
+  });
+
+  testWidgets('Details asks what was really paid, and its answer replaces the payment', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(420, 1400);
+    addTearDown(tester.view.reset);
+    final (fb, _) = await pump(tester);
+    await openPlanned(tester);
+    await tester.drag(find.text('Rent'), const Offset(300, 0));
+    await settle(tester);
+    await tester.tap(find.widgetWithText(TextButton, 'Details'));
+    await settle(tester);
+    expect(find.text('Mark as paid'), findsOneWidget);
+    expect(undos(fb), isEmpty, reason: 'closing the sheet leaves the bill paid');
+
+    await tester.enterText(find.descendant(of: find.byType(MarkPaidModal), matching: find.byType(TextField)).first, '1');
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('rest-keep')));
+    await tester.pump();
+    await tester.tap(find.text('Confirm Payment'));
+    await settle(tester);
+    expect(undos(fb), hasLength(1));
+    final second = jsonDecode(pays(fb).last) as Map;
+    expect(pays(fb), hasLength(2));
+    expect(second['amount'], 100);
+    expect(second['remainder'], isNotNull);
   });
 
   testWidgets('offline, the payment is kept on the phone and Undo drops it', (tester) async {

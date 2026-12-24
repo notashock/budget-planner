@@ -12,7 +12,7 @@ vi.mock('../api.js', () => ({
     getMe: vi.fn(), logout: vi.fn(), getSettings: vi.fn(), updateSettings: vi.fn(),
     getMonths: vi.fn(), getMonthDetail: vi.fn(), getGoals: vi.fn(), getAllAccounts: vi.fn(),
     getBankAccounts: vi.fn(), getWallets: vi.fn(), getGlobalTransactions: vi.fn(),
-    getMigrationStatus: vi.fn(), payTransaction: vi.fn(), undoPayment: vi.fn(), updateMonth: vi.fn(), createItem: vi.fn()
+    getMigrationStatus: vi.fn(), payTransaction: vi.fn(), undoPayment: vi.fn(), saveSalaryTemplate: vi.fn(), updateMonth: vi.fn(), createItem: vi.fn()
   }
 }));
 vi.mock('../screens/PlanScreen.jsx', () => ({
@@ -196,6 +196,25 @@ describe('Paying from Plan', () => {
     expect(api.undoPayment).toHaveBeenCalledWith('t1', { accountId: 'b2' });
   });
 
+  it('Details asks what was really paid, and its answer replaces the payment', async () => {
+    const plan = { id: 't1', name: 'Rent', status: 'planned', amount: 10000, plannedAmount: 10000, accountId: 'b1' };
+    api.getMonthDetail.mockResolvedValue(detail(thisMonth, { transactions: [plan] }));
+    renderApp();
+    await waitFor(() => expect(screen.getByTestId('plan')).toHaveTextContent(label(thisMonth)));
+    api.payTransaction.mockResolvedValue({ ...plan, status: 'successful' });
+    await act(async () => { await calls.plan.onPayTransaction('t1', { amount: 10000 }); });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Details' })); });
+    expect(api.undoPayment).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText(/Amount paid/), { target: { value: '40' } });
+    fireEvent.click(screen.getByRole('button', { name: /Still owed/ }));
+    api.payTransaction.mockRejectedValueOnce(new Error('Not now'));
+    await act(async () => { fireEvent.submit(screen.getByTestId('settle-form')); });
+    expect(screen.getByText('Not now')).toBeInTheDocument();
+    await act(async () => { fireEvent.submit(screen.getByTestId('settle-form')); });
+    expect(api.undoPayment).toHaveBeenCalledTimes(1);
+    expect(api.payTransaction).toHaveBeenLastCalledWith('t1', expect.objectContaining({ amount: 4000, remainder: expect.objectContaining({ amount: 6000 }) }));
+  });
+
   it('a second tap while the first is being saved pays only once', async () => {
     renderApp();
     await waitFor(() => expect(screen.getByTestId('plan')).toHaveTextContent(label(thisMonth)));
@@ -221,5 +240,23 @@ describe('Paying from Plan', () => {
     api.payTransaction.mockRejectedValue(offline());
     await act(async () => { await calls.plan.onPayTransaction('t1', { amount: 100 }); });
     expect(screen.getByTestId('app-toast')).toHaveTextContent('Not marked as paid. Could not reach the server.');
+  });
+});
+
+describe('A salary for a user without months', () => {
+  it('the month menu opens the setup form, and saving it opens the first month', async () => {
+    api.getMonths.mockResolvedValue([]);
+    api.getSettings.mockResolvedValue({ incomeMode: 'salary' });
+    renderApp();
+    await waitFor(() => expect(screen.getByTestId('plan')).toHaveTextContent('no month'));
+    await act(async () => { calls.menu.onOpenRollover(); });
+    fireEvent.change(await screen.findByLabelText(/Monthly salary/), { target: { value: '50000' } });
+    api.getMonths.mockResolvedValue([thisMonth]);
+    await act(async () => { fireEvent.submit(screen.getByTestId('salary-setup-form')); });
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    expect(api.saveSalaryTemplate).toHaveBeenCalledWith({
+      amount: 5000000, expectedCreditDay: now.getDate(), receivingAccountId: 'b1', periodType: 'salary_cycle', effectiveDate: today, markCredited: true
+    });
+    await waitFor(() => expect(screen.getByTestId('plan')).toHaveTextContent(label(thisMonth)));
   });
 });

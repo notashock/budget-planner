@@ -86,6 +86,9 @@ class ApiService {
   factory ApiService() => _instance;
   ApiService._internal();
 
+  /// Shown to people, so without the server's address or the socket's own words.
+  static const _offline = 'No internet connection. Check it and try again.';
+
   String _baseUrl = StorageService.defaultBaseUrl;
   http.Client _client = http.Client();
 
@@ -235,10 +238,10 @@ class ApiService {
         0,
         ApiErrorKind.timeout,
       );
-    } on SocketException catch (e) {
-      throw ApiException('No connection to the server at $_baseUrl (${e.message})', 0, ApiErrorKind.offline);
-    } on http.ClientException catch (e) {
-      throw ApiException('No connection to the server at $_baseUrl (${e.message})', 0, ApiErrorKind.offline);
+    } on SocketException {
+      throw ApiException(_offline, 0, ApiErrorKind.offline);
+    } on http.ClientException {
+      throw ApiException(_offline, 0, ApiErrorKind.offline);
     }
 
     dynamic responseData;

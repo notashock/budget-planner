@@ -119,12 +119,21 @@ class _SalarySafelineModalState extends State<SalarySafelineModal> {
     }
   }
 
+  /// The month did not load (offline, say): there is nothing to edit yet.
+  Widget _noMonth(BuildContext context) => AppSheet(title: 'Salary schedule', children: [
+        const SizedBox(height: 8),
+        Text('Your month has not loaded yet. Check your connection and try again.',
+            style: AppTypography.inter(fontSize: 14, color: context.palette.textSecondary)),
+        const SizedBox(height: 20),
+        ElevatedButton(onPressed: () => Navigator.pop(context), child: const Text('Close')),
+      ]);
+
   @override
   Widget build(BuildContext context) {
     final budget = context.budgetView();
     final p = context.palette;
     final m = budget.monthInfo;
-    if (m == null) return const SizedBox.shrink();
+    if (m == null) return budget.hasNoMonths ? const SalarySetupSheet() : _noMonth(context);
     final status = getSalaryWindowStatus(m.raw, widget.currentDate);
     final window = _window;
     final locked = window != null ? !(window.canLog || (m.isSalaryCredited && window.canEditLast)) : status.isLocked;
@@ -257,6 +266,139 @@ class _SalarySafelineModalState extends State<SalarySafelineModal> {
         key: const ValueKey('salary-save'),
         onPressed: _loading || (!locked && banks.isEmpty) ? null : () => _submit(locked),
         child: Text(_loading ? 'Saving…' : (locked ? 'Update minimum balance' : 'Save salary schedule')),
+      ),
+    ]);
+  }
+}
+
+/// "Salary schedule" for a variable-income user, who has no month yet: the
+/// salary they start to receive opens their first one, from the last payday.
+class SalarySetupSheet extends StatefulWidget {
+  const SalarySetupSheet({super.key});
+
+  @override
+  State<SalarySetupSheet> createState() => _SalarySetupSheetState();
+}
+
+class _SalarySetupSheetState extends State<SalarySetupSheet> {
+  final _amount = TextEditingController();
+  late String? _accountId;
+  late DateTime _paidOn;
+  bool _loading = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    final budget = context.read<BudgetProvider>();
+    final accounts = [...budget.bankAccountModels, ...budget.walletModels];
+    _accountId = (accounts.where((a) => a.isPrimary).firstOrNull ?? accounts.firstOrNull)?.id;
+    final now = DateTime.now();
+    _paidOn = DateTime(now.year, now.month, now.day);
+  }
+
+  @override
+  void dispose() {
+    _amount.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickDate() async {
+    final now = DateTime.now();
+    // An older payday would only open a month that is already over
+    final picked = await showDatePicker(
+        context: context, initialDate: _paidOn, firstDate: DateTime(now.year, now.month - 1, now.day), lastDate: now);
+    if (picked != null) setState(() => _paidOn = picked);
+  }
+
+  Future<void> _submit() async {
+    final amount = toMinorUnits(num.tryParse(_amount.text.replaceAll(',', '').trim()) ?? 0);
+    if (amount <= 0) {
+      setState(() => _error = 'Enter your monthly salary.');
+      return;
+    }
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      await context.read<BudgetProvider>().setUpSalary(amount: amount, accountId: _accountId!, paidOn: _paidOn);
+      if (mounted) Navigator.pop(context);
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _error = '$e'.replaceFirst('Exception: ', '');
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final budget = context.budgetView();
+    final p = context.palette;
+    final accounts = [...budget.bankAccountModels, ...budget.walletModels];
+    final sym = '${budget.userSettings['currencySymbol'] ?? kDefaultCurrencySymbol}';
+    final day = '${_paidOn.year}-${'${_paidOn.month}'.padLeft(2, '0')}-${'${_paidOn.day}'.padLeft(2, '0')}';
+    return AppSheet(title: 'Salary schedule', children: [
+      const SizedBox(height: 8),
+      Text('Get a fixed monthly salary? Set it up here and your plan runs from payday to payday.',
+          style: AppTypography.inter(fontSize: 14, color: p.textSecondary)),
+      const SizedBox(height: 14),
+      if (accounts.isEmpty)
+        Text('Add an account first.', style: AppTypography.inter(fontSize: 14, color: p.text))
+      else
+        ChoiceRail<String>(
+          label: 'Paid into',
+          value: _accountId,
+          options: [
+            for (final a in accounts)
+              RailOption(a.id, a.name.isEmpty ? 'Account' : a.name, key: ValueKey('salary-setup-account-${a.id}')),
+          ],
+          onSelected: (v) => setState(() => _accountId = v),
+        ),
+      const SizedBox(height: 14),
+      FormGroup(
+        footer: 'This salary is logged as income on that day, and your first month starts from it. If you already logged it, it is not added twice.',
+        children: [
+          FormRow(
+            label: 'Monthly salary ($sym)',
+            labelWidth: 180,
+            child: RowInput(
+              key: const ValueKey('salary-setup-amount'),
+              controller: _amount,
+              hint: '0',
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            ),
+          ),
+          FormRow(
+            label: 'Last paid on',
+            child: InkWell(
+              key: const ValueKey('salary-setup-date'),
+              onTap: _pickDate,
+              borderRadius: BorderRadius.circular(8),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 44),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Text(formatDisplayDate(day, includeWeekday: false), style: AppTypography.inter(fontSize: 16, color: p.text)),
+                  const SizedBox(width: 8),
+                  Icon(Icons.calendar_today_outlined, size: 16, color: p.textSecondary),
+                ]),
+              ),
+            ),
+          ),
+        ],
+      ),
+      if (_error != null) ...[
+        const SizedBox(height: 12),
+        Semantics(liveRegion: true, child: Text(_error!, style: AppTypography.inter(fontSize: 13, color: p.badInk))),
+      ],
+      const SizedBox(height: 20),
+      ElevatedButton(
+        key: const ValueKey('salary-setup-save'),
+        onPressed: _loading || _accountId == null ? null : _submit,
+        child: Text(_loading ? 'Saving…' : 'Save salary schedule'),
       ),
     ]);
   }

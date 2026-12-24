@@ -75,4 +75,20 @@ describe('Recommendation explanations', () => {
     expect(rec.explanation).toContain('$500');
     expect(rec.explanation).not.toContain('minor units');
   });
+
+  it('counts a scheduled goal once, through its planned payment', () => {
+    const [scheduled, big] = evaluateGoalsWithReservation({
+      settings: { openingBalance: 1000000, incomeAmount: 0, incomeCreditDay: 1, safetyFloor: 0, currentDay: 10 },
+      month,
+      goals: [
+        { id: 'g-set', name: 'Watch', targetAmount: 200000, priority: 0, status: 'scheduled' },
+        { id: 'g-big', name: 'Laptop', targetAmount: 4500000, priority: 1, status: 'logged' }
+      ],
+      transactions: [{ id: 't1', name: 'Watch', goalId: 'g-set', origin: 'goal', status: 'planned', amount: 200000, date: '2026-10-20' }]
+    });
+    expect(scheduled.status).toBe('scheduled');
+    expect(scheduled.recommendation).toBeUndefined();
+    // 45,000 - (10,000 - 2,000)
+    expect(big.recommendation.projectedFloorDeficit).toBe(3700000);
+  });
 });

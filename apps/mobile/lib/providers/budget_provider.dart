@@ -745,6 +745,18 @@ class BudgetProvider with ChangeNotifier {
       await _api.deleteMonth(_currentYear, _currentMonth, force: force);
   }, reload: loadInitialData);
 
+  /// A salary for a user without months: the server opens the first one, from [paidOn].
+  Future<void> setUpSalary({required int amount, required String accountId, required DateTime paidOn}) => _write(() async {
+      await _api.saveSalaryTemplate({
+        'amount': amount,
+        'expectedCreditDay': paidOn.day,
+        'receivingAccountId': accountId,
+        'periodType': 'salary_cycle',
+        'effectiveDate': '${paidOn.year}-${'${paidOn.month}'.padLeft(2, '0')}-${'${paidOn.day}'.padLeft(2, '0')}',
+        'markCredited': true,
+      });
+  }, reload: loadInitialData);
+
   Future<void> updateSalaryFloor({
     num? income,
     num? floor,

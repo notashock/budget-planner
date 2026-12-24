@@ -8,9 +8,11 @@ import { getGoalMonthlyReserve } from './planInsights.js';
  * `logged` is the open state a goal is created in (ADR 0064); `active` is what
  * Reactivate sets after a deferral; `evaluating` / `ready` are legacy names.
  * A goal with no status is treated as open. `deferred`, `achieved` and
- * `dropped` are parked or closed and are passed through untouched.
+ * `dropped` are parked or closed and are passed through untouched, and so is
+ * `scheduled`: its payment is already in the planned transactions, so reserving
+ * it here as well would take the money twice.
  */
-const EVALUABLE_GOAL_STATUSES = new Set(['logged', 'active', 'evaluating', 'ready', 'scheduled']);
+const EVALUABLE_GOAL_STATUSES = new Set(['logged', 'active', 'evaluating', 'ready']);
 
 /** Whole currency units with Indian digit grouping, for user-facing explanations. */
 function money(minor, symbol = '₹', scale = 100) {

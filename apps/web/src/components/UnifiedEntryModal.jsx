@@ -1091,6 +1091,17 @@ export function UnifiedEntryModal({
     setAmount('');
   };
 
+  // From picked the account in To: To becomes the first other account, a bank when the
+  // money leaves a wallet
+  useEffect(() => {
+    if (mode !== 'transfer' || moveTarget === 'card' || !accountId || String(destAccountId) !== String(accountId)) return;
+    const banks = bankAccounts.map((b) => ({ type: 'bank', id: b._id || b.id }));
+    const cash = wallets.map((w) => ({ type: 'wallet', id: w._id || w.id }));
+    const other = [...(accountType === 'wallet' ? banks : cash), ...banks, ...cash].find((a) => String(a.id) !== String(accountId));
+    setDestAccountType(other?.type || 'bank');
+    setDestAccountId(other?.id || '');
+  }, [mode, moveTarget, accountId, accountType, destAccountId, bankAccounts, wallets]);
+
   // Invert transfer accounts
   const handleInvertTransferAccounts = () => {
     const prevSourceType = accountType;
@@ -2117,8 +2128,8 @@ export function UnifiedEntryModal({
                                 setDestAccountType(newType);
                                 setDestAccountId(newId);
                               }}
-                              bankAccounts={bankAccounts}
-                              wallets={wallets}
+                              bankAccounts={bankAccounts.filter((b) => String(b._id || b.id) !== String(accountId))}
+                              wallets={wallets.filter((w) => String(w._id || w.id) !== String(accountId))}
                               showBalance={false}
                             />
                           </div>

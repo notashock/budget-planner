@@ -12,7 +12,8 @@ import { validateUserAccount } from './accountValidation.js';
 import { ValidationError, NotFoundError } from '../utils/errors.js';
 import { serialize } from '../utils/serializer.js';
 import { isHistoricalPastMonth } from '../domain/monthLifecycle.js';
-import { adoptGoalsWithoutMonth } from '../domain/monthHelpers.js';
+import { adoptEntriesWithoutMonth } from '../domain/monthHelpers.js';
+import { LedgerService } from '../domain/ledgerService.js';
 import { carryPlansIntoCycle } from '../domain/recurringPlans.js';
 import { localNow } from '../utils/clock.js';
 
@@ -140,6 +141,15 @@ export const SalaryTemplateService = {
     if (payload.markCredited && p1Month && !p1Month.isSalaryCredited && effDate <= today
         && effDate >= (p1Month.incomeCreditDate || p1Month.startDate)) {
       if (!receiving?.openingBalanceDate || effDate >= receiving.openingBalanceDate) {
+        // Already logged by hand while there was no month: that entry is the salary, not a second one
+        const logged = await db.query.transactions.findFirst({
+          where: and(
+            eq(s.transactions.userId, userId), eq(s.transactions.monthId, p1Month.id), eq(s.transactions.isIncome, true),
+            eq(s.transactions.status, 'successful'), eq(s.transactions.date, effDate),
+            eq(s.transactions.accountId, receivingAccountId), eq(s.transactions.amount, Math.round(numAmount))
+          )
+        });
+        if (logged) await db.update(s.transactions).set({ origin: 'salary', updatedAt: new Date() }).where(eq(s.transactions.id, logged.id));
         const { MonthTransitions } = await import('../domain/monthTransitions.js');
         await MonthTransitions.creditSalary(userId, p1Month.year, p1Month.month, { amount: Math.round(numAmount), date: effDate, advance: false });
       } else {
@@ -313,6 +323,16 @@ export const SalaryTemplateService = {
       }).returning();
       month = newMonth;
 
+      // A first month can follow weeks of entries kept without one: open with what they left
+      if (await adoptEntriesWithoutMonth(userId, newMonth)) {
+        const ledger = await LedgerService.balancesAtMonthStart(userId, initialOpenings.map((o) => o.accountId), newMonth.startDate, newMonth.id);
+        for (const op of initialOpenings) op.amount = ledger[op.accountId] ?? op.amount;
+        const openingBalance = initialOpenings.reduce((sum, o) => sum + o.amount, 0);
+        if (openingBalance !== initialTotalOpening) {
+          [month] = await db.update(s.months).set({ openingBalance }).where(eq(s.months.id, newMonth.id)).returning();
+        }
+      }
+
       for (const op of initialOpenings) {
         await db.insert(s.monthAccountOpenings).values({
           monthId: newMonth.id,
@@ -320,7 +340,6 @@ export const SalaryTemplateService = {
           amount: op.amount
         });
       }
-      await adoptGoalsWithoutMonth(userId, newMonth);
     } else {
       // Update boundaries if missing
       if (!month.startDate || !month.endDate) {

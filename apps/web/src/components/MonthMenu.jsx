@@ -122,7 +122,7 @@ export function MonthMenu({
                   }}
                 >
                   <PlusIcon size={13} color="currentColor" />
-                  <span>Start {nextMonthLabel || 'Current Month'}</span>
+                  <span>{months.length === 0 ? 'Set up a monthly salary' : `Start ${nextMonthLabel || 'Current Month'}`}</span>
                 </button>
               )}
             </div>
