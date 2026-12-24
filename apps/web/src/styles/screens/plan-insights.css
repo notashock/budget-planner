@@ -169,6 +169,10 @@
   margin-top: 1px;
 }
 
+/* A warning keeps the warning colours, whatever the accent */
+.unbilled-notice.is-warn .unbilled-message { background: var(--warn-subtle); color: var(--warn-ink); }
+.unbilled-notice.is-warn .unbilled-message svg { color: inherit; }
+
 /* ---- Cash allocation: thin segmented bar + legend ---- */
 .alloc {
   display: flex;

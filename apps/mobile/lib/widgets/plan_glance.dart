@@ -282,14 +282,14 @@ class UnbilledCardsNotice extends StatelessWidget {
         const SizedBox(height: 10),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          decoration: BoxDecoration(color: p.accent.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(10)),
+          decoration: BoxDecoration(color: ok ? p.accent.withValues(alpha: 0.14) : p.warnSubtle, borderRadius: BorderRadius.circular(10)),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Padding(
               padding: const EdgeInsets.only(top: 1),
-              child: WebIcon(ok ? WebIcons.checkCircle : WebIcons.alertTriangle, size: 14, color: p.accent),
+              child: WebIcon(ok ? WebIcons.checkCircle : WebIcons.alertTriangle, size: 14, color: ok ? p.accent : p.warnInk),
             ),
             const SizedBox(width: 8),
-            Expanded(child: Text(unbilled.message, style: _inter(12, FontWeight.w400, p.text).copyWith(height: 1.45))),
+            Expanded(child: Text(unbilled.message, style: _inter(12, FontWeight.w400, ok ? p.text : p.warnInk).copyWith(height: 1.45))),
           ]),
         ),
       ]),
