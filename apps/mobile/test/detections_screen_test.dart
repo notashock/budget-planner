@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:budget_mobile/modals/unified_entry_modal.dart';
+import 'package:budget_mobile/models/account.dart';
 import 'package:budget_mobile/providers/budget_provider.dart';
 import 'package:budget_mobile/screens/detections_screen.dart';
 import 'package:budget_mobile/services/api_service.dart';
@@ -48,6 +50,7 @@ void main() {
     'last4': '1234',
     'counterparty': 'CAFE',
     'txnDate': '2026-12-09',
+    'suggestedCategory': 'Coffee',
   };
   final imps = {
     'id': 'd4',
@@ -121,10 +124,10 @@ void main() {
     messenger.setMockMethodCallHandler(channel, null);
   });
 
-  Future<void> open(WidgetTester tester) async {
+  Future<void> open(WidgetTester tester, {BudgetProvider Function()? budget}) async {
     await tester.pumpWidget(
-      ChangeNotifierProvider(
-        create: (_) => BudgetProvider(),
+      ChangeNotifierProvider<BudgetProvider>(
+        create: (_) => (budget ?? BudgetProvider.new)(),
         child: MaterialApp(theme: AppTheme.build(Brightness.light), home: const DetectionsScreen()),
       ),
     );
@@ -132,11 +135,21 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// The page's vertical list (the cards' chip rails scroll sideways inside it).
+  final list = find.descendant(of: find.byType(RefreshIndicator), matching: find.byType(Scrollable)).first;
+
+  /// Scrolls [f] to the middle of the screen, clear of the header, so a tap lands on it.
+  Future<void> reveal(WidgetTester tester, Finder f) async {
+    await tester.scrollUntilVisible(f, 300, scrollable: list);
+    await Scrollable.ensureVisible(tester.element(f), alignment: 0.5);
+    await tester.pumpAndSettle();
+  }
+
   testWidgets('lists server detections and ones still on the phone', (tester) async {
     await open(tester);
     expect(find.text('₹450.00 debit · SWIGGY'), findsOneWidget);
     expect(find.text('₹12,000.00 credit · SALARY'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('Waiting to send'), 300, scrollable: find.byType(Scrollable).last);
+    await tester.scrollUntilVisible(find.text('Waiting to send'), 300, scrollable: list);
     expect(find.text('Waiting to send'), findsOneWidget);
     expect(find.text('₹99.00 debit · UBER'), findsOneWidget);
   });
@@ -174,6 +187,7 @@ void main() {
     final card = find.byKey(const ValueKey('detection-d2'));
     expect(find.descendant(of: card, matching: find.text('Income')), findsOneWidget);
     expect(find.descendant(of: card, matching: find.text('Refund')), findsOneWidget);
+    await reveal(tester, find.descendant(of: card, matching: find.text('Ignore')));
     await tester.tap(find.descendant(of: card, matching: find.text('Ignore')));
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     await tester.pumpAndSettle();
@@ -183,10 +197,9 @@ void main() {
   testWidgets('a spend without a place asks for one before logging', (tester) async {
     await open(tester);
     final card = find.byKey(const ValueKey('detection-d3'));
-    await tester.scrollUntilVisible(card, 300, scrollable: find.byType(Scrollable).last);
+    await tester.scrollUntilVisible(card, 300, scrollable: list);
     expect(find.descendant(of: card, matching: find.text('Add a place')), findsOneWidget);
-    await tester.ensureVisible(find.descendant(of: card, matching: find.text('Food')));
-    await tester.pumpAndSettle();
+    await reveal(tester, find.descendant(of: card, matching: find.text('Food')));
     await tester.tap(find.descendant(of: card, matching: find.text('Food')));
     await tester.pumpAndSettle();
     expect(find.text('Where was this?'), findsOneWidget);
@@ -213,11 +226,11 @@ void main() {
   testWidgets('a bank transfer is spotted and offered as a transfer between own accounts', (tester) async {
     await open(tester);
     final card = find.byKey(const ValueKey('detection-d4'));
-    await tester.scrollUntilVisible(card, 300, scrollable: find.byType(Scrollable).last);
+    await tester.scrollUntilVisible(card, 300, scrollable: list);
     expect(find.descendant(of: card, matching: find.textContaining('Looks like a')), findsOneWidget);
     expect(find.descendant(of: card, matching: find.byIcon(Icons.swap_horiz)), findsWidgets);
     expect(find.descendant(of: card, matching: find.byKey(const ValueKey('detection-transfer-suggested'))), findsOneWidget);
-    await tester.ensureVisible(find.byKey(const ValueKey('detection-transfer-suggested')));
+    await reveal(tester, find.byKey(const ValueKey('detection-transfer-suggested')));
     await tester.pumpAndSettle();
     await tester.tap(find.descendant(of: card, matching: find.byKey(const ValueKey('detection-transfer-suggested'))));
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
@@ -226,28 +239,104 @@ void main() {
     expect(jsonDecode(confirm.body), {'as': 'transfer', 'otherAccountId': 'sbi'});
   });
 
-  testWidgets('Edit everything changes name, amount and note before logging', (tester) async {
+  testWidgets('the pencil opens the entry sheet filled from the SMS', (tester) async {
     await open(tester);
     final card = find.byKey(const ValueKey('detection-d1'));
-    await tester.tap(find.descendant(of: card, matching: find.byKey(const ValueKey('detection-edit-all'))));
+    await tester.tap(find.descendant(of: card, matching: find.byKey(const ValueKey('detection-edit'))));
     await tester.pumpAndSettle();
-    expect(find.text('Edit before logging'), findsOneWidget);
-    await tester.enterText(find.byKey(const ValueKey('edit-name')), 'Dinner');
-    await tester.enterText(find.byKey(const ValueKey('edit-amount')), '400');
-    await tester.enterText(find.byKey(const ValueKey('edit-category')), 'Food');
-    await tester.enterText(find.byKey(const ValueKey('edit-note')), 'with Ravi');
-    await tester.ensureVisible(find.byKey(const ValueKey('edit-save')));
-    await tester.tap(find.byKey(const ValueKey('edit-save')));
+    expect(find.byType(UnifiedEntryModal), findsOneWidget);
+    expect(find.text('Log'), findsOneWidget);
+    expect(find.text('Plan'), findsNothing);
+    final amount = tester.widgetList<EditableText>(find.byType(EditableText)).map((f) => f.controller.text);
+    expect(amount, contains('450'));
+  });
+
+  testWidgets('a category learned from earlier answers comes first', (tester) async {
+    await open(tester);
+    final card = find.byKey(const ValueKey('detection-d3'));
+    await tester.scrollUntilVisible(card, 300, scrollable: list);
+    expect(find.descendant(of: card, matching: find.byKey(const ValueKey('detection-cat-Coffee'))), findsOneWidget);
+  });
+
+  testWidgets('with no account matched, a category asks for the account first', (tester) async {
+    await open(tester, budget: _TwoBanks.new);
+    final card = find.byKey(const ValueKey('detection-d1'));
+    await reveal(tester, find.descendant(of: card, matching: find.text('Food')));
+    await tester.tap(find.descendant(of: card, matching: find.text('Food')));
+    await tester.pumpAndSettle();
+    expect(find.text('Paid from'), findsWidgets);
+    expect(sent.where((r) => r.url.path.endsWith('/confirm')), isEmpty);
+    await tester.tap(find.byKey(const ValueKey('pick-account-axis')));
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     await tester.pumpAndSettle();
     final confirm = sent.singleWhere((r) => r.url.path == '/api/v1/detections/d1/confirm');
-    expect(jsonDecode(confirm.body), {
-      'as': 'spend',
-      'amount': 40000,
-      'date': '2026-12-09',
-      'name': 'Dinner',
-      'note': 'with Ravi',
-      'category': 'Food',
-    });
+    expect(jsonDecode(confirm.body), {'as': 'spend', 'category': 'Food', 'accountId': 'axis'});
   });
+
+  testWidgets('opening the tab again reloads the list', (tester) async {
+    await open(tester);
+    final before = sent.where((r) => r.url.path == '/api/v1/detections').length;
+    DetectionsScreen.reopened.value++;
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pumpAndSettle();
+    expect(sent.where((r) => r.url.path == '/api/v1/detections').length, before + 1);
+  });
+
+  test('the entry sheet\'s values become the confirm request', () {
+    final d = {'id': 'd1', 'direction': 'debit'};
+    expect(
+      confirmBodyFromEntry(d, {
+        'description': 'Dinner',
+        'amount': 40000,
+        'date': '2026-12-09',
+        'category': 'Food',
+        'isIncome': false,
+        'accountId': 'card1',
+        'location': 'Blue Tokai',
+        'locationLat': null,
+        'locationLng': null,
+      }),
+      {
+        'amount': 40000,
+        'date': '2026-12-09',
+        'as': 'spend',
+        'category': 'Food',
+        'name': 'Dinner',
+        'accountId': 'card1',
+        'location': 'Blue Tokai',
+        'locationLat': null,
+        'locationLng': null,
+      },
+    );
+    expect(confirmBodyFromEntry(d, {'amount': -500, 'isRefund': true, 'category': 'Food', 'location': ''})['as'], 'refund');
+    expect(
+      confirmBodyFromEntry({'direction': 'credit'}, {
+        'amount': 100000,
+        'isIncome': true,
+        'category': 'Other',
+        'bankAccountId': 'b1',
+        'location': '',
+      }),
+      {'amount': 100000, 'as': 'income', 'category': 'Other', 'accountId': 'b1'},
+    );
+    expect(
+      confirmBodyFromEntry({'direction': 'credit'}, {
+        'amount': 250000,
+        'sourceAccountId': 'hdfc',
+        'destinationAccountId': 'sbi',
+        'date': '2026-12-15',
+        'note': '',
+      }),
+      {'amount': 250000, 'date': '2026-12-15', 'as': 'transfer', 'accountId': 'sbi', 'otherAccountId': 'hdfc'},
+    );
+  });
+}
+
+/// Two banks, neither matched to the SMS.
+class _TwoBanks extends BudgetProvider {
+  @override
+  List<Account> get bankAccountModels => [
+    Account.fromJson({'id': 'hdfc', 'name': 'HDFC Savings', 'type': 'bank', 'isPrimary': true}),
+    Account.fromJson({'id': 'axis', 'name': 'Axis', 'type': 'bank', 'accountNumberMasked': 'XX7788'}),
+  ];
 }

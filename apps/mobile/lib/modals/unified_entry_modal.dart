@@ -62,6 +62,7 @@ class EntryCarry {
     this.accountId,
     required this.category,
     this.place = EntryPlace.none,
+    this.otherAccountId,
   });
   final String amountText;
   final DateTime date;
@@ -70,6 +71,9 @@ class EntryCarry {
   final String? accountId;
   final String category;
   final EntryPlace place;
+
+  /// A transfer's other side (logging a detected bank SMS).
+  final String? otherAccountId;
 }
 
 class UnifiedEntryModal extends StatefulWidget {
@@ -94,6 +98,13 @@ class UnifiedEntryModal extends StatefulWidget {
   /// Change type: the entry deleted once this new one saves.
   final Transaction? replaces;
 
+  /// Logging a detected bank SMS: the entry goes to this callback (which
+  /// confirms the detection) instead of being saved as a new entry.
+  final Future<void> Function(Map<String, dynamic> entry)? onSubmit;
+
+  /// The place can be left empty: the phone's spot when the SMS came is used.
+  final bool placeOptional;
+
   const UnifiedEntryModal({
     super.key,
     this.initialType = EntryType.transaction,
@@ -103,6 +114,8 @@ class UnifiedEntryModal extends StatefulWidget {
     this.initialGoal,
     this.carry,
     this.replaces,
+    this.onSubmit,
+    this.placeOptional = false,
   });
 
   @override
@@ -312,7 +325,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
           }
         }
       });
-      final remembered = memory.accountFor(_activeType.name);
+      final remembered = widget.onSubmit != null ? null : memory.accountFor(_activeType.name);
       if (remembered == null) return;
       final type = remembered['accountType']!;
       final id = remembered['accountId']!;
@@ -496,6 +509,19 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
       _selectedAccountId = c.accountId;
       _sourceAccountType = c.accountType;
       _sourceAccountId = c.accountId;
+    } else if (c.accountId != null && _activeType == EntryType.transaction) {
+      _accountType = 'credit_card';
+      _selectedAccountId = c.accountId;
+    }
+    final other = c.otherAccountId;
+    if (other != null && _activeType == EntryType.transfer) {
+      if (budget.cardAccountModels.any((a) => a.id == other)) {
+        _moveTarget = 'card';
+        _cardId = other;
+      } else if (budget.walletModels.any((a) => a.id == other) || budget.bankAccountModels.any((a) => a.id == other)) {
+        _destAccountType = budget.walletModels.any((a) => a.id == other) ? 'wallet' : 'bank';
+        _destAccountId = other;
+      }
     }
     if (_activeType == EntryType.income) {
       if (_incomeSources.contains(c.category)) _incSource = c.category;
@@ -534,10 +560,12 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
   }
 
   /// Income logged as Salary credits the salary (and can start the next cycle).
-  bool get _isSalaryCredit => _activeType == EntryType.income && _incSource == 'Salary' && !_isEditing;
+  bool get _isSalaryCredit =>
+      _activeType == EntryType.income && _incSource == 'Salary' && !_isEditing && widget.onSubmit == null;
 
   Future<void> _saveTx(BudgetProvider budget, Map<String, dynamic> payload, {required String label}) async {
     if (_isEditing) return budget.updateTransaction(_editId, payload);
+    if (widget.onSubmit != null) return widget.onSubmit!(payload);
     final messenger = ScaffoldMessenger.of(context);
     if (widget.replaces != null) {
       // Waits for the answer, so a refusal shows here with the values still in place
@@ -732,8 +760,10 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
                     const SizedBox(width: 4),
                     _buildTab(EntryType.income, 'Income', isDark),
                     const SizedBox(width: 4),
-                    _buildTab(EntryType.item, 'Plan', isDark),
-                    const SizedBox(width: 4),
+                    if (widget.onSubmit == null) ...[
+                      _buildTab(EntryType.item, 'Plan', isDark),
+                      const SizedBox(width: 4),
+                    ],
                     _buildTab(EntryType.transfer, 'Move', isDark),
                   ],
                 ),
@@ -1151,6 +1181,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
   String _sheetAction(BudgetProvider budget) {
     if (_submitting) return _isEditing ? 'Saving…' : 'Adding…';
     if (_isEditing) return 'Save';
+    if (widget.onSubmit != null) return 'Log';
     if (_activeType == EntryType.transfer && _moveTarget == 'card') {
       return 'Pay ${_selectedCard(budget)?.account.name ?? 'card'}';
     }
@@ -2142,6 +2173,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
 
   bool get _canAddAnother =>
       !_isEditing &&
+      widget.onSubmit == null &&
       (_activeType == EntryType.transaction || _activeType == EntryType.income || _activeType == EntryType.item);
 
   bool get _isPersonMove => _activeType == EntryType.transfer && _moveTarget == 'person';
@@ -2159,7 +2191,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
   List<(String, String)> _moveOptions(BudgetProvider budget) => [
         ('account', 'Transfer'),
         if (budget.simulatedCards.isNotEmpty) ('card', 'Pay card'),
-        ('person', 'Person'),
+        if (widget.onSubmit == null) ('person', 'Person'),
       ];
 
   void _setMoveTarget(BudgetProvider budget, String v) {
@@ -2273,7 +2305,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
       return;
     }
     // Every spend and income carries a place (salary credits go through the salary flow)
-    if (_needsPlace && !_isSalaryCredit && _place.isEmpty) {
+    if (_needsPlace && !_isSalaryCredit && !widget.placeOptional && _place.isEmpty) {
       setState(() => _placeMissing = true);
       _showError('Add a place: type it, pick a recent one or use your location.');
       return;
@@ -2403,7 +2435,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
           return;
         }
 
-        await budget.addTransfer(_withReplaced({
+        final transfer = _withReplaced({
           'sourceType': isSrcWallet ? 'wallet' : 'bank',
           'sourceBankAccountId': isSrcWallet ? null : srcId,
           'sourceWalletId': isSrcWallet ? srcId : null,
@@ -2419,7 +2451,8 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
               ? _nameCtrl.text.trim()
               // No description stays empty, as on web: the last category used isn't about a transfer
               : (toCard ? '${_selectedCard(budget)?.account.name ?? 'Card'} bill' : ''),
-        }));
+        });
+        await (widget.onSubmit != null ? widget.onSubmit!(transfer) : budget.addTransfer(transfer));
       }
 
 
