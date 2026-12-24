@@ -239,13 +239,23 @@ async function findTransferLeg(userId, d, accountId) {
         : Boolean(r.bankCode && d.bankCode && r.bankCode !== d.bankCode);
     if (!apart) return false;
     if (r.status === 'confirmed') return Boolean(accountId) && r.otherAccountId === accountId && r.isTransfer;
-    // A named rail, or digits that point at each other, may wait longer than a coincidence
-    const linked =
+    // Digits that point at each other: the same money, even hours apart
+    const linked = Boolean(
       (accountId && r.otherAccountId === accountId) ||
       (d.otherLast4 && r.last4 === d.otherLast4) ||
-      (r.otherLast4 && d.last4 === r.otherLast4);
+      (r.otherLast4 && d.last4 === r.otherLast4)
+    );
+    // Both legs of one UPI/IMPS transfer carry the same reference; different ones are two payments
+    if (r.reference && d.reference) return r.reference === d.reference || linked;
+    if (linked) return true;
+    // A card purchase is never a transfer by timing alone
+    const cardPurchase = (x) => x.instrument === 'card' && x.direction === 'debit';
+    if (cardPurchase(r) || cardPurchase(d)) return false;
+    // Same amount at the same time is a coincidence unless a message names a transfer,
+    // or it is a card bill: a bank debit and the card's "payment received"
     const near = Math.abs(r.receivedAt.getTime() - d.receivedAt.getTime()) <= PAIR_WINDOW_MS;
-    return Boolean(linked || near || r.isTransfer || d.isTransfer);
+    const cardBill = [r, d].some((x) => x.instrument === 'card' && x.direction === 'credit');
+    return Boolean(r.isTransfer || d.isTransfer || (near && cardBill));
   }) || null;
 }
 
@@ -299,7 +309,7 @@ async function insertOne(userId, d, getAccounts) {
 async function releaseTransferLegs(userId, det) {
   await db
     .update(s.detections)
-    .set({ status: 'pending', mergedIntoId: null, updatedAt: new Date() })
+    .set({ status: 'pending', mergedIntoId: null, isTransfer: false, otherAccountId: null, updatedAt: new Date() })
     .where(and(
       eq(s.detections.userId, userId),
       eq(s.detections.mergedIntoId, det.id),

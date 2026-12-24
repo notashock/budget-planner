@@ -294,9 +294,9 @@ describe('Detected Transactions API', () => {
     expect(row.suggestedCategory).toBe('Groceries');
   });
 
-  it('pairs a self transfer between banks even when those accounts have no saved digits', async () => {
-    const out = (await post(sms({ bankCode: 'KOTAK', last4: '3333', direction: 'debit', amount: 777700, counterparty: 'ASHOK', reference: null }))).body.data.detections[0];
-    const into = (await post(sms({ bankCode: 'IDFC', last4: '4444', direction: 'credit', amount: 777700, counterparty: '', reference: null }))).body.data.detections[0];
+  it('pairs a self transfer between banks by its UPI reference, even with no saved digits', async () => {
+    const out = (await post(sms({ bankCode: 'KOTAK', last4: '3333', direction: 'debit', amount: 777700, counterparty: 'ASHOK', reference: '436577770001' }))).body.data.detections[0];
+    const into = (await post(sms({ bankCode: 'IDFC', last4: '4444', direction: 'credit', amount: 777700, counterparty: '', reference: '436577770001' }))).body.data.detections[0];
     expect(into).toMatchObject({ status: 'merged', mergedIntoId: out.id, isTransfer: true });
     const list = await request(app).get('/api/v1/detections').set(auth);
     expect(list.body.data.detections.find((x) => x.id === out.id)).toMatchObject({ isTransfer: true });
@@ -304,8 +304,8 @@ describe('Detected Transactions API', () => {
   });
 
   it('pairs a UPI transfer between two saved accounts with no transfer wording', async () => {
-    const out = (await post(sms({ direction: 'debit', amount: 888800, counterparty: 'ASHOK', reference: null }))).body.data.detections[0];
-    const into = (await post(sms({ bankCode: 'SBI', last4: '9012', direction: 'credit', amount: 888800, counterparty: 'ashok@okhdfc', reference: null }))).body.data.detections[0];
+    const out = (await post(sms({ direction: 'debit', amount: 888800, counterparty: 'ASHOK', reference: '436588880001' }))).body.data.detections[0];
+    const into = (await post(sms({ bankCode: 'SBI', last4: '9012', direction: 'credit', amount: 888800, counterparty: 'ashok@okhdfc', reference: '436588880001' }))).body.data.detections[0];
     expect(into).toMatchObject({ status: 'merged', mergedIntoId: out.id, accountId: sbiId, otherAccountId: hdfcId });
     const list = await request(app).get('/api/v1/detections').set(auth);
     expect(list.body.data.detections.find((x) => x.id === out.id)).toMatchObject({ isTransfer: true, otherAccountId: sbiId });
@@ -316,6 +316,30 @@ describe('Detected Transactions API', () => {
     const out = (await post(sms({ bankCode: 'AXIS', last4: '5555', otherLast4: '6666', direction: 'debit', amount: 999900, counterparty: '', reference: null, receivedAt: new Date(t).toISOString() }))).body.data.detections[0];
     const into = (await post(sms({ bankCode: 'IDFC', last4: '6666', direction: 'credit', amount: 999900, counterparty: '', reference: null, receivedAt: new Date(t + 2 * 3600_000).toISOString() }))).body.data.detections[0];
     expect(into).toMatchObject({ status: 'merged', mergedIntoId: out.id, isTransfer: true });
+  });
+
+  it('never pairs two people paying the same amount at the same time', async () => {
+    // Different UPI references: a spend at Swiggy and a friend paying you back
+    const spend = (await post(sms({ amount: 64000, counterparty: 'SWIGGY', reference: '436564000001' }))).body.data.detections[0];
+    const friend = (await post(sms({ bankCode: 'SBI', last4: '9012', direction: 'credit', amount: 64000, counterparty: 'friend@okaxis', reference: '436564000002' }))).body.data.detections[0];
+    expect(friend).toMatchObject({ status: 'pending', isTransfer: false, otherAccountId: null });
+    expect(spend.isTransfer).toBe(false);
+
+    // A card purchase and a credit with no references: timing alone is not enough
+    const card = (await post(sms({ amount: 92000, instrument: 'card', counterparty: 'myntra@apl', reference: null }))).body.data.detections[0];
+    const back = (await post(sms({ bankCode: 'SBI', last4: '9012', direction: 'credit', amount: 92000, counterparty: '', reference: null }))).body.data.detections[0];
+    expect(back).toMatchObject({ status: 'pending', isTransfer: false });
+    expect(card.isTransfer).toBe(false);
+  });
+
+  it('a pair logged as a spend gives the other leg back as a plain credit', async () => {
+    const out = (await post(sms({ amount: 55500, counterparty: 'SWIGGY', reference: '436555500001' }))).body.data.detections[0];
+    const into = (await post(sms({ bankCode: 'SBI', last4: '9012', direction: 'credit', amount: 55500, counterparty: '', reference: '436555500001' }))).body.data.detections[0];
+    expect(into.status).toBe('merged');
+    const ok = await request(app).post(`/api/v1/detections/${out.id}/confirm`).set(auth).send({ as: 'spend', category: 'Food', locationLat: 12.97, locationLng: 77.59 });
+    expect(ok.status).toBe(200);
+    const list = await request(app).get('/api/v1/detections').set(auth);
+    expect(list.body.data.detections.find((x) => x.id === into.id)).toMatchObject({ status: 'pending', isTransfer: false, otherAccountId: null });
   });
 
   describe('capture tokens', () => {
