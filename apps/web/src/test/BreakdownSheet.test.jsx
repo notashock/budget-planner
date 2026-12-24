@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import React from 'react';
 import { render, screen, fireEvent, within } from '@testing-library/react';
-import { buildBreakdown } from '@budget/engine';
+import { buildBreakdown, listMonthEntries } from '@budget/engine';
 import { BreakdownSheet } from '../components/breakdown/BreakdownSheet.jsx';
+import { shadeLevels } from '../components/breakdown/SpendingCalendar.jsx';
 import { api } from '../api.js';
 
 const spend = (date, rupees, over = {}) => ({ date, amount: rupees * 100, origin: 'spot', category: 'Food', isIncome: false, accountId: 'a', ...over });
@@ -18,7 +19,12 @@ const open = (props = {}) => render(<BreakdownSheet isOpen onClose={vi.fn()} mon
 const stat = (label) => screen.getByText(label, { selector: '.bd-stat-label' }).closest('.bd-stat');
 
 describe('BreakdownSheet', () => {
-  beforeEach(() => { vi.spyOn(api, 'getBreakdown').mockResolvedValue(breakdown()); });
+  beforeEach(() => {
+    vi.spyOn(api, 'getBreakdown').mockResolvedValue(breakdown());
+    vi.spyOn(api, 'getBreakdownEntries').mockImplementation(async (year, month) => listMonthEntries({
+      entries: ENTRIES.map((t, i) => ({ id: `e${i}`, name: t.isIncome ? 'Pay' : 'Groceries', ...t })), today: '2026-12-10', year, month
+    }));
+  });
   afterEach(() => vi.restoreAllMocks());
 
   it('shows each figure next to the same days of the month before', async () => {
@@ -53,14 +59,57 @@ describe('BreakdownSheet', () => {
     expect(screen.getByText('Nov 2026')).toBeInTheDocument();
   });
 
-  it('keeps the balance chart and allowance to the month open on Plan', async () => {
-    open({ balanceChart: <p>chart</p>, allowance: <p>allowance</p> });
-    fireEvent.click(await screen.findByRole('tab', { name: 'Day' }));
-    expect(screen.getByText('chart')).toBeInTheDocument();
+  it("keeps the allowance and the month review to the month open on Plan", async () => {
+    const onOpenReview = vi.fn();
+    open({ allowance: <p>allowance</p>, onOpenReview });
+    await screen.findByText('vs 1 Nov – 10 Nov');
+    fireEvent.click(screen.getByRole('button', { name: 'Month review' }));
+    expect(onOpenReview).toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('tab', { name: 'Day' }));
     expect(screen.getByText('allowance')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Month before' }));
-    expect(screen.queryByText('chart')).not.toBeInTheDocument();
+    expect(screen.queryByText('allowance')).not.toBeInTheDocument();
     expect(stat('Biggest day')).toHaveTextContent('₹10,000');
+    fireEvent.click(screen.getByRole('tab', { name: 'Month' }));
+    expect(screen.queryByRole('button', { name: 'Month review' })).not.toBeInTheDocument();
+  });
+
+  it('shades each day by its spending and lists the entries of the day picked', async () => {
+    open();
+    fireEvent.click(await screen.findByRole('tab', { name: 'Day' }));
+    const calendar = within(screen.getByRole('group', { name: 'Dec 2026' }));
+    // Ten days so far; 1 December is a Tuesday
+    expect(calendar.getAllByRole('button')).toHaveLength(10);
+    expect(calendar.getByRole('button', { name: 'Tue, 1 Dec: ₹0' })).toHaveStyle({ gridColumnStart: '2' });
+    const card = within(screen.getByRole('region', { name: 'Spending calendar' }));
+    expect(calendar.getByRole('button', { name: 'Thu, 10 Dec: ₹0' })).toHaveAttribute('aria-current', 'date');
+    expect(await card.findByText('No entries')).toBeInTheDocument();
+    const fifth = calendar.getByRole('button', { name: 'Sat, 5 Dec: ₹12,000' });
+    expect(fifth).toHaveClass('bd-level-4');
+    fireEvent.click(fifth);
+    expect(card.getByText('Groceries')).toBeInTheDocument();
+    expect(card.getByText('₹12,000.00')).toBeInTheDocument();
+    fireEvent.click(calendar.getByRole('button', { name: 'Tue, 1 Dec: ₹0' }));
+    expect(card.getByText('+₹55,000.00')).toBeInTheDocument();
+    fireEvent.keyDown(calendar.getByRole('button', { name: 'Tue, 1 Dec: ₹0' }), { key: 'ArrowDown' });
+    expect(calendar.getByRole('button', { name: 'Tue, 8 Dec: ₹0' })).toHaveFocus();
+    // A finished month opens on its dearest day
+    fireEvent.click(screen.getByRole('button', { name: 'Month before' }));
+    expect(screen.getByRole('button', { name: 'Thu, 5 Nov: ₹10,000' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it("tries again when a day's entries could not load", async () => {
+    api.getBreakdownEntries.mockRejectedValueOnce(new Error('offline'));
+    open();
+    fireEvent.click(await screen.findByRole('tab', { name: 'Day' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load entries.');
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByText('No entries')).toBeInTheDocument();
+  });
+
+  it('ranks days, so one big bill does not wash out the rest', () => {
+    expect(shadeLevels([0, 100, 200, 300, 5000000, -50])).toEqual([0, 1, 2, 3, 4, 0]);
+    expect(shadeLevels([0, 0])).toEqual([0, 0]);
   });
 
   it('shows money in, money out and the balance for one account', async () => {

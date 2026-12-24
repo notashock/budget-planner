@@ -597,6 +597,13 @@ class ApiService {
     return Breakdown.fromJson(await _request('GET', '$_v1/reports/breakdown$qs'));
   }
 
+  /// The entries behind each day of one month of the breakdown (web getBreakdownEntries).
+  Future<List<BreakdownEntry>> getBreakdownEntries(int year, int month, {String? accountId}) async {
+    final qs = accountId != null ? '?accountId=${Uri.encodeQueryComponent(accountId)}' : '';
+    final data = await _request('GET', '$_v1/reports/breakdown/$year/$month/entries$qs');
+    return [for (final e in data as List) BreakdownEntry.fromJson(e)];
+  }
+
   /// The month summary; its netWorth is { total, cash, lent, cardsOwed, held } (web getMonthSummary).
   Future<Map<String, dynamic>> getMonthSummary(int year, int month) async {
     final data = await _request('GET', '$_v1/periods/$year/$month/summary');

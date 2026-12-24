@@ -8,6 +8,7 @@ import { ChevronLeftIcon, ChevronRightIcon } from '../Icons.jsx';
 import {
   BalanceLine, CategoryRows, DayBars, FactList, IncomeSplit, MonthBars, PaceLines, StatCard, WeekdayBars, monthName
 } from './BreakdownCharts.jsx';
+import { SpendingCalendar } from './SpendingCalendar.jsx';
 
 const VIEWS = [
   { id: 'day', label: 'Day' },
@@ -21,7 +22,8 @@ const CHART_MONTHS = 12;
  * The figures come from the server's breakdown of settled entries (engine breakdown.js).
  *
  * plan: what is still to come this month, from the Plan page's simulation.
- * balanceChart, allowance: the Plan page's own month views, shown under Day for that month.
+ * allowance: the Plan page's own meter, shown under Day for that month.
+ * onOpenReview: opens that month's review, for a month that can have one.
  */
 export function BreakdownSheet({ isOpen, onClose, ...content }) {
   return (
@@ -31,7 +33,7 @@ export function BreakdownSheet({ isOpen, onClose, ...content }) {
   );
 }
 
-function Breakdown({ accountId = null, accountName = null, monthKey, currencySymbol = '₹', plan = null, balanceChart = null, allowance = null }) {
+function Breakdown({ accountId = null, accountName = null, monthKey, currencySymbol = '₹', plan = null, allowance = null, onOpenReview = null }) {
   const [data, setData] = useState(null);
   const [failed, setFailed] = useState(false);
   const [view, setView] = useState('month');
@@ -87,11 +89,12 @@ function Breakdown({ accountId = null, accountName = null, monthKey, currencySym
       {data && !month && <div className="card bd-notice">No entries yet</div>}
 
       {month && view === 'month' && <MonthView month={month} months={months} onSelect={setPickedMonth} plan={isPlanMonth ? plan : null} {...shared} />}
-      {month && view === 'day' && <DayView month={month} recent={data.recent} {...shared} />}
+      {view === 'month' && isPlanMonth && onOpenReview && <Button className="bd-review" onClick={onOpenReview}>Month review</Button>}
+      {month && view === 'day' && <DayView month={month} recent={data.recent} accountId={accountId} {...shared} />}
       {year && isYear && <YearView year={year} years={years} months={months} onSelect={(key) => { setPickedMonth(key); setView('month'); }} {...shared} />}
 
-      {/* These need no history, so they show even when it could not load */}
-      {view === 'day' && isPlanMonth && <>{balanceChart}{allowance}</>}
+      {/* Needs no history, so it shows even when that could not load */}
+      {view === 'day' && isPlanMonth && allowance}
     </div>
   );
 }
@@ -179,7 +182,7 @@ function MonthView({ month, months, onSelect, plan, currencySymbol, isAccount })
   );
 }
 
-function DayView({ month, recent, currencySymbol }) {
+function DayView({ month, recent, accountId, currencySymbol }) {
   const money = (v) => formatCurrencyWhole(v, currencySymbol);
   const c = month.comparison;
   const against = c ? nameOf(c.key) : null;
@@ -201,6 +204,7 @@ function DayView({ month, recent, currencySymbol }) {
         <StatCard label="Everyday per day" value={money(month.perDay)} change={c?.perDay} {...shared} />
         <StatCard label="No-spend days" value={month.noSpendDays} change={c?.noSpendDays} {...shared} upIsGood isMoney={false} />
       </div>
+      <SpendingCalendar key={`calendar-${month.key}`} month={month} accountId={accountId} currencySymbol={currencySymbol} />
       <div className="bd-grid-wide">
         <DayBars key={month.key} month={month} currencySymbol={currencySymbol} />
         <WeekdayBars weekdays={month.weekdays} currencySymbol={currencySymbol} />

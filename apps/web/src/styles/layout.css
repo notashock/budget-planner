@@ -315,11 +315,6 @@ main {
     flex-direction: column;
     justify-content: flex-start;
   }
-  .dashboard-chart-panel .chart-container {
-    flex: 1;
-    display: flex;
-    align-items: flex-start;
-  }
 }
 
 .dashboard-bottom-timeline {

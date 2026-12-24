@@ -119,3 +119,27 @@ class Breakdown {
   final int today, last7;
   final Change? last7Change;
 }
+
+/// One settled entry on the day the breakdown counts it (engine listMonthEntries).
+class BreakdownEntry {
+  const BreakdownEntry({required this.date, required this.name, required this.category, required this.amount, this.isMove = false});
+
+  factory BreakdownEntry.fromJson(Object? source) {
+    final r = JsonReader('BreakdownEntry', source);
+    return BreakdownEntry(
+      date: r.date('date'),
+      name: r.string('name'),
+      category: r.string('category'),
+      amount: r.money('amount'),
+      isMove: r.flag('isMove'),
+    );
+  }
+
+  final String date, name, category;
+
+  /// Above zero came in, below zero went out; only its size when [isMove].
+  final int amount;
+
+  /// Money that only changed places.
+  final bool isMove;
+}

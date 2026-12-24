@@ -4,7 +4,6 @@ import '../providers/budget_provider.dart';
 import '../providers/budget_view.dart';
 import '../models/account.dart';
 import '../models/transaction.dart';
-import '../widgets/step_line_chart.dart';
 import '../widgets/timeline_list.dart';
 import '../modals/transfer_calculations_modal.dart';
 import '../modals/month_review_modal.dart';
@@ -81,13 +80,6 @@ class _PlanScreenState extends State<PlanScreen> {
     final engineDay = _unifiedSimulation(budget).currentDay;
     final currentDay = engineDay != null ? (engineDay >= 1 ? engineDay : null) : (isCurrentMonth ? now.day : null);
 
-    int? salaryCreditDay;
-    final salaryCreditedDate = month.salaryCreditedDate;
-    if (salaryCreditedDate != null) {
-      salaryCreditDay = getRelativeDay(salaryCreditedDate, monthYear, monthNum);
-    }
-    salaryCreditDay ??= month.incomeCreditDay;
-
     final sv = activeSimulation.safeVelocity;
     final verdict = getMonthVerdict(
       lowestBalance: upcomingLow(activeSimulation, currentDay),
@@ -136,28 +128,15 @@ class _PlanScreenState extends State<PlanScreen> {
                     safetyFloor: activeSafetyFloor,
                     endBalance: activeSimulation.closingBalance,
                   ),
-            monthCharts: [
-              // Own layer, so scrolling the page doesn't repaint it (upgrade plan 2.9)
-              RepaintBoundary(
-                child: StepLineChartWidget(
-                  simulation: activeSimulation,
-                  safetyFloor: activeSafetyFloor,
-                  daysInMonth: activeSimulation.days.isNotEmpty ? activeSimulation.days.length : 30,
-                  currentDay: currentDay,
-                  salaryCreditDay: salaryCreditDay,
-                  currencySymbol: currencySymbol,
-                ),
-              ),
-              AllowancePaceMeter(
-                unplannedAllowance: activeSimulation.unplannedAllowance,
-                totalUnplannedSpent: activeSimulation.totalUnplannedSpent,
-                daysElapsed: activeSimulation.daysElapsed ?? _unifiedSimulation(budget).daysElapsed ?? 1,
-                daysInMonth: activeSimulation.daysInMonth ??
-                    _unifiedSimulation(budget).daysInMonth ??
-                    (activeSimulation.days.isNotEmpty ? activeSimulation.days.length : 30),
-                currencySymbol: currencySymbol,
-              ),
-            ],
+            allowance: AllowancePaceMeter(
+              unplannedAllowance: activeSimulation.unplannedAllowance,
+              totalUnplannedSpent: activeSimulation.totalUnplannedSpent,
+              daysElapsed: activeSimulation.daysElapsed ?? _unifiedSimulation(budget).daysElapsed ?? 1,
+              daysInMonth: activeSimulation.daysInMonth ??
+                  _unifiedSimulation(budget).daysInMonth ??
+                  (activeSimulation.days.isNotEmpty ? activeSimulation.days.length : 30),
+              currencySymbol: currencySymbol,
+            ),
             onOpenReview: () => openReview(context),
           ),
         ));

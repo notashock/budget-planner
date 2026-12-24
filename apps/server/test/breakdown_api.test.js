@@ -50,6 +50,18 @@ describe('GET /api/v1/reports/breakdown', () => {
     expect(data.months[data.months.length - 1]).toMatchObject({ moneyIn: 4000, moneyOut: 0, spent: 0, endBalance: 4000 });
   });
 
+  it("lists the entries behind a month's days", async () => {
+    const list = async (query = '', as = token) => (await get(`/api/v1/reports/breakdown/${iso(0).slice(0, 4)}/${Number(iso(0).slice(5, 7))}/entries${query}`, as));
+    const all = (await list()).body.data;
+    expect(all.map((t) => t.name).sort()).toEqual(['Lunch', 'Pay', 'Rent', 'Swipe', 'Tea', 'To cash']);
+    expect(all.find((t) => t.name === 'Pay')).toMatchObject({ amount: 50000, isMove: false, date: iso(0) });
+    expect(all.find((t) => t.name === 'Lunch').amount).toBe(-700);
+    expect(all.find((t) => t.name === 'To cash').isMove).toBe(true);
+    expect((await list(`?accountId=${wallet.id}`)).body.data).toMatchObject([{ name: 'To cash', amount: 4000, isMove: false }]);
+    expect((await list('', other.token)).body.data).toEqual([]);
+    expect((await list(`?accountId=${bank.id}`, other.token)).status).toBe(404);
+  });
+
   it("does not open another user's account, and shows a new user nothing", async () => {
     expect((await get(`/api/v1/reports/breakdown?accountId=${bank.id}`, other.token)).status).toBe(404);
     expect((await get('/api/v1/reports/breakdown', other.token)).body.data).toMatchObject({ months: [], years: [], recent: null });

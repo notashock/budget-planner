@@ -13,11 +13,7 @@ describe('Phase 5: Multi-Account Frontend Integration', () => {
   });
   afterEach(() => vi.restoreAllMocks());
 
-  // The balance chart sits in the Details window, under Day
-  const openDayDetails = () => {
-    fireEvent.click(screen.getByRole('button', { name: 'Details' }));
-    fireEvent.click(screen.getByRole('tab', { name: 'Day' }));
-  };
+  const minimumBalance = () => within(within(document.querySelector('.alloc')).getByText('Minimum balance').closest('li')).getByText(/₹/);
 
   const mockMonth = {
     year: 2026,
@@ -160,11 +156,7 @@ describe('Phase 5: Multi-Account Frontend Integration', () => {
         />
       );
 
-      openDayDetails();
-      expect(screen.getByText('Minimum balance: ₹25,000')).toBeInTheDocument();
-      expect(within(document.querySelector('.alloc')).getByText('Minimum balance')).toBeInTheDocument();
-      expect(within(document.querySelector('.alloc')).getByText('₹25,000')).toBeInTheDocument();
-      expect(screen.queryByText('Minimum balance: ₹15,000')).not.toBeInTheDocument();
+      expect(minimumBalance()).toHaveTextContent('₹25,000');
     });
 
     it('uses month.safetyFloor when set (> 0) and falls back to account minimums when 0', () => {
@@ -181,8 +173,7 @@ describe('Phase 5: Multi-Account Frontend Integration', () => {
         />
       );
 
-      openDayDetails();
-      expect(screen.getByText('Minimum balance: ₹10,000')).toBeInTheDocument();
+      expect(minimumBalance()).toHaveTextContent('₹10,000');
 
       rerender(
         <PlanScreen
@@ -196,7 +187,7 @@ describe('Phase 5: Multi-Account Frontend Integration', () => {
         />
       );
 
-      expect(screen.getByText('Minimum balance: ₹15,000')).toBeInTheDocument();
+      expect(minimumBalance()).toHaveTextContent('₹15,000');
     });
 
     it('calculates unified sums across all accounts and isolates safe velocity when account is selected', () => {

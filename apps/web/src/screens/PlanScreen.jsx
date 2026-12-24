@@ -13,7 +13,6 @@ import { AllowancePaceMeter } from '../components/AllowancePaceMeter.jsx';
 import { UpcomingOutflows } from '../components/UpcomingOutflows.jsx';
 import { RunwayGauge } from '../components/RunwayGauge.jsx';
 import { BreakdownSheet } from '../components/breakdown/BreakdownSheet.jsx';
-import { StepLineChart } from '../components/StepLineChart.jsx';
 import { TimelineList } from '../components/TimelineList.jsx';
 import { PlusIcon, BuildingLibraryIcon, WalletIcon, ArrowRightLeftIcon, AlertTriangleIcon, EyeIcon } from '../components/Icons.jsx';
 import { ScreenHeader } from '../components/ScreenHeader.jsx';
@@ -58,7 +57,6 @@ export function PlanScreen({
   const [detailsOpen, setDetailsOpen] = useState(false);
   const openDetails = () => setDetailsOpen(true);
   // The chart in Details keeps its own day, so looking there does not filter the timeline behind it
-  const [detailsDay, setDetailsDay] = useState(null);
   const [timeframe, setTimeframe] = useState('trailing12m'); // 'trailing12m' | 'ytd' | 'quarterly'
   const [viewSubmode, setViewSubmode] = useState('monthly'); // 'monthly' | 'irregular'
 
@@ -275,19 +273,13 @@ export function PlanScreen({
       ? simulation.safetyFloor
       : ((month?.safetyFloor || 0) > 0 ? month.safetyFloor : (hasAccounts ? totalAccountsSafetyFloor : 0)));
 
-  // Low points come from the engine's summarizeLowPoints: the true monthly low,
-  // the upcoming low (from today) and the first past breach. The old local
-  // heuristic dropped past days after an overdraft, hiding a real breach.
-  const activeLows = useMemo(() => {
+  // The lowest balance still ahead (from today), as the engine gives it
+  const activeLow = useMemo(() => {
     const src = isFilteringAccount ? activeAccountSummary : simulation;
     if (src && src.lowestBalance !== undefined) {
       return {
-        lowest: { balance: src.lowestBalance, date: src.lowestDate || '' },
-        upcoming: {
-          balance: src.lowestUpcomingBalance !== undefined ? src.lowestUpcomingBalance : src.lowestBalance,
-          date: src.lowestUpcomingDate || src.lowestDate || ''
-        },
-        pastBreach: src.pastBreach || null
+        balance: src.lowestUpcomingBalance !== undefined ? src.lowestUpcomingBalance : src.lowestBalance,
+        date: src.lowestUpcomingDate || src.lowestDate || ''
       };
     }
     return summarizeLowPoints(activeDailyBalances, {
@@ -295,13 +287,8 @@ export function PlanScreen({
       floor: activeSafetyFloor,
       fallbackDate: lowestDate,
       fallbackBalance: lowestBalance
-    });
+    }).upcoming;
   }, [isFilteringAccount, activeAccountSummary, simulation, activeDailyBalances, currentDay, activeSafetyFloor, lowestDate, lowestBalance]);
-  const activeLowestPt = activeLows.lowest;
-
-  const activeFloorBreached = isFilteringAccount
-    ? (activeAccountSummary ? activeAccountSummary.floorBreached : activeLowestPt.balance < activeSafetyFloor)
-    : floorBreached;
 
   // Unified sums across all registered bank accounts and wallets (deduplicated by ID)
   const accountsList = useMemo(() => {
@@ -335,8 +322,8 @@ export function PlanScreen({
     ? (activeAccountSummary?.todayBalance ?? todayBalance)
     : (simulation?.todayBalance ?? unifiedTodayBalance);
   // Forward-looking low: what the user can still act on
-  const activeLowestBalance = activeLows.upcoming.balance;
-  const activeLowestDate = activeLows.upcoming.date;
+  const activeLowestBalance = activeLow.balance;
+  const activeLowestDate = activeLow.date;
 
   // One verdict for the scope being viewed; the header shows the same one.
   const scopeVerdict = month && !isIrregularDashboard
@@ -846,7 +833,7 @@ export function PlanScreen({
 
       <BreakdownSheet
         isOpen={detailsOpen}
-        onClose={() => { setDetailsOpen(false); setDetailsDay(null); }}
+        onClose={() => setDetailsOpen(false)}
         accountId={isFilteringAccount ? selectedAccountId : null}
         accountName={isFilteringAccount ? selectedAccount.name : null}
         monthKey={`${month.year}-${pad2(month.month)}`}
@@ -858,26 +845,7 @@ export function PlanScreen({
           safetyFloor: activeSafetyFloor,
           endBalance: activeDailyBalances[activeDailyBalances.length - 1]?.balance ?? activeTodayBalance
         }}
-        balanceChart={(
-          <ErrorBoundary title="Chart unavailable">
-            <StepLineChart
-              dailyBalances={activeDailyBalances}
-              events={activeEvents}
-              safetyFloor={activeSafetyFloor}
-              currencySymbol={month.currencySymbol}
-              floorBreached={activeFloorBreached}
-              lowestDate={activeLowestPt.date}
-              upcomingLow={activeLows.upcoming}
-              selectedDay={detailsDay}
-              onSelectDay={setDetailsDay}
-              currentDay={currentDay}
-              onOpenReview={isReviewMode && onOpenReview ? () => onOpenReview(selectedAccountId) : null}
-              selectedAccountId={selectedAccountId}
-              selectedAccount={selectedAccount}
-              safeDailyRate={activeSafeToSpend}
-            />
-          </ErrorBoundary>
-        )}
+        onOpenReview={isReviewMode && onOpenReview ? () => onOpenReview(selectedAccountId) : null}
         allowance={(
           <ErrorBoundary title="Allowance pace unavailable">
             <AllowancePaceMeter

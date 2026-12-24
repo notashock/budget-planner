@@ -10,6 +10,7 @@ import '../theme/app_palette.dart';
 import '../theme/app_typography.dart';
 import '../widgets/breakdown_charts.dart';
 import '../widgets/segmented_pill.dart';
+import '../widgets/spending_calendar.dart';
 import '../widgets/tab_states.dart';
 import '../widgets/web_icons.dart';
 
@@ -28,7 +29,7 @@ class BreakdownScreen extends StatefulWidget {
     this.accountId,
     this.accountName,
     this.plan,
-    this.monthCharts = const [],
+    this.allowance,
     this.onOpenReview,
   });
 
@@ -40,8 +41,8 @@ class BreakdownScreen extends StatefulWidget {
   final String? accountId, accountName;
   final PlanAhead? plan;
 
-  /// Plan's own charts of its month, shown under Day.
-  final List<Widget> monthCharts;
+  /// Plan's own allowance meter for its month, shown under Day.
+  final Widget? allowance;
   final VoidCallback? onOpenReview;
 
   @override
@@ -109,8 +110,8 @@ class _BreakdownScreenState extends State<BreakdownScreen> {
           _View.month => _month(month, months, isPlanMonth),
           _View.year => _year(year!, years, months),
         },
-      // These need no history, so they show even when it could not load
-      if (_view == _View.day && isPlanMonth) ...widget.monthCharts,
+      // Needs no history, so it shows even when that could not load
+      if (_view == _View.day && isPlanMonth) ?widget.allowance,
       if (_view == _View.month && isPlanMonth && widget.onOpenReview != null) _reviewRow(p),
     ];
 
@@ -299,6 +300,7 @@ class _BreakdownScreenState extends State<BreakdownScreen> {
         StatCard(label: 'Everyday per day', value: _money(month['perDay']), delta: delta('perDay')),
         StatCard(label: 'No-spend days', value: '${month['noSpendDays']}', delta: delta('noSpendDays', upIsGood: true, isMoney: false)),
       ]),
+      SpendingCalendar(key: ValueKey('calendar-${month.key}'), month: month, symbol: _symbol, accountId: widget.accountId),
       DayBars(key: ValueKey('days-${month.key}'), month: month, symbol: _symbol),
       if (month.weekdays.any((v) => (v ?? 0) > 0)) WeekdayBars(weekdays: month.weekdays, symbol: _symbol),
     ];

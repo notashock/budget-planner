@@ -20,9 +20,8 @@ void main() {
   final bankId = (fixture('accounts_bank') as List).first['id'] as String;
   final walletId = (fixture('accounts_wallet') as List).first['id'] as String;
 
-  /// [wide]: Plan's chart and timeline still overflow at phone
-  /// width with test fonts (step_line_chart.dart,
-  /// timeline_list.dart); fixing them is upgrade plan item 3.3.
+  /// [wide]: Plan's timeline still overflows at phone
+  /// width with test fonts (timeline_list.dart); fixing it is upgrade plan item 3.3.
   Future<void> pump(WidgetTester tester, BudgetProvider budget, Widget screen, {bool wide = false}) async {
     tester.view.physicalSize = Size(wide ? 2400 : 1080, 4000);
     tester.view.devicePixelRatio = 2.5;
@@ -287,13 +286,12 @@ void main() {
       expect(find.textContaining('safe to spend today'), findsOneWidget);
       expect(find.text("After today's bills"), findsOneWidget);
       expect(find.text('Due soon'), findsOneWidget);
-      expect(find.text('Daily balance'), findsNothing);
       final hero = tester.getRect(find.byKey(const Key('plan-hero')));
       expect(hero.top, lessThan(tester.getRect(find.text("After today's bills")).top));
       expect(tester.getRect(find.text("After today's bills")).top, lessThan(tester.getRect(find.text('Due soon')).top));
 
       // Details sits at the right of the timeline's heading ("Today" in the current month) and opens the breakdown,
-      // which holds the chart; the month review is one step further.
+      // which holds the calendar; the month review is one step further.
       final details = tester.getRect(find.byKey(const Key('plan-details-toggle')));
       final timeline = tester.getRect(find.text('Today').first);
       expect(details.left, greaterThan(timeline.right));
@@ -304,7 +302,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Day'));
       await tester.pumpAndSettle();
-      expect(find.text('Daily balance'), findsOneWidget);
+      expect(find.text('Spending calendar'), findsOneWidget);
       await tester.tap(find.text('Month'));
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(find.byKey(const ValueKey('open-month-review')), 300);

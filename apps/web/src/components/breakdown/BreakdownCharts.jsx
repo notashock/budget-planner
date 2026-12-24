@@ -189,7 +189,7 @@ export function DayBars({ month, currencySymbol }) {
   );
 }
 
-const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+export const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 /** The average of each weekday; the dearest one stands out. */
 export function WeekdayBars({ weekdays, currencySymbol }) {

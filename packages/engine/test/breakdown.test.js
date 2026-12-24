@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildBreakdown, getChange } from '../src/index.js';
+import { buildBreakdown, getChange, listMonthEntries } from '../src/index.js';
 
 const e = (date, amount, over = {}) => ({ date, amount, origin: 'spot', category: 'Food', isIncome: false, accountId: 'a', ...over });
 const pay = (date, amount, over = {}) => e(date, amount, { isIncome: true, origin: 'salary', category: 'Salary', ...over });
@@ -137,5 +137,43 @@ describe('buildBreakdown', () => {
     const b = buildBreakdown({ today: '2026-12-10', entries: [e('2026-10-01', 100), e('2026-12-02', 50)] });
     expect(b.months.map((m) => m.key)).toEqual(['2026-10', '2026-11', '2026-12']);
     expect(month(b, '2026-12').comparison.spent).toEqual({ previous: 0, diff: 50, pct: null });
+  });
+});
+
+describe('listMonthEntries', () => {
+  const periods = [
+    { id: 'nov', year: 2026, month: 11, startDate: '2026-10-30', endDate: '2026-11-29' },
+    { id: 'dec', year: 2026, month: 12, startDate: '2026-11-30', endDate: '2026-12-30' }
+  ];
+  const entries = [
+    pay('2026-11-30', 1000, { id: 'pay', monthId: 'dec', name: 'Pay' }),
+    e('2026-11-30', 40, { id: 'old', monthId: 'nov', name: 'Before pay' }),
+    e('2026-12-05', 300, { id: 'rent', monthId: 'dec', origin: 'planned', category: 'Rent' }),
+    e('2026-12-05', -50, { id: 'refund', monthId: null, note: 'Money back' }),
+    e('2026-12-05', 200, { id: 'move', monthId: 'dec', origin: 'transfer', category: 'Transfer', destinationAccountId: 'b' }),
+    e('2026-12-06', 70, { id: 'plan', monthId: 'dec', status: 'planned' })
+  ];
+  const list = (over = {}) => listMonthEntries({ entries, periods, today: '2026-12-10', year: 2026, month: 12, ...over });
+
+  it("lists a month's settled entries with what each did to your money", () => {
+    expect(list().map((t) => [t.id, t.date, t.name, t.amount, t.isMove])).toEqual([
+      ['pay', '2026-11-30', 'Pay', 1000, false],
+      ['rent', '2026-12-05', 'Rent', -300, false],
+      ['refund', '2026-12-05', 'Money back', 50, false],
+      ['move', '2026-12-05', 'Transfer', 200, true]
+    ]);
+    expect(list({ accountId: 'b', entries: [entries[4]] })[0]).toMatchObject({ amount: 200, isMove: false });
+    expect(list({ accountId: 'a', entries: [entries[4]] })[0]).toMatchObject({ amount: -200, isMove: false });
+    expect(list({ month: 8 })).toEqual([]);
+  });
+
+  it('puts each entry on the day the breakdown counts it', () => {
+    // Filed in November although dated on December's first day
+    expect(list({ month: 11 })).toMatchObject([{ id: 'old', date: '2026-11-29' }]);
+    const dec = month(buildBreakdown({ entries, periods, today: '2026-12-10' }), '2026-12');
+    const spent = dec.everydayByDay.map((v, i) => v + dec.billsByDay[i]);
+    const listed = spent.map(() => 0);
+    list().filter((t) => !t.isMove && t.id !== 'pay').forEach((t) => { listed[(Date.parse(t.date) - Date.parse(dec.start)) / 86400000] -= t.amount; });
+    expect(listed).toEqual(spent);
   });
 });

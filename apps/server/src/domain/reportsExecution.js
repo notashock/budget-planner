@@ -1,7 +1,7 @@
-import { eq, ne, and, or, asc, sql } from 'drizzle-orm';
+import { eq, ne, and, or, asc, gte, lte, sql } from 'drizzle-orm';
 import { db } from '../db/index.js';
 import * as s from '../db/schema.js';
-import { buildBreakdown, calculateIrregularMetrics, getNetWorth } from '@budget/engine';
+import { buildBreakdown, calculateIrregularMetrics, formatDate, getDaysInMonth, getNetWorth, listMonthEntries } from '@budget/engine';
 import { GeminiAssistantAdapter } from '../ai/geminiAdapter.js';
 import { config } from '../config.js';
 import { serialize } from '../utils/serializer.js';
@@ -275,5 +275,38 @@ export const ReportsExecution = {
       : getNetWorth({ accounts, cards: accounts.filter((a) => a.type === 'credit_card'), personFunds: funds.totals }).total;
 
     return buildBreakdown({ entries, periods, today: getTodayIso(), balanceNow, accountId });
+  },
+
+  /** The entries behind one month of the breakdown, each on the day it is counted. */
+  async getBreakdownEntries(userId, year, month, query = {}) {
+    const accountId = query.accountId && query.accountId !== 'all' ? String(query.accountId) : null;
+    const [periods, account] = await Promise.all([
+      db.query.months.findMany({
+        columns: { id: true, year: true, month: true, startDate: true, endDate: true },
+        where: eq(s.months.userId, userId)
+      }),
+      accountId ? db.query.accounts.findFirst({ columns: { id: true }, where: and(eq(s.accounts.userId, userId), eq(s.accounts.id, accountId)) }) : null
+    ]);
+    if (accountId && !account) throw new NotFoundError('Account not found');
+
+    const t = s.transactions;
+    const own = periods.find((p) => p.year === year && p.month === month);
+    // Entries without a month belong by date, to the salary cycle or the calendar month
+    const dates = [formatDate(year, month, 1), formatDate(year, month, getDaysInMonth(year, month)), own?.startDate, own?.endDate].filter(Boolean).sort();
+    const inDates = and(gte(t.date, dates[0]), lte(t.date, dates[dates.length - 1]));
+    const entries = await db.query.transactions.findMany({
+      columns: {
+        id: true, date: true, monthId: true, name: true, note: true, category: true, amount: true, status: true, origin: true,
+        isIncome: true, goalId: true, accountId: true, destinationAccountId: true
+      },
+      where: and(
+        eq(t.userId, userId),
+        eq(t.status, 'successful'),
+        own ? or(eq(t.monthId, own.id), inDates) : inDates,
+        accountId ? or(eq(t.accountId, accountId), eq(t.destinationAccountId, accountId)) : undefined
+      ),
+      orderBy: [asc(t.date), asc(t.createdAt)]
+    });
+    return listMonthEntries({ entries, periods, today: getTodayIso(), year, month, accountId });
   }
 };

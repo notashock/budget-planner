@@ -56,25 +56,6 @@
     letter-spacing: 0.03em;
   }
 
-  /* Mobile Chart Responsive Containment */
-  .dashboard-chart-panel .chart-container {
-    min-height: 0;
-    display: flex;
-    align-items: flex-start;
-    justify-content: center;
-    width: 100%;
-    max-width: 100%;
-    min-width: 0;
-    overflow: hidden;
-  }
-
-  .dashboard-chart-panel .chart-svg {
-    width: 100%;
-    max-width: 100%;
-    min-height: 0;
-    height: auto;
-  }
-
   /* Compact Summary & Safe Velocity */
   .summary-grid {
     gap: 7px;
@@ -221,7 +202,6 @@
 .dashboard-layout,
 main,
 .card,
-.chart-container,
 .dashboard-chart-panel,
 .dashboard-chart-panel .card {
     max-width: 100vw;
@@ -231,12 +211,6 @@ main,
     box-sizing: border-box;
   }
 
-  .chart-svg {
-    max-width: 100%;
-    width: 100%;
-    height: auto;
-    min-height: 0;
-  }
 
   .salary-scheduled-banner {
     flex-direction: column !important;
@@ -300,11 +274,11 @@ main,
 @media (max-width: 767px) {
   .screen-header { align-items: center; min-height: 40px; }
 
-  :is(.month-picker-btn, .upcoming-pay, .plan-details-toggle, .bc-table-toggle, .sort-menu-trigger,
+  :is(.month-picker-btn, .upcoming-pay, .plan-details-toggle, .sort-menu-trigger,
     .apple-segmented-tab, .account-filter-pill, .tx-mark-paid, .tx-btn-settle, .tx-btn-action, .acct-back, .accounts-btn) {
     position: relative;
   }
-  :is(.month-picker-btn, .upcoming-pay, .plan-details-toggle, .bc-table-toggle, .sort-menu-trigger,
+  :is(.month-picker-btn, .upcoming-pay, .plan-details-toggle, .sort-menu-trigger,
     .apple-segmented-tab, .account-filter-pill, .tx-mark-paid, .tx-btn-settle, .tx-btn-action, .acct-back, .accounts-btn)::before {
     content: '';
     position: absolute;

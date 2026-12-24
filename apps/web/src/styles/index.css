@@ -13,7 +13,6 @@
 @import './components/tx-card.css' layer(app);
 @import './screens/items-goals.css' layer(app);
 @import './components/modals.css' layer(app);
-@import './components/chart.css' layer(app);
 @import './responsive-mobile.css' layer(app);
 @import './components/datepicker-misc.css' layer(app);
 @import './screens/onboarding.css' layer(app);
@@ -31,7 +30,6 @@
 @import './screens/transactions-list.css' layer(app);
 @import './screens/accounts-list.css' layer(app);
 @import './screens/goals-list.css' layer(app);
-@import './components/balance-chart.css' layer(app);
 @import './components/ui.css' layer(app);
 @import './components/held-lent.css' layer(app);
 @import './components/ui-kit.css' layer(app);

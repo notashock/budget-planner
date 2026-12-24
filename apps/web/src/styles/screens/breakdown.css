@@ -205,6 +205,53 @@ button.bd-col { cursor: pointer; }
 .bd-weekday.is-top { color: var(--text); font-weight: 600; }
 .bd-weekday.is-top .bd-weekday-track > span { background: var(--indigo); }
 
+/* Spending calendar: one hue, darker for dearer days */
+.bd-level-0 { background: var(--surface-subtle); }
+.bd-level-1 { background: color-mix(in srgb, var(--indigo) 18%, var(--surface)); }
+.bd-level-2 { background: color-mix(in srgb, var(--indigo) 38%, var(--surface)); }
+.bd-level-3 { background: color-mix(in srgb, var(--indigo) 62%, var(--surface)); }
+.bd-level-4 { background: var(--indigo-ink); }
+.bd-scale { display: inline-flex; align-items: center; gap: 4px; }
+.bd-scale .bd-swatch:first-of-type { margin-left: 2px; }
+.bd-scale .bd-swatch:last-of-type { margin-right: 2px; }
+.bd-calendar-body { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--space-5); }
+.bd-month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.bd-month-head { margin-bottom: 6px; text-align: center; font-size: var(--fs-2xs); color: var(--text-muted); }
+.bd-date {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-start;
+  min-width: 0;
+  height: 48px;
+  padding: 5px 6px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-size: var(--fs-2xs);
+  line-height: 1.2;
+  white-space: nowrap;
+  color: var(--text);
+}
+button.bd-date { cursor: pointer; }
+.bd-date.bd-level-0 { color: var(--text-secondary); }
+.bd-date.bd-level-4 { color: var(--surface); }
+.bd-date.is-ahead { color: var(--text-muted); }
+.bd-date.is-today { font-weight: 700; }
+.bd-date-amount { align-self: flex-end; font-weight: 600; }
+.bd-date[aria-pressed='true'] { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--text); }
+.bd-date:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 5px; }
+.bd-day { min-width: 0; font-size: var(--fs-sm); }
+.bd-day-head { display: flex; justify-content: space-between; gap: var(--space-3); padding-bottom: 10px; border-bottom: 1px solid var(--border-subtle); font-weight: 600; color: var(--text); }
+.bd-day-note { display: flex; align-items: center; justify-content: space-between; padding-top: 12px; color: var(--text-muted); }
+.bd-entries { list-style: none; margin: 0; padding: 0; max-height: 264px; overflow-y: auto; }
+.bd-entries li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: 9px 0; border-bottom: 1px solid var(--border-subtle); }
+.bd-entries li:last-child { border-bottom: 0; }
+.bd-entry-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+.bd-entry-name small { display: block; font-size: var(--fs-xs); color: var(--text-muted); }
+.bd-entry-amount { font-weight: 600; color: var(--text); }
+.bd-entry-amount.is-in { color: var(--good-ink); }
+
 /* Categories */
 .bd-rows,
 .bd-list { list-style: none; margin: 0; padding: 0; }
@@ -242,6 +289,7 @@ button.bd-col { cursor: pointer; }
 .bd-table th:first-child { text-align: left; font-weight: 600; }
 .bd-table tbody tr:last-child > * { border-bottom: 0; }
 
+.bd-review { align-self: flex-start; }
 .bd-notice { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-4); font-size: var(--fs-sm); color: var(--text-secondary); }
 .bd-loading { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-3); }
 .bd-loading > span { height: 118px; border-radius: var(--radius-card); background: var(--surface-hover); animation: bd-pulse 1.2s ease-in-out infinite alternate; }
@@ -250,6 +298,10 @@ button.bd-col { cursor: pointer; }
 @media (max-width: 767px) {
   .bd-stats,
   .bd-loading { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
+  .bd-calendar-body { gap: var(--space-4); }
+  .bd-date { padding: 5px 4px; }
+  .bd-entries { max-height: none; }
+  .bd-calendar-body,
   .bd-grid-2,
   .bd-grid-wide { grid-template-columns: minmax(0, 1fr); }
   .bd-stat { padding: var(--space-3); }
@@ -260,10 +312,3 @@ button.bd-col { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) {
   .bd-loading > span { animation: none; }
 }
-
-/* The balance chart measures its box, so the window gives it one */
-@media (min-width: 1024px) {
-  .bd .chart-container { height: 280px; }
-}
-
-.bd .card-title { font-size: var(--fs-base); font-weight: 600; letter-spacing: 0; text-transform: none; }

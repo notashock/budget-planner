@@ -49,6 +49,17 @@ function readEntry(t, accountId) {
   return { ...none, spent: amount, bill: isBill ? amount : 0, moneyOut: amount, effect };
 }
 
+/** Which of a period's days an entry counts on: one dated just outside the period goes to its nearest day. */
+const dayIn = (period, date) => Math.min(period.elapsedDays - 1, Math.max(0, daysFrom(period.start, date)));
+
+function measure(p, today) {
+  p.lengthDays = Math.max(1, daysFrom(p.start, p.end) + 1);
+  p.isRunning = p.start <= today && today <= p.end;
+  p.elapsedDays = p.isRunning ? daysFrom(p.start, today) + 1 : p.lengthDays;
+}
+
+const isSettled = (t) => Boolean(t && t.date) && (t.status === undefined || t.status === 'successful');
+
 const calendarPeriod = (year, month) => ({
   year,
   month,
@@ -197,7 +208,7 @@ function addTotals(list) {
  * `endBalance` walks back from balanceNow, so it always ends on today's real figure.
  */
 export function buildBreakdown({ entries = [], periods = [], today, balanceNow = 0, accountId = null }) {
-  const settled = entries.filter((t) => t && t.date && (t.status === undefined || t.status === 'successful'));
+  const settled = entries.filter(isSettled);
   const laidOut = layOutPeriods(periods, settled, today);
   const firstDate = settled.reduce((min, t) => (!min || t.date < min ? t.date : min), null);
   if (!firstDate) return { scope: accountId ? 'account' : 'all', today, trackedSince: null, months: [], years: [], recent: null };
@@ -205,15 +216,12 @@ export function buildBreakdown({ entries = [], periods = [], today, balanceNow =
   // Months before the first entry hold nothing to show
   const list = laidOut.filter((p) => p.entries.length > 0 || p.end >= firstDate);
   list.forEach((p) => {
-    p.lengthDays = Math.max(1, daysFrom(p.start, p.end) + 1);
-    p.isRunning = p.start <= today && today <= p.end;
-    p.elapsedDays = p.isRunning ? daysFrom(p.start, today) + 1 : p.lengthDays;
+    measure(p, today);
     p.firstDay = Math.min(p.lengthDays - 1, Math.max(0, daysFrom(p.start, firstDate)));
     p.entries = p.entries.map((t) => ({
       t,
       r: readEntry(t, accountId),
-      // Logged into this period but dated just outside it: counted on its nearest day
-      day: Math.min(p.elapsedDays - 1, Math.max(0, daysFrom(p.start, t.date)))
+      day: dayIn(p, t.date)
     }));
     p.totals = addUp(p, p.elapsedDays);
   });
@@ -323,4 +331,29 @@ export function buildBreakdown({ entries = [], periods = [], today, balanceNow =
   };
 
   return { scope: accountId ? 'account' : 'all', today, trackedSince: firstDate, months: months.slice(-MAX_MONTHS), years, recent };
+}
+
+/**
+ * One month's settled entries, each on the day buildBreakdown counts it, oldest first.
+ * `amount` is what it did to your money: above zero came in, below zero went out.
+ * `isMove` marks money that only changed places (then `amount` is just its size).
+ */
+export function listMonthEntries({ entries = [], periods = [], today, year, month, accountId = null }) {
+  const period = layOutPeriods(periods, entries.filter(isSettled), today).find((p) => p.year === year && p.month === month);
+  if (!period) return [];
+  measure(period, today);
+  return period.entries
+    .map((t) => {
+      const r = readEntry(t, accountId);
+      const amount = r.moneyIn - r.moneyOut;
+      return {
+        id: t.id,
+        date: addDays(period.start, dayIn(period, t.date)),
+        name: t.name || t.note || t.category || 'Entry',
+        category: t.category || 'Other',
+        amount: amount || Math.abs(Number(t.amount) || 0),
+        isMove: amount === 0
+      };
+    })
+    .sort((a, b) => a.date.localeCompare(b.date));
 }

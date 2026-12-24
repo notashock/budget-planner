@@ -5,6 +5,7 @@ import 'package:budget_mobile/models/breakdown.dart';
 import 'package:budget_mobile/screens/breakdown_screen.dart';
 import 'package:budget_mobile/theme/app_theme.dart';
 import 'package:budget_mobile/widgets/breakdown_charts.dart';
+import 'package:budget_mobile/widgets/spending_calendar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -39,7 +40,7 @@ void main() {
           currencySymbol: '₹',
           accountId: accountId,
           accountName: accountId == null ? null : 'HDFC',
-          monthCharts: const [Text('plan charts')],
+          allowance: const Text('allowance'),
           plan: (billsLeft: 300000, lowestBalance: 100000, lowestDate: '2026-12-27', safetyFloor: 500000, endBalance: 900000),
           onOpenReview: () {},
         ),
@@ -89,16 +90,63 @@ void main() {
     expect(find.text('Nov 2026'), findsOneWidget);
   });
 
-  testWidgets("Day keeps Plan's charts to the month open on Plan", (tester) async {
+  testWidgets("Day keeps Plan's allowance to the month open on Plan", (tester) async {
     await pump(tester);
     await tester.tap(find.text('Day'));
     await tester.pumpAndSettle();
     expect(find.text('Spending by day'), findsOneWidget);
-    expect(find.text('plan charts'), findsOneWidget);
+    expect(find.text('allowance'), findsOneWidget);
     await tester.tap(find.byTooltip('Month before'));
     await tester.pumpAndSettle();
-    expect(find.text('plan charts'), findsNothing);
+    expect(find.text('allowance'), findsNothing);
     expect(inStat('Biggest day', '₹10,000'), findsOneWidget);
+  });
+
+  testWidgets('the calendar lists the entries of the day picked', (tester) async {
+    final handle = tester.ensureSemantics();
+    final fb = await pump(tester, accountId: 'a');
+    const path = '/api/v1/reports/breakdown/2026/12/entries';
+    fb.fixtures[path] = [
+      {'id': '1', 'date': '2026-12-01', 'name': 'Pay', 'category': 'Salary', 'amount': 5500000, 'isMove': false},
+      {'id': '2', 'date': '2026-12-05', 'name': 'Groceries', 'category': 'Food', 'amount': -1200000, 'isMove': false},
+      {'id': '3', 'date': '2026-12-05', 'name': 'To cash', 'category': 'Transfer', 'amount': 20000, 'isMove': true},
+    ];
+    await tester.tap(find.text('Day'));
+    await answer(tester);
+    expect(fb.requests.last.url.path, path);
+    expect(fb.requests.last.url.queryParameters, {'accountId': 'a'});
+    // Opens on today, 10 December
+    expect(find.text('No entries'), findsOneWidget);
+    expect(find.bySemanticsLabel('Thu, 10 Dec, today: ₹0'), findsOneWidget);
+    expect(find.byKey(const ValueKey('calendar-2026-12-11')), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('calendar-2026-12-05')));
+    await tester.pump();
+    expect(find.text('Groceries'), findsOneWidget);
+    expect(find.text('₹12,000.00'), findsOneWidget);
+    expect(find.text('₹200.00'), findsOneWidget);
+    expect(find.text('Pay'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('calendar-2026-12-01')));
+    await tester.pump();
+    expect(find.text('+₹55,000.00'), findsOneWidget);
+    handle.dispose();
+  });
+
+  testWidgets("tries again when a day's entries could not load", (tester) async {
+    final fb = await pump(tester);
+    fb.offline = true;
+    await tester.tap(find.text('Day'));
+    await answer(tester);
+    expect(find.text('Could not load entries.'), findsOneWidget);
+    fb.offline = false;
+    await tester.tap(find.text('Retry'));
+    await answer(tester);
+    expect(find.text('No entries'), findsOneWidget);
+  });
+
+  test('days are shaded by rank, so one big bill does not wash out the rest', () {
+    expect(shadeLevels([0, 100, 200, 300, 5000000, -50]), [0, 1, 2, 3, 4, 0]);
+    expect(shadeLevels([0, 0]), [0, 0]);
   });
 
   testWidgets('an account shows money in, money out and its balance', (tester) async {

@@ -10,3 +10,6 @@ v1ReportsRouter.get('/irregular', transactionHandlers.irregularReports);
 
 // GET /api/v1/reports/breakdown?accountId= (every month and year next to the one before it)
 v1ReportsRouter.get('/breakdown', transactionHandlers.breakdown);
+
+// GET /api/v1/reports/breakdown/:year/:month/entries?accountId= (what is behind each day of that month)
+v1ReportsRouter.get('/breakdown/:year/:month/entries', transactionHandlers.breakdownEntries);

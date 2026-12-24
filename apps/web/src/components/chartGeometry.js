@@ -1,5 +1,5 @@
 /**
- * Geometry and labelling helpers for the balance chart (StepLineChart.jsx).
+ * Axis helpers for the Details charts (components/breakdown).
  * Pure functions, so they can be unit-tested without rendering.
  */
 
@@ -15,28 +15,6 @@ export function formatChartTick(val, symbol) {
   if (major >= 100000) return `${sign}${symbol}${compact(major / 100000)}L`;
   if (major >= 10000) return `${sign}${symbol}${compact(major / 1000)}k`;
   return `${sign}${symbol}${Math.round(major).toLocaleString('en-IN')}`;
-}
-
-/**
- * Step-after path through daily points: a balance holds its level for the whole
- * day and only changes when money moves, so each segment is horizontal to the
- * next day, then vertical to that day's balance. Points must be sorted by x.
- */
-export function getStepPath(points) {
-  if (!points || points.length === 0) return '';
-  const f = (n) => n.toFixed(1);
-  let d = `M ${f(points[0].x)} ${f(points[0].y)}`;
-  for (let i = 1; i < points.length; i++) {
-    d += ` H ${f(points[i].x)} V ${f(points[i].y)}`;
-  }
-  return d;
-}
-
-/** The step path closed down to a baseline, for the area under the line. */
-export function getStepAreaPath(points, baselineY) {
-  if (!points || points.length === 0) return '';
-  const f = (n) => n.toFixed(1);
-  return `${getStepPath(points)} V ${f(baselineY)} H ${f(points[0].x)} Z`;
 }
 
 /** Round a step size to 1, 2 or 5 × 10ⁿ. */
@@ -68,29 +46,4 @@ export function niceTicks(min, max, count = 4) {
     ticks.push(Math.round(v));
   }
   return ticks;
-}
-
-/**
- * Contiguous runs of days below the floor, as [{ startDay, endDay, startDate, endDate, deepest }].
- */
-export function findBreachRuns(dailyBalances, floor) {
-  const runs = [];
-  if (!(floor > 0)) return runs;
-  let cur = null;
-  (dailyBalances || []).forEach((d) => {
-    if (d.balance < floor) {
-      if (!cur) {
-        cur = { startDay: d.day, endDay: d.day, startDate: d.date, endDate: d.date, deepest: d.balance };
-      } else {
-        cur.endDay = d.day;
-        cur.endDate = d.date;
-        cur.deepest = Math.min(cur.deepest, d.balance);
-      }
-    } else if (cur) {
-      runs.push(cur);
-      cur = null;
-    }
-  });
-  if (cur) runs.push(cur);
-  return runs;
 }
