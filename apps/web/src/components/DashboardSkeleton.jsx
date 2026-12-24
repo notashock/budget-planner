@@ -33,7 +33,7 @@ export function DashboardSkeleton() {
           </div>
 
           {/* 4 KPI Grid Skeletons */}
-          <div className="detailed-kpi-grid summary-grid">
+          <div className="summary-grid">
             {[1, 2, 3, 4].map((i) => (
               <div key={i} className="summary-card kpi-card skeleton-card">
                 <div className="kpi-card-header">

@@ -24,7 +24,7 @@ http.Response okJson(Object? data) => http.Response.bytes(
 class FixtureBudget {
   final Map<String, dynamic> fixtures = {
     for (final n in [
-      'periods', 'month_detail', 'goals', 'accounts_bank', 'accounts_wallet', 'transfers', 'cards', 'person_funds',
+      'periods', 'month_detail', 'goals', 'accounts_bank', 'accounts_wallet', 'transfers', 'cards', 'person_funds', 'breakdown',
     ])
       n: fixture(n),
   };
@@ -79,6 +79,7 @@ class FixtureBudget {
       if (path == '/api/v1/transfers') return okJson(fixtures['transfers']);
       if (path == '/api/v1/cards') return okJson(fixtures['cards']);
       if (path == '/api/v1/person-funds') return okJson(fixtures['person_funds']);
+      if (path == '/api/v1/reports/breakdown') return okJson(fixtures['breakdown']);
       // A test can serve any other GET by putting its path in [fixtures]
       if (fixtures.containsKey(path)) return okJson(fixtures[path]);
       return okJson([]);

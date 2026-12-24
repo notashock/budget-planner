@@ -1,0 +1,360 @@
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../engine/currency.dart';
+import '../models/breakdown.dart';
+import '../providers/budget_provider.dart';
+import '../theme/app_palette.dart';
+import '../theme/app_typography.dart';
+import '../widgets/breakdown_charts.dart';
+import '../widgets/segmented_pill.dart';
+import '../widgets/spending_calendar.dart';
+import '../widgets/tab_states.dart';
+import '../widgets/web_icons.dart';
+
+/// What is still to come in the month open on Plan, from its simulation.
+typedef PlanAhead = ({int billsLeft, int lowestBalance, String? lowestDate, int safetyFloor, int endBalance});
+
+enum _View { day, month, year }
+
+/// Plan's Details, as web's BreakdownSheet: how money moved by day, month and
+/// year, each next to the period before. The figures come from the server.
+class BreakdownScreen extends StatefulWidget {
+  const BreakdownScreen({
+    super.key,
+    required this.monthKey,
+    required this.currencySymbol,
+    this.accountId,
+    this.accountName,
+    this.plan,
+    this.allowance,
+    this.onOpenReview,
+  });
+
+  /// The month open on Plan, '2026-11'.
+  final String monthKey;
+  final String currencySymbol;
+
+  /// The account Plan is filtered to: everything here then covers only it.
+  final String? accountId, accountName;
+  final PlanAhead? plan;
+
+  /// Plan's own allowance meter for its month, shown under Day.
+  final Widget? allowance;
+  final VoidCallback? onOpenReview;
+
+  @override
+  State<BreakdownScreen> createState() => _BreakdownScreenState();
+}
+
+class _BreakdownScreenState extends State<BreakdownScreen> {
+  static const _chartMonths = 12;
+
+  Breakdown? _data;
+  bool _failed = false;
+  _View _view = _View.month;
+  late String _monthKey = widget.monthKey;
+  String? _yearKey;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final data = await context.read<BudgetProvider>().api.getBreakdown(accountId: widget.accountId);
+      if (mounted) setState(() => _data = data);
+    } catch (_) {
+      if (mounted) setState(() => _failed = true);
+    }
+  }
+
+  bool get _isAccount => widget.accountId != null;
+  String get _symbol => widget.currencySymbol;
+  String _money(int v) => formatCurrencyWhole(v, symbol: _symbol);
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final months = _data?.months ?? const <BreakdownPeriod>[], years = _data?.years ?? const <BreakdownPeriod>[];
+    final month = months.where((m) => m.key == _monthKey).firstOrNull ?? months.lastOrNull;
+    final year = years.where((y) => y.key == _yearKey).firstOrNull ?? years.where((y) => y.year == month?.year).firstOrNull ?? years.lastOrNull;
+    final isYear = _view == _View.year;
+    final isPlanMonth = month == null || month.key == widget.monthKey;
+
+    final content = <Widget>[
+      if (_failed)
+        BreakdownCard(
+          child: Row(children: [
+            Expanded(child: Text('Could not load your history.', style: AppTypography.inter(fontSize: 13, color: p.textSecondary))),
+            TextButton(
+              onPressed: () {
+                setState(() => _failed = false);
+                _load();
+              },
+              child: const Text('Retry'),
+            ),
+          ]),
+        )
+      else if (_data == null)
+        const _Loading()
+      else if (month == null)
+        BreakdownCard(child: Text('No entries yet', style: AppTypography.inter(fontSize: 13, color: p.textSecondary)))
+      else
+        ...switch (_view) {
+          _View.day => _day(month),
+          _View.month => _month(month, months, isPlanMonth),
+          _View.year => _year(year!, years, months),
+        },
+      // Needs no history, so it shows even when that could not load
+      if (_view == _View.day && isPlanMonth) ?widget.allowance,
+      if (_view == _View.month && isPlanMonth && widget.onOpenReview != null) _reviewRow(p),
+    ];
+
+    return Scaffold(
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(14, 4, 14, 24),
+          children: [
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton(
+                key: const ValueKey('breakdown-back'),
+                onPressed: () => Navigator.of(context).pop(),
+                style: TextButton.styleFrom(foregroundColor: p.accent, padding: const EdgeInsets.symmetric(horizontal: 4), minimumSize: const Size(48, 48)),
+                child: Text('‹ Plan', style: AppTypography.inter(fontSize: 15, fontWeight: FontWeight.w500, color: p.accent)),
+              ),
+            ),
+            Semantics(header: true, child: Text('Details', style: AppTypography.inter(fontSize: 28, fontWeight: FontWeight.w700, color: p.text))),
+            const SizedBox(height: 12),
+            SegmentedPill<_View>(
+              semanticsLabel: 'Period',
+              segments: const [
+                PillSegment(value: _View.day, label: 'Day'),
+                PillSegment(value: _View.month, label: 'Month'),
+                PillSegment(value: _View.year, label: 'Year'),
+              ],
+              value: _view,
+              onChanged: (v) => setState(() => _view = v),
+            ),
+            if (month != null)
+              isYear
+                  ? _stepper(p, years, year!, year.key, 'Year', (k) => _yearKey = k)
+                  : _stepper(p, months, month, monthName(month, withYear: true), 'Month', (k) => _monthKey = k)
+            else
+              const SizedBox(height: 12),
+            for (final (i, w) in content.indexed) ...[if (i > 0) const SizedBox(height: 12), w],
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// ‹ Dec 2026 › and what every arrow is measured against.
+  Widget _stepper(AppPalette p, List<BreakdownPeriod> list, BreakdownPeriod shown, String title, String unit, void Function(String) pick) {
+    final i = list.indexOf(shown);
+    final c = shown.comparison;
+    final against = c == null
+        ? null
+        : c.start != null
+            ? 'vs ${formatDisplayDate(c.start, includeWeekday: false)} – ${formatDisplayDate(c.end, includeWeekday: false)}'
+            : 'vs ${c.key}${c.isSameDays ? ', same days' : ''}';
+    Widget step(String label, WebIconData icon, int to) => IconButton(
+          tooltip: label,
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          onPressed: to < 0 || to >= list.length ? null : () => setState(() => pick(list[to].key)),
+          icon: WebIcon(icon, size: 16, color: to < 0 || to >= list.length ? p.borderStrong : p.textSecondary),
+        );
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Row(mainAxisSize: MainAxisSize.min, children: [
+          step('$unit before', WebIcons.chevronLeft, i - 1),
+          Semantics(liveRegion: true, child: Text(title, style: AppTypography.inter(fontSize: 15, fontWeight: FontWeight.w600, color: p.text))),
+          step('$unit after', WebIcons.chevronRight, i + 1),
+        ]),
+        MetaText([?widget.accountName, ?against].join(' · ')),
+      ],
+    );
+  }
+
+  Widget _reviewRow(AppPalette p) => Semantics(
+        button: true,
+        child: Material(
+          color: p.surface,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: p.border)),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            key: const ValueKey('open-month-review'),
+            onTap: widget.onOpenReview,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
+              child: Row(children: [
+                Expanded(child: Text('Month review', style: AppTypography.inter(fontSize: 14, fontWeight: FontWeight.w600, color: p.text))),
+                WebIcon(WebIcons.chevronRight, size: 14, color: p.textMuted),
+              ]),
+            ),
+          ),
+        ),
+      );
+
+  /// Stat cards two by two, each pair the same height.
+  Widget _stats(List<StatCard> cards) => Column(children: [
+        for (var i = 0; i < cards.length; i += 2) ...[
+          if (i > 0) const SizedBox(height: 8),
+          IntrinsicHeight(
+            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Expanded(child: cards[i]),
+              const SizedBox(width: 8),
+              Expanded(child: cards[i + 1]),
+            ]),
+          ),
+        ],
+      ]);
+
+  /// The four headline figures, the same for a month and a year.
+  Widget _headline(BreakdownPeriod period, List<BreakdownPeriod> history, String? against) {
+    StatCard stat(String label, String key, {Tone tone = Tone.accent, bool upIsGood = true, String? note}) => StatCard(
+          label: label,
+          value: _money(period[key]),
+          delta: DeltaText(period.comparison?[key], symbol: _symbol, upIsGood: upIsGood, against: against),
+          note: note,
+          trend: [for (final h in history) h[key]],
+          tone: tone,
+        );
+    final rate = period.savingsRate;
+    return _stats([
+      if (_isAccount) ...[
+        stat('Money in', 'moneyIn', tone: Tone.moneyIn),
+        stat('Money out', 'moneyOut', tone: Tone.out, upIsGood: false),
+        stat('Spent', 'spent', tone: Tone.out, upIsGood: false),
+        stat('Balance', 'endBalance'),
+      ] else ...[
+        stat('Income', 'income', tone: Tone.moneyIn),
+        stat('Spent', 'spent', tone: Tone.out, upIsGood: false),
+        stat('Saved', 'saved', note: rate != null && period['saved'] > 0 ? '$rate% of income' : null),
+        stat('Net worth', 'endBalance'),
+      ],
+    ]);
+  }
+
+  List<Widget> _month(BreakdownPeriod month, List<BreakdownPeriod> months, bool isPlanMonth) {
+    final at = months.indexOf(month);
+    // The latest twelve, or the twelve up to an older month
+    final end = at >= months.length - _chartMonths ? months.length : at + 1;
+    final against = month.comparison == null ? null : monthNameOf(month.comparison!.key);
+    final plan = isPlanMonth ? widget.plan : null;
+    return [
+      _headline(month, months.sublist(math.max(0, at - _chartMonths + 1), at + 1), against),
+      MonthBars(
+        months: months.sublist(math.max(0, end - _chartMonths), end),
+        isAccount: _isAccount,
+        selectedKey: month.key,
+        onSelect: (k) => setState(() => _monthKey = k),
+        symbol: _symbol,
+      ),
+      PaceLines(key: ValueKey('pace-${month.key}'), month: month, symbol: _symbol),
+      if (_hasCategories(month)) CategoryRows(categories: month.categories, against: against, symbol: _symbol),
+      IncomeSplit(period: month, against: against, symbol: _symbol),
+      if (plan != null)
+        FactList(title: 'Rest of this month', facts: [
+          (label: 'Still to pay', value: _money(plan.billsLeft), note: null, isBad: false),
+          (
+            label: 'Lowest balance',
+            value: _money(plan.lowestBalance),
+            note: plan.lowestDate == null ? null : formatDisplayDate(plan.lowestDate, includeWeekday: false),
+            isBad: plan.lowestBalance < plan.safetyFloor,
+          ),
+          (label: 'Month-end balance', value: _money(plan.endBalance), note: null, isBad: false),
+        ]),
+    ];
+  }
+
+  bool _hasCategories(BreakdownPeriod period) => period.categories.any((c) => c.amount > 0 || (c.previous ?? 0) > 0);
+
+  List<Widget> _day(BreakdownPeriod month) {
+    final c = month.comparison;
+    final against = c == null ? null : monthNameOf(c.key);
+    final data = _data!, biggest = month.biggestDay;
+    DeltaText delta(String key, {bool upIsGood = false, bool isMoney = true}) =>
+        DeltaText(c?[key], symbol: _symbol, upIsGood: upIsGood, isMoney: isMoney, against: against);
+    return [
+      _stats([
+        if (month.isRunning) ...[
+          StatCard(label: 'Today', value: _money(data.today), note: 'everyday'),
+          StatCard(
+            label: 'Last 7 days',
+            value: _money(data.last7),
+            delta: DeltaText(data.last7Change, symbol: _symbol, upIsGood: false, against: 'the 7 days before'),
+            note: data.last7Change == null ? null : 'vs 7 before',
+          ),
+        ] else ...[
+          StatCard(label: 'Everyday spending', value: _money(month['everyday']), delta: delta('everyday')),
+          StatCard(label: 'Biggest day', value: _money(biggest?.amount ?? 0), note: biggest == null ? null : formatDisplayDate(biggest.date)),
+        ],
+        StatCard(label: 'Everyday per day', value: _money(month['perDay']), delta: delta('perDay')),
+        StatCard(label: 'No-spend days', value: '${month['noSpendDays']}', delta: delta('noSpendDays', upIsGood: true, isMoney: false)),
+      ]),
+      SpendingCalendar(key: ValueKey('calendar-${month.key}'), month: month, symbol: _symbol, accountId: widget.accountId),
+      DayBars(key: ValueKey('days-${month.key}'), month: month, symbol: _symbol),
+      if (month.weekdays.any((v) => (v ?? 0) > 0)) WeekdayBars(weekdays: month.weekdays, symbol: _symbol),
+    ];
+  }
+
+  List<Widget> _year(BreakdownPeriod year, List<BreakdownPeriod> years, List<BreakdownPeriod> months) {
+    final against = year.comparison?.key;
+    Fact fact(String label, String value) => (label: label, value: value, note: null, isBad: false);
+    return [
+      _headline(year, years.sublist(0, years.indexOf(year) + 1), against),
+      MonthBars(
+        months: year.months,
+        isAccount: _isAccount,
+        selectedKey: null,
+        onSelect: (k) {
+          if (!months.any((m) => m.key == k)) return;
+          setState(() {
+            _monthKey = k;
+            _view = _View.month;
+          });
+        },
+        symbol: _symbol,
+      ),
+      if (year.months.length >= 2)
+        BalanceLine(key: ValueKey('balance-${year.key}'), title: _isAccount ? 'Balance' : 'Net worth', months: year.months, symbol: _symbol),
+      if (_hasCategories(year)) CategoryRows(categories: year.categories, against: against, symbol: _symbol),
+      IncomeSplit(period: year, against: against, symbol: _symbol),
+      if (year.wholeMonths > 0)
+        FactList(title: 'Typical month', facts: [
+          fact('Spent', _money(year['averageSpent'])),
+          if (!_isAccount) fact('Saved', _money(year['averageSaved'])),
+          if (!_isAccount && year.bestMonth != null) fact('Saved the most', monthNameOf(year.bestMonth!)),
+          if (year.costliestMonth != null) fact('Spent the most', monthNameOf(year.costliestMonth!)),
+        ]),
+      MonthTable(months: year.months, isAccount: _isAccount, symbol: _symbol),
+    ];
+  }
+}
+
+class _Loading extends StatelessWidget {
+  const _Loading();
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        label: 'Loading',
+        liveRegion: true,
+        child: const ExcludeSemantics(
+          child: SkeletonPulse(
+            child: Column(children: [
+              Row(children: [Expanded(child: SkeletonBlock(height: 110)), SizedBox(width: 8), Expanded(child: SkeletonBlock(height: 110))]),
+              Row(children: [Expanded(child: SkeletonBlock(height: 110)), SizedBox(width: 8), Expanded(child: SkeletonBlock(height: 110))]),
+              SkeletonBlock(height: 240),
+            ]),
+          ),
+        ),
+      );
+}

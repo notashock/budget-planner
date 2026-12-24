@@ -20,9 +20,8 @@ void main() {
   final bankId = (fixture('accounts_bank') as List).first['id'] as String;
   final walletId = (fixture('accounts_wallet') as List).first['id'] as String;
 
-  /// [wide]: Plan's chart, summary cards and timeline still overflow at phone
-  /// width with test fonts (summary_cards.dart, step_line_chart.dart,
-  /// timeline_list.dart); fixing them is upgrade plan item 3.3.
+  /// [wide]: Plan's timeline still overflows at phone
+  /// width with test fonts (timeline_list.dart); fixing it is upgrade plan item 3.3.
   Future<void> pump(WidgetTester tester, BudgetProvider budget, Widget screen, {bool wide = false}) async {
     tester.view.physicalSize = Size(wide ? 2400 : 1080, 4000);
     tester.view.devicePixelRatio = 2.5;
@@ -287,27 +286,31 @@ void main() {
       expect(find.textContaining('safe to spend today'), findsOneWidget);
       expect(find.text("After today's bills"), findsOneWidget);
       expect(find.text('Due soon'), findsOneWidget);
-      expect(find.text('CASHFLOW TRAJECTORY'), findsNothing);
       final hero = tester.getRect(find.byKey(const Key('plan-hero')));
       expect(hero.top, lessThan(tester.getRect(find.text("After today's bills")).top));
       expect(tester.getRect(find.text("After today's bills")).top, lessThan(tester.getRect(find.text('Due soon')).top));
 
-      // Details sits at the right of the timeline's heading ("Today" in the current month) and opens the month review,
-      // which now holds the chart and the month figures.
+      // Details sits at the right of the timeline's heading ("Today" in the current month) and opens the breakdown,
+      // which holds the calendar; the month review is one step further.
       final details = tester.getRect(find.byKey(const Key('plan-details-toggle')));
       final timeline = tester.getRect(find.text('Today').first);
       expect(details.left, greaterThan(timeline.right));
       expect(details.top, lessThan(timeline.bottom));
       await tester.tap(find.byKey(const Key('plan-details-toggle')));
+      await tester.pump();
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Day'));
+      await tester.pumpAndSettle();
+      expect(find.text('Spending calendar'), findsOneWidget);
+      await tester.tap(find.text('Month'));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(find.byKey(const ValueKey('open-month-review')), 300);
+      await tester.tap(find.byKey(const ValueKey('open-month-review')));
       for (var i = 0; i < 5; i++) {
         await tester.pump(const Duration(milliseconds: 200));
       }
       expect(find.text('Month Review'), findsOneWidget);
-      expect(find.text('CASHFLOW TRAJECTORY'), findsOneWidget);
-      expect(find.text('Total expenses'), findsOneWidget);
-      // The same four tiles as web's Details
-      expect(find.text('Projected net'), findsOneWidget);
-      expect(find.text('Lowest balance'), findsOneWidget);
     });
 
     testWidgets("an account view uses that account's simulation and says so", (tester) async {

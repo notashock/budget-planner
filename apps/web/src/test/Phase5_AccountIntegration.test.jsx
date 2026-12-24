@@ -4,12 +4,16 @@ import { render, screen, fireEvent, within, waitFor } from '@testing-library/rea
 import { PlanScreen } from '../screens/PlanScreen.jsx';
 import { UnifiedEntryModal } from '../components/UnifiedEntryModal.jsx';
 import { GoalsScreen } from '../screens/GoalsScreen.jsx';
+import { api } from '../api.js';
 import { fillPlace } from './placeHelper.js';
 
 describe('Phase 5: Multi-Account Frontend Integration', () => {
-  // These tests read the tiles and chart, which sit under the Plan page's Details
-  beforeEach(() => localStorage.setItem('plan.detailsOpen', '1'));
-  afterEach(() => localStorage.removeItem('plan.detailsOpen'));
+  beforeEach(() => {
+    vi.spyOn(api, 'getBreakdown').mockResolvedValue({ months: [], years: [], recent: { today: 0, last7: 0, last7Change: null } });
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  const minimumBalance = () => within(within(document.querySelector('.alloc')).getByText('Minimum balance').closest('li')).getByText(/₹/);
 
   const mockMonth = {
     year: 2026,
@@ -152,10 +156,7 @@ describe('Phase 5: Multi-Account Frontend Integration', () => {
         />
       );
 
-      expect(screen.getByText('Minimum balance: ₹25,000')).toBeInTheDocument();
-      expect(within(document.querySelector('.alloc')).getByText('Minimum balance')).toBeInTheDocument();
-      expect(within(document.querySelector('.alloc')).getByText('₹25,000')).toBeInTheDocument();
-      expect(screen.queryByText('Minimum balance: ₹15,000')).not.toBeInTheDocument();
+      expect(minimumBalance()).toHaveTextContent('₹25,000');
     });
 
     it('uses month.safetyFloor when set (> 0) and falls back to account minimums when 0', () => {
@@ -172,7 +173,7 @@ describe('Phase 5: Multi-Account Frontend Integration', () => {
         />
       );
 
-      expect(screen.getByText('Minimum balance: ₹10,000')).toBeInTheDocument();
+      expect(minimumBalance()).toHaveTextContent('₹10,000');
 
       rerender(
         <PlanScreen
@@ -186,7 +187,7 @@ describe('Phase 5: Multi-Account Frontend Integration', () => {
         />
       );
 
-      expect(screen.getByText('Minimum balance: ₹15,000')).toBeInTheDocument();
+      expect(minimumBalance()).toHaveTextContent('₹15,000');
     });
 
     it('calculates unified sums across all accounts and isolates safe velocity when account is selected', () => {
@@ -550,46 +551,12 @@ describe('Phase 5: Multi-Account Frontend Integration', () => {
       );
     });
 
-    it('displays aggregate KPIs on PlanScreen in Unified view and isolated metrics on account select', () => {
-      const simWithIncome = {
-        ...mockSimulation,
-        incomeAmount: 7500000, // 50,000 scheduled + 25,000 freelance
-        totalExpenses: 100000,
-        todayBalance: 8600000,
-        lowestBalance: 8500000,
-        accounts: {
-          'bank-1': {
-            incomeAmount: 7500000,
-            totalExpenses: 100000,
-            todayBalance: 7400000,
-            lowestBalance: 7400000,
-            endingBalance: 7400000,
-            floorBreached: false
-          },
-          'bank-2': {
-            incomeAmount: 0,
-            totalExpenses: 0,
-            todayBalance: 1000000,
-            lowestBalance: 1000000,
-            endingBalance: 1000000,
-            floorBreached: false
-          },
-          'wallet-1': {
-            incomeAmount: 0,
-            totalExpenses: 0,
-            todayBalance: 200000,
-            lowestBalance: 200000,
-            endingBalance: 200000,
-            floorBreached: false
-          }
-        }
-      };
-
-      const { rerender } = render(
+    it('opens Details for the account picked on Plan', async () => {
+      render(
         <PlanScreen
           month={mockMonth}
           items={[]}
-          simulation={simWithIncome}
+          simulation={mockSimulation}
           bankAccounts={mockBankAccounts}
           wallets={mockWallets}
           onOpenUnifiedEntry={vi.fn()}
@@ -597,14 +564,10 @@ describe('Phase 5: Multi-Account Frontend Integration', () => {
         />
       );
 
-      // In Unified view, Monthly Income displays 75,000 (simulation.incomeAmount)
-      expect(screen.getByText('₹75,000')).toBeInTheDocument();
-
-      // Click on ICICI Savings (bank-2)
       fireEvent.click(screen.getByText('ICICI Savings'));
+      fireEvent.click(screen.getByRole('button', { name: 'Details' }));
 
-      // In bank-2 isolated view, income is ₹0.00 and today's balance is ₹10,000.00
-      expect(screen.getAllByText('₹0.00').length).toBeGreaterThanOrEqual(1);
+      await waitFor(() => expect(api.getBreakdown).toHaveBeenCalledWith('bank-2'));
     });
   });
 });
