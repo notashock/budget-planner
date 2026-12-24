@@ -6,7 +6,7 @@ import '../services/app_update_service.dart';
 
 enum UpdateStatus { idle, checking, upToDate, available, downloading, installing, failed }
 
-/// App updates from GitHub releases: a manual check in the You sheet, and,
+/// App updates from GitHub releases: a manual check in the Settings, and,
 /// with "Update automatically" on, a quiet check on launch and on return to
 /// the app (at most every few hours) that downloads a newer build and opens
 /// Android's installer by itself.

@@ -98,9 +98,6 @@ class _AppUpdateSheetState extends State<AppUpdateSheet> with WidgetsBindingObse
       ]),
       const SizedBox(height: 16),
       FormGroup(
-        footer: u.autoUpdate
-            ? 'Checks a few times a day when you open the app, downloads a newer build and installs it.'
-            : 'Off: check and install from here when you like.',
         children: [
           FormRow(
             label: 'Update automatically',
@@ -128,7 +125,6 @@ class _AppUpdateSheetState extends State<AppUpdateSheet> with WidgetsBindingObse
       if (!_canInstall) ...[
         const SizedBox(height: 16),
         FormGroup(
-          footer: 'Android asks once to let Budget Planner install its own updates.',
           children: [
             ListTile(
               key: const ValueKey('update-allow'),
@@ -153,12 +149,6 @@ class _AppUpdateSheetState extends State<AppUpdateSheet> with WidgetsBindingObse
       ],
       const SizedBox(height: 12),
       ElevatedButton(key: const ValueKey('update-action'), onPressed: onPressed, child: Text(buttonLabel)),
-      const SizedBox(height: 10),
-      Text(
-        "Android confirms the first update with one tap. On Android 12 and newer, later updates "
-        "usually install without asking, and the app closes while it updates.",
-        style: AppTypography.inter(fontSize: 12, height: 1.35, color: p.textMuted),
-      ),
     ]);
   }
 

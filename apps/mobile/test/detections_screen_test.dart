@@ -134,11 +134,21 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// The page's vertical list (the cards' chip rails scroll sideways inside it).
+  final list = find.descendant(of: find.byType(RefreshIndicator), matching: find.byType(Scrollable)).first;
+
+  /// Scrolls [f] to the middle of the screen, clear of the header, so a tap lands on it.
+  Future<void> reveal(WidgetTester tester, Finder f) async {
+    await tester.scrollUntilVisible(f, 300, scrollable: list);
+    await Scrollable.ensureVisible(tester.element(f), alignment: 0.5);
+    await tester.pumpAndSettle();
+  }
+
   testWidgets('lists server detections and ones still on the phone', (tester) async {
     await open(tester);
     expect(find.text('₹450.00 debit · SWIGGY'), findsOneWidget);
     expect(find.text('₹12,000.00 credit · SALARY'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('Waiting to send'), 300, scrollable: find.byType(Scrollable).first);
+    await tester.scrollUntilVisible(find.text('Waiting to send'), 300, scrollable: list);
     expect(find.text('Waiting to send'), findsOneWidget);
     expect(find.text('₹99.00 debit · UBER'), findsOneWidget);
   });
@@ -176,8 +186,7 @@ void main() {
     final card = find.byKey(const ValueKey('detection-d2'));
     expect(find.descendant(of: card, matching: find.text('Income')), findsOneWidget);
     expect(find.descendant(of: card, matching: find.text('Refund')), findsOneWidget);
-    await tester.ensureVisible(find.descendant(of: card, matching: find.text('Ignore')));
-    await tester.pumpAndSettle();
+    await reveal(tester, find.descendant(of: card, matching: find.text('Ignore')));
     await tester.tap(find.descendant(of: card, matching: find.text('Ignore')));
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     await tester.pumpAndSettle();
@@ -187,8 +196,9 @@ void main() {
   testWidgets('a spend without a place asks for one before logging', (tester) async {
     await open(tester);
     final card = find.byKey(const ValueKey('detection-d3'));
-    await tester.scrollUntilVisible(card, 300, scrollable: find.byType(Scrollable).first);
+    await tester.scrollUntilVisible(card, 300, scrollable: list);
     expect(find.descendant(of: card, matching: find.text('Add a place')), findsOneWidget);
+    await reveal(tester, find.descendant(of: card, matching: find.text('Food')));
     await tester.tap(find.descendant(of: card, matching: find.text('Food')));
     await tester.pumpAndSettle();
     expect(find.text('Where was this?'), findsOneWidget);
@@ -215,11 +225,11 @@ void main() {
   testWidgets('a bank transfer is spotted and offered as a transfer between own accounts', (tester) async {
     await open(tester);
     final card = find.byKey(const ValueKey('detection-d4'));
-    await tester.scrollUntilVisible(card, 300, scrollable: find.byType(Scrollable).first);
+    await tester.scrollUntilVisible(card, 300, scrollable: list);
     expect(find.descendant(of: card, matching: find.textContaining('Looks like a')), findsOneWidget);
     expect(find.descendant(of: card, matching: find.byIcon(Icons.swap_horiz)), findsWidgets);
     expect(find.descendant(of: card, matching: find.byKey(const ValueKey('detection-transfer-suggested'))), findsOneWidget);
-    await tester.ensureVisible(find.byKey(const ValueKey('detection-transfer-suggested')));
+    await reveal(tester, find.byKey(const ValueKey('detection-transfer-suggested')));
     await tester.pumpAndSettle();
     await tester.tap(find.descendant(of: card, matching: find.byKey(const ValueKey('detection-transfer-suggested'))));
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
@@ -243,7 +253,7 @@ void main() {
   testWidgets('a category learned from earlier answers comes first', (tester) async {
     await open(tester);
     final card = find.byKey(const ValueKey('detection-d3'));
-    await tester.scrollUntilVisible(card, 300, scrollable: find.byType(Scrollable).first);
+    await tester.scrollUntilVisible(card, 300, scrollable: list);
     expect(find.descendant(of: card, matching: find.byKey(const ValueKey('detection-cat-Coffee'))), findsOneWidget);
   });
 

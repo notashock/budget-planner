@@ -50,14 +50,4 @@ class ThemeProvider with ChangeNotifier {
     await StorageService.setThemeMode(themeModeName);
     notifyListeners();
   }
-
-  Future<void> cycleTheme() async {
-    if (_themeMode == ThemeMode.system) {
-      await setTheme(ThemeMode.light);
-    } else if (_themeMode == ThemeMode.light) {
-      await setTheme(ThemeMode.dark);
-    } else {
-      await setTheme(ThemeMode.system);
-    }
-  }
 }
