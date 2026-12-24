@@ -9,10 +9,10 @@ import { AlertTriangleIcon, CheckCircleIcon } from './Icons.jsx';
  */
 export function UnbilledCardsNotice({ unbilled = null, currencySymbol = '₹' }) {
   if (!unbilled || !(unbilled.amount > 0)) return null;
-  const ok = unbilled.status === 'free';
-  const Icon = ok ? CheckCircleIcon : AlertTriangleIcon;
+  // The icon carries the status; the colour is always the accent
+  const Icon = unbilled.status === 'free' ? CheckCircleIcon : AlertTriangleIcon;
   return (
-    <section className={`unbilled-notice ${ok ? 'is-ok' : 'is-warn'}`} aria-label="Unbilled on cards" data-testid="unbilled-notice">
+    <section className="unbilled-notice" aria-label="Unbilled on cards" data-testid="unbilled-notice">
       <div className="unbilled-head">
         <span className="unbilled-title">Unbilled on cards</span>
         <span className="unbilled-amount tabular-nums">{formatCurrencyWhole(unbilled.amount, currencySymbol)}</span>

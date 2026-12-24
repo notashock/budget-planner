@@ -115,7 +115,6 @@ describe('SummaryCards components', () => {
       expect(screen.getByText('₹16,000')).toBeInTheDocument();
       expect(screen.getByText('Due 8 Dec')).toBeInTheDocument();
       expect(screen.getByText(message)).toBeInTheDocument();
-      expect(screen.getByTestId('unbilled-notice')).toHaveClass('is-warn');
     });
 
     it('shows nothing when nothing is unbilled', () => {

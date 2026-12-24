@@ -178,7 +178,7 @@ class CashAllocationBar extends StatelessWidget {
 
   Color _colour(AppPalette p, String key) => switch (key) {
         'committed' || 'held' => p.indigo,
-        'cards' => p.warn,
+        'cards' => p.accent,
         'floor' => p.borderStrong,
         'goals' => p.goal,
         'free' => p.good,
@@ -267,7 +267,6 @@ class UnbilledCardsNotice extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final ok = unbilled.status == 'free';
-    final ink = ok ? p.goodInk : p.warnInk;
     return PlanCard(
       key: const ValueKey('unbilled-notice'),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -283,14 +282,14 @@ class UnbilledCardsNotice extends StatelessWidget {
         const SizedBox(height: 10),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          decoration: BoxDecoration(color: ok ? p.goodSubtle : p.warnSubtle, borderRadius: BorderRadius.circular(10)),
+          decoration: BoxDecoration(color: p.accent.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(10)),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Padding(
               padding: const EdgeInsets.only(top: 1),
-              child: WebIcon(ok ? WebIcons.checkCircle : WebIcons.alertTriangle, size: 14, color: ink),
+              child: WebIcon(ok ? WebIcons.checkCircle : WebIcons.alertTriangle, size: 14, color: p.accent),
             ),
             const SizedBox(width: 8),
-            Expanded(child: Text(unbilled.message, style: _inter(12, FontWeight.w400, ink).copyWith(height: 1.45))),
+            Expanded(child: Text(unbilled.message, style: _inter(12, FontWeight.w400, p.text).copyWith(height: 1.45))),
           ]),
         ),
       ]),
