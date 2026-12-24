@@ -115,22 +115,6 @@
   border-radius: var(--radius);
 }
 
-.plan-details-chev { display: inline-block; transition: transform 0.15s ease; }
-.plan-details-chev.open { transform: rotate(90deg); }
-
-@media (prefers-reduced-motion: reduce) {
-  .plan-details-chev { transition: none; }
-}
-
-.plan-details {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-@media (max-width: 1023px) {
-  .plan-details { gap: 12px; }
-}
 
 /* ---- Cash allocation: thin segmented bar + legend ---- */
 .alloc {
@@ -237,44 +221,6 @@
 }
 
 /* ---- KPI strip additions ---- */
-/* Symmetric KPI cards: identical skeleton in every card (one-line header,
-   value on a shared baseline, footer with optional status chip + subtext)
-   and equal row heights at every breakpoint. */
-.detailed-kpi-grid {
-  grid-auto-rows: 1fr;
-  align-items: stretch;
-}
-
-.detailed-kpi-grid .kpi-card {
-  justify-content: flex-start;
-  gap: 6px;
-  min-height: 112px;
-}
-
-.detailed-kpi-grid .kpi-card-header {
-  flex-wrap: nowrap;
-  min-height: 22px;
-}
-
-.detailed-kpi-grid .kpi-title-with-icon {
-  min-width: 0;
-}
-
-.detailed-kpi-grid .summary-label {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  min-width: 0;
-}
-
-.detailed-kpi-grid .summary-value {
-  font-size: clamp(17px, 1.6vw + 8px, 21px);
-  line-height: 1.2;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 .kpi-footer {
   margin-top: auto;
   display: flex;
@@ -288,13 +234,6 @@
   line-height: 1.35;
   min-width: 0;
   overflow-wrap: anywhere;
-}
-
-/* Tablet: one row of four; phone and the laptop side panel: two by two */
-@media (min-width: 600px) and (max-width: 1023px) {
-  .detailed-kpi-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
 }
 
 .text-net-positive {
@@ -1280,7 +1219,6 @@
 /* ---- Mobile reading order: verdict → KPIs → what's next → chart → detail ---- */
 @media (max-width: 1023px) {
   .alloc { order: 1; }
-  .detailed-kpi-grid { order: 2; }
   .dashboard-chart-panel { order: 4; }
   .plan-pace-card { order: 5; }
   .plan-category-card { order: 6; }

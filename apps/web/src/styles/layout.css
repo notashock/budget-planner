@@ -283,9 +283,6 @@ main {
   .dashboard-chart-panel {
     order: 3;
   }
-  .detailed-kpi-grid {
-    order: 4;
-  }
   .dashboard-bottom-timeline {
     order: 5;
   }

@@ -342,6 +342,7 @@ export const api = {
     const qs = query.asOfDate ? `?asOfDate=${encodeURIComponent(query.asOfDate)}` : '';
     return request(`${V1}/reports/irregular${qs}`);
   },
+  getBreakdown: (accountId) => request(`${V1}/reports/breakdown${accountId && accountId !== 'all' ? `?accountId=${encodeURIComponent(accountId)}` : ''}`),
   // Salary templates have no v1 counterpart yet (docs/api-v1-migration.md)
   getSalaryTemplate: () => request('/api/salary-templates'),
   saveSalaryTemplate: (data) => request('/api/salary-templates', { method: 'POST', body: JSON.stringify(data) }),

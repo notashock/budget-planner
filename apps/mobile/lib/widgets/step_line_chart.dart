@@ -53,7 +53,7 @@ class _StepLineChartWidgetState extends State<StepLineChartWidget> {
     return Container(
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(14),
         border: Border.all(color: border, width: 1),
       ),
       child: Column(
@@ -74,13 +74,8 @@ class _StepLineChartWidgetState extends State<StepLineChartWidget> {
   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Text(
-                      'CASHFLOW TRAJECTORY',
-                      style: AppTypography.inter(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.6,
-                        color: textSecondary,
-                      ),
+                      'Daily balance',
+                      style: AppTypography.inter(fontSize: 14, fontWeight: FontWeight.w600, color: text),
                     ),
                   ],
                 ),
@@ -126,7 +121,7 @@ class _StepLineChartWidgetState extends State<StepLineChartWidget> {
               children: [
                 _buildLegendItem(
                   color: isDark ? AppColors.darkText : AppColors.lightText,
-                  label: 'Daily Balance',
+                  label: 'Balance',
                   isDashed: false,
                   textStyle: AppTypography.inter(fontSize: 10, color: textMuted),
                 ),

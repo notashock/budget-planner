@@ -642,15 +642,7 @@ export function StepLineChart({
           <div className="di-head">
             <span className="di-date">{fmtDate(insight.row.date, insight.row.day, true)}</span>
             {insight.phase && <span className={`di-phase phase-${insight.phase.toLowerCase()}`}>{insight.phase}</span>}
-            <span className="di-hint">
-              {hoverSource === 'keyboard'
-                ? 'Enter selects · Esc clears'
-                : hoveredDay !== null
-                  ? 'Hovering'
-                  : selectedDay !== null
-                    ? 'Selected day'
-                    : 'Hover, tap or use the arrow keys to inspect a day'}
-            </span>
+            {hoverSource === null && selectedDay !== null && <span className="di-hint">Selected day</span>}
           </div>
 
           <dl className="di-stats">

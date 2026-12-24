@@ -1,7 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { DetailedKpiGrid } from '../components/SummaryCards.jsx';
 import { TimelineList } from '../components/TimelineList.jsx';
 import { SalarySafelineModal } from '../components/SalarySafelineModal.jsx';
 import { UnifiedEntryModal } from '../components/UnifiedEntryModal.jsx';
@@ -75,33 +74,9 @@ describe('Salary Linking and Income Logging Integration', () => {
     expect(sim.incomeAmount).toBe(1928013);
     expect(sim.floorBreached).toBe(false);
 
-    // 2. Render DetailedKpiGrid in Unified view
-    const { unmount } = render(
-      <DetailedKpiGrid
-        incomeAmount={sim.incomeAmount}
-        incomeCreditDay={mockMonth.incomeCreditDay}
-        events={sim.events}
-        totalExpenses={sim.totalExpenses}
-        endingBalance={sim.endingBalance}
-        todayBalance={sim.todayBalance}
-        lowestBalance={sim.lowestBalance}
-        lowestDate={sim.lowestDate}
-        safetyFloor={sim.safetyFloor}
-        currencySymbol="₹"
-        isSalaryCredited={sim.isSalaryCredited}
-        salaryCreditedDate={sim.salaryCreditedDate}
-        canEditSalary={true}
-        month={mockMonth}
-      />
-    );
+    expect(sim.isSalaryCredited).toBe(true);
 
-    // Verify KPI card displays combined income and confirmed credit
-    expect(screen.getByText('Monthly income')).toBeInTheDocument();
-    expect(screen.getByText('₹19,280')).toBeInTheDocument();
-    expect(screen.getByText('Credited')).toBeInTheDocument();
-    unmount();
-
-    // 3. Render TimelineList
+    // 2. Render TimelineList
     render(
       <TimelineList
         events={sim.events}

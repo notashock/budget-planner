@@ -2,10 +2,9 @@ import React, { useState, useMemo, useRef, useEffect } from 'react';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
 import { playEntrance } from '../components/entranceMotion.js';
-import { formatCurrency, formatCurrencyWhole, calculateIrregularMetrics, getHeadroom, summarizeLowPoints, getMonthVerdict } from '@budget/engine';
+import { formatCurrency, formatCurrencyWhole, calculateIrregularMetrics, getHeadroom, summarizeLowPoints, splitPaidAndPlanned, getMonthVerdict } from '@budget/engine';
 import { isCurrentCalendarMonth as isActiveCycleMonth } from '../utils/liveBalance.js';
 import {
-  DetailedKpiGrid,
   IrregularHeroCards,
   QuarterlyBreakdownTable
 } from '../components/SummaryCards.jsx';
@@ -13,6 +12,7 @@ import { MonthHealthHero } from '../components/MonthHealthHero.jsx';
 import { AllowancePaceMeter } from '../components/AllowancePaceMeter.jsx';
 import { UpcomingOutflows } from '../components/UpcomingOutflows.jsx';
 import { RunwayGauge } from '../components/RunwayGauge.jsx';
+import { BreakdownSheet } from '../components/breakdown/BreakdownSheet.jsx';
 import { StepLineChart } from '../components/StepLineChart.jsx';
 import { TimelineList } from '../components/TimelineList.jsx';
 import { PlusIcon, BuildingLibraryIcon, WalletIcon, ArrowRightLeftIcon, AlertTriangleIcon, EyeIcon } from '../components/Icons.jsx';
@@ -55,14 +55,10 @@ export function PlanScreen({
   // App controls it so the sidebar's account list and these pills agree
   const selectedAccountId = controlledAccountId ?? localAccountId;
   const setSelectedAccountId = onSelectAccount ?? setLocalAccountId;
-  // Chart, tiles and timeline sit one tap below the summary; remembered per browser
-  const [detailsOpen, setDetailsOpen] = useState(() => {
-    try { return localStorage.getItem('plan.detailsOpen') === '1'; } catch { return false; }
-  });
-  const toggleDetails = () => setDetailsOpen((open) => {
-    try { localStorage.setItem('plan.detailsOpen', open ? '0' : '1'); } catch { /* storage blocked */ }
-    return !open;
-  });
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const openDetails = () => setDetailsOpen(true);
+  // The chart in Details keeps its own day, so looking there does not filter the timeline behind it
+  const [detailsDay, setDetailsDay] = useState(null);
   const [timeframe, setTimeframe] = useState('trailing12m'); // 'trailing12m' | 'ytd' | 'quarterly'
   const [viewSubmode, setViewSubmode] = useState('monthly'); // 'monthly' | 'irregular'
 
@@ -279,17 +275,6 @@ export function PlanScreen({
       ? simulation.safetyFloor
       : ((month?.safetyFloor || 0) > 0 ? month.safetyFloor : (hasAccounts ? totalAccountsSafetyFloor : 0)));
 
-  const designatedSalaryBankId = String(
-    month?.salaryBankAccountId?._id ||
-    month?.salaryBankAccountId?.id ||
-    month?.salaryBankAccountId ||
-    ''
-  );
-  const isSalaryAccount = isFilteringAccount && Boolean(
-    (designatedSalaryBankId && normSelectedId === designatedSalaryBankId) ||
-    (!designatedSalaryBankId && (selectedBank?.isPrimary || bankAccounts.length === 1))
-  );
-
   // Low points come from the engine's summarizeLowPoints: the true monthly low,
   // the upcoming low (from today) and the first past breach. The old local
   // heuristic dropped past days after an overdraft, hiding a real breach.
@@ -329,12 +314,6 @@ export function PlanScreen({
     return Array.from(map.values());
   }, [simulation]);
 
-  const unifiedIncome = simulation?.incomeAmount !== undefined
-    ? simulation.incomeAmount
-    : (hasAccounts && accountsList.length > 0
-        ? accountsList.reduce((sum, a) => sum + (a.incomeAmount || 0), 0)
-        : (month?.incomeAmount || 0));
-
   const unifiedTodayBalance = simulation?.todayBalance !== undefined
     ? simulation.todayBalance
     : (hasAccounts && accountsList.length > 0
@@ -351,14 +330,13 @@ export function PlanScreen({
     : (simulation?.safeVelocity?.safeVelocityPerDay ?? safeToSpendPerDay);
 
 
-  // Single source for the figures shared by the hero and the KPI strip
+  // Single source for the figures shared by the hero and Details
   const activeTodayBalance = isFilteringAccount
     ? (activeAccountSummary?.todayBalance ?? todayBalance)
     : (simulation?.todayBalance ?? unifiedTodayBalance);
-  // Forward-looking low (what the user can still act on); past breach shown separately
+  // Forward-looking low: what the user can still act on
   const activeLowestBalance = activeLows.upcoming.balance;
   const activeLowestDate = activeLows.upcoming.date;
-  const activePastBreach = activeLows.pastBreach;
 
   // One verdict for the scope being viewed; the header shows the same one.
   const scopeVerdict = month && !isIrregularDashboard
@@ -410,7 +388,7 @@ export function PlanScreen({
 
   useGSAP(() => {
     if (!containerRef.current) return undefined;
-    return playEntrance(containerRef.current.querySelectorAll('.summary-card, .plan-insight-card, .dashboard-chart-panel'));
+    return playEntrance(containerRef.current.querySelectorAll('.summary-card, .plan-insight-card'));
   }, { dependencies: [selectedAccountId, viewSubmode, timeframe], scope: containerRef });
 
   if (isIrregularDashboard) {
@@ -834,7 +812,7 @@ export function PlanScreen({
           dailyBalances={activeDailyBalances}
           currentDay={currentDay}
           detailsOpen={detailsOpen}
-          onToggleDetails={toggleDetails}
+          onToggleDetails={openDetails}
         />
         <CashAllocationBar
           todayBalance={activeTodayBalance}
@@ -861,43 +839,26 @@ export function PlanScreen({
       </ErrorBoundary>
       </div>
 
-      <button
-        type="button"
-        className="plan-details-toggle"
-        onClick={toggleDetails}
-        aria-expanded={detailsOpen}
-        aria-controls="plan-details"
-      >
-        {detailsOpen ? 'Hide details' : 'Details'}
-        <span aria-hidden="true" className={`plan-details-chev ${detailsOpen ? 'open' : ''}`}>›</span>
+      <button type="button" className="plan-details-toggle" onClick={openDetails} aria-haspopup="dialog">
+        Details
+        <span aria-hidden="true">›</span>
       </button>
 
-      {detailsOpen && (
-      <div id="plan-details" className="plan-details">
-      <div className="dashboard-top-grid">
-        <div className="dashboard-insights-panel">
-          <DetailedKpiGrid
-            incomeAmount={isFilteringAccount ? (activeAccountSummary?.incomeAmount ?? 0) : unifiedIncome}
-            incomeCreditDay={month.incomeCreditDay}
-            events={activeEvents}
-            totalExpenses={isFilteringAccount ? activeAccountSummary?.totalExpenses : simulation?.totalExpenses}
-            lowestBalance={activeLowestBalance}
-            lowestDate={activeLowestDate}
-            pastBreach={activePastBreach}
-            safetyFloor={activeSafetyFloor}
-            currencySymbol={month.currencySymbol}
-            isSalaryCredited={isSalaryAccount
-              ? Boolean(activeAccountSummary?.isSalaryCredited)
-              : Boolean(simulation?.isSalaryCredited || month?.isSalaryCredited)}
-            salaryCreditedDate={isSalaryAccount
-              ? (activeAccountSummary?.salaryCreditedDate || null)
-              : (simulation?.salaryCreditedDate || month?.salaryCreditedDate || month?.incomeCreditDate || null)}
-            canEditSalary={isSalaryAccount || !isFilteringAccount}
-            month={month}
-          />
-        </div>
-
-        <div className="dashboard-chart-panel">
+      <BreakdownSheet
+        isOpen={detailsOpen}
+        onClose={() => { setDetailsOpen(false); setDetailsDay(null); }}
+        accountId={isFilteringAccount ? selectedAccountId : null}
+        accountName={isFilteringAccount ? selectedAccount.name : null}
+        monthKey={`${month.year}-${pad2(month.month)}`}
+        currencySymbol={month.currencySymbol}
+        plan={upcomingTodayStr && {
+          billsLeft: splitPaidAndPlanned(activeEvents).planned,
+          lowestBalance: activeLowestBalance,
+          lowestDate: activeLowestDate,
+          safetyFloor: activeSafetyFloor,
+          endBalance: activeDailyBalances[activeDailyBalances.length - 1]?.balance ?? activeTodayBalance
+        }}
+        balanceChart={(
           <ErrorBoundary title="Chart unavailable">
             <StepLineChart
               dailyBalances={activeDailyBalances}
@@ -907,8 +868,8 @@ export function PlanScreen({
               floorBreached={activeFloorBreached}
               lowestDate={activeLowestPt.date}
               upcomingLow={activeLows.upcoming}
-              selectedDay={selectedDay}
-              onSelectDay={setSelectedDay}
+              selectedDay={detailsDay}
+              onSelectDay={setDetailsDay}
               currentDay={currentDay}
               onOpenReview={isReviewMode && onOpenReview ? () => onOpenReview(selectedAccountId) : null}
               selectedAccountId={selectedAccountId}
@@ -916,25 +877,21 @@ export function PlanScreen({
               safeDailyRate={activeSafeToSpend}
             />
           </ErrorBoundary>
-        </div>
-      </div>
+        )}
+        allowance={(
+          <ErrorBoundary title="Allowance pace unavailable">
+            <AllowancePaceMeter
+              unplannedAllowance={activeSim?.unplannedAllowance ?? 0}
+              totalUnplannedSpent={activeSim?.totalUnplannedSpent ?? 0}
+              daysElapsed={activeSim?.daysElapsed ?? simulation?.daysElapsed ?? 1}
+              daysInMonth={activeSim?.daysInMonth ?? simulation?.daysInMonth ?? (activeDailyBalances.length || 30)}
+              currencySymbol={month.currencySymbol}
+            />
+          </ErrorBoundary>
+        )}
+      />
 
-      <div className="plan-insights-row">
-        <ErrorBoundary title="Allowance pace unavailable">
-          <AllowancePaceMeter
-            unplannedAllowance={activeSim?.unplannedAllowance ?? 0}
-            totalUnplannedSpent={activeSim?.totalUnplannedSpent ?? 0}
-            daysElapsed={activeSim?.daysElapsed ?? simulation?.daysElapsed ?? 1}
-            daysInMonth={activeSim?.daysInMonth ?? simulation?.daysInMonth ?? (activeDailyBalances.length || 30)}
-            currencySymbol={month.currencySymbol}
-          />
-        </ErrorBoundary>
-      </div>
-
-      </div>
-      )}
-
-      {/* The day-by-day timeline stays on the page, below Details (chart and breakdowns) */}
+      {/* The day-by-day timeline stays on the page */}
       <div className="dashboard-bottom-timeline">
         <ErrorBoundary title="Transactions timeline encountered an issue">
           <TimelineList

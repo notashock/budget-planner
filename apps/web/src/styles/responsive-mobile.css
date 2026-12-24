@@ -261,29 +261,25 @@ main,
   
 
 
-  .summary-grid,
-  .detailed-kpi-grid {
+  .summary-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
   }
 
-  .summary-grid .kpi-card,
-  .detailed-kpi-grid .kpi-card {
+  .summary-grid .kpi-card {
     padding: 10px 10px;
     min-width: 0;
     overflow: hidden;
   }
 
-  .summary-grid .summary-value,
-  .detailed-kpi-grid .summary-value {
+  .summary-grid .summary-value {
     font-size: clamp(14px, 4.2vw, 17px) !important;
     line-height: 1.2 !important;
     /* Wrap rather than cut off: these lines carry amounts and dates */
     white-space: normal;
   }
 
-  .summary-grid .summary-label,
-  .detailed-kpi-grid .summary-label {
+  .summary-grid .summary-label {
     font-size: var(--fs-2xs);
     letter-spacing: 0.03em;
     white-space: nowrap;
@@ -291,8 +287,7 @@ main,
     text-overflow: ellipsis;
   }
 
-  .summary-grid .kpi-subtext,
-  .detailed-kpi-grid .kpi-subtext {
+  .summary-grid .kpi-subtext {
     font-size: var(--fs-2xs);
     line-height: 1.2 !important;
     /* Wrap rather than cut off: these lines carry amounts and dates */

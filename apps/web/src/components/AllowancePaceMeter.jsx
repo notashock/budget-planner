@@ -23,17 +23,6 @@ export function AllowancePaceMeter({
   if (!pace) return null;
 
   const { label, Icon } = STATUS[pace.status];
-  const gap = Math.abs(pace.delta);
-
-  let message;
-  if (pace.status === 'over') {
-    message = `${formatCurrencyWhole(gap, currencySymbol)} ahead of an even pace for day ${daysElapsed}.`;
-  } else if (pace.status === 'under') {
-    message = `${formatCurrencyWhole(gap, currencySymbol)} behind an even pace, so there is room to spare.`;
-  } else {
-    message = `Spending evenly for day ${daysElapsed} of ${daysInMonth}.`;
-  }
-
   return (
     <section className="summary-card plan-insight-card plan-pace-card" aria-labelledby="pace-title">
       <div className="pic-head">
@@ -68,8 +57,6 @@ export function AllowancePaceMeter({
           <strong className="tabular-nums">{formatCurrencyWhole(Math.abs(pace.left), currencySymbol)}</strong>
         </span>
       </div>
-
-      <p className={`pic-note status-${pace.status}`}>{message}</p>
     </section>
   );
 }

@@ -165,6 +165,7 @@ describe('mobile API contract fixtures', () => {
     await get('transfers', '/api/v1/transfers');
     await get('cards', '/api/v1/cards');
     await get('person_funds', '/api/v1/person-funds');
+    await get('breakdown', '/api/v1/reports/breakdown');
   });
 
   afterAll(async () => {
@@ -173,7 +174,7 @@ describe('mobile API contract fixtures', () => {
 
   it(RECORD ? 'records the fixtures' : 'still serves every field the committed fixtures have', () => {
     const names = Object.keys(responses);
-    expect(names).toHaveLength(8);
+    expect(names).toHaveLength(9);
 
     if (RECORD) {
       fs.mkdirSync(FIXTURE_DIR, { recursive: true });

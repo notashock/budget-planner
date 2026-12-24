@@ -1,11 +1,13 @@
-import { eq, ne, and, asc, sql } from 'drizzle-orm';
+import { eq, ne, and, or, asc, sql } from 'drizzle-orm';
 import { db } from '../db/index.js';
 import * as s from '../db/schema.js';
-import { calculateIrregularMetrics } from '@budget/engine';
+import { buildBreakdown, calculateIrregularMetrics, getNetWorth } from '@budget/engine';
 import { GeminiAssistantAdapter } from '../ai/geminiAdapter.js';
 import { config } from '../config.js';
 import { serialize } from '../utils/serializer.js';
 import { NotFoundError } from '../utils/errors.js';
+import { getTodayIso } from './monthHelpers.js';
+import { PersonFundService } from './personFundService.js';
 
 /**
  * Settled entries added up by day and kind, for calculateIrregularMetrics: it only sums
@@ -27,6 +29,30 @@ function settledTotals(userId) {
     .from(t)
     .where(and(eq(t.userId, userId), eq(t.status, 'successful')))
     .groupBy(t.date, t.status, t.isIncome, t.accountId, sql`kind`)
+    .orderBy(asc(t.date));
+}
+
+/** Settled entries added up by day, month, category and kind: all buildBreakdown needs. */
+function settledByCategory(userId, accountId) {
+  const t = s.transactions;
+  const isBill = sql`(${t.origin} = 'planned' or ${t.plannedItemId} is not null or ${t.recurrence} is not null)`;
+  const conditions = [eq(t.userId, userId), eq(t.status, 'successful')];
+  if (accountId) conditions.push(or(eq(t.accountId, accountId), eq(t.destinationAccountId, accountId)));
+  return db.select({
+    date: t.date,
+    monthId: t.monthId,
+    category: t.category,
+    origin: t.origin,
+    isIncome: t.isIncome,
+    accountId: t.accountId,
+    destinationAccountId: t.destinationAccountId,
+    goalId: t.goalId,
+    isBill: sql`${isBill}`.as('is_bill'),
+    amount: sql`sum(case when ${t.origin} in ('held_in', 'held_return', 'lent_out', 'lent_repaid') then abs(${t.amount}) else ${t.amount} end)`.mapWith(Number)
+  })
+    .from(t)
+    .where(and(...conditions))
+    .groupBy(t.date, t.monthId, t.category, t.origin, t.isIncome, t.accountId, t.destinationAccountId, t.goalId, sql`is_bill`)
     .orderBy(asc(t.date));
 }
 
@@ -224,5 +250,30 @@ export const ReportsExecution = {
     });
 
     return serialize(metrics);
+  },
+
+  /**
+   * The Details window: every month and year next to the one before it, and spending by day.
+   * ?accountId= looks at one bank account, wallet or card instead of everything.
+   */
+  async getBreakdown(userId, query = {}) {
+    const accountId = query.accountId && query.accountId !== 'all' ? String(query.accountId) : null;
+    const accounts = await db.query.accounts.findMany({ where: eq(s.accounts.userId, userId) });
+    const account = accountId ? accounts.find((a) => a.id === accountId) : null;
+    if (accountId && !account) throw new NotFoundError('Account not found');
+
+    const [periods, entries, funds] = await Promise.all([
+      db.query.months.findMany({
+        columns: { id: true, year: true, month: true, startDate: true, endDate: true },
+        where: eq(s.months.userId, userId)
+      }),
+      settledByCategory(userId, accountId),
+      accountId ? null : PersonFundService.listFunds(userId)
+    ]);
+    const balanceNow = account
+      ? account.currentBalance
+      : getNetWorth({ accounts, cards: accounts.filter((a) => a.type === 'credit_card'), personFunds: funds.totals }).total;
+
+    return buildBreakdown({ entries, periods, today: getTodayIso(), balanceNow, accountId });
   }
 };

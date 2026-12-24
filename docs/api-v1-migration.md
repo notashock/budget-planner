@@ -49,6 +49,7 @@ envelope. `request()` in `api.js` unwraps it.
 | `PUT /api/transactions/:id` | `PATCH /api/v1/transactions/:id` |
 | `PATCH /api/transactions/:id/{pay,cancel}` | `POST /api/v1/transactions/:id/{pay,cancel}` |
 | `GET /api/reports/irregular` | `GET /api/v1/reports/irregular` |
+| (new) | `GET /api/v1/reports/breakdown?accountId=` |
 | `PUT /api/goals/:id` | `PATCH /api/v1/goals/:id` |
 | `POST /api/goals/:id/{schedule,defer,reactivate}`, `DELETE /api/goals/:id` | same under `/api/v1/goals/:id` |
 | `/api/transfers` | `/api/v1/transfers` (`PUT` becomes `PATCH`; `DELETE` returns the transfer) |

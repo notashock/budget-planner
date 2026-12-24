@@ -1,0 +1,141 @@
+import { describe, it, expect } from 'vitest';
+import { buildBreakdown, getChange } from '../src/index.js';
+
+const e = (date, amount, over = {}) => ({ date, amount, origin: 'spot', category: 'Food', isIncome: false, accountId: 'a', ...over });
+const pay = (date, amount, over = {}) => e(date, amount, { isIncome: true, origin: 'salary', category: 'Salary', ...over });
+const month = (b, key) => b.months.find((m) => m.key === key);
+
+describe('getChange', () => {
+  it('gives no percentage from zero or below', () => {
+    expect(getChange(150, 100)).toEqual({ previous: 100, diff: 50, pct: 50 });
+    expect(getChange(50, 0).pct).toBeNull();
+    expect(getChange(50, -100)).toEqual({ previous: -100, diff: 150, pct: null });
+  });
+});
+
+describe('buildBreakdown', () => {
+  it('has nothing to show without entries', () => {
+    expect(buildBreakdown({ entries: [], today: '2026-12-10' })).toMatchObject({ months: [], years: [], recent: null, trackedSince: null });
+  });
+
+  it('compares a running month with the same days of the one before', () => {
+    const b = buildBreakdown({
+      today: '2026-12-10',
+      entries: [pay('2026-11-01', 1000), e('2026-11-05', 200), e('2026-11-20', 500), pay('2026-12-01', 1100), e('2026-12-05', 100)]
+    });
+    const dec = month(b, '2026-12');
+    expect(dec).toMatchObject({ isRunning: true, elapsedDays: 10, income: 1100, spent: 100, saved: 1000, savingsRate: 91 });
+    expect(dec.comparison).toMatchObject({ start: '2026-11-01', end: '2026-11-10', isSameDays: true });
+    expect(dec.comparison.spent).toEqual({ previous: 200, diff: -100, pct: -50 });
+    // The whole earlier month is there for the day-by-day line
+    expect(dec.comparison.spentByDay).toHaveLength(30);
+    expect(dec.comparison.spentByDay[19]).toBe(500);
+  });
+
+  it('compares a finished month with the whole one before', () => {
+    const b = buildBreakdown({ today: '2026-12-10', entries: [e('2026-10-01', 100), e('2026-10-31', 100), e('2026-11-05', 300), e('2026-12-01', 1)] });
+    expect(month(b, '2026-11').comparison).toMatchObject({ isSameDays: false, spent: { previous: 200, diff: 100, pct: 50 } });
+  });
+
+  it('does not compare with a month that was only partly recorded', () => {
+    const b = buildBreakdown({ today: '2026-12-10', entries: [e('2026-11-20', 100), e('2026-12-01', 1)] });
+    expect(month(b, '2026-11').isPartial).toBe(true);
+    expect(month(b, '2026-12').comparison).toBeNull();
+    expect(month(b, '2026-12').categories[0].previous).toBeNull();
+  });
+
+  it('follows salary cycles and the month an entry was logged into', () => {
+    const periods = [
+      { id: 'nov', year: 2026, month: 11, startDate: '2026-10-30', endDate: '2026-11-29' },
+      { id: 'dec', year: 2026, month: 12, startDate: '2026-11-30', endDate: '2026-12-30' }
+    ];
+    const b = buildBreakdown({
+      today: '2026-12-05', periods,
+      entries: [
+        e('2026-10-30', 10, { monthId: 'nov' }),
+        // Spent on salary day before the salary: still the old cycle's
+        e('2026-11-30', 40, { monthId: 'nov' }),
+        pay('2026-11-30', 500, { monthId: 'dec' }),
+        e('2026-12-01', 5)
+      ]
+    });
+    expect(month(b, '2026-11')).toMatchObject({ spent: 50, start: '2026-10-30' });
+    expect(month(b, '2026-12')).toMatchObject({ income: 500, spent: 5, elapsedDays: 6 });
+  });
+
+  it('walks net worth back from today, leaving out transfers and held money', () => {
+    const b = buildBreakdown({
+      today: '2026-12-10', balanceNow: 5000,
+      entries: [
+        e('2026-11-02', 300), pay('2026-12-01', 1000), e('2026-12-02', 200),
+        e('2026-12-03', 700, { origin: 'transfer', destinationAccountId: 'b' }),
+        e('2026-12-04', 900, { origin: 'held_in' }),
+        e('2026-12-05', 50, { accountId: null })
+      ]
+    });
+    expect(month(b, '2026-12')).toMatchObject({ endBalance: 5000, spent: 250, income: 1000 });
+    expect(month(b, '2026-11').endBalance).toBe(4200);
+  });
+
+  it('counts transfers and held money for one account', () => {
+    const b = buildBreakdown({
+      today: '2026-12-10', balanceNow: 1000, accountId: 'a',
+      entries: [
+        e('2026-11-02', 1), pay('2026-12-01', 500),
+        e('2026-12-03', 200, { origin: 'transfer', destinationAccountId: 'b' }),
+        e('2026-12-04', 60, { origin: 'transfer', accountId: 'b', destinationAccountId: 'a' }),
+        e('2026-12-05', 40, { origin: 'lent_out' })
+      ]
+    });
+    expect(month(b, '2026-12')).toMatchObject({ moneyIn: 560, moneyOut: 240, spent: 0, income: 500 });
+    expect(month(b, '2026-11').endBalance).toBe(680);
+  });
+
+  it('splits bills, everyday spending and investing, and takes refunds off', () => {
+    const b = buildBreakdown({
+      today: '2026-12-10',
+      entries: [e('2026-12-01', 1000, { origin: 'planned', category: 'Rent' }), e('2026-12-02', 300), e('2026-12-03', -100), e('2026-12-04', 500, { category: 'Mutual fund' }), pay('2026-12-01', 4000)]
+    });
+    expect(month(b, '2026-12')).toMatchObject({ spent: 1200, bills: 1000, everyday: 200, invested: 500, saved: 2800, savingsRate: 70, perDay: 20, noSpendDays: 9, biggestDay: { date: '2026-12-02', amount: 300 } });
+  });
+
+  it('folds the smallest categories together and keeps ones that stopped', () => {
+    const many = Array.from({ length: 10 }, (_, i) => e('2026-12-02', 100 - i, { category: `C${i}` }));
+    const b = buildBreakdown({ today: '2026-12-10', entries: [e('2026-11-01', 1000, { category: 'Trip' }), ...many] });
+    const { categories } = month(b, '2026-12');
+    expect(categories).toHaveLength(8);
+    expect(categories[7]).toEqual({ name: 'Everything else', amount: 93 + 92 + 91, previous: 1000 });
+    expect(categories.reduce((s, c) => s + c.amount, 0)).toBe(month(b, '2026-12').spent);
+  });
+
+  it('compares a year with the same days of the last one, only when that was recorded', () => {
+    const entries = [];
+    for (let i = 0; i < 24; i += 1) {
+      const y = 2025 + Math.floor(i / 12);
+      const m = String((i % 12) + 1).padStart(2, '0');
+      if (`${y}-${m}` > '2026-06') break;
+      entries.push(e(`${y}-${m}-01`, 100), e(`${y}-${m}-20`, 10 + i));
+    }
+    const b = buildBreakdown({ today: '2026-06-15', entries: entries.filter((t) => t.date <= '2026-06-15') });
+    const [y25, y26] = b.years;
+    expect(y25.comparison).toBeNull();
+    // Jan to May in full, then 1 to 15 June
+    expect(y26.comparison.spent.previous).toBe(600 + 10 + 11 + 12 + 13 + 14);
+    expect(y26).toMatchObject({ isRunning: true, wholeMonths: 5, costliestMonth: '2026-05', bestMonth: '2026-01' });
+    expect(y26.months).toHaveLength(6);
+
+    const short = buildBreakdown({ today: '2026-06-15', entries: [e('2025-05-20', 1), e('2026-06-01', 1)] });
+    expect(short.years[1].comparison).toBeNull();
+  });
+
+  it('adds up today and the last seven days across months', () => {
+    const b = buildBreakdown({ today: '2026-12-03', entries: [e('2026-11-10', 5), e('2026-11-24', 30), e('2026-11-28', 20), e('2026-12-03', 7), e('2026-12-01', 900, { isBill: true })] });
+    expect(b.recent).toEqual({ today: 7, last7: 27, last7Change: { previous: 30, diff: -3, pct: -10 } });
+  });
+
+  it('fills a month without entries, so the next one is compared with nothing spent', () => {
+    const b = buildBreakdown({ today: '2026-12-10', entries: [e('2026-10-01', 100), e('2026-12-02', 50)] });
+    expect(b.months.map((m) => m.key)).toEqual(['2026-10', '2026-11', '2026-12']);
+    expect(month(b, '2026-12').comparison.spent).toEqual({ previous: 0, diff: 50, pct: null });
+  });
+});
