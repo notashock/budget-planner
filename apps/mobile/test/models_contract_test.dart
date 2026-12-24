@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:budget_mobile/models/account.dart';
+import 'package:budget_mobile/models/breakdown.dart';
 import 'package:budget_mobile/models/goal.dart';
 import 'package:budget_mobile/models/json_read.dart';
 import 'package:budget_mobile/models/month_detail.dart';
@@ -56,6 +57,18 @@ void main() {
       expect(fixture('transfers') as List, isNotEmpty);
       expect(fixture('periods') as List, isNotEmpty);
     });
+  });
+
+  test('the breakdown parses with its month, year and recent spending', () {
+    final b = Breakdown.fromJson(fixture('breakdown'));
+    final m = b.months.last;
+    expect(m['spent'], greaterThan(0));
+    expect(m['spent'], m['bills'] + m['everyday']);
+    expect(m.categories, isNotEmpty);
+    expect(m.weekdays, hasLength(7));
+    expect(m.lengthDays, greaterThanOrEqualTo(28));
+    expect(b.years.single.months.last['endBalance'], m['endBalance']);
+    expect(b.last7, greaterThanOrEqualTo(b.today));
   });
 
   group('transfers, goals and month header', () {

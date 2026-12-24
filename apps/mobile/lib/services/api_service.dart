@@ -4,6 +4,7 @@ import 'dart:io' show SocketException;
 import 'dart:math';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:http/http.dart' as http;
+import '../models/breakdown.dart';
 import 'storage_service.dart';
 
 /// What went wrong with a request, so callers can react without parsing text.
@@ -588,6 +589,19 @@ class ApiService {
     final qs = accountId != null && accountId != 'all' ? '?accountId=${Uri.encodeQueryComponent(accountId)}' : '';
     final data = await _request('GET', '$_v1/periods/$year/$month/month-end-review$qs');
     return data is Map<String, dynamic> ? data : {};
+  }
+
+  /// Every month and year next to the one before (web getBreakdown), for all accounts or one.
+  Future<Breakdown> getBreakdown({String? accountId}) async {
+    final qs = accountId != null ? '?accountId=${Uri.encodeQueryComponent(accountId)}' : '';
+    return Breakdown.fromJson(await _request('GET', '$_v1/reports/breakdown$qs'));
+  }
+
+  /// The entries behind each day of one month of the breakdown (web getBreakdownEntries).
+  Future<List<BreakdownEntry>> getBreakdownEntries(int year, int month, {String? accountId}) async {
+    final qs = accountId != null ? '?accountId=${Uri.encodeQueryComponent(accountId)}' : '';
+    final data = await _request('GET', '$_v1/reports/breakdown/$year/$month/entries$qs');
+    return [for (final e in data as List) BreakdownEntry.fromJson(e)];
   }
 
   /// The month summary; its netWorth is { total, cash, lent, cardsOwed, held } (web getMonthSummary).

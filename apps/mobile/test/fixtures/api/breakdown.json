@@ -1,0 +1,213 @@
+{
+  "scope": "all",
+  "today": "2026-11-21",
+  "trackedSince": "2026-10-09",
+  "months": [
+    {
+      "key": "2026-10",
+      "year": 2026,
+      "month": 10,
+      "start": "2026-10-01",
+      "end": "2026-10-31",
+      "isRunning": false,
+      "isPartial": true,
+      "lengthDays": 31,
+      "elapsedDays": 31,
+      "income": 0,
+      "spent": 1200000,
+      "invested": 0,
+      "bills": 0,
+      "everyday": 1200000,
+      "saved": -1200000,
+      "savingsRate": null,
+      "moneyIn": 0,
+      "moneyOut": 1200000,
+      "perDay": 52174,
+      "noSpendDays": 22,
+      "biggestDay": {
+        "date": "2026-10-09",
+        "amount": 1200000
+      },
+      "endBalance": 4050000,
+      "categories": [
+        {
+          "name": "Travel",
+          "amount": 1200000,
+          "previous": null
+        }
+      ],
+      "weekdays": [
+        0,
+        0,
+        0,
+        0,
+        300000,
+        0,
+        0
+      ],
+      "everydayByDay": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "billsByDay": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "comparison": null
+    },
+    {
+      "key": "2026-11",
+      "year": 2026,
+      "month": 11,
+      "start": "2026-11-01",
+      "end": "2026-11-30",
+      "isRunning": true,
+      "isPartial": false,
+      "lengthDays": 30,
+      "elapsedDays": 21,
+      "income": 1500000,
+      "spent": 613000,
+      "invested": 0,
+      "bills": 0,
+      "everyday": 613000,
+      "saved": 887000,
+      "savingsRate": 59,
+      "moneyIn": 1500000,
+      "moneyOut": 613000,
+      "perDay": 29190,
+      "noSpendDays": 20,
+      "biggestDay": {
+        "date": "2026-11-21",
+        "amount": 613000
+      },
+      "endBalance": 4937000,
+      "categories": [
+        {
+          "name": "Shopping",
+          "amount": 350000,
+          "previous": null
+        },
+        {
+          "name": "Food",
+          "amount": 263000,
+          "previous": null
+        }
+      ],
+      "weekdays": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        204333,
+        0
+      ],
+      "everydayByDay": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "billsByDay": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "comparison": null
+    }
+  ],
+  "years": [
+    {
+      "key": "2026",
+      "year": 2026,
+      "isRunning": true,
+      "income": 1500000,
+      "spent": 1813000,
+      "invested": 0,
+      "bills": 0,
+      "everyday": 1813000,
+      "saved": -313000,
+      "savingsRate": -21,
+      "moneyIn": 1500000,
+      "moneyOut": 1813000,
+      "endBalance": 4937000,
+      "averageSpent": null,
+      "averageSaved": null,
+      "wholeMonths": 0,
+      "bestMonth": null,
+      "costliestMonth": null,
+      "categories": [
+        {
+          "name": "Travel",
+          "amount": 1200000,
+          "previous": null
+        },
+        {
+          "name": "Shopping",
+          "amount": 350000,
+          "previous": null
+        },
+        {
+          "name": "Food",
+          "amount": 263000,
+          "previous": null
+        }
+      ],
+      "months": [
+        {
+          "key": "2026-10",
+          "year": 2026,
+          "month": 10,
+          "income": 0,
+          "spent": 1200000,
+          "saved": -1200000,
+          "moneyIn": 0,
+          "moneyOut": 1200000,
+          "endBalance": 4050000
+        },
+        {
+          "key": "2026-11",
+          "year": 2026,
+          "month": 11,
+          "income": 1500000,
+          "spent": 613000,
+          "saved": 887000,
+          "moneyIn": 1500000,
+          "moneyOut": 613000,
+          "endBalance": 4937000
+        }
+      ],
+      "comparison": null
+    }
+  ],
+  "recent": {
+    "today": 613000,
+    "last7": 613000,
+    "last7Change": {
+      "previous": 0,
+      "diff": 613000,
+      "pct": null
+    }
+  }
+}

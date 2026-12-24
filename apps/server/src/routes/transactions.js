@@ -36,7 +36,11 @@ export const transactionHandlers = {
   )),
 
   // Irregular income analytics: trailing 12M, smoothed income, runway, quarters, years
-  irregularReports: route(async (req, res) => res.success(await BudgetExecution.getIrregularReports(req.userId, req.query)))
+  irregularReports: route(async (req, res) => res.success(await BudgetExecution.getIrregularReports(req.userId, req.query))),
+  breakdown: route(async (req, res) => res.success(await BudgetExecution.getBreakdown(req.userId, req.query), 200, {}, { aliases: false })),
+  breakdownEntries: route(async (req, res) => res.success(
+    await BudgetExecution.getBreakdownEntries(req.userId, ...yearMonth(req), req.query), 200, {}, { aliases: false }
+  ))
 };
 
 transactionsRouter.get('/transactions', transactionHandlers.list);

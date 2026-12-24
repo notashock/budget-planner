@@ -19,7 +19,6 @@ void showMonthReviewModal(
   required int safetyFloor,
   String currencySymbol = kDefaultCurrencySymbol,
   String? accountId,
-  Widget? planDetails,
 }) {
   showModalBottomSheet(
     context: context,
@@ -37,7 +36,6 @@ void showMonthReviewModal(
         currencySymbol: currencySymbol,
         scrollController: scroll,
         accountId: accountId,
-        planDetails: planDetails,
       ),
     ),
   );
@@ -51,7 +49,6 @@ class MonthReviewSheet extends StatefulWidget {
     this.currencySymbol = kDefaultCurrencySymbol,
     this.scrollController,
     this.accountId,
-    this.planDetails,
   });
 
   final MonthInfo month;
@@ -61,9 +58,6 @@ class MonthReviewSheet extends StatefulWidget {
 
   /// The account the Plan tab is filtered to: the review then covers only it, like [simulation].
   final String? accountId;
-
-  /// The Plan tab's month figures, chart and pace meter, shown above the review.
-  final Widget? planDetails;
 
   @override
   State<MonthReviewSheet> createState() => _MonthReviewSheetState();
@@ -323,8 +317,6 @@ class _MonthReviewSheetState extends State<MonthReviewSheet> {
                 const SizedBox(width: 8),
                 Text('All accounts', style: note()),
               ]),
-              const SizedBox(height: 2),
-              Text('How this month went against your plan, your bills and what was free to spend', style: note()),
             ]),
           ),
           IconButton(
@@ -334,7 +326,6 @@ class _MonthReviewSheetState extends State<MonthReviewSheet> {
           ),
         ]),
         const SizedBox(height: 12),
-        if (widget.planDetails != null) ...[widget.planDetails!, const SizedBox(height: 12)],
         ...body,
       ],
     );

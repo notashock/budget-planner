@@ -4,14 +4,14 @@ import '../providers/budget_provider.dart';
 import '../providers/budget_view.dart';
 import '../models/account.dart';
 import '../models/transaction.dart';
-import '../widgets/summary_cards.dart';
-import '../widgets/step_line_chart.dart';
 import '../widgets/timeline_list.dart';
 import '../modals/transfer_calculations_modal.dart';
 import '../modals/month_review_modal.dart';
+import 'breakdown_screen.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_typography.dart';
+import '../engine/net_position.dart';
 import '../engine/plan_insights.dart';
 import '../modals/pay_with_undo.dart';
 import '../modals/transaction_detail_modal.dart' show canEditTransaction, openEditTransaction;
@@ -80,13 +80,6 @@ class _PlanScreenState extends State<PlanScreen> {
     final engineDay = _unifiedSimulation(budget).currentDay;
     final currentDay = engineDay != null ? (engineDay >= 1 ? engineDay : null) : (isCurrentMonth ? now.day : null);
 
-    int? salaryCreditDay;
-    final salaryCreditedDate = month.salaryCreditedDate;
-    if (salaryCreditedDate != null) {
-      salaryCreditDay = getRelativeDay(salaryCreditedDate, monthYear, monthNum);
-    }
-    salaryCreditDay ??= month.incomeCreditDay;
-
     final sv = activeSimulation.safeVelocity;
     final verdict = getMonthVerdict(
       lowestBalance: upcomingLow(activeSimulation, currentDay),
@@ -110,56 +103,43 @@ class _PlanScreenState extends State<PlanScreen> {
           )
         : null;
 
-    // The month in full (web's Details), shown at the top of the month review.
-    void openReview() => showMonthReviewModal(
+    void openReview(BuildContext context) => showMonthReviewModal(
           context,
           month: month,
           simulation: activeSimulation,
           safetyFloor: activeSafetyFloor,
           currencySymbol: currencySymbol,
           accountId: isFilteringAccount ? selectedAccount!.id : null,
-          planDetails: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              DetailedKpiGrid(
-                incomeAmount: activeSimulation.totalIncome,
-                incomeCreditDay: month.incomeCreditDay,
-                isSalaryCredited: month.isSalaryCredited,
-                salaryCreditedDate: salaryCreditedDate,
-                // The engine's total already holds paid and planned spending (web's simulation.totalExpenses).
-                totalExpenses: activeSimulation.totalPlannedExpenses,
-                events: activeEvents ?? activeSimulation.allEvents,
-                lowestBalance: activeSimulation.lowestBalance,
-                lowestDate: activeSimulation.lowestDate ??
-                    (activeSimulation.days.isNotEmpty
-                        ? activeSimulation.days.firstWhere((d) => d.day == activeSimulation.lowestBalanceDay, orElse: () => activeSimulation.days.first).date
-                        : ''),
-                safetyFloor: activeSafetyFloor,
-                currencySymbol: currencySymbol,
-              ),
-              const SizedBox(height: 12),
-              // 4. Cashflow Trajectory Chart (Curved Spline). Own layer, so
-              // scrolling the page doesn't repaint it (upgrade plan 2.9).
-              RepaintBoundary(
-                child: StepLineChartWidget(
-                  simulation: activeSimulation,
-                  safetyFloor: activeSafetyFloor,
-                  daysInMonth: activeSimulation.days.isNotEmpty ? activeSimulation.days.length : 30,
-                  currentDay: currentDay,
-                  salaryCreditDay: salaryCreditDay,
-                  currencySymbol: currencySymbol,
-                ),
-              ),
-              const SizedBox(height: 12),
-              AllowancePaceMeter(
-                unplannedAllowance: activeSimulation.unplannedAllowance,
-                totalUnplannedSpent: activeSimulation.totalUnplannedSpent,
-                daysElapsed: activeSimulation.daysElapsed ?? _unifiedSimulation(budget).daysElapsed ?? 1,
-                daysInMonth: activeSimulation.daysInMonth ??
-                    _unifiedSimulation(budget).daysInMonth ??
-                    (activeSimulation.days.isNotEmpty ? activeSimulation.days.length : 30),
-                currencySymbol: currencySymbol,
-              ),
-          ]),
         );
+
+    void openDetails() => Navigator.of(context).push(MaterialPageRoute(
+          builder: (context) => BreakdownScreen(
+            monthKey: '$monthYear-${monthNum.toString().padLeft(2, '0')}',
+            currencySymbol: currencySymbol,
+            accountId: isFilteringAccount ? selectedAccount!.id : null,
+            accountName: isFilteringAccount ? selectedAccount!.name : null,
+            plan: upcomingToday == null
+                ? null
+                : (
+                    billsLeft: splitPaidAndPlanned(activeEvents ?? activeSimulation.allEvents).planned,
+                    lowestBalance: activeSimulation.lowestBalance,
+                    lowestDate: activeSimulation.lowestDate ??
+                        activeSimulation.days.where((d) => d.day == activeSimulation.lowestBalanceDay).firstOrNull?.date,
+                    safetyFloor: activeSafetyFloor,
+                    endBalance: activeSimulation.closingBalance,
+                  ),
+            allowance: AllowancePaceMeter(
+              unplannedAllowance: activeSimulation.unplannedAllowance,
+              totalUnplannedSpent: activeSimulation.totalUnplannedSpent,
+              daysElapsed: activeSimulation.daysElapsed ?? _unifiedSimulation(budget).daysElapsed ?? 1,
+              daysInMonth: activeSimulation.daysInMonth ??
+                  _unifiedSimulation(budget).daysInMonth ??
+                  (activeSimulation.days.isNotEmpty ? activeSimulation.days.length : 30),
+              currencySymbol: currencySymbol,
+            ),
+            onOpenReview: () => openReview(context),
+          ),
+        ));
 
     return Scaffold(
       body: SingleChildScrollView(
@@ -200,7 +180,7 @@ class _PlanScreenState extends State<PlanScreen> {
                 currentDay: currentDay,
                 currencySymbol: currencySymbol,
                 detailsOpen: false,
-                onToggleDetails: openReview,
+                onToggleDetails: openDetails,
               ),
               const SizedBox(height: 12),
               CashAllocationBar(
@@ -237,7 +217,7 @@ class _PlanScreenState extends State<PlanScreen> {
                 safetyFloor: activeSafetyFloor,
                 currentDay: currentDay,
                 currencySymbol: currencySymbol,
-                headerTrailing: _DetailsButton(onTap: openReview),
+                headerTrailing: _DetailsButton(onTap: openDetails),
                 periodStart: periodStart,
                 periodEnd: periodEnd,
                 events: activeEvents,
@@ -528,7 +508,7 @@ class _PlanScreenState extends State<PlanScreen> {
   }
 }
 
-/// "Details ›" at the right of the Timeline heading: opens the month review.
+/// "Details ›" at the right of the Timeline heading: opens the full breakdown.
 class _DetailsButton extends StatelessWidget {
   const _DetailsButton({required this.onTap});
   final VoidCallback onTap;

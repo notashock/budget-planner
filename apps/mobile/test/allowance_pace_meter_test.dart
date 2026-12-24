@@ -7,7 +7,7 @@ import 'package:budget_mobile/theme/app_theme.dart';
 Widget host(Widget child) => MaterialApp(theme: AppTheme.lightTheme, home: Scaffold(body: child));
 
 void main() {
-  testWidgets('over pace: status, figures, expected line and note', (tester) async {
+  testWidgets('over pace: status, figures, and expected line', (tester) async {
     await tester.pumpWidget(host(const AllowancePaceMeter(
       unplannedAllowance: 1000000, totalUnplannedSpent: 620000, daysElapsed: 15, daysInMonth: 30, currencySymbol: '₹',
     )));
@@ -15,7 +15,7 @@ void main() {
     expect(find.text('Over pace'), findsOneWidget);
     expect(find.text('of ₹10,000 used'), findsOneWidget);
     expect(find.textContaining('Expected by today'), findsOneWidget);
-    expect(find.textContaining('ahead of an even pace for day 15.'), findsOneWidget);
+    expect(find.textContaining('even pace'), findsNothing);
   });
 
   testWidgets('nothing without an allowance', (tester) async {

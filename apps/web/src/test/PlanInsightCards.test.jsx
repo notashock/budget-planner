@@ -71,7 +71,6 @@ describe('AllowancePaceMeter', () => {
     expect(screen.getByText('Unplanned allowance')).toBeInTheDocument();
     expect(screen.getByText('Over pace')).toBeInTheDocument();
     expect(screen.getByText('₹6,200')).toBeInTheDocument();
-    expect(screen.getByText(/₹1,200 ahead of an even pace for day 15/)).toBeInTheDocument();
     expect(screen.getByRole('meter')).toHaveAttribute('aria-valuenow', '620000');
   });
 

@@ -1,0 +1,359 @@
+import { isInvestment } from './planInsights.js';
+import { getDaysInMonth, formatDate } from './calendar.js';
+import { isPassThrough, passThroughCashSign } from './simulatorParts.js';
+
+/**
+ * The Details window: what really happened, month by month, year by year and day by day,
+ * each period next to the one before it. Only settled entries count. All money in minor units.
+ */
+
+const DAY_MS = 86400000;
+const toUtc = (iso) => {
+  const [y, m, d] = String(iso).split('-').map(Number);
+  return Date.UTC(y, m - 1, d);
+};
+const daysFrom = (a, b) => Math.round((toUtc(b) - toUtc(a)) / DAY_MS);
+const addDays = (iso, n) => new Date(toUtc(iso) + n * DAY_MS).toISOString().slice(0, 10);
+const sum = (list) => list.reduce((s, n) => s + n, 0);
+
+/** Fewer recorded days than this share of a period, and comparing with it would mislead. */
+const ENOUGH_RECORDED = 0.8;
+const MAX_MONTHS = 24;
+const MAX_CATEGORIES = 8;
+
+/** How a figure moved. pct is null when a percentage would say nothing (from zero or below). */
+export function getChange(current, previous) {
+  const diff = current - previous;
+  return { previous, diff, pct: previous > 0 ? Math.round((diff / previous) * 100) : null };
+}
+
+/** What one settled entry did, for the whole user or for one account. */
+function readEntry(t, accountId) {
+  const amount = Number(t.amount) || 0;
+  const none = { income: 0, spent: 0, invested: 0, bill: 0, moneyIn: 0, moneyOut: 0, effect: 0 };
+  if (isPassThrough(t)) {
+    const effect = accountId ? passThroughCashSign(t.origin) * Math.abs(amount) : 0;
+    return { ...none, effect, moneyIn: Math.max(0, effect), moneyOut: Math.max(0, -effect) };
+  }
+  if (t.origin === 'transfer' || t.destinationAccountId) {
+    if (!accountId || t.accountId === t.destinationAccountId) return none;
+    return t.destinationAccountId === accountId
+      ? { ...none, effect: amount, moneyIn: amount }
+      : { ...none, effect: -amount, moneyOut: amount };
+  }
+  // An entry without an account is income or spending, but no balance holds it
+  const effect = t.accountId ? (t.isIncome ? amount : -amount) : 0;
+  if (t.isIncome) return { ...none, income: amount, moneyIn: amount, effect };
+  if (isInvestment(t)) return { ...none, invested: amount, moneyOut: amount, effect };
+  const isBill = Boolean(t.isBill) || t.origin === 'planned' || Boolean(t.plannedItemId) || Boolean(t.recurrence);
+  return { ...none, spent: amount, bill: isBill ? amount : 0, moneyOut: amount, effect };
+}
+
+/** Which of a period's days an entry counts on: one dated just outside the period goes to its nearest day. */
+const dayIn = (period, date) => Math.min(period.elapsedDays - 1, Math.max(0, daysFrom(period.start, date)));
+
+function measure(p, today) {
+  p.lengthDays = Math.max(1, daysFrom(p.start, p.end) + 1);
+  p.isRunning = p.start <= today && today <= p.end;
+  p.elapsedDays = p.isRunning ? daysFrom(p.start, today) + 1 : p.lengthDays;
+}
+
+const isSettled = (t) => Boolean(t && t.date) && (t.status === undefined || t.status === 'successful');
+
+const calendarPeriod = (year, month) => ({
+  year,
+  month,
+  start: formatDate(year, month, 1),
+  end: formatDate(year, month, getDaysInMonth(year, month))
+});
+
+/** Every period up to today, oldest first, with calendar months filling any gap. */
+function layOutPeriods(periods, entries, today) {
+  const byKey = new Map();
+  const byId = new Map();
+  const add = (p) => {
+    const row = { ...p, key: `${p.year}-${String(p.month).padStart(2, '0')}`, entries: [] };
+    byKey.set(row.key, row);
+    return row;
+  };
+  periods.forEach((p) => {
+    const cal = calendarPeriod(p.year, p.month);
+    const start = p.startDate || cal.start;
+    if (start > today) return;
+    const row = add({ ...cal, start, end: p.endDate || cal.end });
+    if (p.id) byId.set(p.id, row);
+  });
+  const own = [...byKey.values()];
+  entries.forEach((t) => {
+    const [y, m] = t.date.split('-').map(Number);
+    const row = byId.get(t.monthId)
+      || own.find((p) => t.date >= p.start && t.date <= p.end)
+      || byKey.get(t.date.slice(0, 7))
+      || add(calendarPeriod(y, m));
+    row.entries.push(t);
+  });
+  const keys = [...byKey.keys()].sort();
+  if (keys.length > 0) {
+    let [y, m] = keys[0].split('-').map(Number);
+    const last = keys[keys.length - 1];
+    for (let key = keys[0]; key < last; key = `${y}-${String(m).padStart(2, '0')}`) {
+      if (!byKey.has(key)) add(calendarPeriod(y, m));
+      m += 1;
+      if (m > 12) { m = 1; y += 1; }
+    }
+  }
+  return [...byKey.values()].sort((a, b) => a.key.localeCompare(b.key));
+}
+
+/** Adds up a period's entries, from its first recorded day and for its first `dayCount` days. */
+function addUp(period, dayCount) {
+  const days = Array.from({ length: dayCount }, () => ({ everyday: 0, bills: 0 }));
+  const out = { income: 0, spent: 0, invested: 0, bills: 0, moneyIn: 0, moneyOut: 0, categories: new Map() };
+  period.entries.forEach(({ t, r, day }) => {
+    if (day >= dayCount) return;
+    out.income += r.income;
+    out.spent += r.spent;
+    out.invested += r.invested;
+    out.bills += r.bill;
+    out.moneyIn += r.moneyIn;
+    out.moneyOut += r.moneyOut;
+    if (r.spent !== 0) {
+      const name = t.category || 'Other';
+      out.categories.set(name, (out.categories.get(name) || 0) + r.spent);
+      days[day].bills += r.bill;
+      days[day].everyday += r.spent - r.bill;
+    }
+  });
+  const recorded = days.slice(Math.min(period.firstDay, dayCount));
+  const everyday = out.spent - out.bills;
+  return {
+    ...out,
+    everyday,
+    saved: out.income - out.spent,
+    days,
+    recordedDays: recorded.length,
+    perDay: recorded.length > 0 ? Math.round(everyday / recorded.length) : 0,
+    noSpendDays: recorded.filter((d) => d.everyday <= 0).length
+  };
+}
+
+const COMPARED = ['income', 'spent', 'invested', 'bills', 'everyday', 'saved', 'moneyIn', 'moneyOut', 'perDay', 'noSpendDays'];
+
+function changesFrom(now, before) {
+  return Object.fromEntries(COMPARED.filter((k) => now[k] !== undefined).map((k) => [k, getChange(now[k], before[k])]));
+}
+
+/** Largest first, each with what it was before (null when there is nothing to compare with). */
+function listCategories(now, before) {
+  const names = new Set([...now.keys(), ...(before ? before.keys() : [])]);
+  const rows = [...names]
+    .map((name) => ({ name, amount: now.get(name) || 0, previous: before ? before.get(name) || 0 : null }))
+    .filter((c) => c.amount > 0 || c.previous > 0)
+    .sort((a, b) => b.amount - a.amount || (b.previous || 0) - (a.previous || 0));
+  if (rows.length <= MAX_CATEGORIES) return rows;
+  const rest = rows.slice(MAX_CATEGORIES - 1);
+  return [...rows.slice(0, MAX_CATEGORIES - 1), {
+    name: 'Everything else',
+    amount: sum(rest.map((c) => c.amount)),
+    previous: before ? sum(rest.map((c) => c.previous)) : null
+  }];
+}
+
+const rateOf = (t) => (t.income > 0 ? Math.round((t.saved / t.income) * 100) : null);
+const figures = (t) => ({
+  income: t.income,
+  spent: t.spent,
+  invested: t.invested,
+  bills: t.bills,
+  everyday: t.everyday,
+  saved: t.saved,
+  savingsRate: rateOf(t),
+  moneyIn: t.moneyIn,
+  moneyOut: t.moneyOut
+});
+
+/** Average everyday spending on each weekday, Monday first; null for a weekday not reached yet. */
+function weekdayAverages(period, totals) {
+  const buckets = Array.from({ length: 7 }, () => []);
+  totals.days.forEach((d, i) => {
+    if (i < period.firstDay) return;
+    const weekday = (new Date(toUtc(period.start) + i * DAY_MS).getUTCDay() + 6) % 7;
+    buckets[weekday].push(d.everyday);
+  });
+  return buckets.map((b) => (b.length > 0 ? Math.round(sum(b) / b.length) : null));
+}
+
+function mergeCategories(list) {
+  const out = new Map();
+  list.forEach((m) => m.forEach((v, k) => out.set(k, (out.get(k) || 0) + v)));
+  return out;
+}
+
+function addTotals(list) {
+  const total = (k) => sum(list.map((t) => t[k]));
+  const out = Object.fromEntries(['income', 'spent', 'invested', 'bills', 'everyday', 'saved', 'moneyIn', 'moneyOut'].map((k) => [k, total(k)]));
+  return { ...out, categories: mergeCategories(list.map((t) => t.categories)) };
+}
+
+/**
+ * @param {object} params
+ * @param {Array} params.entries - settled entries (rows may be pre-added by day): date, monthId, amount,
+ *   isIncome, origin, category, goalId, isBill, accountId, destinationAccountId
+ * @param {Array} params.periods - the user's months: id, year, month, startDate, endDate
+ * @param {string} params.today - 'YYYY-MM-DD'
+ * @param {number} params.balanceNow - net worth now, or the account's balance when accountId is set
+ * @param {string|null} [params.accountId] - one account: transfers and held money then move its cash
+ *
+ * A period still running is compared with the same number of days of the one before.
+ * `endBalance` walks back from balanceNow, so it always ends on today's real figure.
+ */
+export function buildBreakdown({ entries = [], periods = [], today, balanceNow = 0, accountId = null }) {
+  const settled = entries.filter(isSettled);
+  const laidOut = layOutPeriods(periods, settled, today);
+  const firstDate = settled.reduce((min, t) => (!min || t.date < min ? t.date : min), null);
+  if (!firstDate) return { scope: accountId ? 'account' : 'all', today, trackedSince: null, months: [], years: [], recent: null };
+
+  // Months before the first entry hold nothing to show
+  const list = laidOut.filter((p) => p.entries.length > 0 || p.end >= firstDate);
+  list.forEach((p) => {
+    measure(p, today);
+    p.firstDay = Math.min(p.lengthDays - 1, Math.max(0, daysFrom(p.start, firstDate)));
+    p.entries = p.entries.map((t) => ({
+      t,
+      r: readEntry(t, accountId),
+      day: dayIn(p, t.date)
+    }));
+    p.totals = addUp(p, p.elapsedDays);
+  });
+
+  let balance = balanceNow;
+  for (let i = list.length - 1; i >= 0; i -= 1) {
+    list[i].endBalance = balance;
+    balance -= sum(list[i].entries.map((e) => e.r.effect));
+  }
+
+  const months = list.map((p, i) => {
+    const prev = list[i - 1];
+    const comparable = prev && prev.lengthDays - prev.firstDay >= prev.lengthDays * ENOUGH_RECORDED;
+    const span = prev ? (p.isRunning ? Math.min(p.elapsedDays, prev.lengthDays) : prev.lengthDays) : 0;
+    const before = comparable ? addUp(prev, span) : null;
+    const biggest = p.totals.days.reduce((best, d, day) => (d.everyday > (best?.amount || 0) ? { day, amount: d.everyday } : best), null);
+    return {
+      key: p.key,
+      year: p.year,
+      month: p.month,
+      start: p.start,
+      end: p.end,
+      isRunning: p.isRunning,
+      isPartial: p.firstDay > 0 && p.lengthDays - p.firstDay < p.lengthDays * ENOUGH_RECORDED,
+      lengthDays: p.lengthDays,
+      elapsedDays: p.elapsedDays,
+      ...figures(p.totals),
+      perDay: p.totals.perDay,
+      noSpendDays: p.totals.noSpendDays,
+      biggestDay: biggest && { date: addDays(p.start, biggest.day), amount: biggest.amount },
+      endBalance: p.endBalance,
+      categories: listCategories(p.totals.categories, before?.categories),
+      weekdays: weekdayAverages(p, p.totals),
+      everydayByDay: p.totals.days.map((d) => d.everyday),
+      billsByDay: p.totals.days.map((d) => d.bills),
+      comparison: before && {
+        key: prev.key,
+        start: prev.start,
+        end: addDays(prev.start, span - 1),
+        isSameDays: span < prev.lengthDays,
+        ...changesFrom(p.totals, before),
+        endBalance: getChange(p.endBalance, prev.endBalance),
+        savingsRate: rateOf(before),
+        spentByDay: addUp(prev, prev.lengthDays).days.map((d) => d.everyday + d.bills)
+      }
+    };
+  });
+
+  const years = [...new Set(list.map((p) => p.year))].map((year) => {
+    const own = list.filter((p) => p.year === year);
+    const totals = addTotals(own.map((p) => p.totals));
+    const last = own[own.length - 1];
+    const before = list.filter((p) => p.year === year - 1);
+    // A running year is compared with last year up to the same day of the same month
+    const cut = before
+      .filter((p) => !last.isRunning || p.month <= last.month)
+      .map((p) => ({ p, days: last.isRunning && p.month === last.month ? Math.min(last.elapsedDays, p.lengthDays) : p.lengthDays }));
+    const recorded = sum(cut.map(({ p, days }) => Math.max(0, days - p.firstDay)));
+    const needed = last.isRunning ? sum(own.map((p) => p.elapsedDays)) : 365;
+    const past = recorded >= needed * ENOUGH_RECORDED ? addTotals(cut.map(({ p, days }) => addUp(p, days))) : null;
+    const whole = months.filter((m) => m.year === year && !m.isRunning && !m.isPartial);
+    const pick = (better) => (whole.length >= 2 ? whole.reduce((a, b) => (better(b, a) ? b : a)).key : null);
+    return {
+      key: String(year),
+      year,
+      isRunning: last.isRunning,
+      ...figures(totals),
+      endBalance: last.endBalance,
+      averageSpent: whole.length > 0 ? Math.round(sum(whole.map((m) => m.spent)) / whole.length) : null,
+      averageSaved: whole.length > 0 ? Math.round(sum(whole.map((m) => m.saved)) / whole.length) : null,
+      wholeMonths: whole.length,
+      bestMonth: pick((a, b) => a.saved > b.saved),
+      costliestMonth: pick((a, b) => a.spent > b.spent),
+      categories: listCategories(totals.categories, past?.categories),
+      months: own.map((p) => ({
+        key: p.key,
+        year: p.year,
+        month: p.month,
+        income: p.totals.income,
+        spent: p.totals.spent,
+        saved: p.totals.saved,
+        moneyIn: p.totals.moneyIn,
+        moneyOut: p.totals.moneyOut,
+        endBalance: p.endBalance
+      })),
+      comparison: past && {
+        key: String(year - 1),
+        isSameDays: last.isRunning,
+        ...changesFrom(totals, past),
+        endBalance: getChange(last.endBalance, before[before.length - 1].endBalance),
+        savingsRate: rateOf(past)
+      }
+    };
+  });
+
+  // Today and the last seven days run across month boundaries, so they go by date
+  const everydayOn = new Map();
+  list.forEach((p) => p.entries.forEach(({ t, r }) => {
+    everydayOn.set(t.date, (everydayOn.get(t.date) || 0) + r.spent - r.bill);
+  }));
+  const lastDays = (from, count) => sum(Array.from({ length: count }, (_, i) => everydayOn.get(addDays(today, -(from + i))) || 0));
+  const last7 = lastDays(0, 7);
+  const recent = {
+    today: lastDays(0, 1),
+    last7,
+    last7Change: daysFrom(firstDate, today) >= 13 ? getChange(last7, lastDays(7, 7)) : null
+  };
+
+  return { scope: accountId ? 'account' : 'all', today, trackedSince: firstDate, months: months.slice(-MAX_MONTHS), years, recent };
+}
+
+/**
+ * One month's settled entries, each on the day buildBreakdown counts it, oldest first.
+ * `amount` is what it did to your money: above zero came in, below zero went out.
+ * `isMove` marks money that only changed places (then `amount` is just its size).
+ */
+export function listMonthEntries({ entries = [], periods = [], today, year, month, accountId = null }) {
+  const period = layOutPeriods(periods, entries.filter(isSettled), today).find((p) => p.year === year && p.month === month);
+  if (!period) return [];
+  measure(period, today);
+  return period.entries
+    .map((t) => {
+      const r = readEntry(t, accountId);
+      const amount = r.moneyIn - r.moneyOut;
+      return {
+        id: t.id,
+        date: addDays(period.start, dayIn(period, t.date)),
+        name: t.name || t.note || t.category || 'Entry',
+        category: t.category || 'Other',
+        amount: amount || Math.abs(Number(t.amount) || 0),
+        isMove: amount === 0
+      };
+    })
+    .sort((a, b) => a.date.localeCompare(b.date));
+}

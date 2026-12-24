@@ -2,6 +2,7 @@ export { simulate, deriveTransactionState, summarizeLowPoints, isDiscretionarySp
 export { PASS_THROUGH_ORIGINS, isPassThrough, passThroughCashSign, passThroughDeltas } from './simulatorParts.js';
 export { scoreCardPayability, projectCycleSpend, splitCardDebt, unbilledPayoff, coverageScore, bandFor, daysBetween, PAYABILITY_BANDS } from './cardPayability.js';
 export { calculateFuelEfficiency } from './fuelLog.js';
+export { buildBreakdown, getChange, listMonthEntries } from './breakdown.js';
 export { getNetWorth } from './netWorth.js';
 export { getRefundedAmount, getRefundableRemaining } from './refunds.js';
 export { recommendPurchaseDate, evaluateGoalsWithReservation, unplannedDailyRate } from './recommender.js';

@@ -116,22 +116,6 @@
   border-radius: var(--radius);
 }
 
-.plan-details-chev { display: inline-block; transition: transform 0.15s ease; }
-.plan-details-chev.open { transform: rotate(90deg); }
-
-@media (prefers-reduced-motion: reduce) {
-  .plan-details-chev { transition: none; }
-}
-
-.plan-details {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-@media (max-width: 1023px) {
-  .plan-details { gap: 12px; }
-}
 
 /* ---- Unbilled card spending: a notice, never part of the bar ---- */
 .unbilled-head {
@@ -279,44 +263,6 @@
 }
 
 /* ---- KPI strip additions ---- */
-/* Symmetric KPI cards: identical skeleton in every card (one-line header,
-   value on a shared baseline, footer with optional status chip + subtext)
-   and equal row heights at every breakpoint. */
-.detailed-kpi-grid {
-  grid-auto-rows: 1fr;
-  align-items: stretch;
-}
-
-.detailed-kpi-grid .kpi-card {
-  justify-content: flex-start;
-  gap: 6px;
-  min-height: 112px;
-}
-
-.detailed-kpi-grid .kpi-card-header {
-  flex-wrap: nowrap;
-  min-height: 22px;
-}
-
-.detailed-kpi-grid .kpi-title-with-icon {
-  min-width: 0;
-}
-
-.detailed-kpi-grid .summary-label {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  min-width: 0;
-}
-
-.detailed-kpi-grid .summary-value {
-  font-size: clamp(17px, 1.6vw + 8px, 21px);
-  line-height: 1.2;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 .kpi-footer {
   margin-top: auto;
   display: flex;
@@ -330,13 +276,6 @@
   line-height: 1.35;
   min-width: 0;
   overflow-wrap: anywhere;
-}
-
-/* Tablet: one row of four; phone and the laptop side panel: two by two */
-@media (min-width: 600px) and (max-width: 1023px) {
-  .detailed-kpi-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
 }
 
 .text-net-positive {
@@ -358,91 +297,6 @@
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   border: 0;
-}
-
-/* ---- Chart legend (keys drawn in the same shapes the chart uses) ---- */
-.chart-legend {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 12px;
-  font-size: var(--fs-xs);
-  color: var(--text-secondary);
-}
-
-.chart-legend li {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  white-space: nowrap;
-}
-
-.chart-key {
-  display: inline-block;
-  flex-shrink: 0;
-}
-
-.chart-key.key-actual {
-  width: 14px;
-  height: 2.5px;
-  border-radius: 2px;
-  background: var(--text);
-}
-
-.chart-key.key-projected {
-  width: 14px;
-  height: 0;
-  border-top: 2px dashed var(--text-secondary);
-}
-
-.chart-key.key-income {
-  width: 0;
-  height: 0;
-  border-left: 5px solid transparent;
-  border-right: 5px solid transparent;
-  border-bottom: 9px solid var(--good-ink);
-}
-
-/* Planned bill: hollow down-triangle, as drawn on the chart */
-.chart-key.key-bill {
-  width: 10px;
-  height: 9px;
-  background: var(--indigo);
-  clip-path: polygon(0 0, 100% 0, 50% 100%);
-  position: relative;
-}
-
-.chart-key.key-bill::after {
-  content: '';
-  position: absolute;
-  inset: 2px 2.5px 3px;
-  background: var(--surface);
-  clip-path: polygon(0 0, 100% 0, 50% 100%);
-}
-
-.chart-key.key-paid {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--text-secondary);
-}
-
-.chart-key.key-low {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  border: 2.5px solid var(--text);
-  box-sizing: border-box;
-}
-
-.chart-key.key-floor {
-  width: 14px;
-  height: 8px;
-  border-top: 1.5px dashed var(--bad);
-  background: var(--bad-subtle);
 }
 
 /* ---- Insight cards row ---- */
@@ -1085,172 +939,6 @@
   .irr-hero-grid { gap: 8px; }
 }
 
-/* ---- Responsive balance chart ---- */
-/* Laptop/desktop: the chart fills whatever height the card gets beside the
-   insights column; the SVG is absolutely placed so its own size never feeds
-   back into the layout. Below 1024px the SVG sizes itself from the width. */
-@media (min-width: 1024px) {
-  .dashboard-chart-panel .chart-container {
-    position: relative;
-    flex: 1 1 auto;
-    min-height: 280px;
-  }
-
-  .dashboard-chart-panel .chart-svg.chart-svg-fill {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-  }
-}
-
-/* ---- Day insights under the chart ---- */
-.day-insight {
-  margin-top: 10px;
-  padding-top: 12px;
-  border-top: 1px solid var(--border);
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.di-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.di-date {
-  font-size: var(--fs-base);
-  font-weight: 700;
-  color: var(--text);
-}
-
-.di-phase {
-  font-size: var(--fs-2xs);
-  font-weight: 700;
-  padding: 2px 8px;
-  border-radius: var(--radius-pill);
-  border: 1px solid var(--border);
-  background: var(--surface-subtle);
-  color: var(--text-secondary);
-}
-
-.di-phase.phase-today { background: var(--text); color: var(--bg); border-color: var(--text); }
-.di-phase.phase-projected { border-style: dashed; }
-
-.di-hint {
-  margin-left: auto;
-  font-size: var(--fs-xs);
-  color: var(--text-muted);
-}
-
-.di-stats {
-  margin: 0;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.di-stat {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 8px 10px;
-  border-radius: var(--radius);
-  background: var(--surface-subtle);
-  min-width: 0;
-}
-
-.di-stat dt {
-  font-size: var(--fs-2xs);
-  color: var(--text-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.di-stat dd {
-  margin: 0;
-  font-size: var(--fs-base);
-  font-weight: 700;
-  color: var(--text);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.di-up { color: var(--good-ink); }
-.di-down { color: var(--bad-ink); }
-
-.di-flags {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.di-flag {
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  padding: 3px 9px;
-  border-radius: var(--radius-pill);
-  border: 1px solid var(--border);
-  background: var(--surface-subtle);
-  color: var(--text-secondary);
-}
-
-.di-flag.flag-pay { background: var(--good-subtle); border-color: var(--good-border); color: var(--good-ink); }
-.di-flag.flag-low,
-.di-flag.flag-pace { background: var(--warn-subtle); border-color: var(--warn-border); color: var(--warn-ink); }
-.di-flag.flag-breach { background: var(--bad-subtle); border-color: var(--bad-border); color: var(--bad-ink); }
-.di-flag.flag-big { background: var(--indigo-subtle); border-color: var(--indigo-border); color: var(--indigo-ink); }
-
-.di-events {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.di-event {
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
-  font-size: var(--fs-sm);
-}
-
-.di-event-name {
-  color: var(--text-secondary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  min-width: 0;
-}
-
-.di-event-amt {
-  font-weight: 600;
-  color: var(--text);
-  white-space: nowrap;
-}
-
-.di-more,
-.di-quiet {
-  margin: 0;
-  font-size: var(--fs-xs);
-  color: var(--text-muted);
-}
-
-@media (max-width: 599px) {
-  .di-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .di-hint { margin-left: 0; width: 100%; }
-}
-
 /* ---- ScreenHeader: large title, then a compact blurred bar once it scrolls away ---- */
 .screen-header {
   display: flex;
@@ -1322,7 +1010,6 @@
 /* ---- Mobile reading order: verdict → KPIs → what's next → chart → detail ---- */
 @media (max-width: 1023px) {
   .alloc, .unbilled-notice { order: 1; }
-  .detailed-kpi-grid { order: 2; }
   .dashboard-chart-panel { order: 4; }
   .plan-pace-card { order: 5; }
   .plan-category-card { order: 6; }

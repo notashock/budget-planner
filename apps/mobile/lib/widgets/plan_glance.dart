@@ -453,12 +453,6 @@ class AllowancePaceMeter extends StatelessWidget {
       'under' => ('Under pace', WebIcons.trendingDown),
       _ => ('On pace', WebIcons.checkCircle),
     };
-    final gap = pace.delta.abs();
-    final message = switch (pace.status) {
-      'over' => '${money(gap)} ahead of an even pace for day $daysElapsed.',
-      'under' => '${money(gap)} behind an even pace, so there is room to spare.',
-      _ => 'Spending evenly for day $daysElapsed of $daysInMonth.',
-    };
     final statusFg = over ? p.warnInk : p.good;
     final statusBg = over ? p.warnSubtle : p.goodSubtle;
     final fill = over ? p.warn : p.indigo;
@@ -530,8 +524,6 @@ class AllowancePaceMeter extends StatelessWidget {
             TextSpan(text: money(pace.left.abs()), style: _inter(12, FontWeight.w600, p.text)),
           ])),
         ]),
-        const SizedBox(height: 8),
-        Text(message, style: _inter(12, FontWeight.w400, over ? p.warnInk : p.textMuted)),
       ]),
     );
   }
