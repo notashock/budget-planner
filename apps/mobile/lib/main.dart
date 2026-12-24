@@ -157,7 +157,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
 
   // Every tab: the large-title header (Apple-style plan §3) over the shared
   // loading / failed-load / pull-to-refresh states (upgrade plan 3.5). The
-  // assistant moved to the You sheet.
+  // assistant moved to Settings.
   // Shared by the Transactions header's ⋯ filter menu and the screen (web's header menu).
   static final _txFilters = TxFilters();
 
@@ -168,8 +168,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       actions: [TxFilterMenu(filters: _txFilters)],
       child: TabStates(child: TransactionsScreen(filters: _txFilters)),
     ),
-    // Bank SMS the user hasn't answered yet; Goals moved into the profile sheet
-    const ScreenHeader(title: 'Detected', child: DetectionsScreen(embedded: true)),
+    // Bank SMS the user hasn't answered yet; Goals are in Settings
+    const ScreenHeader(title: 'Detected transactions', child: DetectionsScreen(embedded: true)),
     const ScreenHeader(
       title: 'Accounts',
       actions: [AccountsAddMenu()],
@@ -182,7 +182,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<BudgetProvider>().loadInitialData();
-      // Auto update (off unless turned on in You > App updates).
+      // Auto update (off unless turned on in Settings > App updates).
       context.read<UpdateProvider?>()?.autoCheck();
       // Bank SMS capture: open a tapped prompt's inbox, keep the phone's capture current.
       onShellOpened(context, firstOpen: true);

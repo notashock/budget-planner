@@ -3,9 +3,11 @@ import 'dart:convert';
 
 import 'package:budget_mobile/providers/app_lock_provider.dart';
 import 'package:budget_mobile/providers/auth_provider.dart';
+import 'package:budget_mobile/providers/theme_provider.dart';
+import 'package:budget_mobile/widgets/cycle_button.dart';
 import 'package:budget_mobile/services/api_service.dart';
 import 'package:budget_mobile/widgets/app_lock_gate.dart';
-import 'package:budget_mobile/widgets/app_lock_settings_sheet.dart';
+import 'package:budget_mobile/screens/settings_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -46,6 +48,7 @@ void main() {
       providers: [
         ChangeNotifierProvider.value(value: lock),
         ChangeNotifierProvider(create: (_) => AuthProvider()),
+        ChangeNotifierProvider(create: (_) => ThemeProvider()),
       ],
       child: MaterialApp(
         builder: (context, child) => AppLockGate(signedIn: signedIn, child: child!),
@@ -60,7 +63,7 @@ void main() {
                 ),
                 child: const Text('Open sheet'),
               ),
-              TextButton(onPressed: () => AppLockSettingsSheet.show(context), child: const Text('Lock settings')),
+              TextButton(onPressed: () => SettingsScreen.open(context), child: const Text('Lock settings')),
             ]),
           ),
         ),
@@ -157,9 +160,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(lock.isEnabled, isTrue);
     expect(screen.secure, isTrue);
-    expect(find.byKey(const ValueKey('app-lock-after-immediately')), findsOneWidget);
 
-    await tester.tap(find.byKey(const ValueKey('app-lock-after-fiveMinutes')));
+    // One button steps through the four delays: 30 seconds, 1 minute, 5 minutes
+    final after = find.byKey(const ValueKey('app-lock-after'));
+    expect(tester.widget<CycleButton<LockAfter>>(after).options, hasLength(4));
+    await tester.ensureVisible(after);
+    await tester.pumpAndSettle();
+    await tester.tap(after);
+    await tester.pumpAndSettle();
+    await tester.tap(after);
     await tester.pumpAndSettle();
     expect(lock.lockAfter, LockAfter.fiveMinutes);
 
@@ -175,8 +184,8 @@ void main() {
     await tester.tap(find.text('Lock settings'));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('Set up a screen lock'), findsOneWidget);
-    final tile = tester.widget<SwitchListTile>(find.byKey(const ValueKey('app-lock-switch')));
-    expect(tile.onChanged, isNull);
+    expect(find.text('No screen lock on this phone'), findsOneWidget);
+    final toggle = tester.widget<Switch>(find.byKey(const ValueKey('app-lock-switch')));
+    expect(toggle.onChanged, isNull);
   });
 }

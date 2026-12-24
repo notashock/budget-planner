@@ -5,12 +5,13 @@ import 'package:budget_mobile/providers/auth_provider.dart';
 import 'package:budget_mobile/providers/budget_provider.dart';
 import 'package:budget_mobile/providers/theme_provider.dart';
 import 'package:budget_mobile/screens/plan_screen.dart';
+import 'package:budget_mobile/screens/settings_screen.dart';
 import 'package:budget_mobile/screens/transactions_screen.dart';
 import 'package:budget_mobile/widgets/app_dock.dart';
 import 'package:budget_mobile/widgets/month_menu.dart';
 import 'package:budget_mobile/widgets/screen_header.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/semantics.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
@@ -72,7 +73,7 @@ void main() {
     });
   }
 
-  testWidgets('the profile bubble beside the dock shows on Plan only, and opens the You sheet with goals, salary, assistant, appearance, app lock, server and sign-out', (tester) async {
+  testWidgets('the profile bubble beside the dock shows on Plan only, and opens Settings with goals, salary, assistant, theme, app lock, server and sign-out', (tester) async {
     final budget = await loaded(tester);
     // Other tabs: the bubble is tucked away and can't be tapped
     await pumpAt(
@@ -90,10 +91,56 @@ void main() {
     expect(tester.getSize(find.byKey(const ValueKey('dock-you'))).height, greaterThanOrEqualTo(48));
     await tester.tap(find.byKey(const ValueKey('dock-you')));
     await tester.pumpAndSettle();
-    for (final label in ['Goals', 'Salary schedule', 'Assistant', 'Appearance', 'App lock', 'Server settings', 'Sign out']) {
+    for (final label in ['Goals', 'Salary schedule', 'Assistant', 'Theme', 'App lock', 'Server settings', 'Sign out']) {
+      await tester.scrollUntilVisible(find.text(label), 100, scrollable: find.byType(Scrollable).last);
       expect(find.text(label), findsOneWidget, reason: label);
     }
   });
+
+  // The Detected inbox opens as a tab or, from a notification, as a page: both
+  // carry the Transactions header, and the page only adds a back arrow.
+  for (final width in [320.0, 360.0, 393.0]) {
+    testWidgets('a page over a tab has the same header as the tabs at ${width.toInt()} dp', (tester) async {
+      final budget = await loaded(tester);
+      Future<(double, TextStyle, bool)> header(Widget screen) async {
+        await pumpAt(tester, screen, budget, width: width);
+        await tester.pumpAndSettle();
+        final title = find.text('Detected transactions');
+        return (
+          tester.getCenter(title).dy,
+          tester.widget<Text>(title).style!,
+          tester.renderObject<RenderParagraph>(title).didExceedMaxLines,
+        );
+      }
+
+      final (tabY, tabStyle, tabCut) =
+          await header(const ScreenHeader(title: 'Detected transactions', child: SizedBox.expand()));
+      expect(find.byKey(const ValueKey('page-back')), findsNothing);
+      final (withMenuY, _, _) = await header(
+          const ScreenHeader(title: 'Detected transactions', actions: [SizedBox(width: 48, height: 48)], child: SizedBox.expand()));
+      expect(tabY, withMenuY, reason: 'on the same line as the Transactions title, which has a menu beside it');
+      final (pageY, pageStyle, pageCut) =
+          await header(const SubPage(title: 'Detected transactions', child: SizedBox.expand()));
+      expect(find.byKey(const ValueKey('page-back')), findsOneWidget);
+      expect(pageY, tabY);
+      expect(pageStyle, tabStyle);
+      expect([tabCut, pageCut], [false, false], reason: 'the whole title fits');
+    });
+  }
+
+  for (final (width, scale) in [(320.0, 1.0), (393.0, 2.0)]) {
+    testWidgets('Settings fits ${width.toInt()} dp at ${scale}x text, with 48 dp targets', (tester) async {
+      final handle = tester.ensureSemantics();
+      final budget = await loaded(tester);
+      await pumpAt(tester, const SettingsScreen(), budget, width: width, textScale: scale);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      await tester.scrollUntilVisible(find.text('Sign out'), 200, scrollable: find.byType(Scrollable).last);
+      expect(tester.takeException(), isNull);
+      handle.dispose();
+    });
+  }
 
   testWidgets('screen readers can activate the Today bar and every tab', (tester) async {
     final handle = tester.ensureSemantics();
