@@ -84,9 +84,26 @@ void main() {
       background(lock, const Duration(seconds: 5));
       expect(lock.isLocked, isTrue);
 
-      await lock.disable();
+      expect(await lock.disable(), isTrue);
       expect(lock.isLocked, isFalse);
       expect(screen.secure, isFalse);
+    });
+
+    test('turning it off needs one successful authentication', () async {
+      final lock = await enabled();
+      auth.prompts.clear();
+
+      auth.succeed = false;
+      expect(await lock.disable(), isFalse);
+      expect(auth.prompts, hasLength(1));
+      expect(lock.isEnabled, isTrue);
+      expect(screen.secure, isTrue);
+      expect((await SharedPreferences.getInstance()).getBool(AppLockProvider.keyEnabled), isTrue);
+
+      auth.succeed = true;
+      expect(await lock.disable(), isTrue);
+      expect(lock.isEnabled, isFalse);
+      expect((await SharedPreferences.getInstance()).getBool(AppLockProvider.keyEnabled), isFalse);
     });
   });
 

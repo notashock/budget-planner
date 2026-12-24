@@ -76,7 +76,7 @@ describe('Public API contract', () => {
       'seriesId', 'status', 'tag', 'transferId'
     ]);
     expect(sorted(bodies.detail)).toEqual([
-      'accountSimulations', 'activeAccountCount', 'bankAccounts', 'creditCards', 'items', 'month', 'simulation',
+      'accountSimulations', 'activeAccountCount', 'archivedAccounts', 'bankAccounts', 'creditCards', 'items', 'month', 'simulation',
       'transactions', 'transfers', 'wallets'
     ]);
     expect(sorted(bodies.detail.month)).toEqual([

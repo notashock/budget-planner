@@ -162,6 +162,11 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('app-lock-after-fiveMinutes')));
     await tester.pumpAndSettle();
     expect(lock.lockAfter, LockAfter.fiveMinutes);
+
+    auth.succeed = false;
+    await tester.tap(find.byKey(const ValueKey('app-lock-switch')));
+    await tester.pumpAndSettle();
+    expect(lock.isEnabled, isTrue, reason: 'turning it off asks too');
   });
 
   testWidgets('settings: without a screen lock on the phone the switch is disabled and says why', (tester) async {

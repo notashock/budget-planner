@@ -123,6 +123,7 @@ export default function App() {
   const [goals, setGoals] = useState([]);
   const [bankAccounts, setBankAccounts] = useState([]);
   const [wallets, setWallets] = useState([]);
+  const [archivedAccounts, setArchivedAccounts] = useState([]); // only to name old entries
   // Shared by the sidebar's account list and the Plan account pills
   const [planAccountId, setPlanAccountId] = useState('all');
   const [accountsLoaded, setAccountsLoaded] = useState(false);
@@ -404,6 +405,7 @@ export default function App() {
       setCreditCards(Array.isArray(res.simulation?.cards) && res.simulation.cards.length > 0 ? res.simulation.cards : (res.creditCards || []));
       setBankAccounts(res.bankAccounts || []);
       setWallets(res.wallets || []);
+      setArchivedAccounts(res.archivedAccounts || []);
       setAccountTotal(res.activeAccountCount ?? ((res.bankAccounts || []).length + (res.wallets || []).length));
       setAccountsLoaded(true);
       setGoals(goalsList || []);
@@ -434,16 +436,18 @@ export default function App() {
       return;
     }
     try {
-      const accountsRes = await api.getAllAccounts();
+      const accountsRes = await api.getAllAccounts(true);
       if (!currentMonthRef.current) {
         if (accountsRes && (accountsRes.bankAccounts || accountsRes.wallets)) {
           setBankAccounts(accountsRes.bankAccounts || []);
           setWallets(accountsRes.wallets || []);
           setAccountTotal((accountsRes.bankAccounts || []).length + (accountsRes.wallets || []).length);
         } else if (Array.isArray(accountsRes)) {
-          setBankAccounts(accountsRes.filter((a) => a.type === 'bank'));
-          setWallets(accountsRes.filter((a) => a.type === 'wallet'));
-          setAccountTotal(accountsRes.length);
+          const active = accountsRes.filter((a) => !a.isArchived);
+          setBankAccounts(active.filter((a) => a.type === 'bank'));
+          setWallets(active.filter((a) => a.type === 'wallet'));
+          setArchivedAccounts(accountsRes.filter((a) => a.isArchived));
+          setAccountTotal(active.length);
         } else {
           const [banks, wals] = await Promise.all([
             api.getBankAccounts(),
@@ -618,6 +622,7 @@ export default function App() {
     historyLimitRef.current = HISTORY_PAGE;
     setBankAccounts([]);
     setWallets([]);
+    setArchivedAccounts([]);
     setAccountsLoaded(false);
     setAccountTotal(null);
     setLoadError(null);
@@ -1477,6 +1482,7 @@ export default function App() {
                 accountSimulations={serverAccountSimulations}
                 bankAccounts={bankAccounts}
                 wallets={wallets}
+                archivedAccounts={archivedAccounts}
                 selectedAccountId={planAccountId}
                 onSelectAccount={setPlanAccountId}
                 monthMenu={monthMenu}
@@ -1503,6 +1509,7 @@ export default function App() {
               currencySymbol={currentMonth?.currencySymbol || settings?.currencySymbol || '₹'}
               bankAccounts={bankAccounts}
               wallets={wallets}
+              archivedAccounts={archivedAccounts}
               isReviewMode={isReviewMode}
               onLoadEarlier={!currentMonth && hasEarlier ? loadEarlier : undefined}
               onOpenUnifiedEntry={handleOpenUnifiedEntry}

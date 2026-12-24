@@ -46,12 +46,6 @@ class TxFilters extends ChangeNotifier {
   }
 }
 
-/// Every account's name by id (banks, wallets and cards), as web's accountLookupMap.
-Map<String, String> _accountNames(BudgetProvider b) => {
-      for (final a in [...b.bankAccounts, ...b.wallets, ...b.creditCards])
-        if (a is Map && (a['id'] ?? a['_id']) != null) '${a['id'] ?? a['_id']}': '${a['name'] ?? ''}',
-    };
-
 /// Header "⋯": Account, plus Status on Planned (web's "Filter transactions" menu).
 class TxFilterMenu extends StatelessWidget {
   const TxFilterMenu({super.key, required this.filters});
@@ -68,7 +62,7 @@ class TxFilterMenu extends StatelessWidget {
         tooltip: 'Filter transactions',
         onSelected: (apply) => apply(),
         itemBuilder: (context) {
-          final names = _accountNames(context.read<BudgetProvider>());
+          final names = context.read<BudgetProvider>().accountNamesById;
           PopupMenuEntry<VoidCallback> heading(String t) => PopupMenuItem(
                 enabled: false,
                 height: 32,
@@ -281,7 +275,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     final currency = context.select<BudgetProvider, String>((b) => b.monthInfo?.currencySymbol ?? kDefaultCurrencySymbol);
     final month = context.select<BudgetProvider, int?>((b) => b.monthInfo?.month);
     context.select<BudgetProvider, Object>((b) => Object.hash(b.bankAccounts, b.wallets, b.creditCards));
-    final names = _accountNames(context.read<BudgetProvider>());
+    final names = context.read<BudgetProvider>().accountNamesById;
     final p = context.palette;
     final planned = _filters.planned;
 

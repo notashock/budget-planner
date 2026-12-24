@@ -2,10 +2,12 @@
 // grouped rows, as on web.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:budget_mobile/modals/unified_entry_modal.dart';
+import 'package:budget_mobile/providers/budget_provider.dart';
 import 'package:budget_mobile/services/entry_memory.dart';
-import 'entry_sheet_web_layout_test.dart' show pumpSheet, tapKey;
+import 'entry_sheet_web_layout_test.dart' show FakeBudget, pumpSheet, tapKey;
 
 EntryCarry carry(DateTime date) => EntryCarry(
       amountText: '100', date: date, note: 'Lunch', accountType: 'bank', accountId: 'b1', category: 'Food',
@@ -42,4 +44,27 @@ void main() {
     }
     expect(find.text("Moving money between your own accounts doesn't change your total cash."), findsOneWidget);
   });
+
+  testWidgets('a transfer without a description is saved without a note', (tester) async {
+    final budget = _MoveBudget();
+    tester.view.physicalSize = const Size(1080, 2600);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(ChangeNotifierProvider<BudgetProvider>.value(
+      value: budget,
+      child: const MaterialApp(home: Scaffold(body: UnifiedEntryModal(initialType: EntryType.transfer))),
+    ));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('entry-amount')), '500');
+    await tester.pumpAndSettle();
+    await tapKey(tester, 'entry-primary');
+    expect(budget.moved.single['note'], '');
+  });
+}
+
+class _MoveBudget extends FakeBudget {
+  final List<Map<String, dynamic>> moved = [];
+
+  @override
+  Future<void> addTransfer(Map<String, dynamic> body) async => moved.add(body);
 }

@@ -76,6 +76,8 @@ export function TransactionsScreen({
   // Held/lent rows: delete and open the form again with the same details
   onRelogHeldLent,
   creditCards = [],
+  // Named on old entries, never offered as a choice
+  archivedAccounts = [],
   simulation = null,
   month = null,
   // Given while older entries are still on the server: loads the next part
@@ -160,7 +162,7 @@ export function TransactionsScreen({
   // O(1) Indexed Account Map for lightning-fast search & filtering
   const accountLookupMap = useMemo(() => {
     const map = new Map();
-    for (const acc of allAccounts) {
+    for (const acc of [...archivedAccounts.map((a) => ({ ...a, accountType: a.type })), ...allAccounts]) {
       const id = acc.id || acc._id;
       if (id) {
         map.set(String(id), {
@@ -172,7 +174,7 @@ export function TransactionsScreen({
       }
     }
     return map;
-  }, [allAccounts]);
+  }, [allAccounts, archivedAccounts]);
 
   // React 18 useDeferredValue for 120fps responsive typing
   const deferredSearch = useDeferredValue(searchQuery);

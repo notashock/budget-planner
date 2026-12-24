@@ -87,6 +87,58 @@ describe('Smaller money flows', () => {
     });
   });
 
+  describe('editing a scheduled goal', () => {
+    async function withScheduledGoal() {
+      const u = await newUser();
+      const bank = await u.account({ name: 'Main', type: 'bank', openingBalance: 5000000, isPrimary: true });
+      const second = await u.account({ name: 'Second', type: 'bank', openingBalance: 5000000 });
+      await u.month(2026, 12);
+      const goal = await u.ok('post', '/api/v1/periods/2026/12/goals', { name: 'Desk', targetAmount: 2000000, priority: 0 });
+      const { transaction } = await u.ok('post', `/api/v1/goals/${goal.id}/schedule`, { date: '2026-12-28' });
+      return { u, bank, second, goal, payment: transaction };
+    }
+
+    it('changes its planned payment too, and keeps the date', async () => {
+      const { u, second, goal, payment } = await withScheduledGoal();
+      await u.ok('patch', `/api/v1/goals/${goal.id}`, { name: 'Big desk', targetAmount: 2100000, fundingAccountId: second.id });
+      expect(await planned(u)).toMatchObject([{
+        id: payment.id, name: 'Big desk', amount: '2100000', planned_amount: '2100000', date: '2026-12-28', account_id: second.id
+      }]);
+    });
+
+    it('keeps an amount changed on the payment itself', async () => {
+      const { u, goal, payment } = await withScheduledGoal();
+      await u.ok('patch', `/api/v1/transactions/${payment.id}`, { amount: 1800000 });
+      await u.ok('patch', `/api/v1/goals/${goal.id}`, { name: 'Big desk', targetAmount: 2100000 });
+      expect(await planned(u)).toMatchObject([{ name: 'Big desk', amount: '1800000', planned_amount: '1800000' }]);
+    });
+
+    it('leaves a payment already made as it was', async () => {
+      const { u, bank, goal, payment } = await withScheduledGoal();
+      await u.ok('post', `/api/v1/transactions/${payment.id}/pay`, { accountId: bank.id, date: TODAY });
+      await u.ok('patch', `/api/v1/goals/${goal.id}`, { targetAmount: 2100000 });
+      expect(await u.rows()).toMatchObject([{ status: 'successful', amount: '2000000' }]);
+      expect(await u.balance(bank.id)).toBe(3000000);
+    });
+  });
+
+  it('a month still names an archived wallet its entries used, and no other', async () => {
+    const u = await newUser();
+    const bank = await u.account({ name: 'Main', type: 'bank', openingBalance: 5000000, isPrimary: true });
+    const wallet = await u.account({ name: 'Travel cash', type: 'wallet', openingBalance: 0 });
+    const unused = await u.account({ name: 'Unused', type: 'wallet', openingBalance: 0 });
+    await u.month(2026, 12);
+    const move = (from, to) => u.ok('post', '/api/v1/transfers', { sourceAccountId: from.id, destinationAccountId: to.id, amount: 100000, date: TODAY });
+    await move(bank, wallet);
+    await move(wallet, bank);
+    expect((await u.plan(2026, 12)).archivedAccounts).toEqual([]);
+    await u.ok('delete', `/api/v1/accounts/${wallet.id}`);
+    await u.ok('delete', `/api/v1/accounts/${unused.id}`);
+    const month = await u.plan(2026, 12);
+    expect(month.archivedAccounts).toMatchObject([{ id: wallet.id, name: 'Travel cash', type: 'wallet' }]);
+    expect(month.wallets).toEqual([]);
+  });
+
   it('a changed bill amount is the amount Plan and "Mark as paid" use', async () => {
     const { u, bank, bill } = await withBill();
     await u.ok('patch', `/api/v1/transactions/${bill.id}`, { amount: 2300000 });

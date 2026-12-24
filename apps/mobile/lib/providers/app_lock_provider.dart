@@ -134,7 +134,11 @@ class AppLockProvider with ChangeNotifier {
     return true;
   }
 
-  Future<void> disable() async {
+  /// Turns the lock off after one successful authentication, so someone holding the
+  /// unlocked phone can't remove it. Returns whether it is off.
+  Future<bool> disable() async {
+    if (!_enabled) return true;
+    if (!await _prompt('Confirm it is you to turn off App lock')) return false;
     _enabled = false;
     _locked = false;
     _obscured = false;
@@ -143,6 +147,7 @@ class AppLockProvider with ChangeNotifier {
     await prefs.setBool(keyEnabled, false);
     await _screen.setSecure(false);
     notifyListeners();
+    return true;
   }
 
   Future<void> setLockAfter(LockAfter value) async {

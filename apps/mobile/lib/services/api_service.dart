@@ -453,10 +453,11 @@ class ApiService {
   static String payTransactionPath(String id) => '$_v1/transactions/$id/pay';
 
   /// Body of POST [payTransactionPath].
-  static Map<String, dynamic> payBody({String? accountId, num? amount, String? date}) => {
+  static Map<String, dynamic> payBody({String? accountId, num? amount, String? date, Map<String, dynamic>? remainder}) => {
         'accountId': ?accountId,
         'amount': ?amount,
         'date': ?date,
+        'remainder': ?remainder,
       };
 
   /// Sends a write captured in the outbox (ADR 0071) with the key it was
