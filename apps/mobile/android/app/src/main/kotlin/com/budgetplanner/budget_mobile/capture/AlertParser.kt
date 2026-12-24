@@ -46,6 +46,10 @@ object AlertParser {
     private val DEBIT = Regex("\\b(debited|spent|withdrawn|deducted|paid|sent|purchase|charged)\\b", I)
     private val CREDIT = Regex("\\b(credited|received|deposited|refunded|reversed|added)\\b", I)
 
+    // Card alerts that name no verb ("Txn Rs.500 On HDFC Bank Card 1234 At ..."): a debit, unless a credit word is there
+    private val WEAK_DEBIT = Regex("\\b(txn|transaction|used)\\b", I)
+    private val CARD_WORD = Regex("\\bcard\\b", I)
+
     private val MONEY = Regex("(?:rs\\.?|inr|₹)\\s*([\\d,]+(?:\\.\\d{1,2})?)", I)
     private val FOREIGN = Regex("\\b(usd|eur|gbp|aed|sgd|aud|cad|jpy|chf)\\s*([\\d,]+(?:\\.\\d{1,2})?)", I)
     private val BALANCE = Regex(
@@ -53,17 +57,18 @@ object AlertParser {
         I,
     )
     private val ACCOUNT = Regex(
-        "\\b(a/c|acct|account|card)\\b(?:\\s*(?:no\\.?|number|ending(?:\\s*(?:with|in))?))?[\\s:]*[x*.]*\\s*(\\d{3,4})\\b",
+        "\\b(a/c|acct|account|card)\\b(?:\\s*(?:no\\.?|number|ending(?:\\s*(?:with|in))?))?[\\s:]*[x*.]*\\s*(\\d{3,5})\\b",
         I,
     )
-    private val MASKED = Regex("\\b[x*]{2,}(\\d{3,4})\\b", I)
+    // XX1234, **1234, 4XXXXXXXXXXX1234, xxxx xxxx xxxx 1234 (Amex shows 5 digits; the last 4 are kept)
+    private val MASKED = Regex("\\b\\d{0,6}(?:[x*]{2,}[ -]?)+(\\d{3,5})\\b", I)
     private val TRANSFER = Regex("\\b(neft|imps|rtgs|fund(?:s)? transfer|transferred|self[- ]?transfer|own a/c|own account)\\b", I)
     private val REFERENCE = Regex(
         "\\b(?:upi\\s*ref(?:erence)?(?:\\s*no\\.?)?|upi|ref(?:erence)?(?:\\s*(?:no|number))?\\.?|rrn|utr|txn\\s*id)[\\s.:#-]*([a-z0-9]{6,22})\\b",
         I,
     )
     private val COUNTERPARTY = Regex(
-        "\\b(?:to|at|towards|by|from|info:?)\\s+(?:vpa\\s+)?([a-z0-9@._&' -]{3,40}?)(?=\\s+(?:on|ref|upi|via|avl|is|for|thru|using|at)\\b|[.;,()]|\\s*$)",
+        "\\b(?:to|at|towards|by|from|info:?)\\s+(?:vpa\\s+)?([a-z0-9@._&' -]{3,40}?)(?=\\s+(?:on|ref|upi|via|avl|is|for|thru|using|at|by)\\b|[.;,()]|\\s*$)",
         I,
     )
     private val ISO_DATE = Regex("\\b(20\\d{2})-(\\d{2})-(\\d{2})\\b")
@@ -116,8 +121,8 @@ object AlertParser {
     /** Last digits of a second account in the message ("from A/c XX1234 to A/c XX5678"). */
     private fun otherAccountDigits(text: String, own: String): String? {
         val seen = LinkedHashSet<String>()
-        ACCOUNT.findAll(text).forEach { seen += it.groupValues[2] }
-        MASKED.findAll(text).forEach { seen += it.groupValues[1] }
+        ACCOUNT.findAll(text).forEach { seen += it.groupValues[2].takeLast(4) }
+        MASKED.findAll(text).forEach { seen += it.groupValues[1].takeLast(4) }
         return seen.firstOrNull { it != own }
     }
 
@@ -179,8 +184,9 @@ object AlertParser {
         if (FAILED.containsMatchIn(body) && !reversal) return null
 
         val found = findAmount(body) ?: return null
-        val d = firstIndex(DEBIT, body)
         val c = firstIndex(CREDIT, body)
+        var d = firstIndex(DEBIT, body)
+        if (d == Int.MAX_VALUE && c == Int.MAX_VALUE) d = firstIndex(WEAK_DEBIT, body)
         if (d == Int.MAX_VALUE && c == Int.MAX_VALUE) return null
         val direction = if (reversal && c != Int.MAX_VALUE) "credit" else if (d < c) "debit" else "credit"
 
@@ -190,7 +196,7 @@ object AlertParser {
         val cp = COUNTERPARTY.find(body)
         val bal = BALANCE.find(body)
         val counterparty = cp?.groupValues?.get(1)?.trim() ?: ""
-        val last4 = acct?.groupValues?.get(2) ?: masked?.groupValues?.get(1)
+        val last4 = (acct?.groupValues?.get(2) ?: masked?.groupValues?.get(1))?.takeLast(4)
         val otherLast4 = last4?.let { otherAccountDigits(body, it) }
 
         return ParsedAlert(
@@ -199,8 +205,8 @@ object AlertParser {
             currency = found.currency,
             last4 = last4,
             instrument = when {
-                acct != null && acct.groupValues[1].contains("card", ignoreCase = true) -> "card"
-                acct != null || masked != null -> "account"
+                acct != null -> if (acct.groupValues[1].contains("card", ignoreCase = true)) "card" else "account"
+                masked != null -> if (CARD_WORD.containsMatchIn(body)) "card" else "account"
                 else -> null
             },
             reference = ref?.groupValues?.get(1)?.takeIf { HAS_LONG_NUMBER.containsMatchIn(it) },

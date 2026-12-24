@@ -3,14 +3,17 @@ import 'package:provider/provider.dart';
 
 import '../engine/currency.dart';
 import '../engine/places.dart';
+import '../engine/category_book.dart';
 import '../models/account.dart';
+import '../modals/unified_entry_modal.dart';
 import '../providers/budget_provider.dart';
 import '../services/api_service.dart';
 import '../services/capture_hooks.dart';
 import '../services/capture_service.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_typography.dart';
-import '../widgets/app_date_picker.dart';
+import '../widgets/choice_rail.dart';
+import '../widgets/glass.dart';
 import '../widgets/place_picker_sheet.dart';
 import '../widgets/screen_header.dart';
 
@@ -45,6 +48,9 @@ class _DetectionsScreenState extends State<DetectionsScreen> {
 
   /// Places picked on a card before choosing a category.
   final Map<String, EntryPlace> _places = {};
+
+  /// Accounts picked on a card (detection id -> account id).
+  final Map<String, String> _accountPicks = {};
   final Set<String> _busy = {};
   bool _loading = true;
   String? _error;
@@ -180,12 +186,19 @@ class _DetectionsScreenState extends State<DetectionsScreen> {
         if ('${p['id']}' != id) p,
     ];
     _places.remove(id);
+    _accountPicks.remove(id);
   });
 
   Future<void> _category(Map<String, dynamic> d, String category, String as) async {
     final place = _placeKinds.contains(as) ? await _placeFor(d) : const <String, dynamic>{};
     if (place == null) return;
-    await _submit(d, {'as': as, 'category': category, ...place}, done: 'Logged as $category');
+    final account = _accountFor(d);
+    await _submit(d, {
+      'as': as,
+      'category': category,
+      if (account != null) 'accountId': account,
+      ...place,
+    }, done: 'Logged as $category');
   }
 
   Future<void> _other(Map<String, dynamic> d, String as) async {
@@ -215,14 +228,19 @@ class _DetectionsScreenState extends State<DetectionsScreen> {
     final accounts = _accounts(context.read<BudgetProvider>());
     var other = otherAccountId;
     if (other == null) {
-      final own = '${d['accountId'] ?? ''}';
+      final own = _accountFor(d) ?? '';
       other = await _pickAccount(context, [
         for (final a in accounts)
           if (a.id != own) a,
       ], title: d['direction'] == 'debit' ? 'Moved to which account?' : 'Moved from which account?');
       if (other == null) return;
     }
-    await _submit(d, {'as': 'transfer', 'otherAccountId': other}, done: 'Logged as a transfer');
+    final account = _accountFor(d);
+    await _submit(d, {
+      'as': 'transfer',
+      'otherAccountId': other,
+      if (account != null) 'accountId': account,
+    }, done: 'Logged as a transfer');
   }
 
   Future<void> _pickPlace(Map<String, dynamic> d) async {
@@ -231,24 +249,80 @@ class _DetectionsScreenState extends State<DetectionsScreen> {
     if (place != null && mounted) setState(() => _places[id] = place);
   }
 
+  /// The account a detection logs to: picked on the card, else the server's match.
+  String? _accountFor(Map<String, dynamic> d) {
+    final picked = _accountPicks['${d['id']}'];
+    if (picked != null) return picked;
+    final matched = d['accountId'];
+    final accounts = _accounts(context.read<BudgetProvider>());
+    return matched != null && accounts.any((a) => a.id == '$matched') ? '$matched' : null;
+  }
+
+  /// The pencil: the full entry sheet, filled from the SMS. Its Log confirms the detection.
   Future<void> _editAll(Map<String, dynamic> d) async {
     final budget = context.read<BudgetProvider>();
-    final body = await showModalBottomSheet<Map<String, dynamic>>(
+    final debit = d['direction'] == 'debit';
+    final transfer = d['otherAccountId'] != null;
+    final account = _accountFor(d);
+    final type = transfer
+        ? EntryType.transfer
+        : (debit || d['isReversal'] == true ? EntryType.transaction : EntryType.income);
+    Account? acc;
+    for (final a in _accounts(budget)) {
+      if (a.id == account) acc = a;
+    }
+    final foreign = '${d['currency'] ?? 'INR'}' != 'INR';
+    final minor = (d['amount'] as num?)?.toInt() ?? 0;
+    final suggested = '${d['suggestedCategory'] ?? ''}'.trim();
+    final carry = EntryCarry(
+      amountText: foreign ? '' : (minor / 100).toStringAsFixed(minor % 100 == 0 ? 0 : 2),
+      date: DateTime.tryParse('${d['txnDate'] ?? ''}') ?? DateTime.now(),
+      note: '${d['counterparty'] ?? ''}'.trim(),
+      accountType: acc == null
+          ? 'bank'
+          : (acc.isCard ? 'credit_card' : (acc.kind == AccountKind.wallet ? 'wallet' : 'bank')),
+      accountId: account,
+      category: debit ? suggested : (type == EntryType.income ? 'Other' : 'Refund'),
+      place: _places['${d['id']}'] ?? EntryPlace.none,
+      otherAccountId: transfer ? '${d['otherAccountId']}' : null,
+    );
+    await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      showDragHandle: true,
+      backgroundColor: Colors.transparent,
       builder: (_) => ChangeNotifierProvider.value(
         value: budget,
-        child: _DetectionEditSheet(
-          detection: d,
-          categories: _categories,
-          accounts: _accounts(budget),
-          place: _places['${d['id']}'],
+        child: UnifiedEntryModal(
+          initialType: type,
+          carry: carry,
+          placeOptional: _hasSmsLocation(d),
+          onSubmit: (entry) => _confirmEntry(d, entry),
         ),
       ),
     );
-    if (body == null || !mounted) return;
-    await _submit(d, body, done: body['as'] == 'transfer' ? 'Logged as a transfer' : 'Saved');
+  }
+
+  /// Confirms [d] with what the entry sheet saved. Throws so the sheet shows a refusal.
+  Future<void> _confirmEntry(Map<String, dynamic> d, Map<String, dynamic> entry) async {
+    final body = confirmBodyFromEntry(d, entry);
+    final id = '${d['id']}';
+    final budget = context.read<BudgetProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await _api.confirmDetection(id, body);
+    } on ApiException catch (e) {
+      if (e.statusCode == 409 && !e.isInProgress) {
+        if (mounted) _drop(id);
+        return;
+      }
+      throw e.message;
+    }
+    await CaptureService.instance.markAnswered(id);
+    if (!mounted) return;
+    _drop(id);
+    messenger.showSnackBar(SnackBar(content: Text(body['as'] == 'transfer' ? 'Logged as a transfer' : 'Logged')));
+    budget.refresh();
+    if (d['isTransfer'] == true || body['as'] == 'transfer') _load();
   }
 
   @override
@@ -286,6 +360,9 @@ class _DetectionsScreenState extends State<DetectionsScreen> {
               detection: d,
               repeatNote: _repeatNotes['${d['id']}'],
               categories: _categories,
+              accounts: accounts,
+              accountId: _accountFor(d),
+              onAccount: (id) => setState(() => _accountPicks['${d['id']}'] = id),
               busy: _busy.contains('${d['id']}'),
               place: _places['${d['id']}'],
               accountName: (id) => _accountLabel(accounts, id),
@@ -430,9 +507,12 @@ class _DetectionCard extends StatelessWidget {
     required this.detection,
     this.repeatNote,
     required this.categories,
+    required this.accounts,
+    required this.accountId,
     required this.busy,
     required this.place,
     required this.accountName,
+    required this.onAccount,
     required this.onCategory,
     required this.onOther,
     required this.onTransfer,
@@ -444,9 +524,14 @@ class _DetectionCard extends StatelessWidget {
   final Map<String, dynamic> detection;
   final String? repeatNote;
   final List<String> categories;
+  final List<Account> accounts;
+
+  /// The account it logs to: picked on the card, else the one the server matched.
+  final String? accountId;
   final bool busy;
   final EntryPlace? place;
   final String? Function(Object? id) accountName;
+  final ValueChanged<String> onAccount;
   final void Function(String category, String as) onCategory;
   final void Function(String as) onOther;
   final void Function(String? otherAccountId) onTransfer;
@@ -461,11 +546,12 @@ class _DetectionCard extends StatelessWidget {
     final debit = d['direction'] == 'debit';
     final last4 = '${d['last4'] ?? ''}';
     final bank = '${d['bankCode'] ?? ''}';
-    final own = accountName(d['accountId']);
-    final where = [
-      own ?? [if (bank.isNotEmpty) bank, if (last4.isNotEmpty) '··$last4'].join(' '),
+    final card = d['instrument'] == 'card';
+    final source = [if (bank.isNotEmpty) bank, if (card) 'card', if (last4.isNotEmpty) '··$last4'].join(' ');
+    final meta = [
+      source,
       formatDisplayDate('${d['txnDate'] ?? ''}', includeWeekday: false),
-    ].where((s) => s.trim().isNotEmpty).join(' · ');
+    ].where((t) => t.trim().isNotEmpty).join(' · ');
     final snippet = '${d['snippet'] ?? ''}';
     final foreign = '${d['currency'] ?? 'INR'}' != 'INR';
     final who = '${d['counterparty'] ?? ''}'.trim();
@@ -475,173 +561,189 @@ class _DetectionCard extends StatelessWidget {
         accountName(otherId) ??
         (otherId == null ? null : (otherDigits.isEmpty ? 'other account' : 'account ··$otherDigits'));
     final looksTransfer = d['isTransfer'] == true || other != null;
-    // Credits: income, or a refund of an earlier spend.
-    final choices = debit ? [for (final c in categories) (c, 'spend')] : [('Income', 'income'), ('Refund', 'refund')];
+    final suggested = '${d['suggestedCategory'] ?? ''}'.trim();
+    final cats = debit
+        ? [
+            if (suggested.isNotEmpty) suggested,
+            for (final c in categories)
+              if (c.toLowerCase() != suggested.toLowerCase()) c,
+          ]
+        : const ['Income', 'Refund'];
     final tint = debit ? p.badInk : p.goodInk;
-
-    final placeText = place != null && !place!.isEmpty
+    final placeSet = place != null && !place!.isEmpty;
+    final placeText = placeSet
         ? place!.name
         : _hasSmsLocation(d)
-        ? 'Where you were when the SMS came'
+        ? 'Where you were'
         : 'Add a place';
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      clipBehavior: Clip.antiAlias,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 14, 12, 8),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(color: tint.withValues(alpha: 0.12), shape: BoxShape.circle),
-                  child: Icon(
-                    looksTransfer ? Icons.swap_horiz : (debit ? Icons.north_east : Icons.south_west),
-                    size: 20,
-                    color: tint,
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Glass(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 8, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(color: tint.withValues(alpha: 0.12), shape: BoxShape.circle),
+                    child: Icon(
+                      looksTransfer
+                          ? Icons.swap_horiz
+                          : card
+                          ? Icons.credit_card
+                          : (debit ? Icons.north_east : Icons.south_west),
+                      size: 20,
+                      color: tint,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // One line of text: "₹450.00 debit · SWIGGY"
+                        Text(
+                          _title(d),
+                          style: AppTypography.inter(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w700,
+                            color: debit ? p.text : p.goodInk,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(meta, style: AppTypography.inter(fontSize: 12.5, color: p.textMuted)),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    key: const ValueKey('detection-edit'),
+                    tooltip: 'Edit',
+                    icon: Icon(Icons.edit_outlined, size: 20, color: p.textSecondary),
+                    onPressed: busy ? null : onEdit,
+                  ),
+                ],
+              ),
+              if (snippet.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: Text(
+                    snippet,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.inter(fontSize: 12, height: 1.35, color: p.textSecondary),
                   ),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // Kept as one line of text: "₹450.00 debit · SWIGGY"
-                      Text(
-                        _title(d),
-                        style: AppTypography.inter(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                          color: debit ? p.text : p.goodInk,
+              ],
+              if (repeatNote != null) _Note(icon: Icons.content_copy, text: repeatNote!, color: p.warnInk),
+              if (foreign) _Note(icon: Icons.currency_exchange, text: 'Charged in ${d['currency']}', color: p.warnInk),
+              if (looksTransfer)
+                _Note(
+                  icon: Icons.swap_horiz,
+                  color: p.indigo,
+                  text: other != null
+                      ? 'Looks like a transfer ${debit ? 'to' : 'from'} your $other'
+                      : 'Looks like a bank transfer${who.isEmpty ? '' : ' with $who'}',
+                ),
+              const SizedBox(height: 12),
+              if (accounts.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8, bottom: 10),
+                  child: ChoiceRail<String>(
+                    key: const ValueKey('detection-account'),
+                    label: debit ? 'Paid from' : 'Into',
+                    value: accountId,
+                    options: [
+                      for (final a in accounts)
+                        RailOption(
+                          a.id,
+                          _labelOf(a),
+                          icon: a.isCard
+                              ? Icons.credit_card
+                              : a.kind == AccountKind.wallet
+                              ? Icons.account_balance_wallet_outlined
+                              : Icons.account_balance_outlined,
+                          key: ValueKey('detection-account-${a.id}'),
+                          enabled: !busy,
                         ),
+                    ],
+                    onSelected: onAccount,
+                  ),
+                ),
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: ChoiceRail<String>(
+                  key: const ValueKey('detection-category'),
+                  label: debit ? 'Category' : 'Log as',
+                  value: suggested.isEmpty || !debit ? null : suggested,
+                  options: [
+                    for (final c in cats) RailOption(c, c, key: ValueKey('detection-cat-$c'), enabled: !busy),
+                    if (debit)
+                      RailOption(
+                        CategoryBook.other,
+                        CategoryBook.other,
+                        key: const ValueKey('detection-other'),
+                        enabled: !busy,
                       ),
-                      const SizedBox(height: 2),
-                      Text(where, style: AppTypography.inter(fontSize: 13, color: p.textMuted)),
+                  ],
+                  onSelected: (c) {
+                    if (!debit) return onCategory(c, c == 'Refund' ? 'refund' : 'income');
+                    if (c == CategoryBook.other) return onOther('spend');
+                    onCategory(c, 'spend');
+                  },
+                ),
+              ),
+              const SizedBox(height: 10),
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  clipBehavior: Clip.none,
+                  child: Row(
+                    children: [
+                      if (other != null)
+                        RailChip(
+                          key: const ValueKey('detection-transfer-suggested'),
+                          label: 'Transfer ${debit ? 'to' : 'from'} $other',
+                          icon: Icons.swap_horiz,
+                          selected: true,
+                          onTap: busy ? null : () => onTransfer(otherId),
+                        )
+                      else
+                        RailChip(
+                          key: const ValueKey('detection-transfer'),
+                          label: 'Own transfer',
+                          icon: Icons.swap_horiz,
+                          onTap: busy ? null : () => onTransfer(null),
+                        ),
+                      const SizedBox(width: 8),
+                      RailChip(
+                        key: const ValueKey('detection-place'),
+                        label: placeText,
+                        icon: placeSet || _hasSmsLocation(d) ? Icons.my_location : Icons.place_outlined,
+                        onTap: busy ? null : onPlace,
+                      ),
                     ],
                   ),
                 ),
-                IconButton(
-                  key: const ValueKey('detection-edit'),
-                  tooltip: 'Edit everything',
-                  visualDensity: VisualDensity.compact,
-                  icon: const Icon(Icons.edit_outlined, size: 20),
-                  onPressed: busy ? null : onEdit,
-                ),
-              ],
-            ),
-            if (snippet.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Text(
-                snippet,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: AppTypography.inter(fontSize: 12, height: 1.35, color: p.textSecondary),
               ),
-            ],
-            if (repeatNote != null) _Note(icon: Icons.content_copy, text: repeatNote!, color: p.warnInk),
-            if (foreign)
-              _Note(
-                icon: Icons.currency_exchange,
-                text: 'Charged in ${d['currency']}: you\u2019ll be asked for the rupee amount.',
-                color: p.warnInk,
-              ),
-            if (looksTransfer)
-              _Note(
-                icon: Icons.swap_horiz,
-                color: p.indigo,
-                text: other != null
-                    ? 'Looks like a transfer ${debit ? 'to' : 'from'} your $other'
-                    : 'Looks like a bank transfer${who.isEmpty ? '' : ' with $who'}. Was it between your own accounts?',
-              ),
-            const SizedBox(height: 10),
-            if (other != null) ...[
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  key: const ValueKey('detection-transfer-suggested'),
-                  icon: const Icon(Icons.swap_horiz, size: 18),
-                  label: Text('Log transfer ${debit ? 'to' : 'from'} $other'),
-                  onPressed: busy ? null : () => onTransfer(otherId),
-                ),
-              ),
-              const SizedBox(height: 6),
-            ],
-            // Place for a spend or income: picked here, or the SMS-time spot
-            InkWell(
-              key: const ValueKey('detection-place'),
-              borderRadius: BorderRadius.circular(8),
-              onTap: busy ? null : onPlace,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                child: Row(
-                  children: [
-                    Icon(
-                      place != null && place!.hasCoordinates || _hasSmsLocation(d)
-                          ? Icons.my_location
-                          : Icons.place_outlined,
-                      size: 16,
-                      color: placeText == 'Add a place' ? p.warnInk : p.textMuted,
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        placeText,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTypography.inter(
-                          fontSize: 13,
-                          fontWeight: placeText == 'Add a place' ? FontWeight.w600 : FontWeight.w400,
-                          color: placeText == 'Add a place' ? p.warnInk : p.textSecondary,
-                        ),
-                      ),
-                    ),
-                    Text('Change', style: AppTypography.inter(fontSize: 12, color: p.textMuted)),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 4),
-            Wrap(
-              spacing: 8,
-              runSpacing: 4,
-              children: [
-                for (final (label, kind) in choices)
-                  ActionChip(
-                    key: ValueKey('detection-cat-$label'),
-                    label: Text(label),
-                    onPressed: busy ? null : () => onCategory(label, kind),
-                  ),
-                if (debit) ActionChip(label: const Text('Other…'), onPressed: busy ? null : () => onOther('spend')),
-                if (other == null)
-                  ActionChip(
-                    key: const ValueKey('detection-transfer'),
-                    avatar: const Icon(Icons.swap_horiz, size: 16),
-                    label: const Text('Own transfer…'),
-                    onPressed: busy ? null : () => onTransfer(null),
-                  ),
-              ],
-            ),
-            Row(
-              children: [
-                TextButton.icon(
-                  key: const ValueKey('detection-edit-all'),
-                  icon: const Icon(Icons.tune, size: 18),
-                  label: const Text('Edit everything'),
-                  onPressed: busy ? null : onEdit,
-                ),
-                const Spacer(),
-                TextButton(
+              const SizedBox(height: 4),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
                   key: const ValueKey('detection-ignore'),
                   onPressed: busy ? null : onIgnore,
                   child: const Text('Ignore'),
                 ),
-              ],
-            ),
-          ],
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -670,240 +772,47 @@ class _Note extends StatelessWidget {
   );
 }
 
-/// "Edit everything": the whole entry before it is logged (type, name,
-/// amount, date, category, accounts, note, place). Returns the confirm body.
-class _DetectionEditSheet extends StatefulWidget {
-  const _DetectionEditSheet({
-    required this.detection,
-    required this.categories,
-    required this.accounts,
-    required this.place,
-  });
-
-  final Map<String, dynamic> detection;
-  final List<String> categories;
-  final List<Account> accounts;
-  final EntryPlace? place;
-
-  @override
-  State<_DetectionEditSheet> createState() => _DetectionEditSheetState();
-}
-
-class _DetectionEditSheetState extends State<_DetectionEditSheet> {
-  late final Map<String, dynamic> d = widget.detection;
-  late final bool _debit = d['direction'] == 'debit';
-  late String _as = d['otherAccountId'] != null ? 'transfer' : (_debit ? 'spend' : 'income');
-  late final _name = TextEditingController(text: '${d['counterparty'] ?? ''}'.trim());
-  late final _amount = TextEditingController(text: _amountText());
-  late final _category = TextEditingController(text: _debit ? '' : 'Income');
-  final _note = TextEditingController();
-  late DateTime _date = DateTime.tryParse('${d['txnDate'] ?? ''}') ?? DateTime.now();
-  late String? _account = _validAccount(d['accountId']);
-  late String? _other = _validAccount(d['otherAccountId']);
-  late EntryPlace _place = widget.place ?? EntryPlace.none;
-  String? _error;
-
-  bool get _foreign => '${d['currency'] ?? 'INR'}' != 'INR';
-
-  String _amountText() {
-    if (_foreign) return '';
-    final minor = (d['amount'] as num?)?.toInt() ?? 0;
-    return (minor / 100).toStringAsFixed(minor % 100 == 0 ? 0 : 2);
+/// The confirm request for what the entry sheet saved (spend, refund, income or transfer).
+@visibleForTesting
+Map<String, dynamic> confirmBodyFromEntry(Map<String, dynamic> d, Map<String, dynamic> e) {
+  final amount = (num.tryParse('${e['amount']}') ?? 0).abs().round();
+  final location = '${e['location'] ?? ''}'.trim();
+  final place = location.isEmpty
+      ? const <String, dynamic>{}
+      : {'location': location, 'locationLat': e['locationLat'], 'locationLng': e['locationLng']};
+  final common = <String, dynamic>{'amount': amount, if (e['date'] != null) 'date': e['date']};
+  if (e.containsKey('sourceAccountId')) {
+    final src = '${e['sourceAccountId']}';
+    final dst = '${e['destinationAccountId']}';
+    final debit = d['direction'] == 'debit';
+    final note = '${e['note'] ?? ''}'.trim();
+    return {
+      ...common,
+      'as': 'transfer',
+      'accountId': debit ? src : dst,
+      'otherAccountId': debit ? dst : src,
+      if (note.isNotEmpty) 'note': note,
+    };
   }
-
-  String? _validAccount(Object? id) => id != null && widget.accounts.any((a) => a.id == '$id') ? '$id' : null;
-
-  @override
-  void dispose() {
-    for (final c in [_name, _amount, _category, _note]) {
-      c.dispose();
-    }
-    super.dispose();
+  final account = e['accountId'] ?? e['bankAccountId'] ?? e['walletId'];
+  if (e['isIncome'] == true) {
+    final note = '${e['note'] ?? ''}'.trim();
+    return {
+      ...common,
+      'as': 'income',
+      'category': e['category'] ?? 'Income',
+      if (note.isNotEmpty) 'name': note,
+      if (account != null) 'accountId': account,
+      ...place,
+    };
   }
-
-  String _iso(DateTime t) =>
-      '${t.year.toString().padLeft(4, '0')}-${t.month.toString().padLeft(2, '0')}-${t.day.toString().padLeft(2, '0')}';
-
-  void _save() {
-    final rupees = double.tryParse(_amount.text.replaceAll(',', '').trim());
-    if (rupees == null || rupees <= 0) return setState(() => _error = 'Enter the amount in ₹');
-    final transfer = _as == 'transfer';
-    if (transfer && _other == null) return setState(() => _error = 'Pick the other account');
-    if (transfer && _other == _account) return setState(() => _error = 'Pick two different accounts');
-    final needsPlace = _placeKinds.contains(_as);
-    if (needsPlace && _place.isEmpty && !_hasSmsLocation(d)) return setState(() => _error = 'Add a place');
-    final category = _category.text.trim();
-    Navigator.of(context).pop(<String, dynamic>{
-      'as': _as,
-      'amount': (rupees * 100).round(),
-      'date': _iso(_date),
-      if (_name.text.trim().isNotEmpty) 'name': _name.text.trim(),
-      if (_note.text.trim().isNotEmpty) 'note': _note.text.trim(),
-      if (_account != null) 'accountId': _account,
-      if (transfer) 'otherAccountId': _other,
-      if (!transfer && category.isNotEmpty) 'category': category,
-      if (needsPlace && !_place.isEmpty) ..._place.toPayload(),
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    final kinds = _debit
-        ? const [('spend', 'Spend'), ('transfer', 'Transfer')]
-        : const [('income', 'Income'), ('refund', 'Refund'), ('transfer', 'Transfer')];
-    final transfer = _as == 'transfer';
-    final accountItems = [
-      for (final a in widget.accounts)
-        DropdownMenuItem(
-          value: a.id,
-          child: Text(_labelOf(a), overflow: TextOverflow.ellipsis),
-        ),
-    ];
-    final suggestions = _debit ? widget.categories : const ['Income', 'Salary', 'Refund', 'Interest'];
-
-    return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      child: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'Edit before logging',
-                style: AppTypography.inter(fontSize: 18, fontWeight: FontWeight.w700, color: p.text),
-              ),
-              const SizedBox(height: 2),
-              Text(_title(d), style: AppTypography.inter(fontSize: 13, color: p.textMuted)),
-              const SizedBox(height: 14),
-              SegmentedButton<String>(
-                key: const ValueKey('edit-kind'),
-                segments: [for (final (v, l) in kinds) ButtonSegment(value: v, label: Text(l))],
-                selected: {_as},
-                showSelectedIcon: false,
-                onSelectionChanged: (s) => setState(() {
-                  _as = s.first;
-                  _error = null;
-                }),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                key: const ValueKey('edit-name'),
-                controller: _name,
-                textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(labelText: 'Name'),
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      key: const ValueKey('edit-amount'),
-                      controller: _amount,
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                      decoration: InputDecoration(
-                        labelText: _foreign ? 'Amount in ₹ (charged in ${d['currency']})' : 'Amount',
-                        prefixText: '₹ ',
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: InkWell(
-                      key: const ValueKey('edit-date'),
-                      onTap: () async {
-                        final picked = await showAppDatePicker(context, _date);
-                        if (picked != null) setState(() => _date = picked);
-                      },
-                      child: InputDecorator(
-                        decoration: const InputDecoration(labelText: 'Date'),
-                        child: Text(_iso(_date)),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              DropdownButtonFormField<String>(
-                key: const ValueKey('edit-account'),
-                initialValue: _account,
-                isExpanded: true,
-                items: accountItems,
-                decoration: InputDecoration(labelText: transfer ? (_debit ? 'From' : 'Into') : 'Account'),
-                onChanged: (v) => setState(() => _account = v),
-              ),
-              if (transfer) ...[
-                const SizedBox(height: 10),
-                DropdownButtonFormField<String>(
-                  key: const ValueKey('edit-other-account'),
-                  initialValue: _other,
-                  isExpanded: true,
-                  items: accountItems,
-                  decoration: InputDecoration(labelText: _debit ? 'To' : 'From'),
-                  onChanged: (v) => setState(() => _other = v),
-                ),
-              ] else ...[
-                const SizedBox(height: 10),
-                TextField(
-                  key: const ValueKey('edit-category'),
-                  controller: _category,
-                  textCapitalization: TextCapitalization.words,
-                  decoration: const InputDecoration(labelText: 'Category'),
-                ),
-                const SizedBox(height: 6),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 2,
-                  children: [
-                    for (final c in suggestions)
-                      ChoiceChip(
-                        label: Text(c),
-                        selected: _category.text.trim().toLowerCase() == c.toLowerCase(),
-                        onSelected: (_) => setState(() => _category.text = c),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                InkWell(
-                  key: const ValueKey('edit-place'),
-                  onTap: () async {
-                    final picked = await PlacePickerSheet.show(context, initial: _place);
-                    if (picked != null) setState(() => _place = picked);
-                  },
-                  child: InputDecorator(
-                    decoration: const InputDecoration(
-                      labelText: 'Place (required)',
-                      suffixIcon: Icon(Icons.place_outlined),
-                    ),
-                    child: Text(
-                      !_place.isEmpty
-                          ? _place.name
-                          : _hasSmsLocation(d)
-                          ? 'Where you were when the SMS came'
-                          : 'Tap to add',
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ),
-              ],
-              const SizedBox(height: 10),
-              TextField(
-                key: const ValueKey('edit-note'),
-                controller: _note,
-                maxLines: 2,
-                decoration: const InputDecoration(labelText: 'Note (optional)'),
-              ),
-              if (_error != null) ...[
-                const SizedBox(height: 10),
-                Text(_error!, style: AppTypography.inter(fontSize: 13, color: p.badInk)),
-              ],
-              const SizedBox(height: 16),
-              FilledButton(key: const ValueKey('edit-save'), onPressed: _save, child: const Text('Log it')),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  final name = '${e['description'] ?? ''}'.trim();
+  return {
+    ...common,
+    'as': e['isRefund'] == true ? 'refund' : 'spend',
+    'category': e['category'] ?? 'Other',
+    if (name.isNotEmpty) 'name': name,
+    if (account != null) 'accountId': account,
+    ...place,
+  };
 }

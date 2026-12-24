@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { and, eq, ne, desc, inArray, gte, lte } from 'drizzle-orm';
+import { and, eq, ne, desc, inArray, gte, lte, isNull, isNotNull, sql } from 'drizzle-orm';
 import { db, transactional } from '../db/index.js';
 import * as s from '../db/schema.js';
 import { isValidUuid } from '../middleware/auth.js';
@@ -98,18 +98,91 @@ function loadAccounts(userId) {
     .where(and(eq(s.accounts.userId, userId), eq(s.accounts.isArchived, false)));
 }
 
-/** Pure: picks the one account in `rows` these digits point at, or null. */
-function resolveAccount(rows, d) {
-  if (!d.last4 || !rows?.length) return null;
-  let hits = rows.filter((a) => (a.masked || '').replace(/\D/g, '').endsWith(d.last4));
-  if (d.instrument === 'card' && hits.some((a) => a.type === 'credit_card')) hits = hits.filter((a) => a.type === 'credit_card');
-  if (hits.length > 1 && d.bankCode) {
-    const bank = SENDERS.banks.find((b) => b.code === d.bankCode);
-    const names = [d.bankCode, bank?.name].filter(Boolean).map((n) => n.toLowerCase());
-    const byBank = hits.filter((a) => names.some((n) => (a.institution || '').toLowerCase().includes(n.split(' ')[0])));
-    if (byBank.length) hits = byBank;
+const digitsOf = (a) => (a.masked || '').replace(/\D/g, '');
+const escapeRe = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** Words that name the bank in an account's name or institution ("hdfc", "sbi", "state"). */
+function bankWords(bankCode) {
+  if (!bankCode) return [];
+  const bank = SENDERS.banks.find((b) => b.code === bankCode);
+  return [...new Set([bankCode, bank?.name?.split(' ')[0]].filter(Boolean).map((n) => n.toLowerCase()))];
+}
+
+/**
+ * Pure: the one account in `rows` this alert belongs to, or null. In order:
+ * the account digits; then the account the user picked for this bank and
+ * digits last time (`learned`); then the only account of that kind at that bank.
+ * A card alert prefers credit cards; a card issuer's sender (SBI Card, Amex) is always a card.
+ */
+export function resolveAccount(rows, d, learned = null) {
+  if (!rows?.length) return null;
+  const bank = d.bankCode ? SENDERS.banks.find((b) => b.code === d.bankCode) : null;
+  const isCard = d.instrument === 'card' || bank?.type === 'card';
+  const words = bankWords(d.bankCode).map((w) => new RegExp(`\\b${escapeRe(w)}\\b`, 'i'));
+  const atBank = (a) => words.some((w) => w.test(`${a.institution || ''} ${a.name || ''}`));
+  const preferCards = (list) => (isCard && list.some((a) => a.type === 'credit_card') ? list.filter((a) => a.type === 'credit_card') : list);
+
+  if (d.last4) {
+    let hits = preferCards(rows.filter((a) => digitsOf(a).endsWith(d.last4)));
+    if (hits.length > 1 && words.length) {
+      const byBank = hits.filter(atBank);
+      if (byBank.length) hits = byBank;
+    }
+    if (hits.length === 1) return hits[0].id;
+    if (hits.length > 1) return hits.some((a) => a.id === learned) ? learned : null;
   }
-  return hits.length === 1 ? hits[0].id : null;
+  if (learned && rows.some((a) => a.id === learned)) return learned;
+  // Accounts saved without digits: the only one of that kind at that bank
+  if (!words.length) return null;
+  let pool = rows.filter((a) => atBank(a) && (!d.last4 || !digitsOf(a)));
+  pool = isCard ? preferCards(pool) : pool.filter((a) => a.type !== 'credit_card');
+  return pool.length === 1 ? pool[0].id : null;
+}
+
+/** The account the user logged this bank and these digits to last time. */
+async function learnedAccount(userId, d) {
+  if (!d.bankCode) return null;
+  const [row] = await db
+    .select({ accountId: s.detections.accountId })
+    .from(s.detections)
+    .where(
+      and(
+        eq(s.detections.userId, userId),
+        eq(s.detections.status, 'confirmed'),
+        eq(s.detections.bankCode, d.bankCode),
+        d.last4 ? eq(s.detections.last4, d.last4) : isNull(s.detections.last4),
+        isNotNull(s.detections.accountId)
+      )
+    )
+    .orderBy(desc(s.detections.updatedAt))
+    .limit(1);
+  return row?.accountId || null;
+}
+
+/** Counterparty (lower case) -> the category the user logged it under last time. */
+async function learnedCategories(userId, rows) {
+  const names = [...new Set(rows.filter((r) => r.direction === 'debit' && r.counterparty).map((r) => r.counterparty.toLowerCase()))];
+  if (!names.length) return new Map();
+  const past = await db
+    .select({ counterparty: s.detections.counterparty, category: s.transactions.category })
+    .from(s.detections)
+    .innerJoin(s.transactions, eq(s.transactions.id, s.detections.transactionId))
+    .where(
+      and(
+        eq(s.detections.userId, userId),
+        eq(s.detections.status, 'confirmed'),
+        eq(s.detections.direction, 'debit'),
+        inArray(sql`lower(${s.detections.counterparty})`, names)
+      )
+    )
+    .orderBy(desc(s.detections.updatedAt))
+    .limit(500);
+  const out = new Map();
+  for (const p of past) {
+    const key = p.counterparty.toLowerCase();
+    if (!out.has(key) && p.category) out.set(key, p.category);
+  }
+  return out;
 }
 
 /** An earlier detection of the same transaction from another source (SMS vs email). */
@@ -172,7 +245,7 @@ async function insertOne(userId, d, getAccounts) {
   });
   if (existing) return { detection: existing, duplicate: true };
 
-  const accountId = d.last4 ? resolveAccount(await getAccounts(), d) : null;
+  const accountId = resolveAccount(await getAccounts(), d, await learnedAccount(userId, d));
   const twin = await findCrossSourceTwin(userId, d, accountId);
   const ownAccount = accountId || twin?.accountId || null;
   // "credited to A/c XX9012": one of the user's own accounts?
@@ -334,7 +407,14 @@ export const DetectionService = {
       .where(and(eq(s.detections.userId, userId), inArray(s.detections.status, wanted)))
       .orderBy(desc(s.detections.receivedAt))
       .limit(200);
-    return { detections: serialize(rows) };
+    const pending = rows.filter((r) => r.status === 'pending');
+    const learned = await learnedCategories(userId, pending);
+    return {
+      detections: serialize(rows).map((r, i) => {
+        const category = rows[i].status === 'pending' ? learned.get((rows[i].counterparty || '').toLowerCase()) : null;
+        return category ? { ...r, suggestedCategory: category } : r;
+      })
+    };
   },
 
   /** Logs a pending detection as a spend, income, refund, transfer or mark-paid. Safe to retry. */

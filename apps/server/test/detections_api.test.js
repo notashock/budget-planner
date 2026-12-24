@@ -279,6 +279,21 @@ describe('Detected Transactions API', () => {
     await db.delete(s.users).where(eq(s.users.id, other.body.data.user.id));
   });
 
+  it('learns the account and category from the last answer for that bank and card', async () => {
+    // Digits the user never saved: no account to match until they pick one
+    const first = (await post(sms({ bankCode: 'KOTAK', last4: '7777', counterparty: 'DMART', amount: 31000, reference: '634577770001' }))).body.data.detections[0];
+    expect(first.accountId).toBeNull();
+    const ok = await request(app).post(`/api/v1/detections/${first.id}/confirm`).set(auth)
+      .send({ as: 'spend', category: 'Groceries', accountId: sbiId, locationLat: 12.97, locationLng: 77.59 });
+    expect(ok.status).toBe(200);
+
+    const next = (await post(sms({ bankCode: 'KOTAK', last4: '7777', counterparty: 'DMart', amount: 12000, reference: '634577770002' }))).body.data.detections[0];
+    expect(next.accountId).toBe(sbiId);
+    const list = await request(app).get('/api/v1/detections').set(auth);
+    const row = list.body.data.detections.find((x) => x.id === next.id);
+    expect(row.suggestedCategory).toBe('Groceries');
+  });
+
   describe('capture tokens', () => {
     let token;
     let tokenId;
