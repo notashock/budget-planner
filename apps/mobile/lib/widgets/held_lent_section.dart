@@ -31,6 +31,7 @@ class _HeldLentSectionState extends State<HeldLentSection> {
   bool _showSettled = false;
   String? _error;
   String? _expanded;
+  int? _loadedVersion;
 
   /// Entries per person, loaded when their row opens (web's PeoplePanel).
   final Map<String, List<Map<String, dynamic>>> _entries = {};
@@ -39,7 +40,16 @@ class _HeldLentSectionState extends State<HeldLentSection> {
   void initState() {
     super.initState();
     widget.reload?.addListener(_load);
-    _load();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final version = Provider.of<BudgetProvider>(context).dataVersion;
+    if (_loadedVersion != version) {
+      _loadedVersion = version;
+      _load();
+    }
   }
 
   @override

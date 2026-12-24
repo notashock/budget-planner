@@ -115,10 +115,11 @@ class AccountsScreen extends StatefulWidget {
 
 class _AccountsScreenState extends State<AccountsScreen> {
   Map<String, dynamic>? _netWorth;
-  Object? _netWorthKey;
+  int? _netWorthKey;
 
-  /// Net worth is computed by the server; asked again when the month or a balance changes.
-  void _refreshNetWorth(BudgetProvider budget, Object key) {
+  /// Net worth is computed by the server; asked again whenever the month's data is.
+  void _refreshNetWorth(BudgetProvider budget) {
+    final key = budget.dataVersion;
     if (key == _netWorthKey) return;
     _netWorthKey = key;
     budget.getNetWorth().then((nw) {
@@ -132,7 +133,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
     final p = context.palette;
     final banks = budget.bankAccountModels.map((a) => _rowFor(budget, a)).toList();
     final wallets = budget.walletModels.map((a) => _rowFor(budget, a)).toList();
-    _refreshNetWorth(budget, Object.hashAll([budget.currentYear, budget.currentMonth, for (final r in [...banks, ...wallets]) r.balance]));
+    _refreshNetWorth(budget);
 
     final nw = _netWorth;
     int v(String k) => (num.tryParse('${nw?[k]}') ?? 0).round();
