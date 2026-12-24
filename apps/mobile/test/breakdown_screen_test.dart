@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:budget_mobile/models/breakdown.dart';
 import 'package:budget_mobile/screens/breakdown_screen.dart';
+import 'package:budget_mobile/theme/app_palette.dart';
 import 'package:budget_mobile/theme/app_theme.dart';
 import 'package:budget_mobile/widgets/breakdown_charts.dart';
 import 'package:budget_mobile/widgets/spending_calendar.dart';
@@ -186,6 +187,14 @@ void main() {
       handle.dispose();
     });
   }
+
+  test('spending follows the accent the user picked, money in stays plain ink', () {
+    const blue = Color(0xFF0B57D0);
+    final p = AppPalette.light.copyWith(accent: blue);
+    expect(toneColor(p, Tone.out), blue);
+    expect(toneColor(p, Tone.bill), Color.lerp(p.surface, blue, 0.45));
+    expect(toneColor(p, Tone.moneyIn), p.text);
+  });
 
   test('axis steps are round and cover both ends', () {
     expect(niceTicks(0, 5000000), [0, 2000000, 4000000, 6000000]);

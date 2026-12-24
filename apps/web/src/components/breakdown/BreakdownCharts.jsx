@@ -289,7 +289,7 @@ export function BalanceLine({ title, months, currencySymbol }) {
   return (
     <ChartCard title={title} meta={<><span>{monthName(at, true)}</span><strong>{money(at.endBalance)}</strong></>}>
       <Lines
-        series={[{ tone: 'in', values }]}
+        series={[{ tone: 'brand', values }]}
         count={values.length}
         currencySymbol={currencySymbol}
         pointed={pointed}

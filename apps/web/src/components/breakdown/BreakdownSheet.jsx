@@ -135,12 +135,11 @@ function Headline({ period, history, against, currencySymbol, isAccount }) {
             change={c?.saved}
             note={period.savingsRate !== null && period.saved > 0 ? `${period.savingsRate}% of income` : null}
             trend={trend('saved')}
-            tone="in"
             {...shared}
           />
         </>
       )}
-      <StatCard label={isAccount ? 'Balance' : 'Net worth'} value={money(period.endBalance)} change={c?.endBalance} trend={trend('endBalance')} tone="in" {...shared} />
+      <StatCard label={isAccount ? 'Balance' : 'Net worth'} value={money(period.endBalance)} change={c?.endBalance} trend={trend('endBalance')} {...shared} />
     </div>
   );
 }

@@ -20,13 +20,14 @@ String addDays(String iso, int n) => DateTime.parse('${iso}T00:00:00Z').add(Dura
 TextStyle _text(double size, Color color, [FontWeight weight = FontWeight.w400]) =>
     AppTypography.inter(fontSize: size, fontWeight: weight, color: color).copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
 
-/// What a mark stands for; the colour follows it everywhere.
-enum Tone { moneyIn, out, bill, before }
+/// What a mark stands for; the colour follows it everywhere. Spending is the
+/// accent, which the user can change; money in is plain ink.
+enum Tone { accent, moneyIn, out, bill, before }
 
 Color toneColor(AppPalette p, Tone t) => switch (t) {
-      Tone.moneyIn => p.good,
-      Tone.out => p.indigo,
-      Tone.bill => Color.lerp(p.surface, p.indigo, 0.45)!,
+      Tone.moneyIn => p.text,
+      Tone.accent || Tone.out => p.accent,
+      Tone.bill => Color.lerp(p.surface, p.accent, 0.45)!,
       Tone.before => p.borderStrong,
     };
 
@@ -128,7 +129,7 @@ class DeltaText extends StatelessWidget {
 }
 
 class StatCard extends StatelessWidget {
-  const StatCard({super.key, required this.label, required this.value, this.delta, this.note, this.trend, this.tone = Tone.moneyIn});
+  const StatCard({super.key, required this.label, required this.value, this.delta, this.note, this.trend, this.tone = Tone.accent});
   final String label, value;
   final DeltaText? delta;
   final String? note;
@@ -324,8 +325,8 @@ class MonthBars extends StatelessWidget {
                 Paint()..color = p.surfaceSubtle,
               );
             }
-            _bar(canvas, mid - 1 - w, w, y(math.max(0, m[inKey])), plot.bottom, p.good);
-            _bar(canvas, mid + 1, w, y(math.max(0, m[outKey])), plot.bottom, p.indigo);
+            _bar(canvas, mid - 1 - w, w, y(math.max(0, m[inKey])), plot.bottom, toneColor(p, Tone.moneyIn));
+            _bar(canvas, mid + 1, w, y(math.max(0, m[outKey])), plot.bottom, p.accent);
           }
         },
       ),
@@ -379,7 +380,7 @@ class _DayBarsState extends State<DayBars> {
             final left = plot.left + i * slot + (slot - w) / 2;
             if (i == at) canvas.drawRect(Rect.fromLTWH(plot.left + i * slot, plot.top, slot, plot.height), Paint()..color = p.surfaceHover);
             final top = y(everyday[i]);
-            _bar(canvas, left, w, top, plot.bottom, p.indigo, radius: bills[i] > 0 ? 0 : 2);
+            _bar(canvas, left, w, top, plot.bottom, p.accent, radius: bills[i] > 0 ? 0 : 2);
             if (bills[i] > 0) _bar(canvas, left, w, y(everyday[i] + bills[i]), everyday[i] > 0 ? top - 1 : top, toneColor(p, Tone.bill), radius: 2);
           }
           if (m['perDay'] > 0) {
@@ -425,7 +426,7 @@ class WeekdayBars extends StatelessWidget {
                 width: 24,
                 height: math.max(2, 110 * math.max(0, v ?? 0) / top),
                 decoration: BoxDecoration(
-                  color: v == top ? p.indigo : toneColor(p, Tone.bill),
+                  color: v == top ? p.accent : toneColor(p, Tone.bill),
                   borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
                 ),
               ),
@@ -549,7 +550,7 @@ class _BalanceLineState extends State<BalanceLine> {
       meta: [MetaText(monthName(shown, withYear: true)), MetaText(money(shown), strong: true)],
       child: _lines(
         context,
-        series: [(Tone.moneyIn, [for (final m in months) m['endBalance']])],
+        series: [(Tone.accent, [for (final m in months) m['endBalance']])],
         count: months.length,
         pointed: _at,
         onPoint: (i) => setState(() => _at = i),
@@ -637,7 +638,7 @@ class _ShareBar extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     RRect bar(double w) => RRect.fromRectAndRadius(Rect.fromLTWH(0, 2, w, size.height - 4), const Radius.circular(4));
     canvas.drawRRect(bar(size.width), Paint()..color = p.surfaceSubtle);
-    if (share > 0) canvas.drawRRect(bar(math.max(3, size.width * share)), Paint()..color = p.indigo);
+    if (share > 0) canvas.drawRRect(bar(math.max(3, size.width * share)), Paint()..color = p.accent);
     if (before case final b?) {
       final x = (size.width * b).clamp(2.0, size.width - 2);
       canvas.drawRect(Rect.fromLTRB(x - 2, 0, x + 2, size.height), Paint()..color = p.surface);

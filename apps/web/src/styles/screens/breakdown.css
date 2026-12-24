@@ -1,7 +1,7 @@
 /* The Details window: spending and saving by day, month and year.
-   Money in is --good, everyday spending --indigo, bills a lighter step of it. */
+   Spending is the accent (--brand, which the user can change), bills a lighter step of it, money in plain ink. */
 .bd-sheet.ui-sheet {
-  --bd-bill: color-mix(in srgb, var(--indigo) 45%, var(--surface));
+  --bd-bill: color-mix(in srgb, var(--brand) 45%, var(--surface));
   max-height: calc(100dvh - 12px);
   height: calc(100dvh - 12px);
 }
@@ -11,8 +11,9 @@
 
 .bd { display: flex; flex-direction: column; gap: var(--space-3); }
 
-.bd-fill-in { background: var(--good); }
-.bd-fill-out { background: var(--indigo); }
+.bd-fill-in { background: var(--text); }
+.bd-fill-brand,
+.bd-fill-out { background: var(--brand); }
 .bd-fill-bill { background: var(--bd-bill); }
 .bd-fill-before,
 .bd-fill-left { background: var(--border-strong); }
@@ -184,8 +185,9 @@ button.bd-col { cursor: pointer; }
 .bd-lines { position: relative; height: 100%; touch-action: pan-y; }
 .bd-lines svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .bd-line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
-.bd-line-in { stroke: var(--good); }
-.bd-line-out { stroke: var(--indigo); }
+.bd-line-in { stroke: var(--text); }
+.bd-line-brand,
+.bd-line-out { stroke: var(--brand); }
 .bd-line-before { stroke: var(--border-strong); }
 .bd-crosshair { position: absolute; top: 0; bottom: 0; border-left: 1px solid var(--border-strong); }
 .bd-point {
@@ -203,14 +205,14 @@ button.bd-col { cursor: pointer; }
 .bd-weekday-track { flex: 1; width: 100%; max-width: 24px; display: flex; align-items: flex-end; }
 .bd-weekday-track > span { width: 100%; min-height: 2px; border-radius: var(--radius-xs) var(--radius-xs) 0 0; background: var(--bd-bill); }
 .bd-weekday.is-top { color: var(--text); font-weight: 600; }
-.bd-weekday.is-top .bd-weekday-track > span { background: var(--indigo); }
+.bd-weekday.is-top .bd-weekday-track > span { background: var(--brand); }
 
-/* Spending calendar: one hue, darker for dearer days */
+/* Spending calendar: steps of the accent, stronger for dearer days */
 .bd-level-0 { background: var(--surface-subtle); }
-.bd-level-1 { background: color-mix(in srgb, var(--indigo) 18%, var(--surface)); }
-.bd-level-2 { background: color-mix(in srgb, var(--indigo) 38%, var(--surface)); }
-.bd-level-3 { background: color-mix(in srgb, var(--indigo) 62%, var(--surface)); }
-.bd-level-4 { background: var(--indigo-ink); }
+.bd-level-1 { background: color-mix(in srgb, var(--brand) 16%, var(--surface)); }
+.bd-level-2 { background: color-mix(in srgb, var(--brand) 32%, var(--surface)); }
+.bd-level-3 { background: color-mix(in srgb, var(--brand) 50%, var(--surface)); }
+.bd-level-4 { background: var(--brand); }
 .bd-scale { display: inline-flex; align-items: center; gap: 4px; }
 .bd-scale .bd-swatch:first-of-type { margin-left: 2px; }
 .bd-scale .bd-swatch:last-of-type { margin-right: 2px; }
@@ -235,7 +237,7 @@ button.bd-col { cursor: pointer; }
 }
 button.bd-date { cursor: pointer; }
 .bd-date.bd-level-0 { color: var(--text-secondary); }
-.bd-date.bd-level-4 { color: var(--surface); }
+.bd-date.bd-level-4 { color: var(--brand-contrast); }
 .bd-date.is-ahead { color: var(--text-muted); }
 .bd-date.is-today { font-weight: 700; }
 .bd-date-amount { align-self: flex-end; font-weight: 600; }

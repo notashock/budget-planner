@@ -219,7 +219,7 @@ class _BreakdownScreenState extends State<BreakdownScreen> {
 
   /// The four headline figures, the same for a month and a year.
   Widget _headline(BreakdownPeriod period, List<BreakdownPeriod> history, String? against) {
-    StatCard stat(String label, String key, {Tone tone = Tone.moneyIn, bool upIsGood = true, String? note}) => StatCard(
+    StatCard stat(String label, String key, {Tone tone = Tone.accent, bool upIsGood = true, String? note}) => StatCard(
           label: label,
           value: _money(period[key]),
           delta: DeltaText(period.comparison?[key], symbol: _symbol, upIsGood: upIsGood, against: against),
@@ -230,12 +230,12 @@ class _BreakdownScreenState extends State<BreakdownScreen> {
     final rate = period.savingsRate;
     return _stats([
       if (_isAccount) ...[
-        stat('Money in', 'moneyIn'),
+        stat('Money in', 'moneyIn', tone: Tone.moneyIn),
         stat('Money out', 'moneyOut', tone: Tone.out, upIsGood: false),
         stat('Spent', 'spent', tone: Tone.out, upIsGood: false),
         stat('Balance', 'endBalance'),
       ] else ...[
-        stat('Income', 'income'),
+        stat('Income', 'income', tone: Tone.moneyIn),
         stat('Spent', 'spent', tone: Tone.out, upIsGood: false),
         stat('Saved', 'saved', note: rate != null && period['saved'] > 0 ? '$rate% of income' : null),
         stat('Net worth', 'endBalance'),

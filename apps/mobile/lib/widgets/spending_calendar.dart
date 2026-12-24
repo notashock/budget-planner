@@ -7,7 +7,6 @@ import '../engine/currency.dart';
 import '../models/breakdown.dart';
 import '../providers/budget_provider.dart';
 import '../theme/app_palette.dart';
-import '../theme/app_tokens.dart';
 import '../theme/app_typography.dart';
 import 'breakdown_charts.dart';
 
@@ -62,10 +61,10 @@ class _SpendingCalendarState extends State<SpendingCalendar> {
 
   Color _shade(AppPalette p, int level) => switch (level) {
         0 => p.surfaceSubtle,
-        1 => Color.lerp(p.surface, p.indigo, 0.18)!,
-        2 => Color.lerp(p.surface, p.indigo, 0.38)!,
-        3 => Color.lerp(p.surface, p.indigo, 0.62)!,
-        _ => Theme.of(context).brightness == Brightness.dark ? AppTokens.darkIndigoInk : AppTokens.lightIndigoInk,
+        1 => Color.lerp(p.surface, p.accent, 0.16)!,
+        2 => Color.lerp(p.surface, p.accent, 0.32)!,
+        3 => Color.lerp(p.surface, p.accent, 0.5)!,
+        _ => p.accent,
       };
 
   @override
@@ -127,7 +126,7 @@ class _SpendingCalendarState extends State<SpendingCalendar> {
     final level = isAhead ? 0 : _shades[i];
     final ink = isAhead
         ? p.textMuted
-        : switch (level) { 0 => p.textSecondary, 4 => p.surface, _ => p.text };
+        : switch (level) { 0 => p.textSecondary, 4 => Theme.of(context).colorScheme.onPrimary, _ => p.text };
     Widget line(String text, Alignment at, FontWeight weight) =>
         SizedBox(width: double.infinity, child: FittedBox(fit: BoxFit.scaleDown, alignment: at, child: Text(text, style: _text(11, ink, weight))));
     final cell = Container(
