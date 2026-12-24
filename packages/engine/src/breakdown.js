@@ -280,7 +280,7 @@ export function buildBreakdown({ entries = [], periods = [], today, balanceNow =
       .filter((p) => !last.isRunning || p.month <= last.month)
       .map((p) => ({ p, days: last.isRunning && p.month === last.month ? Math.min(last.elapsedDays, p.lengthDays) : p.lengthDays }));
     const recorded = sum(cut.map(({ p, days }) => Math.max(0, days - p.firstDay)));
-    const needed = last.isRunning ? daysFrom(`${year}-01-01`, today) + 1 : 365;
+    const needed = last.isRunning ? sum(own.map((p) => p.elapsedDays)) : 365;
     const past = recorded >= needed * ENOUGH_RECORDED ? addTotals(cut.map(({ p, days }) => addUp(p, days))) : null;
     const whole = months.filter((m) => m.year === year && !m.isRunning && !m.isPartial);
     const pick = (better) => (whole.length >= 2 ? whole.reduce((a, b) => (better(b, a) ? b : a)).key : null);

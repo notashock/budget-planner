@@ -128,6 +128,18 @@ describe('buildBreakdown', () => {
     expect(short.years[1].comparison).toBeNull();
   });
 
+  it('does not compare a salary-cycle year that opened before 1 January with days never recorded', () => {
+    const periods = [
+      { id: 'dec', year: 2026, month: 12, startDate: '2026-11-30', endDate: '2026-12-27' },
+      { id: 'jan', year: 2027, month: 1, startDate: '2026-12-28', endDate: '2027-01-27' }
+    ];
+    const entries = [e('2026-12-10', 100, { monthId: 'dec' }), e('2026-12-29', 50, { monthId: 'jan' })];
+    ['2026-12-29', '2027-01-05'].forEach((today) => {
+      const { years } = buildBreakdown({ entries, periods, today });
+      expect(years.map((y) => [y.key, y.comparison])).toEqual([['2026', null], ['2027', null]]);
+    });
+  });
+
   it('adds up today and the last seven days across months', () => {
     const b = buildBreakdown({ today: '2026-12-03', entries: [e('2026-11-10', 5), e('2026-11-24', 30), e('2026-11-28', 20), e('2026-12-03', 7), e('2026-12-01', 900, { isBill: true })] });
     expect(b.recent).toEqual({ today: 7, last7: 27, last7Change: { previous: 30, diff: -3, pct: -10 } });

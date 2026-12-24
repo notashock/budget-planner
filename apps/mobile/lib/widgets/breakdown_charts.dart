@@ -25,7 +25,8 @@ TextStyle _text(double size, Color color, [FontWeight weight = FontWeight.w400])
 enum Tone { accent, moneyIn, out, bill, before }
 
 Color toneColor(AppPalette p, Tone t) => switch (t) {
-      Tone.moneyIn => p.text,
+      // Grey in dark, where a device accent can be nearly as light as white
+      Tone.moneyIn => p.surface.computeLuminance() < 0.2 ? p.textMuted : p.text,
       Tone.accent || Tone.out => p.accent,
       Tone.bill => Color.lerp(p.surface, p.accent, 0.45)!,
       Tone.before => p.borderStrong,

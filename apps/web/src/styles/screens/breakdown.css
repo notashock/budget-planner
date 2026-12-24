@@ -1,9 +1,15 @@
 /* The Details window: spending and saving by day, month and year.
-   Spending is the accent (--brand, which the user can change), bills a lighter step of it, money in plain ink. */
+   Spending is the accent (--brand, which the user can change), bills a lighter step of it, money in
+   plain ink: grey in dark, where a device accent can be nearly as light as white. */
 .bd-sheet.ui-sheet {
+  --bd-in: var(--text);
   --bd-bill: color-mix(in srgb, var(--brand) 45%, var(--surface));
   max-height: calc(100dvh - 12px);
   height: calc(100dvh - 12px);
+}
+[data-theme='dark'] .bd-sheet.ui-sheet { --bd-in: var(--text-muted); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .bd-sheet.ui-sheet { --bd-in: var(--text-muted); }
 }
 @media (min-width: 768px) {
   .bd-sheet.ui-sheet { max-height: 92vh; height: 92vh; }
@@ -11,7 +17,7 @@
 
 .bd { display: flex; flex-direction: column; gap: var(--space-3); }
 
-.bd-fill-in { background: var(--text); }
+.bd-fill-in { background: var(--bd-in); }
 .bd-fill-brand,
 .bd-fill-out { background: var(--brand); }
 .bd-fill-bill { background: var(--bd-bill); }
@@ -185,7 +191,7 @@ button.bd-col { cursor: pointer; }
 .bd-lines { position: relative; height: 100%; touch-action: pan-y; }
 .bd-lines svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .bd-line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
-.bd-line-in { stroke: var(--text); }
+.bd-line-in { stroke: var(--bd-in); }
 .bd-line-brand,
 .bd-line-out { stroke: var(--brand); }
 .bd-line-before { stroke: var(--border-strong); }

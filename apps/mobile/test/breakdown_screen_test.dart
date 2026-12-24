@@ -194,6 +194,8 @@ void main() {
     expect(toneColor(p, Tone.out), blue);
     expect(toneColor(p, Tone.bill), Color.lerp(p.surface, blue, 0.45));
     expect(toneColor(p, Tone.moneyIn), p.text);
+    // A device accent in dark mode is nearly white, so money in is grey there
+    expect(toneColor(AppPalette.dark, Tone.moneyIn), AppPalette.dark.textMuted);
   });
 
   test('axis steps are round and cover both ends', () {
