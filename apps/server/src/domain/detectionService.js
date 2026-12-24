@@ -113,8 +113,9 @@ function bankWords(bankCode) {
  * the account digits; then the account the user picked for this bank and
  * digits last time (`learned`); then the only account of that kind at that bank.
  * A card alert prefers credit cards; a card issuer's sender (SBI Card, Amex) is always a card.
+ * `digitsOnly` is for the other account named in a message, which is often at another bank.
  */
-export function resolveAccount(rows, d, learned = null) {
+export function resolveAccount(rows, d, learned = null, { digitsOnly = false } = {}) {
   if (!rows?.length) return null;
   const bank = d.bankCode ? SENDERS.banks.find((b) => b.code === d.bankCode) : null;
   const isCard = d.instrument === 'card' || bank?.type === 'card';
@@ -131,6 +132,7 @@ export function resolveAccount(rows, d, learned = null) {
     if (hits.length === 1) return hits[0].id;
     if (hits.length > 1) return hits.some((a) => a.id === learned) ? learned : null;
   }
+  if (digitsOnly) return null;
   if (learned && rows.some((a) => a.id === learned)) return learned;
   // Accounts saved without digits: the only one of that kind at that bank
   if (!words.length) return null;
@@ -212,7 +214,7 @@ async function findCrossSourceTwin(userId, d, accountId) {
  * way, same amount, on a different account, close in time.
  */
 async function findTransferLeg(userId, d, accountId) {
-  if (!accountId) return null;
+  if (!accountId && !d.bankCode) return null;
   const window = PAIR_WINDOW_TRANSFER_MS;
   const rows = await db
     .select()
@@ -228,12 +230,22 @@ async function findTransferLeg(userId, d, accountId) {
     ))
     .orderBy(desc(s.detections.receivedAt));
   return rows.find((r) => {
-    if (!r.accountId || r.accountId === accountId) return false;
-    if (r.status === 'confirmed') return r.otherAccountId === accountId && r.isTransfer;
+    const known = Boolean(accountId && r.accountId);
+    // Two different accounts: by account when both are known, else by digits, else by bank
+    const apart = known
+      ? r.accountId !== accountId
+      : r.last4 && d.last4
+        ? r.last4 !== d.last4
+        : Boolean(r.bankCode && d.bankCode && r.bankCode !== d.bankCode);
+    if (!apart) return false;
+    if (r.status === 'confirmed') return Boolean(accountId) && r.otherAccountId === accountId && r.isTransfer;
     // A named rail, or digits that point at each other, may wait longer than a coincidence
-    const linked = r.otherAccountId === accountId || (d.otherLast4 && r.last4 === d.otherLast4);
+    const linked =
+      (accountId && r.otherAccountId === accountId) ||
+      (d.otherLast4 && r.last4 === d.otherLast4) ||
+      (r.otherLast4 && d.last4 === r.otherLast4);
     const near = Math.abs(r.receivedAt.getTime() - d.receivedAt.getTime()) <= PAIR_WINDOW_MS;
-    return linked || near || r.isTransfer || d.isTransfer;
+    return Boolean(linked || near || r.isTransfer || d.isTransfer);
   }) || null;
 }
 
@@ -249,11 +261,11 @@ async function insertOne(userId, d, getAccounts) {
   const twin = await findCrossSourceTwin(userId, d, accountId);
   const ownAccount = accountId || twin?.accountId || null;
   // "credited to A/c XX9012": one of the user's own accounts?
-  let otherAccountId = d.otherLast4 ? resolveAccount(await getAccounts(), { ...d, last4: d.otherLast4, instrument: 'account' }) : null;
+  let otherAccountId = d.otherLast4 ? resolveAccount(await getAccounts(), { ...d, last4: d.otherLast4, instrument: 'account' }, null, { digitsOnly: true }) : null;
   if (otherAccountId === ownAccount) otherAccountId = null;
   // The other leg already arrived (debit at one bank, credit at the other)?
   const leg = twin ? null : await findTransferLeg(userId, d, ownAccount);
-  if (leg) otherAccountId = leg.accountId;
+  if (leg) otherAccountId = leg.accountId || otherAccountId;
   const [row] = await db
     .insert(s.detections)
     .values({
@@ -262,7 +274,7 @@ async function insertOne(userId, d, getAccounts) {
       fingerprint,
       accountId: ownAccount,
       otherAccountId,
-      isTransfer: d.isTransfer || Boolean(otherAccountId),
+      isTransfer: d.isTransfer || Boolean(otherAccountId) || Boolean(leg),
       // The second leg folds into the first, so one transfer is logged, not a spend plus an income
       status: twin || leg ? 'merged' : 'pending',
       mergedIntoId: twin?.id || leg?.id || null
@@ -272,7 +284,7 @@ async function insertOne(userId, d, getAccounts) {
   if (row && leg && leg.status === 'pending') {
     await db
       .update(s.detections)
-      .set({ isTransfer: true, otherAccountId: ownAccount, updatedAt: new Date() })
+      .set({ isTransfer: true, otherAccountId: ownAccount || leg.otherAccountId, updatedAt: new Date() })
       .where(and(eq(s.detections.id, leg.id), eq(s.detections.userId, userId)));
   }
   if (row) return { detection: row, duplicate: false };

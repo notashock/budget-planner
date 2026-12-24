@@ -294,6 +294,30 @@ describe('Detected Transactions API', () => {
     expect(row.suggestedCategory).toBe('Groceries');
   });
 
+  it('pairs a self transfer between banks even when those accounts have no saved digits', async () => {
+    const out = (await post(sms({ bankCode: 'KOTAK', last4: '3333', direction: 'debit', amount: 777700, counterparty: 'ASHOK', reference: null }))).body.data.detections[0];
+    const into = (await post(sms({ bankCode: 'IDFC', last4: '4444', direction: 'credit', amount: 777700, counterparty: '', reference: null }))).body.data.detections[0];
+    expect(into).toMatchObject({ status: 'merged', mergedIntoId: out.id, isTransfer: true });
+    const list = await request(app).get('/api/v1/detections').set(auth);
+    expect(list.body.data.detections.find((x) => x.id === out.id)).toMatchObject({ isTransfer: true });
+    expect(list.body.data.detections.find((x) => x.id === into.id)).toBeUndefined();
+  });
+
+  it('pairs a UPI transfer between two saved accounts with no transfer wording', async () => {
+    const out = (await post(sms({ direction: 'debit', amount: 888800, counterparty: 'ASHOK', reference: null }))).body.data.detections[0];
+    const into = (await post(sms({ bankCode: 'SBI', last4: '9012', direction: 'credit', amount: 888800, counterparty: 'ashok@okhdfc', reference: null }))).body.data.detections[0];
+    expect(into).toMatchObject({ status: 'merged', mergedIntoId: out.id, accountId: sbiId, otherAccountId: hdfcId });
+    const list = await request(app).get('/api/v1/detections').set(auth);
+    expect(list.body.data.detections.find((x) => x.id === out.id)).toMatchObject({ isTransfer: true, otherAccountId: sbiId });
+  });
+
+  it('pairs the debit and credit by amount and account numbers, even hours apart', async () => {
+    const t = Date.UTC(2026, 0, 2, 10, 0);
+    const out = (await post(sms({ bankCode: 'AXIS', last4: '5555', otherLast4: '6666', direction: 'debit', amount: 999900, counterparty: '', reference: null, receivedAt: new Date(t).toISOString() }))).body.data.detections[0];
+    const into = (await post(sms({ bankCode: 'IDFC', last4: '6666', direction: 'credit', amount: 999900, counterparty: '', reference: null, receivedAt: new Date(t + 2 * 3600_000).toISOString() }))).body.data.detections[0];
+    expect(into).toMatchObject({ status: 'merged', mergedIntoId: out.id, isTransfer: true });
+  });
+
   describe('capture tokens', () => {
     let token;
     let tokenId;
