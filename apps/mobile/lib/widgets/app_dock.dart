@@ -110,14 +110,16 @@ class _ProfileBubble extends StatelessWidget {
     final duration = AppMotion.of(context, AppTokens.durSlow);
     // In: slides out of the island's edge, pops a touch past full size and
     // settles while the avatar turns in. Out: shrinks and slides back into the
-    // island, which springs wider to take the room.
+    // island, which widens to take the room.
     final bubble = Glass(
       radius: BorderRadius.circular(AppDock._height / 2),
       child: const SizedBox(width: AppDock._height, height: AppDock._height, child: Center(child: ProfileButton())),
     );
     return AnimatedContainer(
       duration: duration,
-      curve: AppMotion.spring,
+      // The spring overshoots its target, and a width can't go below 0: only
+      // the way in may use it.
+      curve: visible ? AppMotion.spring : AppTokens.easeOut,
       width: visible ? AppDock._height + 10 : 0,
       height: AppDock._height,
       child: ClipRect(
