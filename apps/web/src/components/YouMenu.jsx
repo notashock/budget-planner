@@ -17,6 +17,7 @@ import {
 export function YouMenu({
   user,
   currentMonth,
+  canSetUpSalary = false,
   onOpenSalarySafeline,
   onLogout,
   onLogoutEverywhere,
@@ -102,7 +103,7 @@ export function YouMenu({
               )}
             </div>
 
-            {currentMonth && (
+            {(currentMonth || canSetUpSalary) && (
               <button
                 type="button"
                 className="app-dropdown-item"

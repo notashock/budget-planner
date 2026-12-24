@@ -41,7 +41,10 @@ class ApiException implements Exception {
   /// Server error code from the envelope, e.g. `VALIDATION_ERROR`.
   final String? code;
 
-  ApiException(this.message, [this.statusCode = 0, ApiErrorKind? kind, this.code])
+  /// What the server added to the error, e.g. the entry a question is about.
+  final Object? details;
+
+  ApiException(this.message, [this.statusCode = 0, ApiErrorKind? kind, this.code, this.details])
       : kind = kind ?? _kindForStatus(statusCode);
 
   static ApiErrorKind _kindForStatus(int status) {
@@ -85,6 +88,9 @@ class ApiService {
   static final ApiService _instance = ApiService._internal();
   factory ApiService() => _instance;
   ApiService._internal();
+
+  /// Shown to people, so without the server's address or the socket's own words.
+  static const _offline = 'Can’t reach the server. Check your connection and try again.';
 
   String _baseUrl = StorageService.defaultBaseUrl;
   http.Client _client = http.Client();
@@ -235,10 +241,10 @@ class ApiService {
         0,
         ApiErrorKind.timeout,
       );
-    } on SocketException catch (e) {
-      throw ApiException('No connection to the server at $_baseUrl (${e.message})', 0, ApiErrorKind.offline);
-    } on http.ClientException catch (e) {
-      throw ApiException('No connection to the server at $_baseUrl (${e.message})', 0, ApiErrorKind.offline);
+    } on SocketException {
+      throw ApiException(_offline, 0, ApiErrorKind.offline);
+    } on http.ClientException {
+      throw ApiException(_offline, 0, ApiErrorKind.offline);
     }
 
     dynamic responseData;
@@ -268,16 +274,18 @@ class ApiService {
 
     String errorMsg = 'Request failed (${response.statusCode})';
     String? code;
+    Object? details;
     if (responseData is Map && responseData['error'] != null) {
       final err = responseData['error'];
       if (err is Map) {
         if (err['message'] != null) errorMsg = err['message'].toString();
         if (err['code'] != null) code = err['code'].toString();
+        details = err['details'];
       } else {
         errorMsg = err.toString();
       }
     }
-    throw ApiException(errorMsg, response.statusCode, null, code);
+    throw ApiException(errorMsg, response.statusCode, null, code, details);
   }
 
   String _accountsPath(String? type, bool includeArchived) {

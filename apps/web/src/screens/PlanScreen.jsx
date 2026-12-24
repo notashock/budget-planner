@@ -414,6 +414,17 @@ export function PlanScreen({
   }, { dependencies: [selectedAccountId, viewSubmode, timeframe], scope: containerRef });
 
   if (isIrregularDashboard) {
+    // There is no simulation without a month: the planned payments themselves
+    const plannedEvents = transactions
+      .filter((t) => t.status === 'planned' && !t.isIncome)
+      .map((t) => ({
+        ...t,
+        transactionId: t.id || t._id,
+        label: t.name,
+        date: t.plannedDate || t.date,
+        amount: -Math.abs(t.plannedAmount ?? t.amount ?? 0),
+        origin: t.destinationAccountId ? 'transfer' : t.origin
+      }));
     const quarters = irregularMetrics.quarterly || [];
     const yearly = irregularMetrics.yearly || [];
 
@@ -499,6 +510,16 @@ export function PlanScreen({
             </div>
           )}
         </div>
+
+        <UpcomingOutflows
+          events={plannedEvents}
+          todayStr={realTodayStr}
+          currencySymbol={currencySymbol}
+          isReviewMode={isReviewMode}
+          onPay={onPayTransaction || onTogglePaid ? handlePayUpcoming : null}
+          title="Due soon"
+          maxRows={3}
+        />
 
         {/* Runway first: the planner's headline measure for irregular income */}
         <RunwayGauge

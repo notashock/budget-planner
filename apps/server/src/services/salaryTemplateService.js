@@ -1,4 +1,4 @@
-import { eq, and, desc, asc, or, lt } from 'drizzle-orm';
+import { eq, and, desc, asc, or, lt, gte, lte } from 'drizzle-orm';
 import { db, transactional, savepoint } from '../db/index.js';
 import * as s from '../db/schema.js';
 import {
@@ -9,10 +9,11 @@ import {
   formatDate
 } from '@budget/engine';
 import { validateUserAccount } from './accountValidation.js';
-import { ValidationError, NotFoundError } from '../utils/errors.js';
+import { AppError, ValidationError, NotFoundError } from '../utils/errors.js';
 import { serialize } from '../utils/serializer.js';
 import { isHistoricalPastMonth } from '../domain/monthLifecycle.js';
-import { adoptGoalsWithoutMonth } from '../domain/monthHelpers.js';
+import { adoptEntriesWithoutMonth } from '../domain/monthHelpers.js';
+import { LedgerService } from '../domain/ledgerService.js';
 import { carryPlansIntoCycle } from '../domain/recurringPlans.js';
 import { localNow } from '../utils/clock.js';
 
@@ -36,6 +37,48 @@ export function periodMonthKey(bounds, periodType) {
 function getTodayIso() {
   const now = localNow();
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
+/** Sets a month's stored openings to what every entry before it, and not in it, left. */
+async function storeLedgerOpenings(userId, month) {
+  const openings = await db.query.monthAccountOpenings.findMany({ where: eq(s.monthAccountOpenings.monthId, month.id) });
+  const ledger = await LedgerService.balancesAtMonthStart(userId, openings.map((o) => o.accountId), month.startDate, month.id);
+  let openingBalance = 0;
+  for (const o of openings) {
+    const amount = ledger[o.accountId] ?? o.amount;
+    openingBalance += amount;
+    if (amount !== o.amount) await db.update(s.monthAccountOpenings).set({ amount }).where(eq(s.monthAccountOpenings.id, o.id));
+  }
+  const [updated] = await db.update(s.months).set({ openingBalance }).where(eq(s.months.id, month.id)).returning();
+  return updated;
+}
+
+const shiftDays = (iso, days) => new Date(Date.parse(`${iso}T00:00:00Z`) + days * 86400000).toISOString().slice(0, 10);
+
+/**
+ * The income entry that already is the salary being set up, or null to log a new one.
+ * The same day, amount and account is taken as it. One within a week and a fifth of the
+ * amount might be: the user is asked (409 SALARY_MAY_BE_LOGGED), as adding it again would
+ * leave the balance too high. [answer] is their reply: the entry's id, or null for "add it".
+ */
+async function findLoggedSalary(userId, { amount, date, accountId, answer }) {
+  if (answer === null) return null;
+  const incomes = await db.query.transactions.findMany({
+    where: and(
+      eq(s.transactions.userId, userId), eq(s.transactions.isIncome, true), eq(s.transactions.status, 'successful'),
+      gte(s.transactions.date, shiftDays(date, -7)), lte(s.transactions.date, shiftDays(date, 7))
+    )
+  });
+  const daysOff = (t) => Math.abs(Date.parse(t.date) - Date.parse(date)) / 86400000;
+  const near = incomes
+    .filter((t) => !['held_in', 'lent_repaid', 'transfer'].includes(t.origin) && Math.abs(t.amount - amount) <= amount / 5)
+    .sort((a, b) => Math.abs(a.amount - amount) - Math.abs(b.amount - amount) || daysOff(a) - daysOff(b));
+  const same = near.find((t) => (answer ? t.id === answer : t.date === date && t.amount === amount && t.accountId === accountId));
+  if (same || near.length === 0) return same || null;
+  const { id, name, amount: loggedAmount, date: loggedDate } = near[0];
+  throw new AppError('You may have logged this salary already.', 409, 'SALARY_MAY_BE_LOGGED', {
+    entry: { id, name, amount: loggedAmount, date: loggedDate }
+  });
 }
 
 export const SalaryTemplateService = {
@@ -140,8 +183,23 @@ export const SalaryTemplateService = {
     if (payload.markCredited && p1Month && !p1Month.isSalaryCredited && effDate <= today
         && effDate >= (p1Month.incomeCreditDate || p1Month.startDate)) {
       if (!receiving?.openingBalanceDate || effDate >= receiving.openingBalanceDate) {
-        const { MonthTransitions } = await import('../domain/monthTransitions.js');
-        await MonthTransitions.creditSalary(userId, p1Month.year, p1Month.month, { amount: Math.round(numAmount), date: effDate, advance: false });
+        // Already logged by hand while there was no month: that entry is the salary, not a second one
+        const logged = await findLoggedSalary(userId, {
+          amount: Math.round(numAmount), date: effDate, accountId: receivingAccountId, answer: payload.loggedSalaryId
+        });
+        if (logged) {
+          await db.update(s.transactions)
+            .set({ origin: 'salary', monthId: logged.monthId || p1Month.id, updatedAt: new Date() })
+            .where(eq(s.transactions.id, logged.id));
+          // Paid a few days before the month starts, it was part of the openings until now
+          if (!logged.monthId) await storeLedgerOpenings(userId, p1Month);
+          await db.update(s.months)
+            .set({ isSalaryCredited: true, salaryCreditedDate: logged.date, incomeAmount: logged.amount, updatedAt: new Date() })
+            .where(eq(s.months.id, p1Month.id));
+        } else {
+          const { MonthTransitions } = await import('../domain/monthTransitions.js');
+          await MonthTransitions.creditSalary(userId, p1Month.year, p1Month.month, { amount: Math.round(numAmount), date: effDate, advance: false });
+        }
       } else {
         // Paid before the balance was taken, so that balance already holds it
         await db.update(s.months).set({ isSalaryCredited: true, salaryCreditedDate: effDate, updatedAt: new Date() })
@@ -313,6 +371,8 @@ export const SalaryTemplateService = {
       }).returning();
       month = newMonth;
 
+      // A first month can follow weeks of entries kept without one: open with what they left
+      const isFirst = await adoptEntriesWithoutMonth(userId, newMonth);
       for (const op of initialOpenings) {
         await db.insert(s.monthAccountOpenings).values({
           monthId: newMonth.id,
@@ -320,7 +380,7 @@ export const SalaryTemplateService = {
           amount: op.amount
         });
       }
-      await adoptGoalsWithoutMonth(userId, newMonth);
+      if (isFirst) month = await storeLedgerOpenings(userId, newMonth);
     } else {
       // Update boundaries if missing
       if (!month.startDate || !month.endDate) {

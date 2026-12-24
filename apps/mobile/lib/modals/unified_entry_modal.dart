@@ -282,12 +282,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
     if (from != null && (fromWallet || banks.any((b) => b.id == from))) {
       _sourceAccountType = fromWallet ? 'wallet' : 'bank';
       _sourceAccountId = from;
-      if (_destAccountId == from) {
-        // Move to the first other account: a bank when the source is a wallet, else any
-        final others = [...(fromWallet ? banks : wallets), ...banks, ...wallets].where((a) => a.id != from);
-        _destAccountId = others.isEmpty ? null : others.first.id;
-        _destAccountType = others.isNotEmpty && wallets.any((w) => w.id == others.first.id) ? 'wallet' : 'bank';
-      }
+      _keepDestApart(budget);
     }
 
     if (_activeType == EntryType.goal) {
@@ -331,6 +326,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
           if (type == 'credit_card') return;
           _sourceAccountType = type;
           _sourceAccountId = id;
+          _keepDestApart(budget);
         } else {
           _accountType = type;
           _selectedAccountId = id;
@@ -1645,6 +1641,17 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
     );
   }
 
+  /// From picked the account in To: To becomes the first other account, a bank
+  /// when the money leaves a wallet.
+  void _keepDestApart(BudgetProvider budget) {
+    if (_destAccountId != _sourceAccountId) return;
+    final banks = budget.bankAccountModels, wallets = budget.walletModels;
+    final fromWallet = wallets.any((w) => w.id == _sourceAccountId);
+    final other = [...(fromWallet ? banks : wallets), ...banks, ...wallets].where((a) => a.id != _sourceAccountId).firstOrNull;
+    _destAccountId = other?.id;
+    _destAccountType = other == null ? 'bank' : _kindType(other);
+  }
+
   /// Move form: note, then From and When as one-tap rails.
   Widget _buildMoveRows(BudgetProvider budget) {
     final label = _moveTarget == 'card' ? 'Pay from' : 'From';
@@ -1656,6 +1663,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
       _accountRail(label, [...budget.bankAccountModels, ...budget.walletModels], _sourceAccountId, (a) {
         _sourceAccountType = _kindType(a);
         _sourceAccountId = a.id;
+        _keepDestApart(budget);
       }, railKey: const ValueKey('move-from'), keyPrefix: 'move-from'),
       const SizedBox(height: 14),
       _dateRail('When'),
@@ -1665,7 +1673,8 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
   /// "To" as a rail, with web's Invert on its caption line.
   Widget _buildMoveTo(BudgetProvider budget) => _accountRail(
         'To',
-        [...budget.bankAccountModels, ...budget.walletModels],
+        // The account the money leaves is not a place to move it to
+        [...budget.bankAccountModels, ...budget.walletModels].where((a) => a.id != _sourceAccountId).toList(),
         _destAccountId,
         (a) {
           _destAccountType = _kindType(a);
@@ -2156,6 +2165,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
   void _setMoveTarget(BudgetProvider budget, String v) {
     _moveTarget = v;
     if (v == 'card') _cardId ??= budget.simulatedCards.first.account.id;
+    if (v == 'account') _keepDestApart(budget);
   }
 
   Widget _buildTab(EntryType type, String title, bool isDark) {

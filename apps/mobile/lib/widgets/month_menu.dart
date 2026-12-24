@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../engine/calendar.dart' show formatPeriodLabel;
 import '../modals/month_modals.dart';
+import '../modals/salary_safeline_modal.dart';
 import '../providers/budget_provider.dart' show isFuturePeriod;
 import '../providers/budget_view.dart';
 import '../theme/app_palette.dart';
@@ -89,7 +90,8 @@ class MonthMenu extends StatelessWidget {
             context: context,
             isScrollControlled: true,
             backgroundColor: Colors.transparent,
-            builder: (_) => const RolloverModal(),
+            // No month to go on from: a salary opens the first one
+            builder: (_) => months.isEmpty ? const SalarySafelineModal() : const RolloverModal(),
           );
           return;
         }
@@ -110,7 +112,7 @@ class MonthMenu extends StatelessWidget {
             child: Row(children: [
               WebIcon(WebIcons.plus, size: 13, color: p.accent),
               const SizedBox(width: 6),
-              Text('Start ${months.isEmpty ? 'Next Month' : next}',
+              Text(months.isEmpty ? 'Set up a monthly salary' : 'Start $next',
                   style: AppTypography.inter(fontSize: 12, fontWeight: FontWeight.w600, color: p.accent)),
             ]),
           ),

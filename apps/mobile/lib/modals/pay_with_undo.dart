@@ -5,7 +5,6 @@ import '../models/transaction.dart';
 import '../providers/budget_provider.dart';
 import '../services/outbox.dart' show WriteResult;
 import 'mark_paid_modal.dart';
-import 'transaction_detail_modal.dart' show canEditTransaction, openEditTransaction;
 
 /// Plans that open the details instead of being paid in one tap: income (a
 /// salary can start a new cycle) and payments into another account. Neither
@@ -21,7 +20,8 @@ Transaction? _find(BudgetProvider budget, String id) {
 
 /// One tap or swipe pays a plan on every screen. The payment is sent (or kept
 /// on the phone when offline) at once, so closing the app can't lose it; the
-/// message has Undo, which takes it back, and Details.
+/// message has Undo, which takes it back, and Details, which asks what was really
+/// paid, when and from where, and whether the rest is still owed.
 Future<void> payWithUndo(
   BuildContext context, {
   required String id,
@@ -69,8 +69,13 @@ Future<void> payWithUndo(
     } catch (_) {
       return;
     }
-    final paid = _find(budget, id);
-    if (paid != null && canEditTransaction(paid) && context.mounted) await openEditTransaction(context, paid);
+    if (plan == null || !context.mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => MarkPaidModal(transaction: plan, undoFirst: () => budget.undoPayment(id, accountId: plan.accountId)),
+    );
   }
 
   void offerUndo(String text, {bool withDetails = true}) => messenger

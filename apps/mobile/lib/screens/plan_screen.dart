@@ -3,6 +3,7 @@ import '../engine/engine.dart';
 import '../providers/budget_provider.dart';
 import '../providers/budget_view.dart';
 import '../models/account.dart';
+import '../models/transaction.dart';
 import '../widgets/summary_cards.dart';
 import '../widgets/step_line_chart.dart';
 import '../widgets/timeline_list.dart';
@@ -258,17 +259,44 @@ class _PlanScreenState extends State<PlanScreen> {
     );
   }
 
+  /// A planned payment as the Due soon card reads it: there is no simulation without a month.
+  static TimelineEvent _plannedEvent(Transaction t) => TimelineEvent(
+        id: t.id,
+        transactionId: t.id,
+        date: t.dueDate,
+        day: int.tryParse(t.dueDate.split('-').last) ?? 1,
+        type: 'transaction',
+        name: t.name,
+        amount: -t.displayAmount,
+        runningBalance: 0,
+        accountId: t.accountId,
+        status: 'planned',
+        raw: {if (t.destinationAccountId != null) 'origin': 'transfer'},
+      );
+
   Widget _buildIrregular(BudgetProvider budget, bool isDark, Color border, Color text, Color textSecondary, String currencySymbol) {
     final metrics = calculateIrregularMetrics(
       transactions: budget.transactions,
       accounts: [...budget.bankAccounts, ...budget.wallets],
     );
+    final now = DateTime.now();
+    final today = '${now.year}-${'${now.month}'.padLeft(2, '0')}-${'${now.day}'.padLeft(2, '0')}';
     return Scaffold(
       body: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: EdgeInsets.fromLTRB(10, 2, 10, MediaQuery.paddingOf(context).bottom + 16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           _buildAccountFilterBar(budget, isDark, border, text, textSecondary, currencySymbol),
+          const SizedBox(height: 10),
+          DueSoonCard(
+            events: [
+              for (final t in budget.transactionModels)
+                if (t.isPlanned && !t.isIncome) _plannedEvent(t),
+            ],
+            today: today,
+            currencySymbol: currencySymbol,
+            onPay: (e) => _payUpcoming(context, e, today, null),
+          ),
           const SizedBox(height: 10),
           RunwayGauge(metrics: metrics, currencySymbol: currencySymbol),
           const SizedBox(height: 10),

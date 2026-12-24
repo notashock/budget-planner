@@ -136,7 +136,9 @@ void main() {
       script([() => throw http.ClientException('Connection refused')]);
       await expectLater(
         api.getMonths(),
-        throwsA(isA<ApiException>().having((e) => e.kind, 'kind', ApiErrorKind.offline)),
+        throwsA(isA<ApiException>()
+            .having((e) => e.kind, 'kind', ApiErrorKind.offline)
+            .having((e) => '$e', 'text', 'Can’t reach the server. Check your connection and try again.')),
       );
       expect(sent, hasLength(2));
     });

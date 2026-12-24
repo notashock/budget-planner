@@ -275,6 +275,15 @@ describe('Phase E: Move and inline category pills', () => {
     expect(document.body.querySelector('[data-testid="move-to-chips"] [aria-checked="true"]')).toHaveTextContent('Cash Wallet');
   });
 
+  it('From takes the account out of To, and To changes when it was that one', () => {
+    renderEntry({ initialMode: 'transfer' });
+    const chips = (id) => within(screen.getByTestId(id));
+    expect(chips('move-to-chips').queryByRole('radio', { name: /Main Bank/ })).toBeNull();
+    fireEvent.click(chips('entry-account-chips').getByRole('radio', { name: /Cash Wallet/ }));
+    expect(chips('move-to-chips').queryByRole('radio', { name: /Cash Wallet/ })).toBeNull();
+    expect(chips('move-to-chips').getByRole('radio', { checked: true })).toHaveTextContent('Main Bank');
+  });
+
   it('Category is an inline pill strip; clicking a pill selects it in 1 tap', () => {
     renderEntry();
     expect(screen.getByRole('option', { name: 'Food' })).toHaveAttribute('aria-selected', 'true');

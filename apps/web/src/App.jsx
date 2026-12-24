@@ -839,13 +839,23 @@ export default function App() {
       showSavedToast(
         `Paid ${paid?.name || plan?.name || 'the bill'}`,
         paid?.transferId ? null : () => api.undoPayment(txId, plan?.accountId ? { accountId: plan.accountId } : {}),
-        paid?.id && !paid.transferId ? () => handleEditItem(paid) : undefined
+        // Details asks what was really paid; confirming it replaces this payment
+        paid?.id && !paid.transferId && plan ? () => { payUndoneRef.current = false; setPayDetailsTx({ ...plan, paidInOneTap: true }); } : undefined
       );
     } catch (err) {
       setToast({ id: Date.now(), message: `Not marked as paid. ${err?.message || 'Please try again.'}` });
     } finally {
       payingIdsRef.current.delete(txId);
     }
+  };
+
+  const payUndoneRef = useRef(false);
+  const handlePayDetails = async (txId, payData) => {
+    if (payDetailsTx?.paidInOneTap && !payUndoneRef.current) {
+      await api.undoPayment(txId, payDetailsTx.accountId ? { accountId: payDetailsTx.accountId } : {});
+      payUndoneRef.current = true;
+    }
+    return handlePayTransaction(txId, payData);
   };
 
   const handleCancelTransaction = async (txId, cancelData) => {
@@ -1249,6 +1259,23 @@ export default function App() {
   };
 
 
+  // A salary for someone without months: the server opens the first one, from the last payday
+  const handleSetUpSalary = async ({ amount, accountId, paidOn, loggedSalaryId }) => {
+    await api.saveSalaryTemplate({
+      amount,
+      expectedCreditDay: Number(paidOn.slice(8)),
+      receivingAccountId: accountId,
+      periodType: 'salary_cycle',
+      effectiveDate: paidOn,
+      markCredited: true,
+      // The answer to "is that this salary?": the entry, or null to add the salary too
+      ...(loggedSalaryId !== undefined ? { loggedSalaryId } : {})
+    });
+    setSettings(await api.getSettings());
+    await loadAccounts();
+    await loadMonths();
+  };
+
   const pendingSalaryTx = useMemo(() => {
     return transactions.find((t) => t.direction === 'income' && t.origin === 'salary' && t.status === 'planned');
   }, [transactions]);
@@ -1355,7 +1382,7 @@ export default function App() {
       currentMonth={currentMonth}
       onSelectMonth={(y, m) => loadMonthDetails(y, m)}
       isReviewMode={isReviewMode}
-      onOpenRollover={() => setRolloverModalOpen(true)}
+      onOpenRollover={() => (months.length === 0 ? setIsSalarySafelineOpen(true) : setRolloverModalOpen(true))}
       nextMonthLabel={nextMonthLabel}
     />
   );
@@ -1363,6 +1390,7 @@ export default function App() {
     <YouMenu
       user={user}
       currentMonth={currentMonth}
+      canSetUpSalary={months.length === 0}
       onOpenSalarySafeline={() => setIsSalarySafelineOpen(true)}
       onLogout={handleLogout}
       onLogoutEverywhere={handleLogoutEverywhere}
@@ -1641,7 +1669,7 @@ export default function App() {
       <SettleSheet
         bill={payDetailsTx}
         onClose={() => setPayDetailsTx(null)}
-        onPay={handlePayTransaction}
+        onPay={handlePayDetails}
         bankAccounts={bankAccounts}
         wallets={wallets}
         creditCards={creditCards}
@@ -1667,6 +1695,8 @@ export default function App() {
       <OnceOpened open={isSalarySafelineOpen}>
         <SalarySafelineModal
           isOpen={isSalarySafelineOpen}
+          wallets={wallets}
+          onSetUp={months.length === 0 ? handleSetUpSalary : null}
           onClose={() => setIsSalarySafelineOpen(false)}
           month={currentMonth}
           bankAccounts={bankAccounts}

@@ -2,6 +2,7 @@ import { and, eq, gte, inArray, isNull, lte, ne, or, lt } from 'drizzle-orm';
 import { db } from '../db/index.js';
 import * as s from '../db/schema.js';
 import { LedgerService, settledEffect } from './ledgerService.js';
+import { moveUnpaidPlans } from './recurringPlans.js';
 import { localNow } from '../utils/clock.js';
 
 export function pad(n) {
@@ -184,25 +185,43 @@ export const salaryTxCondition = () => or(
 );
 
 /**
- * Goals saved while the user had no month (ADR 0082) join the first month they get,
- * together with their planned payments dated in it.
+ * What a user saved while they had no month (ADR 0082) joins the first month they get.
+ * Goals come with their planned payments; entries and plans dated in the month are part of
+ * it, and an unpaid plan from before it moves in, as at a rollover. Call it before the
+ * month's openings are stored: older money is in the openings (balancesAtMonthStart).
+ * @returns {Promise<boolean>} whether this is the user's first month
  */
-export async function adoptGoalsWithoutMonth(userId, month) {
+export async function adoptEntriesWithoutMonth(userId, month) {
   const adopted = await db.update(s.goals)
     .set({ monthId: month.id, updatedAt: new Date() })
     .where(and(eq(s.goals.userId, userId), isNull(s.goals.monthId)))
     .returning({ id: s.goals.id });
-  if (adopted.length === 0) return;
 
   const key = `${month.year}-${pad(month.month)}`;
-  await db.update(s.transactions)
-    .set({ monthId: month.id, updatedAt: new Date() })
-    .where(and(
-      eq(s.transactions.userId, userId),
-      eq(s.transactions.status, 'planned'),
-      isNull(s.transactions.monthId),
-      inArray(s.transactions.goalId, adopted.map((g) => g.id)),
-      gte(s.transactions.date, month.startDate || `${key}-01`),
-      lte(s.transactions.date, month.endDate || `${key}-31`)
-    ));
+  const start = month.startDate || `${key}-01`;
+  const end = month.endDate || `${key}-31`;
+  const unfiled = and(eq(s.transactions.userId, userId), isNull(s.transactions.monthId));
+  const inMonth = and(gte(s.transactions.date, start), lte(s.transactions.date, end));
+
+  const other = await db.query.months.findFirst({
+    where: and(eq(s.months.userId, userId), ne(s.months.id, month.id)),
+    columns: { id: true }
+  });
+  if (other) {
+    if (adopted.length > 0) {
+      await db.update(s.transactions)
+        .set({ monthId: month.id, updatedAt: new Date() })
+        .where(and(unfiled, inMonth, eq(s.transactions.status, 'planned'), inArray(s.transactions.goalId, adopted.map((g) => g.id))));
+    }
+    return false;
+  }
+
+  await db.update(s.transactions).set({ monthId: month.id, updatedAt: new Date() }).where(and(unfiled, inMonth));
+  await db.update(s.transfers).set({ monthId: month.id })
+    .where(and(eq(s.transfers.userId, userId), isNull(s.transfers.monthId), gte(s.transfers.date, start), lte(s.transfers.date, end)));
+  const overdue = await db.query.transactions.findMany({
+    where: and(unfiled, eq(s.transactions.status, 'planned'), lt(s.transactions.date, start))
+  });
+  await moveUnpaidPlans(userId, overdue, month);
+  return true;
 }

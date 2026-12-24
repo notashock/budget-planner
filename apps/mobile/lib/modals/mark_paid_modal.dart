@@ -14,9 +14,14 @@ import '../widgets/account_selector.dart';
 class MarkPaidModal extends StatefulWidget {
   final Transaction transaction;
 
+  /// Opened on a bill one tap already paid in full: takes that payment back
+  /// first, once, so the one confirmed here replaces it.
+  final Future<void> Function()? undoFirst;
+
   const MarkPaidModal({
     super.key,
     required this.transaction,
+    this.undoFirst,
   });
 
   @override
@@ -29,6 +34,7 @@ class _MarkPaidModalState extends State<MarkPaidModal> {
   String _accountType = 'bank';
   String? _selectedAccountId;
   bool _submitting = false;
+  bool _undone = false;
 
   /// Paid less than planned: keep the rest as a planned bill, or let it go.
   bool _keepRest = false;
@@ -104,6 +110,10 @@ class _MarkPaidModalState extends State<MarkPaidModal> {
     final dateStr = _formatDateYmd(_selectedDate);
 
     try {
+      if (widget.undoFirst != null && !_undone) {
+        await widget.undoFirst!();
+        _undone = true;
+      }
       final result = await budget.payTransaction(
         txId,
         accountId: _selectedAccountId,
