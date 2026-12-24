@@ -32,13 +32,13 @@ const REVERSAL = /\b(revers\w*|refund\w*)\b/i;
 const DEBIT = /\b(debited|spent|withdrawn|deducted|paid|sent|purchase|charged)\b/i;
 const CREDIT = /\b(credited|received|deposited|refunded|reversed|added)\b/i;
 // Card alerts that name no verb ("Txn Rs.500 On HDFC Bank Card 1234 At ..."): a debit, unless a credit word is there
-const WEAK_DEBIT = /\b(txn|transaction|used)\b/i;
+const WEAK_DEBIT = /\b(txn|transaction|used|using)\b/i;
 const CARD_WORD = /\bcard\b/i;
 
 const MONEY = /(?:rs\.?|inr|₹)\s*([\d,]+(?:\.\d{1,2})?)/gi;
 const FOREIGN = /\b(usd|eur|gbp|aed|sgd|aud|cad|jpy|chf)\s*([\d,]+(?:\.\d{1,2})?)/i;
 const BALANCE = /(?:avl\.?\s*bal(?:ance)?|available\s+bal(?:ance)?|bal(?:ance)?)\s*(?:is|:|-)?\s*(?:rs\.?|inr|₹)\s*([\d,]+(?:\.\d{1,2})?)/i;
-const ACCOUNT = /\b(a\/c|acct|account|card)\b(?:\s*(?:no\.?|number|ending(?:\s*(?:with|in))?))?[\s:]*[x*.]*\s*(\d{3,5})\b/i;
+const ACCOUNT = /\b(a\/c|acct|account|[a-z]*card)\b(?:\s*(?:no\.?|number|ending(?:\s*(?:with|in))?))?[\s:]*[x*.]*\s*(\d{3,5})\b/i;
 // XX1234, **1234, 4XXXXXXXXXXX1234, xxxx xxxx xxxx 1234 (Amex shows 5 digits; the last 4 are kept)
 const MASKED = /\b\d{0,6}(?:[x*]{2,}[ -]?)+(\d{3,5})\b/i;
 const ACCOUNT_ALL = new RegExp(ACCOUNT.source, 'gi');
@@ -49,9 +49,11 @@ const TRANSFER = /\b(neft|imps|rtgs|fund(?:s)? transfer|transferred|self[- ]?tra
 const REFERENCE = /\b(?:upi\/[a-z0-9]{2,5}\/|upi\s*ref(?:erence)?(?:\s*no\.?)?|upi|ref(?:erence)?(?:\s*(?:no|number))?\.?|rrn|utr|txn\s*id)[\s.:#-]*([a-z0-9]{6,22})\b/i;
 const COUNTERPARTY = /\b(?:to|at|towards|by|from|info:?)\s+(?:vpa\s+)?([a-z0-9@._&' -]{3,40}?)(?=\s+(?:on|ref|upi|via|avl|is|for|thru|using|at|by)\b|[.;,()]|\s*$)/i;
 // "UPI/P2M/998877665501/CHAI POINT": the payee is the part after the reference
-const UPI_PAYEE = /\bupi\/[a-z0-9]{2,5}\/\d{6,}\/([a-z0-9@._&' -]{2,40}?)(?=\s*[./]|\s*$)/i;
+const UPI_PAYEE = /\bupi\/[a-z0-9]{2,5}\/\d{6,}\/([a-z0-9@._&' -]{2,40}?)(?=\s*[./]|\s+(?:on|ref|via|avl|bal)\b|\s*$)/i;
 // "Not you? SMS BLOCK 2211 to 919951860002": the bank's footer names no payee
 const FOOTER = /\b(?:not you|if not (?:you|u|done by you)|not done by you|sms block|to block|to dispute|call \d)/i;
+const COUNTERPARTY_ALL = new RegExp(COUNTERPARTY.source, 'gi');
+const NOT_A_PAYEE = /^(your|a\/c|ac|acct|account|[a-z]*card)\b|^[+\d]/i;
 const ISO_DATE = /\b(20\d{2})-(\d{2})-(\d{2})\b/;
 const DATE = /\b(\d{1,2})(?:[-/ ]?([a-z]{3})[-/ ,]*|[-/ ](\d{1,2})[-/ ,]+)(\d{2,4})\b/i;
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
@@ -93,6 +95,13 @@ function otherAccountDigits(text, own) {
     }
   }
   return seen.find((d) => d !== own) || null;
+}
+
+/** The first "to/at/by/from X" that names someone, not the user's own account or card. */
+function firstPayee(text) {
+  COUNTERPARTY_ALL.lastIndex = 0;
+  for (let m; (m = COUNTERPARTY_ALL.exec(text));) if (!NOT_A_PAYEE.test(m[1].trim())) return m;
+  return null;
 }
 
 function firstIndex(re, text) {
@@ -138,7 +147,7 @@ export function parseMessage(text, { receivedAt = new Date() } = {}) {
   const ref = REFERENCE.exec(body);
   const footer = FOOTER.exec(body);
   const head = footer ? body.slice(0, footer.index) : body;
-  const cp = UPI_PAYEE.exec(head) || COUNTERPARTY.exec(head);
+  const cp = UPI_PAYEE.exec(head) || firstPayee(head);
   const bal = BALANCE.exec(body);
   const counterparty = cp ? cp[1].trim() : '';
   const last4 = acct ? acct[2].slice(-4) : masked ? masked[1].slice(-4) : null;
@@ -151,7 +160,7 @@ export function parseMessage(text, { receivedAt = new Date() } = {}) {
     last4,
     instrument: acct ? (/card/i.test(acct[1]) ? 'card' : 'account') : masked ? (CARD_WORD.test(body) ? 'card' : 'account') : null,
     reference: ref && /\d{6,}/.test(ref[1]) ? ref[1] : null,
-    counterparty: /^(your|a\/c|ac|acct|account|card)\b|^[+\d]/i.test(counterparty) ? '' : counterparty.slice(0, 60),
+    counterparty: NOT_A_PAYEE.test(counterparty) ? '' : counterparty.slice(0, 60),
     txnDate: parseDate(body, receivedAt),
     balanceAfter: bal ? toMinor(bal[1]) : null,
     isReversal: REVERSAL.test(body),
