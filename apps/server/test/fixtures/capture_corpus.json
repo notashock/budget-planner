@@ -246,7 +246,7 @@
         "last4": "9988",
         "instrument": "card",
         "txnDate": "2026-12-06",
-        "counterparty": ""
+        "counterparty": "SWIGGY"
       }
     },
     {
@@ -331,6 +331,19 @@
         "counterparty": "CHAI POINT",
         "reference": "998877665501",
         "balanceAfter": 880000
+      }
+    },
+    {
+      "sender": "VM-KOTAKB-S",
+      "text": "Sent Rs.260.00 from Kotak Bank AC X5555 to chaipoint@ybl on 24-12-26.UPI Ref 634511330001. Not you, kotak.com/fraud",
+      "expect": {
+        "direction": "debit",
+        "amount": 26000,
+        "last4": "5555",
+        "instrument": "account",
+        "counterparty": "chaipoint@ybl",
+        "reference": "634511330001",
+        "txnDate": "2026-12-24"
       }
     }
   ]

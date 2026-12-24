@@ -38,7 +38,7 @@ const CARD_WORD = /\bcard\b/i;
 const MONEY = /(?:rs\.?|inr|₹)\s*([\d,]+(?:\.\d{1,2})?)/gi;
 const FOREIGN = /\b(usd|eur|gbp|aed|sgd|aud|cad|jpy|chf)\s*([\d,]+(?:\.\d{1,2})?)/i;
 const BALANCE = /(?:avl\.?\s*bal(?:ance)?|available\s+bal(?:ance)?|bal(?:ance)?)\s*(?:is|:|-)?\s*(?:rs\.?|inr|₹)\s*([\d,]+(?:\.\d{1,2})?)/i;
-const ACCOUNT = /\b(a\/c|acct|account|[a-z]*card)\b(?:\s*(?:no\.?|number|ending(?:\s*(?:with|in))?))?[\s:]*[x*.]*\s*(\d{3,5})\b/i;
+const ACCOUNT = /\b(a\/c|ac|acct|account|[a-z]*card)\b(?:\s*(?:no\.?|number|ending(?:\s*(?:with|in))?))?[\s:]*[x*.]*\s*(\d{3,5})\b/i;
 // XX1234, **1234, 4XXXXXXXXXXX1234, xxxx xxxx xxxx 1234 (Amex shows 5 digits; the last 4 are kept)
 const MASKED = /\b\d{0,6}(?:[x*]{2,}[ -]?)+(\d{3,5})\b/i;
 const ACCOUNT_ALL = new RegExp(ACCOUNT.source, 'gi');
@@ -47,13 +47,15 @@ const MASKED_ALL = new RegExp(MASKED.source, 'gi');
 // is decided on the server, which knows their accounts (detectionService).
 const TRANSFER = /\b(neft|imps|rtgs|fund(?:s)? transfer|transferred|self[- ]?transfer|own a\/c|own account)\b/i;
 const REFERENCE = /\b(?:upi\/[a-z0-9]{2,5}\/|upi\s*ref(?:erence)?(?:\s*no\.?)?|upi|ref(?:erence)?(?:\s*(?:no|number))?\.?|rrn|utr|txn\s*id)[\s.:#-]*([a-z0-9]{6,22})\b/i;
-const COUNTERPARTY = /\b(?:to|at|towards|by|from|info:?)\s+(?:vpa\s+)?([a-z0-9@._&' -]{3,40}?)(?=\s+(?:on|ref|upi|via|avl|is|for|thru|using|at|by)\b|[.;,()]|\s*$)/i;
+const COUNTERPARTY = /\b(?:to|at|towards|by|from|info:?)\s+(?:vpa\s+)?([a-z0-9@._&' -]{3,40}?)(?=\s+(?:on|ref|upi|via|avl|is|for|thru|using|at|by|to)\b|[.;,()]|\s*$)/i;
 // "UPI/P2M/998877665501/CHAI POINT": the payee is the part after the reference
 const UPI_PAYEE = /\bupi\/[a-z0-9]{2,5}\/\d{6,}\/([a-z0-9@._&' -]{2,40}?)(?=\s*[./]|\s+(?:on|ref|via|avl|bal)\b|\s*$)/i;
+// ICICI cards: "on 25-Dec-26 on SWIGGY."
+const CARD_PAYEE = /\bon\s+\d{1,2}-[a-z]{3}-\d{2,4}\s+on\s+([a-z0-9@._&' -]{2,40}?)(?=\s*[.,;]|\s+avl\b|\s*$)/i;
 // "Not you? SMS BLOCK 2211 to 919951860002": the bank's footer names no payee
 const FOOTER = /\b(?:not you|if not (?:you|u|done by you)|not done by you|sms block|to block|to dispute|call \d)/i;
 const COUNTERPARTY_ALL = new RegExp(COUNTERPARTY.source, 'gi');
-const NOT_A_PAYEE = /^(your|a\/c|ac|acct|account|[a-z]*card)\b|^[+\d]/i;
+const NOT_A_PAYEE = /^(your|a\/c|ac|acct|account|[a-z]*card)\b|^[+\d]|\bac\s+[x*\d]/i;
 const ISO_DATE = /\b(20\d{2})-(\d{2})-(\d{2})\b/;
 const DATE = /\b(\d{1,2})(?:[-/ ]?([a-z]{3})[-/ ,]*|[-/ ](\d{1,2})[-/ ,]+)(\d{2,4})\b/i;
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
@@ -147,7 +149,7 @@ export function parseMessage(text, { receivedAt = new Date() } = {}) {
   const ref = REFERENCE.exec(body);
   const footer = FOOTER.exec(body);
   const head = footer ? body.slice(0, footer.index) : body;
-  const cp = UPI_PAYEE.exec(head) || firstPayee(head);
+  const cp = UPI_PAYEE.exec(head) || CARD_PAYEE.exec(head) || firstPayee(head);
   const bal = BALANCE.exec(body);
   const counterparty = cp ? cp[1].trim() : '';
   const last4 = acct ? acct[2].slice(-4) : masked ? masked[1].slice(-4) : null;

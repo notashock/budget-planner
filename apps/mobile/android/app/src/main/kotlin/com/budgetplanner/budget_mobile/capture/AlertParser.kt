@@ -57,7 +57,7 @@ object AlertParser {
         I,
     )
     private val ACCOUNT = Regex(
-        "\\b(a/c|acct|account|[a-z]*card)\\b(?:\\s*(?:no\\.?|number|ending(?:\\s*(?:with|in))?))?[\\s:]*[x*.]*\\s*(\\d{3,5})\\b",
+        "\\b(a/c|ac|acct|account|[a-z]*card)\\b(?:\\s*(?:no\\.?|number|ending(?:\\s*(?:with|in))?))?[\\s:]*[x*.]*\\s*(\\d{3,5})\\b",
         I,
     )
     // XX1234, **1234, 4XXXXXXXXXXX1234, xxxx xxxx xxxx 1234 (Amex shows 5 digits; the last 4 are kept)
@@ -68,11 +68,14 @@ object AlertParser {
         I,
     )
     private val COUNTERPARTY = Regex(
-        "\\b(?:to|at|towards|by|from|info:?)\\s+(?:vpa\\s+)?([a-z0-9@._&' -]{3,40}?)(?=\\s+(?:on|ref|upi|via|avl|is|for|thru|using|at|by)\\b|[.;,()]|\\s*$)",
+        "\\b(?:to|at|towards|by|from|info:?)\\s+(?:vpa\\s+)?([a-z0-9@._&' -]{3,40}?)(?=\\s+(?:on|ref|upi|via|avl|is|for|thru|using|at|by|to)\\b|[.;,()]|\\s*$)",
         I,
     )
     // "UPI/P2M/998877665501/CHAI POINT": the payee is the part after the reference
     private val UPI_PAYEE = Regex("\\bupi/[a-z0-9]{2,5}/\\d{6,}/([a-z0-9@._&' -]{2,40}?)(?=\\s*[./]|\\s+(?:on|ref|via|avl|bal)\\b|\\s*$)", I)
+
+    // ICICI cards: "on 25-Dec-26 on SWIGGY."
+    private val CARD_PAYEE = Regex("\\bon\\s+\\d{1,2}-[a-z]{3}-\\d{2,4}\\s+on\\s+([a-z0-9@._&' -]{2,40}?)(?=\\s*[.,;]|\\s+avl\\b|\\s*$)", I)
 
     // "Not you? SMS BLOCK 2211 to 919951860002": the bank's footer names no payee
     private val FOOTER = Regex("\\b(?:not you|if not (?:you|u|done by you)|not done by you|sms block|to block|to dispute|call \\d)", I)
@@ -82,7 +85,7 @@ object AlertParser {
 
     private val NEAR_BALANCE = Regex("\\b(bal|balance|limit|lmt)\\b")
     private val HAS_LONG_NUMBER = Regex("\\d{6,}")
-    private val NOT_A_PAYEE = Regex("^(your|a/c|ac|acct|account|[a-z]*card)\\b|^[+\\d]", I)
+    private val NOT_A_PAYEE = Regex("^(your|a/c|ac|acct|account|[a-z]*card)\\b|^[+\\d]|\\bac\\s+[x*\\d]", I)
     private val SPACES = Regex("[\\s\\u00A0\\u2007\\u202F]+")
     private val DIGIT_RUN = Regex("\\d{5,}")
     private val WHOLE = Regex("^\\d+$")
@@ -199,7 +202,7 @@ object AlertParser {
         val masked = if (acct == null) MASKED.find(body) else null
         val ref = REFERENCE.find(body)
         val head = FOOTER.find(body)?.let { body.substring(0, it.range.first) } ?: body
-        val cp = UPI_PAYEE.find(head)
+        val cp = UPI_PAYEE.find(head) ?: CARD_PAYEE.find(head)
             ?: COUNTERPARTY.findAll(head).firstOrNull { !NOT_A_PAYEE.containsMatchIn(it.groupValues[1].trim()) }
         val bal = BALANCE.find(body)
         val counterparty = cp?.groupValues?.get(1)?.trim() ?: ""
