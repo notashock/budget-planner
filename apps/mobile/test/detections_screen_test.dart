@@ -136,7 +136,7 @@ void main() {
     await open(tester);
     expect(find.text('₹450.00 debit · SWIGGY'), findsOneWidget);
     expect(find.text('₹12,000.00 credit · SALARY'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('Waiting to send'), 300);
+    await tester.scrollUntilVisible(find.text('Waiting to send'), 300, scrollable: find.byType(Scrollable).last);
     expect(find.text('Waiting to send'), findsOneWidget);
     expect(find.text('₹99.00 debit · UBER'), findsOneWidget);
   });
@@ -183,8 +183,10 @@ void main() {
   testWidgets('a spend without a place asks for one before logging', (tester) async {
     await open(tester);
     final card = find.byKey(const ValueKey('detection-d3'));
-    await tester.scrollUntilVisible(card, 300);
+    await tester.scrollUntilVisible(card, 300, scrollable: find.byType(Scrollable).last);
     expect(find.descendant(of: card, matching: find.text('Add a place')), findsOneWidget);
+    await tester.ensureVisible(find.descendant(of: card, matching: find.text('Food')));
+    await tester.pumpAndSettle();
     await tester.tap(find.descendant(of: card, matching: find.text('Food')));
     await tester.pumpAndSettle();
     expect(find.text('Where was this?'), findsOneWidget);
@@ -211,7 +213,7 @@ void main() {
   testWidgets('a bank transfer is spotted and offered as a transfer between own accounts', (tester) async {
     await open(tester);
     final card = find.byKey(const ValueKey('detection-d4'));
-    await tester.scrollUntilVisible(card, 300);
+    await tester.scrollUntilVisible(card, 300, scrollable: find.byType(Scrollable).last);
     expect(find.descendant(of: card, matching: find.textContaining('Looks like a')), findsOneWidget);
     expect(find.descendant(of: card, matching: find.byIcon(Icons.swap_horiz)), findsWidgets);
     expect(find.descendant(of: card, matching: find.byKey(const ValueKey('detection-transfer-suggested'))), findsOneWidget);

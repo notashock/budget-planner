@@ -9,7 +9,7 @@ import '../services/notification_service.dart';
 import 'budget_provider.dart';
 
 /// The morning summary and bill reminders: the two switches and the morning
-/// time (You > Notifications), and setting them again whenever the current
+/// time (Settings > Notifications), and setting them again whenever the current
 /// month's plan loads, so they carry the latest safe-to-spend and bills.
 class NotificationProvider extends ChangeNotifier {
   NotificationProvider({NotificationService? service, DateTime Function()? clock})
@@ -113,7 +113,7 @@ class NotificationProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Checks Android's switch for this app (the settings sheet shows a hint when off).
+  /// Checks Android's switch for this app (Settings shows a hint when off).
   Future<void> refreshSystemAllowed() async {
     if (!isSupported) return;
     final ok = await _service.enabled();
@@ -123,7 +123,7 @@ class NotificationProvider extends ChangeNotifier {
     }
   }
 
-  /// Asks Android again (from the settings sheet).
+  /// Asks Android again (from Settings).
   Future<void> requestPermission() async {
     systemAllowed = await _service.requestPermission();
     notifyListeners();

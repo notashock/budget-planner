@@ -13,7 +13,7 @@ import '../widgets/form_rows.dart';
 import 'detections_screen.dart';
 import '../widgets/screen_header.dart';
 
-/// You > Bank SMS: the disclosure, the on switch, permissions, bank discovery
+/// Settings > Bank SMS: the disclosure, the on switch, permissions, bank discovery
 /// (plan section 3c) and a box to try the parser on any message.
 class SmsCaptureScreen extends StatefulWidget {
   const SmsCaptureScreen({super.key});

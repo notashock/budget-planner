@@ -12,7 +12,7 @@ import 'you_sheet.dart';
 /// slots (Plan, Transactions, +, Detected, Accounts). The selected tab sits
 /// on a tinted pill that slides between tabs on a spring. The profile ("You")
 /// sits in its own round bubble beside the island on Plan, and tucks away on
-/// the other tabs; Goals are inside its sheet.
+/// the other tabs; it opens Settings, where Goals are.
 class AppDock extends StatelessWidget {
   const AppDock({super.key, required this.index, required this.onTab});
 

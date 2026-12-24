@@ -4,7 +4,7 @@ import 'package:budget_mobile/providers/app_lock_provider.dart';
 import 'package:budget_mobile/providers/auth_provider.dart';
 import 'package:budget_mobile/providers/theme_provider.dart';
 import 'package:budget_mobile/services/api_service.dart';
-import 'package:budget_mobile/widgets/you_sheet.dart';
+import 'package:budget_mobile/screens/settings_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -25,7 +25,7 @@ void main() {
   late AuthProvider auth;
   var serverStatus = 200;
 
-  Future<void> openSheet(WidgetTester tester) async {
+  Future<void> openSettings(WidgetTester tester) async {
     SharedPreferences.setMockInitialValues({});
     requests = [];
     ApiService()
@@ -53,16 +53,18 @@ void main() {
       child: MaterialApp(
         home: Scaffold(
           body: Builder(
-            builder: (context) => TextButton(onPressed: () => YouSheet.show(context), child: const Text('You')),
+            builder: (context) => TextButton(onPressed: () => SettingsScreen.open(context), child: const Text('Open settings')),
           ),
         ),
       ),
     ));
-    await tester.tap(find.text('You'));
+    await tester.tap(find.text('Open settings'));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.byKey(const ValueKey('you-signOutEverywhere')), 100,
+    await tester.scrollUntilVisible(find.byKey(const ValueKey('settings-signOutEverywhere')), 100,
         scrollable: find.byType(Scrollable).last);
-    await tester.tap(find.byKey(const ValueKey('you-signOutEverywhere')));
+    await tester.ensureVisible(find.byKey(const ValueKey('settings-signOutEverywhere')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('settings-signOutEverywhere')));
     await tester.pumpAndSettle();
     expect(find.text('Sign out everywhere?'), findsOneWidget);
   }
@@ -75,15 +77,16 @@ void main() {
 
   testWidgets('cancels every login, then signs this phone out', (tester) async {
     serverStatus = 200;
-    await openSheet(tester);
+    await openSettings(tester);
     await confirm(tester);
     expect(requests, contains('POST /api/auth/logout-everywhere'));
     expect(auth.isAuthenticated, isFalse);
+    expect(find.byType(SettingsScreen), findsNothing, reason: 'nothing is left over the sign-in screen');
   });
 
   testWidgets('says so and stays signed in when the server could not do it', (tester) async {
     serverStatus = 500;
-    await openSheet(tester);
+    await openSettings(tester);
     await confirm(tester);
     expect(auth.isAuthenticated, isTrue);
     expect(find.text('Could not sign out everywhere. Please try again.'), findsOneWidget);
@@ -91,7 +94,7 @@ void main() {
 
   testWidgets('Cancel does nothing', (tester) async {
     serverStatus = 200;
-    await openSheet(tester);
+    await openSettings(tester);
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     expect(requests, isNot(contains('POST /api/auth/logout-everywhere')));
