@@ -15,13 +15,13 @@ void main() {
   });
 
   testWidgets('unbilled card spending shows as its own notice with the engine\'s words', (tester) async {
-    const message = 'Your balance can pay this now, but only by giving up ₹4,000 of your ₹8,000 goal savings.';
+    const message = 'Can be paid now using ₹4,000 of goal savings';
     final unbilled = UnbilledCards.fromJson({'amount': 1600000, 'status': 'savings', 'dueDate': '2026-12-08', 'message': message})!;
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(body: UnbilledCardsNotice(unbilled: unbilled, currencySymbol: '₹')),
     ));
     expect(find.text('₹16,000'), findsOneWidget);
-    expect(find.textContaining('due 8 Dec'), findsOneWidget);
+    expect(find.text('Due 8 Dec'), findsOneWidget);
     expect(find.text(message), findsOneWidget);
   });
 

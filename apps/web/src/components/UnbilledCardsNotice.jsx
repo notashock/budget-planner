@@ -17,9 +17,7 @@ export function UnbilledCardsNotice({ unbilled = null, currencySymbol = '₹' })
         <span className="unbilled-title">Unbilled on cards</span>
         <span className="unbilled-amount tabular-nums">{formatCurrencyWhole(unbilled.amount, currencySymbol)}</span>
       </div>
-      <p className="unbilled-sub">
-        Goes on your next bill{unbilled.dueDate ? `, due ${formatDisplayDate(unbilled.dueDate, false)}` : ''}. Not taken out of your balance.
-      </p>
+      {unbilled.dueDate && <p className="unbilled-sub">Due {formatDisplayDate(unbilled.dueDate, false)}</p>}
       <p className="unbilled-message">
         <Icon size={14} />
         <span>{unbilled.message}</span>

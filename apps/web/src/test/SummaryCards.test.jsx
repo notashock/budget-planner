@@ -110,10 +110,10 @@ describe('SummaryCards components', () => {
 
   describe('UnbilledCardsNotice', () => {
     it('shows the amount, the due date and what paying it now would cost', () => {
-      const message = 'Your balance can pay this now, but only by giving up ₹4,000 of your ₹8,000 goal savings.';
+      const message = 'Can be paid now using ₹4,000 of goal savings';
       render(<UnbilledCardsNotice unbilled={{ amount: 1600000, status: 'savings', dueDate: '2026-12-08', message }} currencySymbol="₹" />);
       expect(screen.getByText('₹16,000')).toBeInTheDocument();
-      expect(screen.getByText(/due 8 Dec.*Not taken out of your balance/)).toBeInTheDocument();
+      expect(screen.getByText('Due 8 Dec')).toBeInTheDocument();
       expect(screen.getByText(message)).toBeInTheDocument();
       expect(screen.getByTestId('unbilled-notice')).toHaveClass('is-warn');
     });

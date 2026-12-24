@@ -1378,24 +1378,25 @@ export function simulate(
     return cardBalancesByDay[currentDay] || cardEndingBalances;
   })();
   const isCardCycleSuperseded = creditCards.some((c) => c.superseded);
-  // Upcoming planned bill payments are already in committedUpcomingItems; leave them out here
+  // A generated bill planned for a later day is owed on cards, not an upcoming bill
   const reserveDay = currentDay || 1;
   const plannedBillsAhead = {};
   // Bill payments expected by today have already left the simulated card balance,
   // but not the server's open bill
   const expectedByToday = {};
   events.forEach((e) => {
-    if (!e.cardPaymentFor || e.isActual || e.isPaid) return;
-    if (currentDay === null || (currentDay >= 1 && e.day <= currentDay)) {
+    if (!e.cardPaymentFor || e.isActual) return;
+    if (!e.isPaid && (currentDay === null || (currentDay >= 1 && e.day <= currentDay))) {
       expectedByToday[e.cardPaymentFor] = (expectedByToday[e.cardPaymentFor] || 0) + Math.abs(e.amount);
-    } else if (e.itemType !== 'card-bill' && e.day > reserveDay) {
+    }
+    if (e.itemType !== 'card-bill' && e.day > reserveDay && e.amount < 0) {
       plannedBillsAhead[e.cardPaymentFor] = (plannedBillsAhead[e.cardPaymentFor] || 0) + Math.abs(e.amount);
     }
   });
-  const cardDebt = isCardCycleSuperseded ? [] : creditCards.map((c) => ({
+  const cardDebt = creditCards.map((c) => ({
     card: c,
     ...splitCardDebt({
-      owed: (cardBalancesToday || {})[c.id],
+      owed: isCardCycleSuperseded ? 0 : (cardBalancesToday || {})[c.id],
       // A period that has not started yet is the one these swipes are billed in
       billed: currentDay === 0 ? Infinity : (Number(c.openBill?.remaining) || 0) - (expectedByToday[c.id] || 0),
       plannedPayments: plannedBillsAhead[c.id]
@@ -1436,7 +1437,7 @@ export function simulate(
   let committedUpcomingItems = 0;
   events.forEach((evt) => {
     // Consider all upcoming planned expenses as committed bills; strictly future events (day > effectiveDay)
-    if (evt.day > effectiveDay && !evt.isActual && evt.amount < 0 && evt.passThroughKind !== 'held_return' && evt.itemType !== 'card-bill') {
+    if (evt.day > effectiveDay && !evt.isActual && evt.amount < 0 && evt.passThroughKind !== 'held_return' && evt.itemType !== 'card-bill' && !evt.cardPaymentFor) {
       committedUpcomingItems += Math.abs(evt.amount);
     }
   });
@@ -1519,6 +1520,7 @@ export function simulate(
     let accIncome = 0;
     let accExpenses = 0;
     let accCommitted = 0;
+    let accCardReserve = 0; // card bills this account will pay
     events.forEach((evt) => {
       const evtBank = getCanonicalAccId(evt.bankAccountId);
       const evtWall = getCanonicalAccId(evt.walletId);
@@ -1552,7 +1554,8 @@ export function simulate(
         if (!isPt && !isCardMove) accExpenses += Math.abs(evt.amount);
         // Consider all upcoming planned expenses as committed bills; strictly future events (day > effectiveDay)
         if (evt.day > effectiveDay && !evt.isActual && evt.passThroughKind !== 'held_return') {
-          accCommitted += Math.abs(evt.amount);
+          if (evt.cardPaymentFor) accCardReserve += Math.abs(evt.amount);
+          else accCommitted += Math.abs(evt.amount);
         }
       }
     });
@@ -1617,7 +1620,7 @@ export function simulate(
     const accHeld = heldAtDay(accountHeldByDay[accId] || {}, accountHeldOpening[accId] || 0, accHeldEnding);
 
     const { freeSurplus: accFreeSurplus, rate: accSafeVelocity } = dailyLimit({
-      balance: accToday, committed: accCommitted, floor: minBal, goalReserve: accGoals, heldReserve: accHeld, daysLeft
+      balance: accToday, committed: accCommitted, floor: minBal, goalReserve: accGoals, heldReserve: accHeld, cardReserve: accCardReserve, daysLeft
     });
     const accBurnRate = accSpentToDate > 0 ? Math.round(accSpentToDate / daysElapsed) : 0;
     const accPaceStatus = classifyPace(accSafeVelocity, accBurnRate);
@@ -1672,6 +1675,7 @@ export function simulate(
         allowanceLeft: accFreeSurplus,
         activeGoalsCost: accGoals,
         heldReserve: accHeld,
+        cardReserve: accCardReserve,
         daysLeft,
         daysElapsed
       }

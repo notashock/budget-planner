@@ -4,9 +4,9 @@ Status: proposed (asked for by Ashok, 25 Dec 2026). Changes point 4 of ADR 0070.
 
 ## Decision
 
-- What is owed on a card is split in two. The **billed** part (a draft or confirmed bill with money left to pay) is set aside from Safe-to-Spend as before (`cardReserve`). The **unbilled** part (`cardUnbilled`) is next month's bill and is set aside from nothing: not Safe-to-Spend, not the minimum balance, held money, upcoming bills or goal savings.
+- What is owed on a card is split in two. The **billed** part (a draft or confirmed bill with money left to pay) is set aside from Safe-to-Spend and shown as "Owed on cards" (`cardReserve`). That includes a confirmed bill's planned payment, which used to count under "Upcoming bills"; it is counted once. The **unbilled** part (`cardUnbilled`) is next month's bill and is set aside from nothing: not Safe-to-Spend, not the minimum balance, held money, upcoming bills or goal savings.
 - Plan shows the unbilled amount in its own notice, outside the bar that splits today's balance. The notice says whether today's balance could pay it off now, and the cost:
-  - spare = today's balance − upcoming bills − held for others − card bills due − minimum balance
+  - spare = today's balance − upcoming bills − held for others − owed on cards − minimum balance
   - free money is used first, then this month's goal savings. Nothing else is touched.
   - `free`: free money covers it. `savings`: some goal savings must go. `partial`: only some can be paid. `none`: nothing is spare.
 - The simulation returns it as `unbilledCards` (`amount`, `status`, `fromFree`, `fromSavings`, `shortfall`, `freeAfter`, `savingsAfter`, `dueDate`, `message`), for the running period only. The engine writes the message so web and Android always say the same.

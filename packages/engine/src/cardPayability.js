@@ -191,15 +191,15 @@ export function scoreCardPayability({
 
 /**
  * Splits what is owed on a card into the part already billed (a bill to set aside
- * for) and the part that will only be on the next bill (ADR 0083). Payments that
- * are already planned are committed bills, so they are left out of both.
+ * for) and the part that will only be on the next bill (ADR 0083). A payment
+ * already planned is set aside too; it is the same money as the bill, counted once.
  */
 export function splitCardDebt({ owed = 0, billed = 0, plannedPayments = 0 }) {
   const total = Math.max(0, toInt(owed));
   const planned = Math.max(0, toInt(plannedPayments));
   const onBill = billed === Infinity ? total : Math.min(total, Math.max(0, toInt(billed)));
   return {
-    billed: Math.max(0, onBill - planned),
+    billed: Math.max(onBill, planned),
     unbilled: Math.max(0, total - Math.max(onBill, planned))
   };
 }
@@ -228,15 +228,11 @@ export function unbilledPayoff({ unbilled = 0, spare = 0, goalSavings = 0, dueDa
   const status = shortfall === 0 ? (fromSavings > 0 ? 'savings' : 'free') : (shortfall < amount ? 'partial' : 'none');
   const m = (v) => rupees(v, currencySymbol);
 
-  let message;
-  if (status === 'free') {
-    message = `Your balance can pay this now. You'd have ${m(free - fromFree)} left to spend.`;
-  } else if (status === 'savings') {
-    message = `Your balance can pay this now, but only by giving up ${m(fromSavings)} of your ${m(savings)} goal savings${fromFree > 0 ? ' and all your free money' : ''}.`;
-  } else if (status === 'partial') {
-    message = `Your balance can pay only ${m(amount - shortfall)} of this now${fromSavings > 0 ? ', even after giving up your goal savings' : ''}. You'd be ${m(shortfall)} short.`;
-  } else {
-    message = "Your balance can't pay this now without using money kept for bills, others or your minimum balance.";
-  }
+  const message = {
+    free: `Can be paid now, ${m(free - fromFree)} left to spend`,
+    savings: `Can be paid now using ${m(fromSavings)} of goal savings`,
+    partial: `${m(shortfall)} short to pay now${fromSavings > 0 ? ', even with goal savings' : ''}`,
+    none: "Can't be paid from your balance now"
+  }[status];
   return { amount, status, fromFree, fromSavings, shortfall, freeAfter: free - fromFree, savingsAfter: savings - fromSavings, dueDate, message };
 }

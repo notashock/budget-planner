@@ -163,7 +163,7 @@ class BalanceSparkline extends CustomPainter {
 const _segmentLabels = {
   'committed': 'Upcoming bills',
   'held': 'Held for others',
-  'cards': 'Card bill due',
+  'cards': 'Owed on cards',
   'floor': 'Minimum balance',
   'goals': 'Goal savings',
   'free': 'Free to spend',
@@ -268,7 +268,6 @@ class UnbilledCardsNotice extends StatelessWidget {
     final p = context.palette;
     final ok = unbilled.status == 'free';
     final ink = ok ? p.goodInk : p.warnInk;
-    final due = unbilled.dueDate == null ? '' : ', due ${formatDisplayDate(unbilled.dueDate!, includeWeekday: false)}';
     return PlanCard(
       key: const ValueKey('unbilled-notice'),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -276,9 +275,11 @@ class UnbilledCardsNotice extends StatelessWidget {
           Expanded(child: Text('Unbilled on cards', style: _inter(13, FontWeight.w600, p.text))),
           Text(formatCurrencyWhole(unbilled.amount, symbol: currencySymbol), style: _inter(13, FontWeight.w600, p.text)),
         ]),
-        const SizedBox(height: 2),
-        Text('Goes on your next bill$due. Not taken out of your balance.',
-            style: AppTypography.inter(fontSize: 12, color: p.textMuted)),
+        if (unbilled.dueDate != null) ...[
+          const SizedBox(height: 2),
+          Text('Due ${formatDisplayDate(unbilled.dueDate!, includeWeekday: false)}',
+              style: AppTypography.inter(fontSize: 12, color: p.textMuted)),
+        ],
         const SizedBox(height: 10),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),

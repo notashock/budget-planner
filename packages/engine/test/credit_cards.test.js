@@ -163,26 +163,26 @@ describe('paying off unbilled spending today (ADR 0083)', () => {
   it('uses free money first', () => {
     const p = payoff(900000);
     expect(p).toMatchObject({ status: 'free', fromFree: 900000, fromSavings: 0, freeAfter: 300000, savingsAfter: 800000, shortfall: 0 });
-    expect(p.message).toContain('₹3,000 left to spend');
+    expect(p.message).toBe('Can be paid now, ₹3,000 left to spend');
   });
 
   it('then gives up goal savings', () => {
     const p = payoff(1600000);
     expect(p).toMatchObject({ status: 'savings', fromFree: 1200000, fromSavings: 400000, freeAfter: 0, savingsAfter: 400000, shortfall: 0 });
-    expect(p.message).toContain('giving up ₹4,000 of your ₹8,000 goal savings');
+    expect(p.message).toBe('Can be paid now using ₹4,000 of goal savings');
   });
 
   it('never goes past the spare money', () => {
     expect(payoff(2600000)).toMatchObject({ status: 'partial', shortfall: 600000 });
-    expect(payoff(2600000).message).toContain('₹20,000 of this now');
+    expect(payoff(2600000).message).toBe('₹6,000 short to pay now, even with goal savings');
     expect(payoff(100000, { spare: -500000 })).toMatchObject({ status: 'none', fromFree: 0, fromSavings: 0, shortfall: 100000 });
     expect(payoff(0)).toBeNull();
   });
 
   it('splits what is owed into billed, planned and unbilled', () => {
     expect(splitCardDebt({ owed: 1000, billed: 700 })).toEqual({ billed: 700, unbilled: 300 });
-    expect(splitCardDebt({ owed: 1000, billed: 700, plannedPayments: 700 })).toEqual({ billed: 0, unbilled: 300 });
-    expect(splitCardDebt({ owed: 1000, billed: 700, plannedPayments: 1000 })).toEqual({ billed: 0, unbilled: 0 });
+    expect(splitCardDebt({ owed: 1000, billed: 700, plannedPayments: 700 })).toEqual({ billed: 700, unbilled: 300 });
+    expect(splitCardDebt({ owed: 1000, billed: 700, plannedPayments: 1000 })).toEqual({ billed: 1000, unbilled: 0 });
     // A refund after the bill leaves less owed than billed
     expect(splitCardDebt({ owed: 500, billed: 700 })).toEqual({ billed: 500, unbilled: 0 });
   });

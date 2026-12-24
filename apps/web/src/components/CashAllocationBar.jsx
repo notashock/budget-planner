@@ -7,7 +7,7 @@ const formatCurrency = (minor, symbol) => formatCurrencyWhole(Math.floor(minor /
 const SEGMENT_META = {
   committed: { label: 'Upcoming bills', className: 'alloc-committed' },
   held: { label: 'Held for others', className: 'alloc-held' },
-  cards: { label: 'Card bill due', className: 'alloc-cards' },
+  cards: { label: 'Owed on cards', className: 'alloc-cards' },
   floor: { label: 'Minimum balance', className: 'alloc-floor' },
   goals: { label: 'Goal savings', className: 'alloc-goals' },
   free: { label: 'Free to spend', className: 'alloc-free' },
