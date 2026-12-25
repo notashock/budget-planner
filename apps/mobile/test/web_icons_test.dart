@@ -10,7 +10,7 @@ void main() {
     final jsx = File('../web/src/components/Icons.jsx').readAsStringSync().replaceAll('\r\n', '\n');
     final blocks = RegExp(r'export function (\w+)Icon\(.*?\{\n\s*return \(\n\s*<svg[^>]*>\n(.*?)\n\s*</svg>', dotAll: true)
         .allMatches(jsx)
-        .map((m) => (m[1]!, m[2]!.split('\n').map((l) => l.trim()).join(' ').replaceAll('fill={color}', 'fill="currentColor"')))
+        .map((m) => (m[1]!, m[2]!.split('\n').map((l) => l.trim()).join(' ').replaceAll('fill={color}', 'fill="currentColor"').replaceAll('strokeWidth=', 'stroke-width=')))
         .toList();
     expect(blocks.length, 'export function'.allMatches(jsx).length);
     final mobile = {for (final i in WebIcons.all) i.name: i.body};

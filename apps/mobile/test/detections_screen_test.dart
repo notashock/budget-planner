@@ -182,6 +182,44 @@ void main() {
     expect(find.byKey(const ValueKey('detection-d1')), findsNothing);
   });
 
+  testWidgets('the note is edited on the card and goes with the entry', (tester) async {
+    await open(tester);
+    Finder note(String id) =>
+        find.descendant(of: find.byKey(ValueKey('detection-$id')), matching: find.byKey(const ValueKey('detection-note')));
+    expect(tester.widget<TextField>(note('d1')).controller!.text, 'SWIGGY');
+    await tester.enterText(note('d1'), 'Lunch with Ravi');
+
+    // The pencil's sheet starts from the same note
+    final card = find.byKey(const ValueKey('detection-d1'));
+    await tester.tap(find.descendant(of: card, matching: find.byKey(const ValueKey('detection-edit'))));
+    await tester.pumpAndSettle();
+    expect(tester.widget<UnifiedEntryModal>(find.byType(UnifiedEntryModal)).carry!.note, 'Lunch with Ravi');
+    Navigator.of(tester.element(find.byType(UnifiedEntryModal))).pop();
+    await tester.pumpAndSettle();
+
+    await reveal(tester, find.descendant(of: card, matching: find.text('Food')));
+    await tester.tap(find.descendant(of: card, matching: find.text('Food')));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pumpAndSettle();
+    final confirm = sent.singleWhere((r) => r.url.path == '/api/v1/detections/d1/confirm');
+    expect(jsonDecode(confirm.body), {'as': 'spend', 'category': 'Food', 'name': 'Lunch with Ravi'});
+  });
+
+  testWidgets("a transfer carries the card's note", (tester) async {
+    await open(tester);
+    final card = find.byKey(const ValueKey('detection-d4'));
+    await tester.scrollUntilVisible(card, 300, scrollable: list);
+    await reveal(tester, find.descendant(of: card, matching: find.byKey(const ValueKey('detection-note'))));
+    await tester.enterText(find.descendant(of: card, matching: find.byKey(const ValueKey('detection-note'))), 'Rent share');
+    final button = find.descendant(of: card, matching: find.byKey(const ValueKey('detection-transfer-suggested')));
+    await reveal(tester, button);
+    await tester.tap(button);
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pumpAndSettle();
+    final confirm = sent.singleWhere((r) => r.url.path == '/api/v1/detections/d4/confirm');
+    expect(jsonDecode(confirm.body), {'as': 'transfer', 'otherAccountId': 'sbi', 'note': 'Rent share'});
+  });
+
   testWidgets('a credit offers income or refund, and can be ignored', (tester) async {
     await open(tester);
     final card = find.byKey(const ValueKey('detection-d2'));

@@ -18,6 +18,8 @@ import 'screens/plan_screen.dart';
 import 'screens/transactions_screen.dart';
 import 'screens/detections_screen.dart';
 import 'screens/accounts_screen.dart';
+import 'screens/goals_screen.dart';
+import 'widgets/add_button.dart';
 import 'widgets/app_dock.dart';
 import 'widgets/month_menu.dart';
 import 'widgets/screen_header.dart';
@@ -155,6 +157,9 @@ class AppShell extends StatefulWidget {
 class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   int _currentIndex = 0;
 
+  /// The floating +: away while the user scrolls down a screen.
+  final _addVisible = ValueNotifier(true);
+
   // Every tab: the large-title header (Apple-style plan §3) over the shared
   // loading / failed-load / pull-to-refresh states (upgrade plan 3.5). The
   // assistant moved to Settings.
@@ -168,8 +173,13 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       actions: [TxFilterMenu(filters: _txFilters)],
       child: TabStates(child: TransactionsScreen(filters: _txFilters)),
     ),
-    // Bank SMS the user hasn't answered yet; Goals are in Settings
+    // Bank SMS the user hasn't answered yet
     const ScreenHeader(title: 'Detected transactions', child: DetectionsScreen(embedded: true)),
+    const ScreenHeader(
+      title: 'Goals',
+      actions: [GoalsHeaderActions()],
+      child: TabStates(child: GoalsScreen()),
+    ),
     const ScreenHeader(
       title: 'Accounts',
       actions: [AccountsAddMenu()],
@@ -193,6 +203,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _addVisible.dispose();
     super.dispose();
   }
 
@@ -245,17 +256,24 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
               builder: (context) => MediaQuery.removePadding(
                 context: context,
                 removeTop: true,
-                child: TabFade(index: _currentIndex, child: IndexedStack(index: _currentIndex, children: _screens)),
+                child: AddButtonScroll(
+                  visible: _addVisible,
+                  child: TabFade(index: _currentIndex, children: _screens),
+                ),
               ),
             ),
           ),
         ],
       ),
+      // Scaffold keeps it above the dock, lined up with the profile bubble's
+      // edge, and lifts snack bars over it.
+      floatingActionButton: AddButton(visible: _addVisible),
       bottomNavigationBar: AppDock(
         index: _currentIndex,
         onTab: (i) {
           // Tabs stay alive: the Detected list reloads each time it is opened
           if (i == _detectedTab) DetectionsScreen.reopened.value++;
+          _addVisible.value = true;
           setState(() => _currentIndex = i);
         },
       ),

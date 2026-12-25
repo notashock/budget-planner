@@ -3,6 +3,7 @@ package com.budgetplanner.budget_mobile.capture
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import org.json.JSONArray
@@ -17,6 +18,8 @@ import java.util.concurrent.Executors
 class CaptureChannel(
     private val context: Context,
     private val requestPermissions: (callback: (Boolean) -> Unit) -> Unit,
+    private val requestLocation: (callback: (Boolean) -> Unit) -> Unit,
+    private val requestBattery: () -> Unit,
     private val takeLaunchTarget: () -> String?,
 ) : MethodChannel.MethodCallHandler {
     private val main = Handler(Looper.getMainLooper())
@@ -94,6 +97,13 @@ class CaptureChannel(
 
             "requestPermissions" -> requestPermissions { granted -> result.success(granted) }
 
+            "requestLocation" -> requestLocation { granted -> result.success(granted) }
+
+            "requestBattery" -> {
+                requestBattery()
+                result.success(null)
+            }
+
             "discover" -> async(result) { SmsSource.discover(context).toString() }
 
             "catchUp" -> async(result) {
@@ -119,7 +129,8 @@ class CaptureChannel(
                         JSONObject()
                             .put("localId", item.id)
                             .put("kind", item.kind)
-                            .put("state", item.state)
+                            // Still finding its place: to the app that is one more alert waiting to be sent.
+                            .put("state", if (item.state == CaptureStore.STATE_LOCATING) CaptureStore.STATE_QUEUED else item.state)
                             .put("serverId", item.serverId ?: JSONObject.NULL)
                             .put("answer", item.answer ?: JSONObject.NULL)
                             .put("answerState", item.answerState ?: JSONObject.NULL)
@@ -159,12 +170,19 @@ class CaptureChannel(
         }
     }
 
+    private fun batteryUnrestricted(): Boolean {
+        val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return true
+        return pm.isIgnoringBatteryOptimizations(context.packageName)
+    }
+
     private fun status(config: CaptureConfig): JSONObject {
         val store = CaptureStore.get(context)
         return JSONObject()
             .put("smsAvailable", SmsSource.AVAILABLE)
             .put("smsPermission", SmsSource.hasPermission(context))
             .put("notificationPermission", CaptureNotifier.canNotify(context))
+            .put("locationAlways", AlertLocation.hasPrecise(context) && AlertLocation.hasAlways(context))
+            .put("batteryUnrestricted", batteryUnrestricted())
             .put("enabled", config.enabled)
             .put("hasToken", config.token != null)
             .put("tokenRejected", config.tokenRejected)

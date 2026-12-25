@@ -5,6 +5,10 @@
     <uses-permission android:name="android.permission.READ_SMS"/>
     <!-- Android 13+: the "log this debit?" prompt needs permission to show. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- The place on a detected payment while the app is closed ("Allow all the time"),
+         and an exemption from battery savers that hold back the SMS or the send. -->
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION"/>
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
     <application>
         <receiver
             android:name=".capture.SmsReceiver"

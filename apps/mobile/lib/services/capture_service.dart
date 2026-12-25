@@ -14,6 +14,8 @@ class CaptureStatus {
     this.smsAvailable = false,
     this.smsPermission = false,
     this.notificationPermission = false,
+    this.locationAlways = false,
+    this.batteryUnrestricted = false,
     this.enabled = false,
     this.hasToken = false,
     this.tokenRejected = false,
@@ -28,6 +30,8 @@ class CaptureStatus {
     smsAvailable: j['smsAvailable'] == true,
     smsPermission: j['smsPermission'] == true,
     notificationPermission: j['notificationPermission'] == true,
+    locationAlways: j['locationAlways'] == true,
+    batteryUnrestricted: j['batteryUnrestricted'] == true,
     enabled: j['enabled'] == true,
     hasToken: j['hasToken'] == true,
     tokenRejected: j['tokenRejected'] == true,
@@ -42,6 +46,12 @@ class CaptureStatus {
   final bool smsAvailable;
   final bool smsPermission;
   final bool notificationPermission;
+
+  /// Precise location, also while the app is closed: detected payments get their place.
+  final bool locationAlways;
+
+  /// Android's battery saver leaves the app alone.
+  final bool batteryUnrestricted;
   final bool enabled;
   final bool hasToken;
   final bool tokenRejected;
@@ -132,6 +142,12 @@ class CaptureService {
 
   /// Asks for SMS (and, on Android 13+, notification) permission. True when SMS was granted.
   Future<bool> requestPermissions() async => await _channel.invokeMethod<bool>('requestPermissions') ?? false;
+
+  /// Asks for location "Allow all the time". True when it was given.
+  Future<bool> requestLocation() async => await _channel.invokeMethod<bool>('requestLocation') ?? false;
+
+  /// Opens Android's "run in the background?" question; read [status] for the answer.
+  Future<void> requestBattery() => _channel.invokeMethod('requestBattery');
 
   /// Turns capture on for [userId]: issues a capture token and hands it, the
   /// server address and the quick categories to the native side.

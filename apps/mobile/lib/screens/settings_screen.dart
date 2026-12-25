@@ -16,9 +16,7 @@ import '../widgets/app_update_sheet.dart';
 import '../widgets/cycle_button.dart';
 import '../widgets/screen_header.dart';
 import '../widgets/server_settings_dialog.dart';
-import '../widgets/tab_states.dart';
 import 'assistant_screen.dart';
-import 'goals_screen.dart';
 import 'legal_screen.dart';
 import 'sms_capture_screen.dart';
 
@@ -128,16 +126,6 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
           AcctSection(
             title: 'Money',
             child: AcctInset(children: [
-              _Row(
-                key: const ValueKey('settings-goals'),
-                icon: Icons.track_changes_outlined,
-                label: 'Goals',
-                onTap: () => _push(const SubPage(
-                  title: 'Goals',
-                  actions: [GoalsHeaderActions()],
-                  child: TabStates(child: GoalsScreen()),
-                )),
-              ),
               _Row(
                 key: const ValueKey('settings-salary'),
                 icon: Icons.payments_outlined,

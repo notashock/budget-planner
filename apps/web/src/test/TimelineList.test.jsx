@@ -84,9 +84,9 @@ describe('Today Transactions Card Redesign (TimelineList)', () => {
     const many = Array.from({ length: 130 }, (_, i) => ({ ...sampleEvents[0], sourceIndex: i, label: `Lunch ${i}` }));
     const { container, rerender } = render(<TimelineList events={[]} month={mockMonth} />);
     rerender(<TimelineList events={many} month={mockMonth} />);
-    expect(container.textContent).toContain('Lunch 99');
-    expect(container.textContent).not.toContain('Lunch 100');
-    fireEvent.click(screen.getByRole('button', { name: 'Show more (30 left)' }));
+    expect(container.textContent).toContain('Lunch 29');
+    expect(container.textContent).not.toContain('Lunch 30');
+    fireEvent.click(screen.getByRole('button', { name: 'Show more (100 left)' }));
     expect(container.textContent).toContain('Lunch 129');
     rerender(<TimelineList events={[]} month={mockMonth} />);
     expect(screen.getByText('No Timeline Events')).toBeInTheDocument();
@@ -311,8 +311,9 @@ describe('Today Transactions Card Redesign (TimelineList)', () => {
       ev('Old bill', iso(before), { isActual: false, itemType: 'planned-item', status: 'planned' }),
       ev('Tea', iso(d), { day: 2 })
     ];
-    const { rerender } = render(<TimelineList todayOnly month={mockMonth} events={events} />);
-    expect(screen.getByRole('heading', { name: 'Today' })).toBeInTheDocument();
+    const { rerender } = render(<TimelineList todayOnly month={mockMonth} events={events} onEditTransaction={vi.fn()} />);
+    expect(screen.queryByRole('button', { name: 'Edit entry' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Today' })).not.toBeInTheDocument();
     expect(screen.getByText('Tea')).toBeInTheDocument();
     expect(screen.queryByText('Old bill')).not.toBeInTheDocument();
     expect(screen.queryByText('Whole month')).not.toBeInTheDocument();
@@ -320,8 +321,9 @@ describe('Today Transactions Card Redesign (TimelineList)', () => {
     rerender(<TimelineList todayOnly month={mockMonth} events={events.slice(0, 1)} />);
     expect(screen.getByText('Nothing today')).toBeInTheDocument();
 
-    rerender(<TimelineList month={mockMonth} events={events} />);
-    expect(screen.getByRole('heading', { name: 'Timeline' })).toBeInTheDocument();
+    rerender(<TimelineList month={mockMonth} events={events} onEditTransaction={vi.fn()} />);
+    expect(screen.queryByText('Timeline')).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Edit entry' })).toHaveLength(2);
     expect(screen.getByText('Old bill')).toBeInTheDocument();
     expect(screen.getByText('Tea')).toBeInTheDocument();
     expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
@@ -353,9 +355,9 @@ describe('Today Transactions Card Redesign (TimelineList)', () => {
     const many = Array.from({ length: 130 }, (_, i) => ({ ...sampleEvents[0], sourceIndex: i, label: `Lunch ${i}` }));
     const { container, rerender } = render(<TimelineList events={[]} month={mockMonth} />);
     rerender(<TimelineList events={many} month={mockMonth} />);
-    expect(container.textContent).toContain('Lunch 99');
-    expect(container.textContent).not.toContain('Lunch 100');
-    fireEvent.click(screen.getByRole('button', { name: 'Show more (30 left)' }));
+    expect(container.textContent).toContain('Lunch 29');
+    expect(container.textContent).not.toContain('Lunch 30');
+    fireEvent.click(screen.getByRole('button', { name: 'Show more (100 left)' }));
     expect(container.textContent).toContain('Lunch 129');
     rerender(<TimelineList events={[]} month={mockMonth} />);
     expect(screen.getByText('No Timeline Events')).toBeInTheDocument();

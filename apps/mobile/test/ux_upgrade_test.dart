@@ -67,7 +67,7 @@ void main() {
     expect(find.text('Today spend'), findsOneWidget);
     expect(find.text('Yesterday spend'), findsNothing);
     expect(find.text('Tomorrow spend'), findsNothing);
-    expect(find.text('Today'), findsOneWidget);
+    expect(find.text('Today'), findsNothing);
     expect(find.text('Whole month'), findsNothing);
   });
 
@@ -120,6 +120,32 @@ void main() {
     await tester.tap(find.text('Tea'));
     expect(cancelled, ['Bill']);
     expect(opened, ['Bill']);
+  });
+
+  testWidgets("today's entries can't be edited from the current month's timeline", (tester) async {
+    final now = DateTime.now();
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SingleChildScrollView(
+          child: TimelineListWidget(
+            simulation: SimulationResult.fromJson(const {'days': [], 'allEvents': []}),
+            safetyFloor: 0,
+            periodStart: iso(now),
+            periodEnd: iso(now),
+            events: [
+              TimelineEvent.fromJson({
+                'id': 'Tea', 'transactionId': 'Tea', 'date': iso(now), 'day': now.day,
+                'amount': -500, 'label': 'Tea', 'name': 'Tea', 'itemType': 'actual', 'isActual': true,
+              }),
+            ],
+            onEdit: (_) {},
+          ),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Tea'), findsOneWidget);
+    expect(find.byTooltip('Edit entry'), findsNothing);
   });
 
   test('a transfer, held/lent money or a card bill is not a spend', () {

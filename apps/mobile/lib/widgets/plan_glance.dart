@@ -6,6 +6,7 @@ import '../engine/engine.dart';
 import '../engine/plan_insights.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_typography.dart';
+import 'min_tap.dart';
 import 'web_icons.dart';
 import 'glass.dart';
 
@@ -263,7 +264,8 @@ class CashAllocationBar extends StatelessWidget {
 }
 
 /// web's UnbilledCardsNotice: card spending not on a bill yet (ADR 0083). Never
-/// part of the bar above; it says whether today's balance could clear it.
+/// part of today's money; it says whether today's balance could clear it. Sits
+/// inside [DueSoonCard].
 class UnbilledCardsNotice extends StatelessWidget {
   const UnbilledCardsNotice({super.key, required this.unbilled, required this.currencySymbol});
   final UnbilledCards unbilled;
@@ -273,12 +275,13 @@ class UnbilledCardsNotice extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final ok = unbilled.status == 'free';
-    return PlanCard(
+    return Column(
       key: const ValueKey('unbilled-notice'),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
         Row(children: [
-          Expanded(child: Text('Unbilled on cards', style: _inter(13, FontWeight.w600, p.text))),
-          Text(formatCurrencyWhole(unbilled.amount, symbol: currencySymbol), style: _inter(13, FontWeight.w600, p.text)),
+          Expanded(child: Semantics(header: true, child: Text('Unbilled on cards', style: _inter(13, FontWeight.w600, p.text)))),
+          Text(formatCurrencyWhole(unbilled.amount, symbol: currencySymbol), style: _inter(15, FontWeight.w700, p.text)),
         ]),
         if (unbilled.dueDate != null) ...[
           const SizedBox(height: 2),
@@ -298,30 +301,36 @@ class UnbilledCardsNotice extends StatelessWidget {
             Expanded(child: Text(unbilled.message, style: _inter(12, FontWeight.w400, ok ? p.text : p.warnInk).copyWith(height: 1.45))),
           ]),
         ),
-      ]),
+      ],
     );
   }
 }
 
-/// web's UpcomingOutflows with title "Due soon" and three rows.
+/// web's UpcomingOutflows with title "Due soon" and three rows, then unbilled
+/// card spending. Without [today] only the second part shows.
 class DueSoonCard extends StatelessWidget {
-  const DueSoonCard({super.key, required this.events, required this.today, required this.currencySymbol, this.onPay, this.maxRows = 3});
+  const DueSoonCard({super.key, required this.events, required this.today, required this.currencySymbol, this.onPay, this.maxRows = 3, this.unbilled});
   final List<TimelineEvent> events;
-  final String today;
+  final String? today;
   final String currencySymbol;
   final void Function(TimelineEvent)? onPay;
   final int maxRows;
+  final UnbilledCards? unbilled;
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final today = this.today;
+    final notice = unbilled == null ? null : UnbilledCardsNotice(unbilled: unbilled!, currencySymbol: currencySymbol);
+    if (today == null) return notice == null ? const SizedBox.shrink() : PlanCard(child: notice);
     final r = getUpcomingOutflows(events, today);
     String money(int v) => formatCurrencyWhole(v, symbol: currencySymbol);
     final n = r.items.length;
-    var sub = n == 0 ? 'No planned payments due.' : '$n payment${n == 1 ? '' : 's'}${r.overdueCount > 0 ? ' · ${r.overdueCount} overdue' : ''}';
-    if (r.daysToSalary != null) {
-      sub += r.daysToSalary == 0 ? ' · salary due today' : ' · ${r.daysToSalary} day${r.daysToSalary == 1 ? '' : 's'} to salary';
-    }
+    final sub = [
+      if (n > 0) '$n payment${n == 1 ? '' : 's'}',
+      if (r.overdueCount > 0) '${r.overdueCount} overdue',
+      if (r.daysToSalary != null) r.daysToSalary == 0 ? 'salary due today' : '${r.daysToSalary} day${r.daysToSalary == 1 ? '' : 's'} to salary',
+    ].join(' · ');
     final shown = r.items.take(maxRows).toList();
     return PlanCard(
       child: Column(
@@ -331,8 +340,10 @@ class DueSoonCard extends StatelessWidget {
             Expanded(child: Semantics(header: true, child: Text('Due soon', style: _inter(13, FontWeight.w600, p.text)))),
             Text(money(r.total), style: _inter(15, FontWeight.w700, p.text)),
           ]),
-          const SizedBox(height: 2),
-          Text(sub, style: AppTypography.inter(fontSize: 12, color: p.textMuted)),
+          if (sub.isNotEmpty) ...[
+            const SizedBox(height: 2),
+            Text(sub, style: AppTypography.inter(fontSize: 12, color: p.textMuted)),
+          ],
           const SizedBox(height: 10),
           if (n == 0)
             Container(
@@ -347,7 +358,7 @@ class DueSoonCard extends StatelessWidget {
           else
             Container(
               clipBehavior: Clip.antiAlias,
-              decoration: BoxDecoration(border: Border.all(color: p.border), borderRadius: BorderRadius.circular(10)),
+              decoration: BoxDecoration(color: p.surfaceSubtle, borderRadius: BorderRadius.circular(14)),
               child: Column(children: [
                 for (final (i, item) in shown.indexed) _row(context, p, item, i > 0, money),
               ]),
@@ -356,11 +367,16 @@ class DueSoonCard extends StatelessWidget {
             const SizedBox(height: 8),
             Text('+${n - shown.length} more in details.', style: AppTypography.inter(fontSize: 12, color: p.textMuted)),
           ],
+          if (notice != null) ...[
+            const SizedBox(height: 20),
+            notice,
+          ],
         ],
       ),
     );
   }
 
+  /// A row laid out like the Transactions list's planned rows.
   Widget _row(BuildContext context, AppPalette p, UpcomingItem item, bool divider, String Function(int) money) {
     final e = item.event;
     final when = item.isOverdue
@@ -368,34 +384,53 @@ class DueSoonCard extends StatelessWidget {
         : item.isDueToday
             ? 'Due today'
             : formatDisplayDate(e.date);
-    final bg = item.isOverdue ? p.badSubtle : (item.isDueToday ? p.warnSubtle : null);
+    final alert = item.isOverdue ? p.badInk : (item.isDueToday ? p.warnInk : null);
     final name = e.name.isEmpty ? 'Planned payment' : e.name;
     final canPay = onPay != null && (e.transactionId ?? (e.id.isEmpty ? null : e.id)) != null;
-    return Container(
-      decoration: BoxDecoration(color: bg, border: divider ? Border(top: BorderSide(color: p.border)) : null),
-      padding: const EdgeInsets.fromLTRB(12, 9, 10, 9),
-      child: Row(children: [
-        WebIcon(item.isOverdue ? WebIcons.alertTriangle : WebIcons.calendar,
-            size: 13, color: item.isOverdue ? p.bad : p.textMuted),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: _inter(13, FontWeight.w600, p.text)),
-            Text(when, style: AppTypography.inter(fontSize: 12, color: item.isOverdue ? p.badInk : p.textMuted)),
-          ]),
-        ),
-        const SizedBox(width: 10),
-        Text(money(item.outflow), style: _inter(13, FontWeight.w700, p.text)),
-        if (canPay) ...[
-          const SizedBox(width: 4),
-          IconButton(
-            tooltip: 'Mark $name as paid',
-            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-            onPressed: () => onPay!(e),
-            icon: WebIcon(WebIcons.checkCircle, size: 14, color: p.textSecondary),
+    return Material(
+      color: Colors.transparent,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 58),
+        decoration: BoxDecoration(border: divider ? Border(top: BorderSide(color: p.border)) : null),
+        child: Row(children: [
+          if (canPay)
+            Semantics(
+              button: true,
+              label: 'Mark $name as paid',
+              excludeSemantics: true,
+              onTap: () => onPay!(e),
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: () => onPay!(e),
+                child: MinTap(
+                  child: Container(
+                    width: 22,
+                    height: 22,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(color: item.isOverdue ? p.bad : (item.isDueToday ? p.warn : p.borderStrong), width: 1.5),
+                    ),
+                  ),
+                ),
+              ),
+            )
+          else
+            const SizedBox(width: 14),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: _inter(15, FontWeight.w500, p.text)),
+                const SizedBox(height: 2),
+                Text(when, style: _inter(12, alert == null ? FontWeight.w400 : FontWeight.w600, alert ?? p.textMuted)),
+              ]),
+            ),
           ),
-        ],
-      ]),
+          const SizedBox(width: 10),
+          Text(money(item.outflow), style: _inter(14, FontWeight.w600, p.text)),
+          const SizedBox(width: 14),
+        ]),
+      ),
     );
   }
 }

@@ -104,7 +104,7 @@ describe('Without a month', () => {
     expect(api.getGlobalTransactions).toHaveBeenLastCalledWith({ limit: 300 });
 
     fireEvent.click(screen.getAllByRole('button', { name: 'Transactions' })[0]);
-    for (let i = 0; i < 2; i += 1) fireEvent.click(screen.getByRole('button', { name: /Show more/ }));
+    for (let i = 0; i < 3; i += 1) fireEvent.click(screen.getByRole('button', { name: /Show more/ }));
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Show earlier entries' })); });
     expect(api.getGlobalTransactions).toHaveBeenLastCalledWith({ limit: 600 });
     expect(screen.queryByRole('button', { name: 'Show earlier entries' })).toBeNull();

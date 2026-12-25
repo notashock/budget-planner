@@ -251,7 +251,7 @@ void main() {
   });
 
   group('Plan', () {
-    testWidgets('Timeline like web: title and day headers, with no filters',
+    testWidgets('Timeline like web: day headers, with no title or filters',
         (tester) async {
       // Dated in the past, so the timeline lists every day (the current month lists only today).
       final budget = (await tester.runAsync(() => FixtureBudget().load(edit: (f) {
@@ -261,7 +261,7 @@ void main() {
           })))!;
       await pump(tester, budget, const PlanScreen(), wide: true);
 
-      expect(find.text('Timeline'), findsOneWidget);
+      expect(find.text('Timeline'), findsNothing);
       expect(find.text('Below minimum'), findsNothing);
       expect(find.textContaining(RegExp(r'^\d+ (entry|entries)$')), findsWidgets);
       expect(find.textContaining(RegExp(r'^−.\d')), findsWidgets);

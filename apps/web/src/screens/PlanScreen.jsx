@@ -20,7 +20,6 @@ import { ScreenHeader } from '../components/ScreenHeader.jsx';
 import { ErrorBoundary } from '../components/ErrorBoundary.jsx';
 import { liveBalance } from '../utils/liveBalance.js';
 import { CashAllocationBar } from '../components/CashAllocationBar.jsx';
-import { UnbilledCardsNotice } from '../components/UnbilledCardsNotice.jsx';
 
 gsap.registerPlugin(useGSAP);
 
@@ -740,9 +739,6 @@ export function PlanScreen({
           freeSurplus={activeSafeVelocity?.freeSurplus}
           currencySymbol={month.currencySymbol}
         />
-        {!isFilteringAccount && !isReviewMode && (
-          <UnbilledCardsNotice unbilled={simulation?.unbilledCards} currencySymbol={month.currencySymbol} />
-        )}
         </div>
 
       <ErrorBoundary title="Upcoming payments unavailable">
@@ -754,6 +750,7 @@ export function PlanScreen({
           onPay={onPayTransaction || onTogglePaid ? handlePayUpcoming : null}
           title="Due soon"
           maxRows={3}
+          unbilled={!isFilteringAccount && !isReviewMode ? simulation?.unbilledCards : null}
         />
       </ErrorBoundary>
       </div>

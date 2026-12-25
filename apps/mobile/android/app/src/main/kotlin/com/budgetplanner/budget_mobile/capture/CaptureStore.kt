@@ -28,7 +28,7 @@ data class CapturedItem(
  * the answer, and [CaptureSendWorker] sends both. Rows are kept 7 days after
  * they are done, so a late tap on an old notification still finds its row.
  *
- * state: queued (to send) · held (new-bank prompt, not sent unless tracked) · sent · rejected
+ * state: locating (waiting a few seconds for a place, then queued) · queued (to send) · held (new-bank prompt, not sent unless tracked) · sent · rejected
  * answer_state: null (no answer yet) · queued · done · rejected
  */
 class CaptureStore private constructor(context: Context) :
@@ -60,7 +60,7 @@ class CaptureStore private constructor(context: Context) :
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
 
     /** Stores a new alert. Returns its id, or null when the same message was already captured. */
-    fun insert(owner: String, localKey: String, kind: String, bankCode: String?, sender: String, payload: JSONObject, receivedAt: Long): Long? {
+    fun insert(owner: String, localKey: String, kind: String, bankCode: String?, sender: String, payload: JSONObject, receivedAt: Long, locating: Boolean = false): Long? {
         val values = ContentValues().apply {
             put("owner", owner)
             put("local_key", localKey)
@@ -68,7 +68,14 @@ class CaptureStore private constructor(context: Context) :
             put("bank_code", bankCode)
             put("sender", sender)
             put("payload", payload.toString())
-            put("state", if (kind == KIND_NEW_BANK) STATE_HELD else STATE_QUEUED)
+            put(
+                "state",
+                when {
+                    kind == KIND_NEW_BANK -> STATE_HELD
+                    locating -> STATE_LOCATING
+                    else -> STATE_QUEUED
+                },
+            )
             put("received_at", receivedAt)
             put("created_at", System.currentTimeMillis())
         }
@@ -99,9 +106,42 @@ class CaptureStore private constructor(context: Context) :
     fun list(owner: String): List<CapturedItem> = query("owner = ?", arrayOf(owner), "received_at DESC", 200)
 
     fun waitingCount(owner: String): Int = query(
-        "owner = ? AND state IN (?, ?) AND (answer_state IS NULL OR answer_state = ?)",
-        arrayOf(owner, STATE_QUEUED, STATE_SENT, ANSWER_QUEUED),
+        "owner = ? AND state IN (?, ?, ?) AND (answer_state IS NULL OR answer_state = ?)",
+        arrayOf(owner, STATE_LOCATING, STATE_QUEUED, STATE_SENT, ANSWER_QUEUED),
     ).size
+
+    /**
+     * The search for a place is over: saves it if there is one, and lets the
+     * alert go to the server. An alert already sent is left as it was sent.
+     */
+    fun finishLocating(id: Long, latitude: Double?, longitude: Double?) {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val item = get(id)
+            if (item != null && item.state in setOf(STATE_LOCATING, STATE_HELD)) {
+                update(id) {
+                    if (latitude != null && longitude != null) {
+                        put("payload", AlertLocation.put(item.payload, latitude, longitude).toString())
+                    }
+                    if (item.state == STATE_LOCATING) put("state", STATE_QUEUED)
+                }
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    /** Alerts whose search for a place was cut off (Android killed the app): send them without one. */
+    fun releaseStuck() {
+        writableDatabase.update(
+            "items",
+            ContentValues().apply { put("state", STATE_QUEUED) },
+            "state = ? AND created_at < ?",
+            arrayOf(STATE_LOCATING, (System.currentTimeMillis() - LOCATING_LIMIT_MS).toString()),
+        )
+    }
 
     fun markSent(id: Long, serverId: String) = update(id) {
         put("state", STATE_SENT)
@@ -184,6 +224,7 @@ class CaptureStore private constructor(context: Context) :
     companion object {
         const val KIND_TXN = "txn"
         const val KIND_NEW_BANK = "new_bank"
+        const val STATE_LOCATING = "locating"
         const val STATE_QUEUED = "queued"
         const val STATE_HELD = "held"
         const val STATE_SENT = "sent"
@@ -191,6 +232,7 @@ class CaptureStore private constructor(context: Context) :
         const val ANSWER_QUEUED = "queued"
         const val ANSWER_DONE = "done"
         const val ANSWER_REJECTED = "rejected"
+        private const val LOCATING_LIMIT_MS = 20_000L
         private const val KEEP_MS = 7L * 24 * 60 * 60 * 1000
 
         @Volatile private var instance: CaptureStore? = null

@@ -187,7 +187,7 @@ class _SmsCaptureScreenState extends State<SmsCaptureScreen> with WidgetsBinding
                         'logged until you tap, and older messages never are. '
                         'Only messages from banks are read. OTPs, offers and reminders are skipped. '
                         'The message text never leaves this phone: the server gets the amount, date, the last '
-                        '4 digits of the account, the merchant and a masked snippet. Nothing is logged until you '
+                        '4 digits of the account, the merchant, a masked snippet and, if you allow location, where you were. Nothing is logged until you '
                         'pick a category.',
                     children: [
                       FormRow(
@@ -223,6 +223,25 @@ class _SmsCaptureScreenState extends State<SmsCaptureScreen> with WidgetsBinding
                               await _capture.requestPermissions();
                               await _refresh();
                             },
+                          ),
+                        if (!s.locationAlways)
+                          ListTile(
+                            key: const ValueKey('capture-location'),
+                            leading: Icon(Icons.location_on_outlined, color: p.warnInk),
+                            title: const Text('Allow location all the time'),
+                            trailing: const Icon(Icons.chevron_right),
+                            onTap: () async {
+                              await _capture.requestLocation();
+                              await _refresh();
+                            },
+                          ),
+                        if (!s.batteryUnrestricted)
+                          ListTile(
+                            key: const ValueKey('capture-battery'),
+                            leading: Icon(Icons.battery_saver_outlined, color: p.warnInk),
+                            title: const Text('Allow running in the background'),
+                            trailing: const Icon(Icons.chevron_right),
+                            onTap: _capture.requestBattery,
                           ),
                         if (s.tokenRejected)
                           ListTile(

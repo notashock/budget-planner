@@ -1,12 +1,13 @@
 import React from 'react';
 import { formatCurrencyWhole, formatDisplayDate, getUpcomingOutflows } from '@budget/engine';
-import { AlertTriangleIcon, CalendarIcon, CheckCircleIcon } from './Icons.jsx';
-
+import { CheckCircleIcon, CheckIcon } from './Icons.jsx';
+import { UnbilledCardsNotice } from './UnbilledCardsNotice.jsx';
 
 /**
  * The next week's planned outflows, overdue items pinned first, with a total
  * and how many days until the next salary. The most actionable list on the
- * page, lifted out of the full-month timeline.
+ * page, lifted out of the full-month timeline. Card spending not billed yet
+ * shares the card.
  */
 export function UpcomingOutflows({
   events = [],
@@ -16,13 +17,22 @@ export function UpcomingOutflows({
   isReviewMode = false,
   onPay = null,
   title = null,
-  maxRows = 6
+  maxRows = 6,
+  unbilled = null
 }) {
-  if (!todayStr) return null;
+  const notice = unbilled?.amount > 0 && <UnbilledCardsNotice unbilled={unbilled} currencySymbol={currencySymbol} />;
+  if (!todayStr) {
+    return notice ? <div className="summary-card plan-insight-card plan-upcoming-card">{notice}</div> : null;
+  }
   const { items, total, overdueCount, daysToSalary } = getUpcomingOutflows(events, todayStr, windowDays);
 
   const shown = items.slice(0, maxRows);
   const hidden = items.length - shown.length;
+  const subtitle = [
+    items.length > 0 && `${items.length} payment${items.length === 1 ? '' : 's'}`,
+    overdueCount > 0 && `${overdueCount} overdue`,
+    daysToSalary !== null && (daysToSalary === 0 ? 'salary due today' : `${daysToSalary} day${daysToSalary === 1 ? '' : 's'} to salary`)
+  ].filter(Boolean).join(' · ');
 
   return (
     <section className="summary-card plan-insight-card plan-upcoming-card" aria-labelledby="upcoming-title">
@@ -31,14 +41,7 @@ export function UpcomingOutflows({
         <span className="pic-total tabular-nums">{formatCurrencyWhole(total, currencySymbol)}</span>
       </div>
 
-      <p className="pic-sub">
-        {items.length === 0
-          ? 'No planned payments due.'
-          : `${items.length} payment${items.length === 1 ? '' : 's'}${overdueCount ? ` · ${overdueCount} overdue` : ''}`}
-        {daysToSalary !== null && (
-          <> · {daysToSalary === 0 ? 'salary due today' : `${daysToSalary} day${daysToSalary === 1 ? '' : 's'} to salary`}</>
-        )}
-      </p>
+      {subtitle && <p className="pic-sub">{subtitle}</p>}
 
       {items.length === 0 ? (
         <div className="upcoming-empty">
@@ -59,25 +62,23 @@ export function UpcomingOutflows({
                 key={`${targetId || item.label}-${item.date}-${idx}`}
                 className={`upcoming-row ${item.isOverdue ? 'is-overdue' : item.isDueToday ? 'is-today' : ''}`}
               >
-                <span className="upcoming-icon" aria-hidden="true">
-                  {item.isOverdue ? <AlertTriangleIcon size={13} /> : <CalendarIcon size={13} />}
-                </span>
+                {/* Same round button as the Planned list on Transactions */}
+                {!isReviewMode && onPay && targetId && (
+                  <button
+                    type="button"
+                    className={`tx-mark-paid timeline-mark-paid ${item.isOverdue ? 'overdue' : ''}`}
+                    onClick={() => onPay(item)}
+                    aria-label={`Mark ${item.label || 'payment'} as paid`}
+                    title="Mark as paid"
+                  >
+                    <CheckIcon size={12} />
+                  </button>
+                )}
                 <span className="upcoming-main">
                   <span className="upcoming-name">{item.label || item.name || 'Planned payment'}</span>
                   <span className="upcoming-when">{when}</span>
                 </span>
                 <span className="upcoming-amount tabular-nums">{formatCurrencyWhole(item.outflow, currencySymbol)}</span>
-                {!isReviewMode && onPay && targetId && (
-                  <button
-                    type="button"
-                    className="upcoming-pay"
-                    onClick={() => onPay(item)}
-                    aria-label={`Mark ${item.label || 'payment'} as paid`}
-                    title="Mark as paid"
-                  >
-                    <CheckCircleIcon size={14} />
-                  </button>
-                )}
               </li>
             );
           })}
@@ -87,6 +88,8 @@ export function UpcomingOutflows({
       {hidden > 0 && (
         <p className="pic-note">+{hidden} more in details.</p>
       )}
+
+      {notice}
     </section>
   );
 }
