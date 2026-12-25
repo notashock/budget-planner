@@ -24,7 +24,7 @@
 .logo-floor-line {
   stroke: var(--text-muted);
   stroke-width: 1.2;
-  stroke-dasharray: 2 2.75;
+  stroke-dasharray: 2 2;
   opacity: 0.5;
 }
 
@@ -57,7 +57,7 @@
   fill: var(--text);
   opacity: 0.18;
   animation: logoPulseWave 2.2s ease-in-out infinite;
-  transform-origin: 16px 12.5px;
+  transform-origin: 17px 12px;
 }
 
 @keyframes logoPulseWave {
@@ -74,7 +74,7 @@
 .logo-pulse-core {
   fill: var(--text);
   animation: logoCoreGlow 2.2s ease-in-out infinite;
-  transform-origin: 16px 12.5px;
+  transform-origin: 17px 12px;
 }
 
 @keyframes logoCoreGlow {

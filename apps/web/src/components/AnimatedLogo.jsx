@@ -41,32 +41,32 @@ export function AnimatedLogo({ size = 24 }) {
 
         {/* Safety Floor Axis Line (Dotted baseline) */}
         <line
-          x1="10.25"
-          y1="22.75"
-          x2="21.75"
-          y2="22.75"
+          x1="5"
+          y1="23"
+          x2="27"
+          y2="23"
           className="logo-floor-line"
         />
 
         {/* Dynamic Running Balance Spline Curve */}
         <path
-          d="M8 18.25C12.25 18.25 12.5 11.9 16 12.5S20.5 13.4 23.5 9.75"
+          d="M 5 21 C 10 21, 12 10, 17 12 C 22 14, 23 7, 27 9"
           className="logo-spline-curve"
         />
 
         {/* Outer Glow Halo Ring on Current Day Balance Node */}
         <circle
-          cx="16"
-          cy="12.5"
+          cx="17"
+          cy="12"
           r="4.5"
           className="logo-pulse-aura"
         />
 
         {/* Core Solid Balance Node */}
         <circle
-          cx="16"
-          cy="12.5"
-          r="2.8"
+          cx="17"
+          cy="12"
+          r="2.2"
           className="logo-pulse-core"
         />
       </svg>
