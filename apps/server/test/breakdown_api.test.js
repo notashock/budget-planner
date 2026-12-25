@@ -69,6 +69,11 @@ describe('GET /api/v1/reports/breakdown', () => {
     expect(all.find((t) => t.name === 'Lunch').amount).toBe(-700);
     expect(all.find((t) => t.name === 'To cash').isMove).toBe(true);
     expect((await list(`?accountId=${wallet.id}`)).body.data).toMatchObject([{ name: 'To cash', amount: 4000, isMove: false }]);
+    // A whole year holds them too
+    const year = await get(`/api/v1/reports/breakdown/${iso(0).slice(0, 4)}/entries`);
+    expect(year.body.data.filter((t) => t.isSpend).map((t) => t.name).sort()).toEqual(['Lunch', 'Rent', 'Swipe', 'Tea']);
+    expect((await get('/api/v1/reports/breakdown/nope/entries')).status).toBe(400);
+    expect((await get(`/api/v1/reports/breakdown/${iso(0).slice(0, 4)}/entries`, other.token)).body.data).toEqual([]);
     expect((await list('', other.token)).body.data).toEqual([]);
     expect((await list(`?accountId=${bank.id}`, other.token)).status).toBe(404);
   });

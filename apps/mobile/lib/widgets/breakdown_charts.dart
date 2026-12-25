@@ -571,88 +571,42 @@ class _BalanceLineState extends State<BalanceLine> {
   }
 }
 
-/// Categories largest first. The mark on each bar is where it stood before.
-class CategoryRows extends StatelessWidget {
-  const CategoryRows({super.key, required this.categories, required this.against, required this.symbol});
-  final List<CategoryAmount> categories;
-  final String? against;
+/// One entry: its name, a small note and what it did to your money.
+class EntryRow extends StatelessWidget {
+  const EntryRow({super.key, required this.entry, required this.note, required this.symbol});
+  final BreakdownEntry entry;
+  final String? note;
   final String symbol;
 
   @override
   Widget build(BuildContext context) {
-    final p = context.palette;
-    final top = categories.fold<int>(0, (m, c) => math.max(m, math.max(c.amount, c.previous ?? 0)));
-    if (top <= 0) return const SizedBox.shrink();
-    final total = categories.fold<int>(0, (s, c) => s + math.max(0, c.amount));
-    return BreakdownCard(
-      title: 'Categories',
-      meta: [
-        if (categories.any((c) => c.previous != null))
-          Row(mainAxisSize: MainAxisSize.min, children: [
-            Container(width: 2, height: 10, color: p.text),
-            const SizedBox(width: 5),
-            MetaText(against ?? ''),
-          ]),
-      ],
-      child: Column(children: [
-        for (final (i, c) in categories.indexed) ...[
-          if (i > 0) const SizedBox(height: 14),
-          MergeSemantics(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Row(children: [
-                Expanded(
-                  child: Text.rich(
-                    TextSpan(text: c.name, children: [
-                      if (c.count > 0)
-                        TextSpan(
-                          text: '  ${c.count} ${c.count == 1 ? 'entry' : 'entries'} · ${(math.max(0, c.amount) / math.max(1, total) * 100).round()}%',
-                          style: _text(12, p.textMuted),
-                        ),
-                    ]),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: _text(13, p.text),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Text(formatCurrencyWhole(c.amount, symbol: symbol), style: _text(13, p.text, FontWeight.w600)),
-              ]),
-              const SizedBox(height: 5),
-              Row(children: [
-                Expanded(
-                  child: SizedBox(
-                    height: 12,
-                    child: CustomPaint(
-                      painter: _ShareBar(math.max(0, c.amount) / top, (c.previous ?? 0) > 0 ? c.previous! / top : null, p),
-                    ),
-                  ),
-                ),
-                if (c.previous != null)
-                  Container(
-                    constraints: const BoxConstraints(minWidth: 64),
-                    alignment: AlignmentDirectional.centerEnd,
-                    child: DeltaText(
-                      Change(
-                        previous: c.previous!,
-                        diff: c.amount - c.previous!,
-                        pct: c.previous! > 0 ? ((c.amount - c.previous!) / c.previous! * 100).round() : null,
-                      ),
-                      symbol: symbol,
-                      upIsGood: false,
-                      against: against,
-                    ),
-                  ),
-              ]),
+    final p = context.palette, e = entry;
+    final isIn = e.amount > 0 && !e.isMove;
+    return MergeSemantics(
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 9),
+        decoration: BoxDecoration(border: Border(top: BorderSide(color: p.borderSubtle))),
+        child: Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(e.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: _text(13, p.text)),
+              if (note != null) MetaText(note!),
             ]),
           ),
-        ],
-      ]),
+          const SizedBox(width: 12),
+          Text(
+            '${isIn ? '+' : ''}${formatCurrency(e.amount.abs(), symbol: symbol)}',
+            style: _text(13, isIn ? p.goodInk : p.text, FontWeight.w600),
+          ),
+        ]),
+      ),
     );
   }
 }
 
-class _ShareBar extends CustomPainter {
-  _ShareBar(this.share, this.before, this.p);
+/// How big a category is, with a mark where it stood before.
+class ShareBar extends CustomPainter {
+  ShareBar(this.share, this.before, this.p);
   final double share;
   final double? before;
   final AppPalette p;
@@ -670,7 +624,7 @@ class _ShareBar extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_ShareBar old) => old.share != share || old.before != before || old.p != p;
+  bool shouldRepaint(ShareBar old) => old.share != share || old.before != before || old.p != p;
 }
 
 /// The bills that come every month, in date order, with what the fixed and the variable ones add up to.

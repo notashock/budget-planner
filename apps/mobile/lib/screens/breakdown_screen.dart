@@ -9,6 +9,7 @@ import '../providers/budget_provider.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_typography.dart';
 import '../widgets/breakdown_charts.dart';
+import '../widgets/category_rows.dart';
 import '../widgets/segmented_pill.dart';
 import '../widgets/spending_calendar.dart';
 import '../widgets/tab_states.dart';
@@ -236,7 +237,7 @@ class _BreakdownScreenState extends State<BreakdownScreen> {
         symbol: _symbol,
       ),
       PaceLines(key: ValueKey('pace-${month.key}'), month: month, symbol: _symbol),
-      if (_hasCategories(month)) CategoryRows(categories: month.categories, against: against, symbol: _symbol),
+      if (_hasCategories(month)) CategoryRows(key: ValueKey('categories-${month.key}'), period: month, isYear: false, against: against, symbol: _symbol, accountId: widget.accountId),
       IncomeSplit(period: month, against: against, symbol: _symbol),
       if (month.repeating.isNotEmpty) RepeatingBills(bills: month.repeating, symbol: _symbol),
       if (_isAccount)
@@ -314,7 +315,7 @@ class _BreakdownScreenState extends State<BreakdownScreen> {
       ),
       if (year.months.length >= 2)
         BalanceLine(key: ValueKey('balance-${year.key}'), title: _isAccount ? 'Balance' : 'Net worth', months: year.months, symbol: _symbol),
-      if (_hasCategories(year)) CategoryRows(categories: year.categories, against: against, symbol: _symbol),
+      if (_hasCategories(year)) CategoryRows(key: ValueKey('categories-${year.key}'), period: year, isYear: true, against: against, symbol: _symbol, accountId: widget.accountId),
       IncomeSplit(period: year, against: against, symbol: _symbol),
       if (year.wholeMonths > 0)
         FactList(title: 'Typical month', facts: [

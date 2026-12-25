@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { formatCurrencyWhole, formatDisplayDate } from '@budget/engine';
+import { formatCurrency, formatCurrencyWhole, formatDisplayDate } from '@budget/engine';
 import { formatChartTick, niceTicks } from '../chartGeometry.js';
 
 const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -16,6 +16,24 @@ export function ChartCard({ title, meta = null, className = '', children }) {
       </div>
       {children}
     </section>
+  );
+}
+
+/** Entries by name, each with a small note and what it did to your money. */
+export function EntryRows({ entries, noteOf, currencySymbol }) {
+  return (
+    <ul className="bd-entries">
+      {entries.map((t) => {
+        const note = noteOf(t);
+        const isIn = t.amount > 0 && !t.isMove;
+        return (
+          <li key={t.id}>
+            <span className="bd-entry-name">{t.name}{note && <small>{note}</small>}</span>
+            <span className={`bd-entry-amount tabular-nums ${isIn ? 'is-in' : ''}`}>{isIn ? '+' : ''}{formatCurrency(Math.abs(t.amount), currencySymbol)}</span>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -304,42 +322,6 @@ export function BalanceLine({ title, months, currencySymbol }) {
         endLabel={monthName(months[months.length - 1])}
         label={`${title} went from ${money(values[0])} in ${monthName(months[0], true)} to ${money(values[values.length - 1])} in ${monthName(months[months.length - 1], true)}`}
       />
-    </ChartCard>
-  );
-}
-
-/** Categories largest first. The mark on each bar is where it stood before. */
-export function CategoryRows({ categories, against, currencySymbol }) {
-  const max = Math.max(0, ...categories.flatMap((c) => [c.amount, c.previous || 0]));
-  if (max <= 0) return null;
-  const compared = categories.some((c) => c.previous !== null);
-  const share = (v) => `${(Math.max(0, v) / max) * 100}%`;
-  const total = categories.reduce((s, c) => s + Math.max(0, c.amount), 0);
-  return (
-    <ChartCard title="Categories" meta={compared && <span className="bd-key"><span className="bd-mark-key" aria-hidden="true" />{against}</span>}>
-      <ul className="bd-rows">
-        {categories.map((c) => (
-          <li key={c.name} className="bd-row">
-            <span className="bd-row-name">
-              {c.name}
-              {c.count > 0 && <small>{`${c.count} ${c.count === 1 ? 'entry' : 'entries'} · ${Math.round((Math.max(0, c.amount) / total) * 100)}%`}</small>}
-            </span>
-            <span className="bd-row-value tabular-nums">{formatCurrencyWhole(c.amount, currencySymbol)}</span>
-            <span className="bd-row-track" aria-hidden="true">
-              <span className="bd-fill-out" style={{ width: share(c.amount) }} />
-              {c.previous > 0 && <i style={{ left: share(c.previous) }} />}
-            </span>
-            {c.previous !== null && (
-              <Delta
-                change={{ diff: c.amount - c.previous, pct: c.previous > 0 ? Math.round(((c.amount - c.previous) / c.previous) * 100) : null }}
-                upIsGood={false}
-                against={against}
-                currencySymbol={currencySymbol}
-              />
-            )}
-          </li>
-        ))}
-      </ul>
     </ChartCard>
   );
 }

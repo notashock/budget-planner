@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import React from 'react';
 import { render, screen, fireEvent, within } from '@testing-library/react';
-import { buildBreakdown, listMonthEntries } from '@budget/engine';
+import { buildBreakdown, listEntries } from '@budget/engine';
 import { BreakdownSheet } from '../components/breakdown/BreakdownSheet.jsx';
 import { shadeLevels } from '../components/breakdown/SpendingCalendar.jsx';
 import { api } from '../api.js';
@@ -21,7 +21,7 @@ const stat = (label) => screen.getByText(label, { selector: '.bd-stat-label' }).
 describe('BreakdownSheet', () => {
   beforeEach(() => {
     vi.spyOn(api, 'getBreakdown').mockResolvedValue(breakdown());
-    vi.spyOn(api, 'getBreakdownEntries').mockImplementation(async (year, month) => listMonthEntries({
+    vi.spyOn(api, 'getBreakdownEntries').mockImplementation(async (year, month) => listEntries({
       entries: ENTRIES.map((t, i) => ({ id: `e${i}`, name: t.isIncome ? 'Pay' : 'Groceries', ...t })), today: '2026-12-10', year, month
     }));
   });
@@ -87,6 +87,54 @@ describe('BreakdownSheet', () => {
     expect(within(screen.getByRole('region', { name: 'Categories' })).getByText('2 entries · 100%')).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Suggested for next month' })).toHaveTextContent('₹16,500');
     expect(screen.queryByRole('button', { name: "Assistant's insight" })).not.toBeInTheDocument();
+  });
+
+  it("lists a category's entries on a tap, for a month and for a year", async () => {
+    open();
+    const card = async () => within(await screen.findByRole('region', { name: 'Categories' }));
+    const row = async () => (await card()).getByRole('button', { name: /^Food/ });
+    expect(api.getBreakdownEntries).not.toHaveBeenCalled();
+    fireEvent.click(await row());
+    expect(await (await card()).findByText('Sat, 5 Dec')).toBeInTheDocument();
+    expect((await card()).queryByText('Pay')).not.toBeInTheDocument();
+    fireEvent.click(await row());
+    expect(await row()).toHaveAttribute('aria-expanded', 'false');
+    expect((await card()).queryByText('Groceries')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Year' }));
+    api.getBreakdownEntries.mockRejectedValueOnce(new Error('offline'));
+    fireEvent.click(await row());
+    fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
+    expect((await (await card()).findAllByText('Groceries'))).toHaveLength(4);
+    expect(api.getBreakdownEntries).toHaveBeenLastCalledWith(2026, null, null);
+  });
+
+  it('shows next to each share how much of it changed, not how the amount did', async () => {
+    api.getBreakdown.mockResolvedValue(breakdown({ entries: [
+      spend('2026-11-01', 6000), spend('2026-11-02', 4000, { category: 'Rent' }),
+      spend('2026-12-01', 6000), spend('2026-12-02', 14000, { category: 'Rent' })
+    ] }));
+    open();
+    // The same amount on food, but 30% of spending where it was 60%
+    expect(await screen.findByRole('button', { name: /^Food/ })).toHaveTextContent('Food1 entry · 30%▼30%₹6,000');
+    expect(screen.getByRole('button', { name: /^Rent/ })).toHaveTextContent('Rent1 entry · 70%▲30%₹14,000');
+    expect(screen.getByLabelText('30% less than its share in Nov')).toHaveClass('is-good');
+  });
+
+  it('gathers the small categories, and shows a long list ten at a time', async () => {
+    const many = [
+      ...Array.from({ length: 12 }, (_, i) => spend('2026-12-02', 1000, { id: `f${i}`, name: `Food ${i}` })),
+      ...Array.from({ length: 9 }, (_, i) => spend('2026-12-03', 100 - i, { id: `c${i}`, name: `Item ${i}`, category: `Cat ${i}` }))
+    ];
+    api.getBreakdown.mockResolvedValue(breakdown({ entries: many }));
+    api.getBreakdownEntries.mockImplementation(async (year, month) => listEntries({ entries: many, today: '2026-12-10', year, month }));
+    open();
+    fireEvent.click(await screen.findByRole('button', { name: /^Food/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Show all 12' }));
+    expect(screen.getAllByText(/^Food \d+$/)).toHaveLength(12);
+    fireEvent.click(screen.getByRole('button', { name: /^Everything else/ }));
+    expect(screen.getAllByText(/^Item \d$/).map((n) => n.firstChild.textContent)).toEqual(['Item 8', 'Item 7', 'Item 6']);
+    expect(screen.getByText('Thu, 3 Dec · Cat 8')).toBeInTheDocument();
   });
 
   it('asks the assistant about a month only on a tap', async () => {

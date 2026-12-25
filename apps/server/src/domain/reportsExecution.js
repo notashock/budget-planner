@@ -1,7 +1,7 @@
 import { eq, ne, and, or, asc, gte, lte, sql, inArray, isNotNull } from 'drizzle-orm';
 import { db } from '../db/index.js';
 import * as s from '../db/schema.js';
-import { buildBreakdown, calculateIrregularMetrics, formatDate, getDaysInMonth, getNetWorth, listMonthEntries } from '@budget/engine';
+import { buildBreakdown, calculateIrregularMetrics, formatDate, getDaysInMonth, getNetWorth, listEntries } from '@budget/engine';
 import { GeminiAssistantAdapter } from '../ai/geminiAdapter.js';
 import { config } from '../config.js';
 import { serialize } from '../utils/serializer.js';
@@ -306,7 +306,7 @@ export const ReportsExecution = {
     return buildBreakdown({ entries, periods: months, today, balanceNow, unbilledOn, repeating, accountId });
   },
 
-  /** The entries behind one month of the breakdown, each on the day it is counted. */
+  /** The entries behind one month of the breakdown, or a whole year without `month`, each on the day it is counted. */
   async getBreakdownEntries(userId, year, month, query = {}) {
     const accountId = query.accountId && query.accountId !== 'all' ? String(query.accountId) : null;
     const [periods, account] = await Promise.all([
@@ -319,9 +319,10 @@ export const ReportsExecution = {
     if (accountId && !account) throw new NotFoundError('Account not found');
 
     const t = s.transactions;
-    const own = periods.find((p) => p.year === year && p.month === month);
+    const own = periods.filter((p) => p.year === year && (month === null || p.month === month));
+    const [first, last] = month === null ? [1, 12] : [month, month];
     // Entries without a month belong by date, to the salary cycle or the calendar month
-    const dates = [formatDate(year, month, 1), formatDate(year, month, getDaysInMonth(year, month)), own?.startDate, own?.endDate].filter(Boolean).sort();
+    const dates = [formatDate(year, first, 1), formatDate(year, last, getDaysInMonth(year, last)), ...own.flatMap((p) => [p.startDate, p.endDate])].filter(Boolean).sort();
     const inDates = and(gte(t.date, dates[0]), lte(t.date, dates[dates.length - 1]));
     const entries = await db.query.transactions.findMany({
       columns: {
@@ -331,11 +332,11 @@ export const ReportsExecution = {
       where: and(
         eq(t.userId, userId),
         eq(t.status, 'successful'),
-        own ? or(eq(t.monthId, own.id), inDates) : inDates,
+        own.length > 0 ? or(inArray(t.monthId, own.map((p) => p.id)), inDates) : inDates,
         accountId ? or(eq(t.accountId, accountId), eq(t.destinationAccountId, accountId)) : undefined
       ),
       orderBy: [asc(t.date), asc(t.createdAt)]
     });
-    return listMonthEntries({ entries, periods, today: getTodayIso(), year, month, accountId });
+    return listEntries({ entries, periods, today: getTodayIso(), year, month, accountId });
   }
 };

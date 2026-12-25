@@ -43,7 +43,8 @@ class Comparison {
   Change? operator [](String figure) => _changes[figure];
 }
 
-typedef CategoryAmount = ({String name, int amount, int? previous, int count});
+/// [isRest] gathers the categories too small to list.
+typedef CategoryAmount = ({String name, int amount, int? previous, int count, bool isRest});
 
 /// A bill that comes every month, on its day in this one.
 typedef RepeatingBill = ({String name, String date, int amount, bool isFixed});
@@ -59,7 +60,7 @@ class BreakdownPeriod {
         comparison = Comparison.fromJson(_r.json['comparison']),
         categories = _r.list('categories', (c) {
           final r = JsonReader('CategoryAmount', c);
-          return (name: r.string('name'), amount: r.money('amount'), previous: r.optMoney('previous'), count: r.optInt('count') ?? 0);
+          return (name: r.string('name'), amount: r.money('amount'), previous: r.optMoney('previous'), count: r.optInt('count') ?? 0, isRest: r.flag('isRest'));
         }),
         repeating = _r.list('repeating', (b) {
           final r = JsonReader('RepeatingBill', b);
@@ -133,7 +134,7 @@ class Breakdown {
 
 /// One settled entry on the day the breakdown counts it (engine listMonthEntries).
 class BreakdownEntry {
-  const BreakdownEntry({required this.date, required this.name, required this.category, required this.amount, this.isMove = false});
+  const BreakdownEntry({required this.date, required this.name, required this.category, required this.amount, this.isMove = false, this.isSpend = false});
 
   factory BreakdownEntry.fromJson(Object? source) {
     final r = JsonReader('BreakdownEntry', source);
@@ -143,6 +144,7 @@ class BreakdownEntry {
       category: r.string('category'),
       amount: r.money('amount'),
       isMove: r.flag('isMove'),
+      isSpend: r.flag('isSpend'),
     );
   }
 
@@ -153,4 +155,7 @@ class BreakdownEntry {
 
   /// Money that only changed places.
   final bool isMove;
+
+  /// Counted by the categories.
+  final bool isSpend;
 }

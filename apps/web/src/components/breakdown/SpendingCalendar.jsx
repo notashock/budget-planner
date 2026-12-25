@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { formatCurrency, formatCurrencyWhole, formatDisplayDate } from '@budget/engine';
+import { formatCurrencyWhole, formatDisplayDate } from '@budget/engine';
 import { api } from '../../api.js';
 import { Button } from '../ui/Button.jsx';
 import { formatChartTick } from '../chartGeometry.js';
-import { ChartCard, WEEKDAYS, addDays, monthName } from './BreakdownCharts.jsx';
+import { ChartCard, EntryRows, WEEKDAYS, addDays, monthName } from './BreakdownCharts.jsx';
 
 const LEVELS = 4;
 const STEPS = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
@@ -100,19 +100,7 @@ export function SpendingCalendar({ month, accountId = null, currencySymbol }) {
           )}
           {!failed && ofDay?.length === 0 && <div className="bd-day-note">No entries</div>}
           {!failed && ofDay?.length > 0 && (
-            <ul className="bd-entries">
-              {ofDay.map((t) => (
-                <li key={t.id}>
-                  <span className="bd-entry-name">
-                    {t.name}
-                    {t.category !== t.name && <small>{t.category}</small>}
-                  </span>
-                  <span className={`bd-entry-amount tabular-nums ${t.amount > 0 && !t.isMove ? 'is-in' : ''}`}>
-                    {t.amount > 0 && !t.isMove ? '+' : ''}{formatCurrency(Math.abs(t.amount), currencySymbol)}
-                  </span>
-                </li>
-              ))}
-            </ul>
+            <EntryRows entries={ofDay} noteOf={(t) => (t.category !== t.name ? t.category : null)} currencySymbol={currencySymbol} />
           )}
         </div>
       </div>

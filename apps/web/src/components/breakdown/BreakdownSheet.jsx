@@ -6,8 +6,9 @@ import { Button } from '../ui/Button.jsx';
 import { IconButton } from '../ui/IconButton.jsx';
 import { ChevronLeftIcon, ChevronRightIcon } from '../Icons.jsx';
 import {
-  BalanceLine, CategoryRows, ChartCard, DayBars, FactList, IncomeSplit, MonthBars, PaceLines, RepeatingBills, StatCard, WeekdayBars, monthName
+  BalanceLine, ChartCard, DayBars, FactList, IncomeSplit, MonthBars, PaceLines, RepeatingBills, StatCard, WeekdayBars, monthName
 } from './BreakdownCharts.jsx';
+import { CategoryRows } from './CategoryRows.jsx';
 import { SpendingCalendar } from './SpendingCalendar.jsx';
 
 const VIEWS = [
@@ -88,10 +89,10 @@ function Breakdown({ accountId = null, accountName = null, monthKey, currencySym
       {!data && !failed && <div className="bd-loading" aria-label="Loading" role="status">{[0, 1, 2, 3].map((i) => <span key={i} />)}</div>}
       {data && !month && <div className="card bd-notice">No entries yet</div>}
 
-      {month && view === 'month' && <MonthView month={month} months={months} onSelect={setPickedMonth} plan={isPlanMonth ? plan : null} {...shared} />}
+      {month && view === 'month' && <MonthView accountId={accountId} month={month} months={months} onSelect={setPickedMonth} plan={isPlanMonth ? plan : null} {...shared} />}
       {month && view === 'month' && canExplain && <Insight key={`${month.key}|${accountId}`} month={month} accountId={accountId} />}
       {month && view === 'day' && <DayView month={month} recent={data.recent} accountId={accountId} {...shared} />}
-      {year && isYear && <YearView year={year} years={years} months={months} onSelect={(key) => { setPickedMonth(key); setView('month'); }} {...shared} />}
+      {year && isYear && <YearView accountId={accountId} year={year} years={years} months={months} onSelect={(key) => { setPickedMonth(key); setView('month'); }} {...shared} />}
 
       {/* Needs no history, so it shows even when that could not load */}
       {view === 'day' && isPlanMonth && allowance}
@@ -148,7 +149,7 @@ const barsFor = (isAccount) => (isAccount
   ? { inKey: 'moneyIn', outKey: 'moneyOut', inLabel: 'Money in', outLabel: 'Money out' }
   : { inKey: 'income', outKey: 'spent', inLabel: 'Income', outLabel: 'Spent' });
 
-function MonthView({ month, months, onSelect, plan, currencySymbol, isAccount }) {
+function MonthView({ month, months, onSelect, plan, accountId, currencySymbol, isAccount }) {
   const at = months.indexOf(month);
   const history = months.slice(Math.max(0, at - CHART_MONTHS + 1), at + 1);
   // Later months stay in the chart, so stepping back does not take away the way forward
@@ -162,7 +163,7 @@ function MonthView({ month, months, onSelect, plan, currencySymbol, isAccount })
       <div className="bd-grid-2">
         <MonthBars months={charted} selectedKey={month.key} onSelect={onSelect} currencySymbol={currencySymbol} {...barsFor(isAccount)} />
         <PaceLines key={month.key} month={month} previousName={against} currencySymbol={currencySymbol} />
-        <CategoryRows categories={month.categories} against={against} currencySymbol={currencySymbol} />
+        <CategoryRows key={`${month.key}|${accountId}`} period={month} accountId={accountId} against={against} currencySymbol={currencySymbol} />
         <div className="bd-stack-col">
           <IncomeSplit period={month} against={against} currencySymbol={currencySymbol} />
           <RepeatingBills bills={month.repeating || []} currencySymbol={currencySymbol} />
@@ -243,7 +244,7 @@ function DayView({ month, recent, accountId, currencySymbol }) {
   );
 }
 
-function YearView({ year, years, months, onSelect, currencySymbol, isAccount }) {
+function YearView({ year, years, months, onSelect, accountId, currencySymbol, isAccount }) {
   const money = (v) => formatCurrencyWhole(v, currencySymbol);
   const against = year.comparison?.key || null;
   const known = new Set(months.map((m) => m.key));
@@ -259,7 +260,7 @@ function YearView({ year, years, months, onSelect, currencySymbol, isAccount }) 
           {...barsFor(isAccount)}
         />
         <BalanceLine title={isAccount ? 'Balance' : 'Net worth'} months={year.months} currencySymbol={currencySymbol} />
-        <CategoryRows categories={year.categories} against={against} currencySymbol={currencySymbol} />
+        <CategoryRows key={`${year.key}|${accountId}`} period={year} accountId={accountId} against={against} currencySymbol={currencySymbol} />
         <div className="bd-stack-col">
           <IncomeSplit period={year} against={against} currencySymbol={currencySymbol} />
           <FactList

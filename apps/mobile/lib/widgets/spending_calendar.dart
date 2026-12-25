@@ -185,30 +185,7 @@ class _SpendingCalendarState extends State<SpendingCalendar> {
       else if (entries != null && entries.isEmpty)
         const MetaText('No entries')
       else
-        for (final e in entries ?? const <BreakdownEntry>[]) _entry(p, e),
+        for (final e in entries ?? const <BreakdownEntry>[]) EntryRow(entry: e, note: e.category == e.name ? null : e.category, symbol: widget.symbol),
     ]);
-  }
-
-  Widget _entry(AppPalette p, BreakdownEntry e) {
-    final isIn = e.amount > 0 && !e.isMove;
-    return MergeSemantics(
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 9),
-        decoration: BoxDecoration(border: Border(top: BorderSide(color: p.borderSubtle))),
-        child: Row(children: [
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(e.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: _text(13, p.text)),
-              if (e.category != e.name) MetaText(e.category),
-            ]),
-          ),
-          const SizedBox(width: 12),
-          Text(
-            '${isIn ? '+' : ''}${formatCurrency(e.amount.abs(), symbol: widget.symbol)}',
-            style: _text(13, isIn ? p.goodInk : p.text, FontWeight.w600),
-          ),
-        ]),
-      ),
-    );
   }
 }

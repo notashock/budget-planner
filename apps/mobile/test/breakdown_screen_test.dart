@@ -94,10 +94,56 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('3 Nov · Fixed'), findsOneWidget);
     expect(find.text('8 Nov · Variable'), findsOneWidget);
-    expect(find.text('Food  2 entries · 100%', findRichText: true), findsOneWidget);
+    expect(find.text('2 entries · 100%'), findsOneWidget);
     expect(find.text('Suggested for next month'), findsOneWidget);
     expect(find.text('₹16,500'), findsOneWidget);
     expect(find.text("Assistant's insight"), findsNothing);
+  });
+
+  testWidgets('shows next to each share how much of it changed, not how the amount did', (tester) async {
+    Map<String, Object> category(String name, int amount, int previous) => {'name': name, 'amount': amount, 'previous': previous, 'count': 1};
+    final data = jsonDecode(jsonEncode(sample)) as Map<String, dynamic>;
+    (data['months'] as List).last['categories'] = [category('Rent', 1400000, 400000), category('Food', 600000, 600000)];
+    await pump(tester, data: data);
+    // The same amount on food, but 30% of spending where it was 60%
+    final food = find.byKey(const ValueKey('category-Food'));
+    final share = tester.getRect(find.descendant(of: food, matching: find.text('1 entry · 30%')));
+    final change = tester.getRect(find.descendant(of: food, matching: find.text('▼ 30%')));
+    expect(change.left - share.right, 8);
+    expect(find.descendant(of: find.byKey(const ValueKey('category-Rent')), matching: find.text('▲ 30%')), findsOneWidget);
+  });
+
+  testWidgets("lists a category's entries on a tap, for a month and for a year", (tester) async {
+    final fb = await pump(tester);
+    Map<String, Object> entry(int i, {String category = 'Food', bool isSpend = true}) => {
+          'id': '$i', 'date': '2026-12-05', 'name': 'Entry $i', 'category': category, 'amount': -10000, 'isMove': false, 'isSpend': isSpend,
+        };
+    fb.fixtures['/api/v1/reports/breakdown/2026/12/entries'] = [entry(1), entry(2, category: 'Rent'), entry(3, isSpend: false)];
+    fb.fixtures['/api/v1/reports/breakdown/2026/entries'] = [for (var i = 1; i <= 12; i++) entry(i)];
+    final food = find.byKey(const ValueKey('category-Food'));
+    await tester.tap(food);
+    await answer(tester);
+    expect(find.text('Entry 1'), findsOneWidget);
+    expect(find.text('Sat, 5 Dec'), findsOneWidget);
+    expect(find.text('Entry 2'), findsNothing);
+    expect(find.text('Entry 3'), findsNothing);
+    await tester.tap(food);
+    await tester.pumpAndSettle();
+    expect(find.text('Entry 1'), findsNothing);
+
+    await tester.tap(find.text('Year'));
+    await tester.pumpAndSettle();
+    fb.offline = true;
+    await tester.tap(food);
+    await answer(tester);
+    fb.offline = false;
+    await tester.tap(find.text('Retry'));
+    await answer(tester);
+    expect(find.text('Entry 12'), findsOneWidget);
+    expect(find.text('Entry 1'), findsNothing);
+    await tester.tap(find.text('Show all 12'));
+    await tester.pumpAndSettle();
+    expect(find.text('Entry 1'), findsOneWidget);
   });
 
   testWidgets('asks the assistant about a month only on a tap', (tester) async {

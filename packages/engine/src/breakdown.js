@@ -157,6 +157,7 @@ function listCategories(now, before, counts) {
   const rest = rows.slice(MAX_CATEGORIES - 1);
   return [...rows.slice(0, MAX_CATEGORIES - 1), {
     name: 'Everything else',
+    isRest: true,
     amount: sum(rest.map((c) => c.amount)),
     count: sum(rest.map((c) => c.count)),
     previous: before ? sum(rest.map((c) => c.previous)) : null
@@ -368,26 +369,29 @@ export function buildBreakdown({ entries = [], periods = [], today, balanceNow =
 }
 
 /**
- * One month's settled entries, each on the day buildBreakdown counts it, oldest first.
- * `amount` is what it did to your money: above zero came in, below zero went out.
+ * The settled entries of one month, or of a whole year without `month`, each on the day buildBreakdown
+ * counts it, oldest first. `amount` is what it did to your money: above zero came in, below zero went out.
  * `isMove` marks money that only changed places (then `amount` is just its size).
+ * `isSpend` marks what the categories add up.
  */
-export function listMonthEntries({ entries = [], periods = [], today, year, month, accountId = null }) {
-  const period = layOutPeriods(periods, entries.filter(isSettled), today).find((p) => p.year === year && p.month === month);
-  if (!period) return [];
-  measure(period, today);
-  return period.entries
-    .map((t) => {
-      const r = readEntry(t, accountId);
-      const amount = r.moneyIn - r.moneyOut;
-      return {
-        id: t.id,
-        date: addDays(period.start, dayIn(period, t.date)),
-        name: t.name || t.note || t.category || 'Entry',
-        category: t.category || 'Other',
-        amount: amount || Math.abs(Number(t.amount) || 0),
-        isMove: amount === 0
-      };
+export function listEntries({ entries = [], periods = [], today, year, month = null, accountId = null }) {
+  return layOutPeriods(periods, entries.filter(isSettled), today)
+    .filter((p) => p.year === year && (month === null || p.month === month))
+    .flatMap((period) => {
+      measure(period, today);
+      return period.entries.map((t) => {
+        const r = readEntry(t, accountId);
+        const amount = r.moneyIn - r.moneyOut;
+        return {
+          id: t.id,
+          date: addDays(period.start, dayIn(period, t.date)),
+          name: t.name || t.note || t.category || 'Entry',
+          category: t.category || 'Other',
+          amount: amount || Math.abs(Number(t.amount) || 0),
+          isMove: amount === 0,
+          isSpend: r.spent !== 0
+        };
+      });
     })
     .sort((a, b) => a.date.localeCompare(b.date));
 }
