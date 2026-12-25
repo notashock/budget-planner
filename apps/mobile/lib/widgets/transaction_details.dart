@@ -12,6 +12,8 @@ import '../theme/app_palette.dart';
 import '../theme/app_typography.dart';
 import 'confirm_dialog.dart';
 import 'haptics.dart';
+import 'min_tap.dart';
+import 'web_icons.dart';
 
 /// What a transaction's card opens to: the details its row has no room for,
 /// and what can be done to it.
@@ -98,6 +100,7 @@ class TransactionDetails extends StatelessWidget {
         _action(
           key: const ValueKey('edit-transaction'),
           label: 'Edit',
+          icon: WebIcons.edit,
           ink: p.text,
           fill: p.surfaceSubtle,
           onPressed: () => openEditTransaction(context, v.editable!),
@@ -106,6 +109,7 @@ class TransactionDetails extends StatelessWidget {
         _action(
           key: const ValueKey('detail-mark-paid'),
           label: 'Mark as paid',
+          icon: WebIcons.check,
           ink: p.goodInk,
           fill: p.goodSubtle,
           onPressed: () => showModalBottomSheet<void>(
@@ -119,6 +123,7 @@ class TransactionDetails extends StatelessWidget {
         _action(
           key: const ValueKey('detail-move'),
           label: 'Move to Held & Lent',
+          icon: WebIcons.arrowRightLeft,
           ink: p.text,
           fill: p.surfaceSubtle,
           onPressed: onMove,
@@ -127,6 +132,7 @@ class TransactionDetails extends StatelessWidget {
         _action(
           key: const ValueKey('detail-remove'),
           label: v.isPlanned ? 'Cancel payment' : 'Delete',
+          icon: v.isPlanned ? WebIcons.x : WebIcons.trash,
           ink: p.badInk,
           fill: p.badSubtle,
           onPressed: budget.isSaving ? null : () => _remove(context, budget, v),
@@ -134,7 +140,8 @@ class TransactionDetails extends StatelessWidget {
     ];
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+      // The buttons' tap areas reach past their circles, into the padding
+      padding: EdgeInsets.fromLTRB(14, 0, 14, actions.isNotEmpty && !viewOnly ? 6 : 14),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         const SizedBox(height: 12),
         _row(p, 'Type', v.kindLabel, key: const ValueKey('detail-kind')),
@@ -153,14 +160,10 @@ class TransactionDetails extends StatelessWidget {
           _row(p, balanceLabel, '${formatCurrency(runningBalance, symbol: currencySymbol)}${belowMinimum ? ' · below minimum' : ''}',
               ink: belowMinimum ? p.badInk : null),
         if (actions.isNotEmpty && !viewOnly) ...[
-          const SizedBox(height: 6),
-          Row(children: [
-            for (final (i, a) in actions.indexed) ...[
-              if (i > 0) const SizedBox(width: 8),
-              // Its label is twice as long as the others
-              Expanded(flex: a.key == const ValueKey('detail-move') ? 2 : 1, child: a),
-            ],
-          ]),
+          Transform.translate(
+            offset: const Offset((MinTap.size - 36) / 2, 0),
+            child: Row(mainAxisAlignment: MainAxisAlignment.end, children: actions),
+          ),
         ],
       ]),
     );
@@ -188,18 +191,36 @@ class TransactionDetails extends StatelessWidget {
     }
   }
 
-  Widget _action({required Key key, required String label, required Color ink, required Color fill, required VoidCallback? onPressed}) =>
-      TextButton(
-        key: key,
-        style: TextButton.styleFrom(
-          foregroundColor: ink,
-          backgroundColor: fill,
-          minimumSize: const Size.fromHeight(44),
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+  /// Only the icon is drawn, small to look at and full size to tap; [label] is
+  /// its name for screen readers and on a long press.
+  Widget _action({
+    required Key key,
+    required String label,
+    required WebIconData icon,
+    required Color ink,
+    required Color fill,
+    required VoidCallback? onPressed,
+  }) =>
+      Tooltip(
+        message: label,
+        child: Semantics(
+          button: true,
+          enabled: onPressed != null,
+          child: InkWell(
+            key: key,
+            customBorder: const CircleBorder(),
+            onTap: onPressed,
+            child: MinTap(
+              child: Container(
+                width: 36,
+                height: 36,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(shape: BoxShape.circle, color: fill),
+                child: WebIcon(icon, size: 17, color: ink),
+              ),
+            ),
+          ),
         ),
-        onPressed: onPressed,
-        child: Text(label, textAlign: TextAlign.center, style: AppTypography.inter(fontSize: 13, fontWeight: FontWeight.w600, color: ink)),
       );
 
   Widget _row(AppPalette p, String label, String value, {Color? ink, Key? key}) => Padding(

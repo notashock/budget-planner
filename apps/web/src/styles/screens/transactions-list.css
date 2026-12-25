@@ -218,7 +218,7 @@
 
 .tx-row { row-gap: 0; }
 .tx-row-fold { grid-column: 1 / -1; scroll-margin-bottom: calc(var(--bottom-nav-height) + 34px + env(safe-area-inset-bottom, 0px)); }
-.tx-details { display: flex; flex-direction: column; gap: 14px; padding: 12px 6px 6px 0; font-size: var(--fs-sm); cursor: default; }
+.tx-details { display: flex; flex-direction: column; gap: 10px; padding: 12px 6px 6px 0; font-size: var(--fs-sm); cursor: default; }
 .tx-list:not(.planned) .tx-details { padding-right: 0; }
 .tx-details-list { display: grid; gap: 8px 40px; margin: 0; }
 .tx-details-list > div { display: flex; justify-content: space-between; gap: 16px; min-width: 0; }
@@ -226,29 +226,29 @@
 .tx-details-list dd { min-width: 0; margin: 0; overflow-wrap: anywhere; text-align: right; font-weight: 500; }
 .tx-details-list .tone-good { color: var(--good-ink); }
 .tx-details-list .tone-warn { color: var(--warn-ink); }
-.tx-details-actions { display: flex; gap: 8px; }
+.tx-details-actions { display: flex; justify-content: flex-end; gap: 12px; }
 .tx-details-action {
-  flex: 1;
-  min-height: var(--touch-target);
-  padding: 0 8px;
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0;
   border: none;
-  border-radius: var(--radius-control);
+  border-radius: 50%;
   background: var(--surface-subtle);
   color: var(--text);
-  font: inherit;
-  font-weight: 600;
   cursor: pointer;
 }
-.tx-details-action.is-wide { flex: 1 1 auto; }
+/* Small to look at, full size to tap */
+.tx-details-action::before { content: ''; position: absolute; inset: calc((36px - var(--touch-target)) / 2); }
 .tx-details-action.tone-good { background: var(--good-subtle); color: var(--good-ink); }
 .tx-details-action.tone-bad { background: var(--bad-subtle); color: var(--bad-ink); }
 .tx-details-action:active { transform: scale(0.97); }
 .tx-details-action:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 @media (min-width: 768px) {
   .tx-details-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .tx-details-actions { justify-content: flex-end; }
-  .tx-details-action,
-  .tx-details-action.is-wide { flex: none; min-height: 36px; padding: 0 16px; }
 }
 .tx-row-main { min-width: 0; }
 .tx-row-title { display: flex; align-items: center; gap: 6px; min-width: 0; }

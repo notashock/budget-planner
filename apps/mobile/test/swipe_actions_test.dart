@@ -178,7 +178,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('edit-transaction')), findsOneWidget);
     expect(find.byKey(const ValueKey('detail-mark-paid')), findsOneWidget);
-    expect(find.text('Cancel payment'), findsOneWidget);
+    expect(find.byTooltip('Cancel payment'), findsOneWidget);
   });
 
   testWidgets('swipe left opens the entry sheet to edit the row', (tester) async {

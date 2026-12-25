@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect, useRef, useDeferredValue } from 'react';
 import { formatCurrency, formatDisplayDate, formatEntryTime } from '@budget/engine';
-import { XIcon, SearchIcon, EyeIcon, CheckIcon } from '../components/Icons.jsx';
+import { XIcon, SearchIcon, EyeIcon, CheckIcon, EditIcon, TrashIcon, ArrowRightLeftIcon } from '../components/Icons.jsx';
 import { SortFilterMenu } from '../components/SortFilterMenu.jsx';
 import { ScreenHeader } from '../components/ScreenHeader.jsx';
 import { AnimatedModal } from '../components/AnimatedModal.jsx';
@@ -398,13 +398,14 @@ export function TransactionsScreen({
       .filter(Boolean).join(' · ');
 
     const actions = isReviewMode ? [] : [
-      !isPassThrough && { label: 'Edit', onClick: () => onEditTransaction?.(tx) },
+      !isPassThrough && { label: 'Edit', icon: EditIcon, onClick: () => onEditTransaction?.(tx) },
       isPassThrough && onRelogHeldLent && {
         label: 'Change',
+        icon: EditIcon,
         onClick: () => { setRelogError(''); setRelogTx(tx); },
       },
-      canReclassify && { label: 'Move to Held & Lent', wide: true, onClick: () => setReclassifyTx(tx) },
-      { label: 'Delete', tone: 'bad', onClick: () => onDeleteTransaction?.(tx.id || tx._id) },
+      canReclassify && { label: 'Move to Held & Lent', icon: ArrowRightLeftIcon, onClick: () => setReclassifyTx(tx) },
+      { label: 'Delete', icon: TrashIcon, tone: 'bad', onClick: () => onDeleteTransaction?.(tx.id || tx._id) },
     ].filter(Boolean);
 
     return (
@@ -502,9 +503,9 @@ export function TransactionsScreen({
               ['Status', STATUS_TEXT[tx.derivedStatus] || 'Planned', 'warn']
             ]}
             actions={isReviewMode ? [] : [
-              { label: 'Edit', onClick: () => onEditTransaction?.(tx) },
-              { label: 'Mark as paid', tone: 'good', onClick: () => setPayingTx(tx) },
-              { label: 'Cancel payment', tone: 'bad', onClick: () => onCancelTransaction?.(tx) }
+              { label: 'Edit', icon: EditIcon, onClick: () => onEditTransaction?.(tx) },
+              { label: 'Mark as paid', icon: CheckIcon, tone: 'good', onClick: () => setPayingTx(tx) },
+              { label: 'Cancel payment', icon: XIcon, tone: 'bad', onClick: () => onCancelTransaction?.(tx) }
             ]}
           />
         </Fold>

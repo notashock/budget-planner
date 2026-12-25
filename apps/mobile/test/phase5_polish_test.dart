@@ -115,9 +115,9 @@ void main() {
     await tester.tap(find.text('Shoes'));
     await settle(tester);
     // Between Edit and Delete
-    double x(String label) => tester.getCenter(find.text(label)).dx;
+    double x(String label) => tester.getCenter(find.byTooltip(label)).dx;
     expect(x('Edit') < x('Move to Held & Lent') && x('Move to Held & Lent') < x('Delete'), isTrue);
-    await tester.tap(find.text('Move to Held & Lent'));
+    await tester.tap(find.byTooltip('Move to Held & Lent'));
     await settle(tester);
     expect(find.textContaining('will stop counting as spending'), findsOneWidget);
 
@@ -133,7 +133,7 @@ void main() {
     // Held/lent and transfer rows have no such action.
     await tester.tap(find.text('Lent to Asha'));
     await settle(tester);
-    expect(find.text('Delete'), findsOneWidget);
-    expect(find.text('Move to Held & Lent'), findsNothing);
+    expect(find.byTooltip('Delete'), findsOneWidget);
+    expect(find.byTooltip('Move to Held & Lent'), findsNothing);
   });
 }

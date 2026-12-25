@@ -374,7 +374,7 @@ describe('TransactionsScreen', () => {
     expect(screen.getAllByRole('button', { name: /Mark Paid/i }).length).toBeGreaterThanOrEqual(1);
     openCard('Broadband Bill');
     expect(screen.getByRole('button', { name: 'Cancel Broadband Bill' })).toBeInTheDocument();
-    expect([...document.querySelectorAll('.tx-details-action')].map((b) => b.textContent))
+    expect([...document.querySelectorAll('.tx-details-action')].map((b) => b.getAttribute('aria-label')))
       .toEqual(['Edit', 'Mark as paid', 'Cancel payment']);
   });
 
@@ -382,7 +382,7 @@ describe('TransactionsScreen', () => {
     render(<TransactionsScreen transactions={mockTransactions} currencySymbol="₹" bankAccounts={mockBankAccounts} wallets={mockWallets} />);
     expect(screen.queryByRole('button', { name: /^Actions for/ })).toBeNull();
     openCard(mockTransactions.find((t) => t.status === 'successful' && !t.isIncome).name);
-    expect([...document.querySelectorAll('.tx-details-action')].map((b) => b.textContent))
+    expect([...document.querySelectorAll('.tx-details-action')].map((b) => b.getAttribute('aria-label')))
       .toEqual(['Edit', 'Move to Held & Lent', 'Delete']);
     fireEvent.click(screen.getByRole('button', { name: 'Move to Held & Lent' }));
     expect(screen.getByTestId('reclassify-held-lent')).toBeInTheDocument();

@@ -511,9 +511,9 @@ export function TimelineList({
                       ]}
                       // Today's list is for viewing; its planned rows can still be paid or cancelled
                       actions={[
-                        onEditTransaction && !isTransfer && target !== evt && (canEdit || canCancel) && { label: 'Edit', onClick: () => onEditTransaction(target) },
-                        isPlanned && { label: 'Mark as paid', tone: 'good', onClick: () => handleQuickPay(evt) },
-                        canCancel && { label: 'Cancel payment', tone: 'bad', onClick: () => onCancelTransaction(cancelTarget) }
+                        onEditTransaction && !isTransfer && target !== evt && (canEdit || canCancel) && { label: 'Edit', icon: EditIcon, onClick: () => onEditTransaction(target) },
+                        isPlanned && { label: 'Mark as paid', icon: CheckIcon, tone: 'good', onClick: () => handleQuickPay(evt) },
+                        canCancel && { label: 'Cancel payment', icon: XIcon, tone: 'bad', onClick: () => onCancelTransaction(cancelTarget) }
                       ].filter(Boolean)}
                     />
                   </Fold>
