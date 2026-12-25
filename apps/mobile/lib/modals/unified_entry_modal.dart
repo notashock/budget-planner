@@ -1454,6 +1454,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
         if (_isSalaryCredit && w?.minimumBalance != null)
           SetupRow(
             label: 'Minimum balance (${budget.monthInfo?.currencySymbol ?? '₹'})',
+            labelWidth: 180,
             child: _rowInput(_floorCtrl, '0',
                 key: const ValueKey('entry-minimum-balance'),
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
