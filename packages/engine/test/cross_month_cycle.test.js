@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { simulate } from '../src/index.js';
+import { getUpcomingOutflows, simulate } from '../src/index.js';
 
 // A salary cycle 26 Nov - 25 Dec, named December (the month it mostly covers).
 // Days are counted from the cycle's start, not by December's calendar.
@@ -32,6 +32,21 @@ describe('a salary cycle that crosses into the next month', () => {
     const sim = run(5);
     expect(sim.currentDay).toBe(10);
     expect(sim.safeVelocity.daysLeft).toBe(21);
+  });
+
+  it('a plan carried over from the cycle before is overdue from the first day, and still counted once', () => {
+    const dentist = { ...rent, id: 'd1', name: 'Dentist', amount: 120000, plannedAmount: 120000, date: '2026-11-10', plannedDate: '2026-11-10', day: 10 };
+    for (const [today, iso] of [[26, '2026-11-26'], [5, '2026-12-05']]) {
+      const sim = simulate({
+        openingBalance: 13000000, incomeAmount: 0, safetyFloor: 0, currentDay: today, scale: 100,
+        accounts: { bankAccounts: [acc], wallets: [] },
+        accountOpeningBalances: [{ accountId: 'a1', openingBalance: 13000000 }], transfers: []
+      }, [], cycle, [dentist], [], [], [acc]);
+      const due = getUpcomingOutflows(sim.events, iso);
+      expect(due.items.map((i) => [i.name, i.isOverdue, i.dueDate])).toEqual([['Dentist', true, '2026-11-10']]);
+      expect(sim.safeVelocity.committedUpcomingItems).toBe(120000);
+      expect(sim.dailyBalances.at(-1).balance ?? sim.dailyBalances.at(-1).closingBalance).toBe(12880000);
+    }
   });
 
   it('a month that does not cross into the next is counted by its calendar, as before', () => {

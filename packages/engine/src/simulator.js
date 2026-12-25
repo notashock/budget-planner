@@ -418,7 +418,9 @@ export function simulate(
       const dateVal = isPlannedTx ? (item.plannedDate || item.date) : item.date;
       let targetDay = 1;
       let targetDate = '';
-      if (typeof item.day === 'number') {
+      // A plan carried over from an earlier cycle is overdue, not due on that day of this one
+      const isCarriedOver = isPlannedTx && dateVal?.split('-').length === 3 && getRelativeDay(dateVal, year, monthNum) < 1;
+      if (typeof item.day === 'number' && !isCarriedOver) {
         if (item.day < 0) {
           targetDay = item.day;
           targetDate = dateVal || getDateFromRelativeDay(item.day, year, monthNum);
