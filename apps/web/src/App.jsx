@@ -365,7 +365,7 @@ export default function App() {
       await loadHistory();
     } catch (err) {
       historyLimitRef.current = before;
-      setToast({ id: Date.now(), message: `Could not load earlier entries. ${err?.message || ''}`.trim() });
+      setToast({ id: Date.now(), message: `Could not load earlier entries. ${err?.message || ''}`.trim(), failed: true });
     }
   };
 
@@ -686,7 +686,7 @@ export default function App() {
     try {
       await api.logoutEverywhere();
     } catch (err) {
-      setToast({ id: Date.now(), message: err?.message || 'Could not sign out everywhere.' });
+      setToast({ id: Date.now(), message: err?.message || 'Could not sign out everywhere.', failed: true });
       return;
     }
     leaveAccount();
@@ -714,7 +714,7 @@ export default function App() {
               await undo();
               await refreshAfterEntry();
             } catch (err) {
-              setToast({ id: Date.now(), message: err?.message || 'Could not undo.' });
+              setToast({ id: Date.now(), message: err?.message || 'Could not undo.', failed: true });
             }
           }
         : null
@@ -858,7 +858,7 @@ export default function App() {
         paid?.id && !paid.transferId && plan ? () => { payUndoneRef.current = false; setPayDetailsTx({ ...plan, paidInOneTap: true }); } : undefined
       );
     } catch (err) {
-      setToast({ id: Date.now(), message: `Not marked as paid. ${err?.message || 'Please try again.'}` });
+      setToast({ id: Date.now(), message: `Not marked as paid. ${err?.message || 'Please try again.'}`, failed: true });
     } finally {
       payingIdsRef.current.delete(txId);
     }
@@ -889,7 +889,7 @@ export default function App() {
       await Promise.all([refreshAfterEntry(), reloadGoals()])
         .catch((err) => console.error('Failed to refresh after a cancelled plan:', err));
     } catch (err) {
-      setToast({ id: Date.now(), message: `Not cancelled. ${err?.message || 'Please try again.'}` });
+      setToast({ id: Date.now(), message: `Not cancelled. ${err?.message || 'Please try again.'}`, failed: true });
     } finally {
       cancellingIdsRef.current.delete(id);
     }
@@ -1313,7 +1313,7 @@ export default function App() {
         destinationAccountId: tx.bankAccountId || tx.accountId
       });
     } catch (err) {
-      setToast({ id: Date.now(), message: `Salary not confirmed. ${err?.message || 'Please try again.'}` });
+      setToast({ id: Date.now(), message: `Salary not confirmed. ${err?.message || 'Please try again.'}`, failed: true });
     }
   };
 

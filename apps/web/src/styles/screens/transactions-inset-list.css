@@ -221,6 +221,7 @@
 
 /* Apple Segmented Control Bar */
 .apple-segmented-bar.tx-section-tabs-bar {
+  position: relative;
   display: inline-flex;
   align-items: center;
   background: var(--surface-subtle);

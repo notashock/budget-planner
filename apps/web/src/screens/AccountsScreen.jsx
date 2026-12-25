@@ -20,6 +20,7 @@ import { PeoplePanel } from '../components/PeoplePanel.jsx';
 import { CardsPanel } from '../components/CardsPanel.jsx';
 import { liveBalance } from '../utils/liveBalance.js';
 import { useBackLayer } from '../hooks/useBackLayer.js';
+import { RollingAmount } from '../components/motion/RollingAmount.jsx';
 
 
 const walletLabel = (type) => ({ digital: 'Digital wallet', other: 'Wallet' })[type] || 'Cash wallet';
@@ -482,7 +483,11 @@ export function AccountsScreen({
           <section className="acct-hero" aria-label="Net worth">
             <div className="acct-hero-label">{netWorth ? 'Net worth' : (isReviewMode ? 'Total across accounts' : 'Bank & wallets')}</div>
             <div className="acct-hero-value tabular-nums" data-testid="net-worth">
-              {formatAmount(netWorth ? netWorth.total : totalPortfolioBalance, { mode: 'summary', symbol: currencySymbol })}
+              <RollingAmount
+                key={netWorth ? 'net-worth' : 'cash'} // the server's figure replaces the sum, it isn't a change
+                value={netWorth ? netWorth.total : totalPortfolioBalance}
+                format={(v) => formatAmount(v, { mode: 'summary', symbol: currencySymbol })}
+              />
             </div>
             {netWorthParts.length > 1 && (
               <p className="acct-hero-caption tabular-nums">{netWorthParts.map(([l, v]) => `${l} ${signed(v)}`).join(' · ')}</p>

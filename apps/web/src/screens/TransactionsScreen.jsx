@@ -9,11 +9,20 @@ import { SettleSheet, needsPayDetails } from '../components/SettleSheet.jsx';
 import { ActionMenu } from '../components/ActionMenu.jsx';
 import { useGrowingList } from '../hooks/useGrowingList.jsx';
 import { SpendingCard } from '../components/SpendingCard.jsx';
+import { TransactionDetails } from '../components/TransactionDetails.jsx';
+import { Fold } from '../components/motion/Fold.jsx';
+import { MotionList } from '../components/motion/MotionList.jsx';
+import { SlidingThumb } from '../components/motion/SlidingThumb.jsx';
 
 // Held & Lent money (ADR 0069): moves cash, never income or spending
 const PASS_THROUGH_IN = ['held_in', 'lent_repaid'];
 const PASS_THROUGH_OUT = ['held_return', 'lent_out'];
 const PASS_THROUGH_TAG = { held_in: 'Held', held_return: 'Returned', lent_out: 'Lent', lent_repaid: 'Repaid' };
+
+const STATUS_TEXT = { due: 'Planned · Due soon', overdue: 'Planned · Overdue' };
+const idOf = (tx) => String(tx.id || tx._id);
+/** What a row shows: when it changes, the entry was edited. */
+const rowValue = (tx) => [tx.name, tx.amount, tx.plannedAmount, tx.category, tx.accountId, tx.note, tx.location].join('~');
 
 function pad(n) {
   return String(n).padStart(2, '0');
@@ -102,6 +111,7 @@ export function TransactionsScreen({
   const [selectedAccountFilter, setSelectedAccountFilter] = useState('all');
   const [sortBy, setSortBy] = useState('recent'); // 'recent' | 'oldest' | 'amount-desc' | 'amount-asc'
   const [showBreakdown, setShowBreakdown] = useState(false);
+  const [openId, setOpenId] = useState(null); // the card that is open, one at a time
 
   // Modals for Actions
   const [payingTx, setPayingTx] = useState(null);
@@ -352,6 +362,19 @@ export function TransactionsScreen({
     },
   ].filter(Boolean);
 
+  /** The title opens its card; its click area is the whole row (transactions-list.css). */
+  const cardTitle = (tx, title) => (
+    <button
+      type="button"
+      className="tx-card-title tx-row-open"
+      aria-expanded={openId === idOf(tx)}
+      onClick={() => setOpenId((v) => (v === idOf(tx) ? null : idOf(tx)))}
+    >
+      {title}
+    </button>
+  );
+  const rowProps = (tx) => ({ 'data-row': idOf(tx), 'data-value': rowValue(tx) });
+
   const renderPaidRow = (tx) => {
     const isTransfer = tx.origin === 'transfer';
     const isPassThrough = PASS_THROUGH_IN.includes(tx.origin) || PASS_THROUGH_OUT.includes(tx.origin);
@@ -391,10 +414,10 @@ export function TransactionsScreen({
     ].filter(Boolean);
 
     return (
-      <div key={tx.id || tx._id} className="tx-row">
+      <div key={idOf(tx)} {...rowProps(tx)} className={`tx-row${openId === idOf(tx) ? ' is-open' : ''}`}>
         <div className="tx-row-main">
           <div className="tx-row-title">
-            <span className="tx-card-title">{title}</span>
+            {cardTitle(tx, title)}
             {tx.origin === 'goal' && <span className="apple-tx-tag tag-goal tx-tag">Goal</span>}
             {isPassThrough && (
               <span className="apple-tx-tag tag-held tx-tag" title="Not income or spending">{PASS_THROUGH_TAG[tx.origin]}</span>
@@ -417,6 +440,20 @@ export function TransactionsScreen({
         <div className="tx-row-actions">
           {actions.length > 0 && <ActionMenu label={`Actions for ${title}`} items={actions} />}
         </div>
+        <Fold open={openId === idOf(tx)} reveal className="tx-row-fold">
+          <TransactionDetails
+            rows={[
+              ['Type', isTransfer ? 'Transfer' : isPassThrough ? `Held or lent, money ${isCredit ? 'in' : 'out'}` : isRefund ? 'Refund' : isIncome ? 'Income' : 'Spend'],
+              ['Date', [formatDisplayDate(tx.date, true), time].filter(Boolean).join(', ')],
+              isTransfer ? ['From', accountName(tx.accountId) || 'Source'] : ['Category', tx.category || 'Uncategorised'],
+              isTransfer ? ['To', accountName(tx.destinationAccountId) || 'Destination'] : ['Account', accountText],
+              ['Place', tx.location],
+              ['Note', tx.note !== tx.name && tx.note],
+              ['Status', 'Paid', 'good']
+            ]}
+            actions={actions.filter((a) => a.label !== 'Move to Held & Lent').map((a) => ({ ...a, tone: a.danger && 'bad' }))}
+          />
+        </Fold>
       </div>
     );
   };
@@ -434,7 +471,7 @@ export function TransactionsScreen({
       .filter(Boolean).join(' · ');
 
     return (
-      <div key={tx.id || tx._id} className={`tx-row planned${isOverdue ? ' overdue' : ''}${isDue ? ' due' : ''}`}>
+      <div key={idOf(tx)} {...rowProps(tx)} className={`tx-row planned${isOverdue ? ' overdue' : ''}${isDue ? ' due' : ''}${openId === idOf(tx) ? ' is-open' : ''}`}>
         {isReviewMode ? <span className="tx-mark-paid-spacer" aria-hidden="true" /> : (
           <button
             type="button"
@@ -448,7 +485,7 @@ export function TransactionsScreen({
         )}
         <div className="tx-row-main">
           <div className="tx-row-title">
-            <span className="tx-card-title">{title}</span>
+            {cardTitle(tx, title)}
             {isDue && <span className="apple-tx-tag tag-due tx-tag">Due</span>}
             {tx.origin === 'goal' && <span className="apple-tx-tag tag-goal tx-tag">Goal</span>}
           </div>
@@ -479,11 +516,33 @@ export function TransactionsScreen({
             </>
           )}
         </div>
+        <Fold open={openId === idOf(tx)} reveal className="tx-row-fold">
+          <TransactionDetails
+            rows={[
+              ['Type', tx.isIncome ? 'Income' : 'Spend'],
+              ['Date', formatDisplayDate(date, true)],
+              ['Category', tx.category || 'Uncategorised'],
+              ['Account', accountText],
+              ['Place', tx.location],
+              ['Note', tx.note !== tx.name && tx.note],
+              ['Status', STATUS_TEXT[tx.derivedStatus] || 'Planned', 'warn']
+            ]}
+            actions={isReviewMode ? [] : [
+              { label: 'Edit', onClick: () => onEditTransaction?.(tx) },
+              { label: 'Mark as paid', tone: 'good', onClick: () => setPayingTx(tx) },
+              { label: 'Cancel payment', tone: 'bad', onClick: () => onCancelTransaction?.(tx) }
+            ]}
+          />
+        </Fold>
       </div>
     );
   };
 
   const renderList = (list, getDate, renderRow, planned) => (
+    <MotionList
+      version={list.map((tx) => `${idOf(tx)}:${getDate(tx)}:${rowValue(tx)}`).join('|')}
+      still={`${listKey}|${month?.year}-${month?.month}`}
+    >
     <div className={`tx-list${planned ? ' planned' : ''}`}>
       <div className="tx-col-head" aria-hidden="true">
         {planned && <span />}
@@ -492,11 +551,12 @@ export function TransactionsScreen({
       </div>
       {groupsFor(list, getDate, planned).map((group) => (
         <section key={group.key} className="tx-day" aria-label={group.label || 'Transactions'}>
-          {group.label && <h3 className={`tx-day-header${group.overdue ? ' overdue' : ''}`}>{group.label}</h3>}
+          {group.label && <h3 data-row={`day-${group.key}`} className={`tx-day-header${group.overdue ? ' overdue' : ''}`}>{group.label}</h3>}
           {group.items.map(renderRow)}
         </section>
       ))}
     </div>
+    </MotionList>
   );
 
   return (
@@ -539,6 +599,7 @@ export function TransactionsScreen({
 
       <div className="tx-segment-row">
         <div className="apple-segmented-bar tx-section-tabs-bar" role="tablist" aria-label="Transaction Sections">
+          <SlidingThumb />
           <button
             type="button"
             role="tab"

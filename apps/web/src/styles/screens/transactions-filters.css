@@ -134,7 +134,8 @@
   letter-spacing: 0.04em;
   color: var(--text-secondary);
   cursor: pointer;
-  transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+  position: relative; /* above the thumb */
+  transition: color var(--dur-fast) var(--ease-out);
 }
 
 .apple-segmented-tab.tx-section-tab::after {
@@ -147,10 +148,8 @@
 }
 
 .apple-segmented-tab.tx-section-tab.active {
-  background: color-mix(in srgb, var(--surface) 86%, white); /* lighter than its track in dark mode too */
   color: var(--text);
   font-weight: 600;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
 }
 
 .apple-segmented-tab.tx-section-tab .tx-section-tab-count {

@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { formatCurrency, formatDisplayDate, formatEntryTime } from '@budget/engine';
 import {
   MapPinIcon,
@@ -10,6 +10,9 @@ import {
   CheckIcon
 } from './Icons.jsx';
 import { useGrowingList } from '../hooks/useGrowingList.jsx';
+import { TransactionDetails } from './TransactionDetails.jsx';
+import { Fold } from './motion/Fold.jsx';
+import { MotionList } from './motion/MotionList.jsx';
 
 export function TimelineList({
   events = [],
@@ -193,6 +196,8 @@ export function TimelineList({
 
   const [shownEvents, listEnd] = useGrowingList(filteredEvents, `${normSelectedId}|${todayOnly}`);
 
+  const [openId, setOpenId] = useState(null); // the card that is open, one at a time
+
   if (!processedEvents || processedEvents.length === 0) {
     return (
       <div className="apple-timeline-section">
@@ -226,6 +231,15 @@ export function TimelineList({
     g.count += 1;
     dayGroups.set(evt.date, g);
   });
+
+  // The same entry across reloads; two alike on one day are told apart by their order
+  const seen = new Map();
+  const rowIds = shownEvents.map((evt) => {
+    const id = `${evt.date}-${evt.transactionId || evt.itemId || evt.label}`;
+    seen.set(id, (seen.get(id) || 0) + 1);
+    return seen.get(id) > 1 ? `${id}-${seen.get(id)}` : id;
+  });
+  const rowValue = (evt) => [evt.label, evt.displayAmount, evt.category].join('~');
 
   const handleQuickPay = (evt) => {
     const targetId = evt.transactionId || evt.itemId || evt._id || evt.id;
@@ -261,6 +275,10 @@ export function TimelineList({
       {filteredEvents.length === 0 ? (
         <p className="timeline-quiet-day">Nothing today</p>
       ) : (
+        <MotionList
+          version={shownEvents.map((evt, i) => `${rowIds[i]}:${rowValue(evt)}`).join('|')}
+          still={`${normSelectedId}|${month?.year}-${month?.month}`}
+        >
         <div className="timeline-list apple-tx-group tx-cards-container timeline-grouped">
           {shownEvents.map((evt, idx) => {
             const isPreMonth = evt.day < 0;
@@ -356,6 +374,8 @@ export function TimelineList({
                         ? 'row-planned'
                         : 'row-settled';
 
+            const isOpen = openId === rowIds[idx];
+            const target = isOpen ? resolveTargetItem(evt) : null;
             const entryTime = formatEntryTime(evt);
             const floorVal = safetyFloor || 0;
             const isBreached = evt.isBreach || (floorVal > 0 && evt.displayBalance < floorVal);
@@ -363,7 +383,7 @@ export function TimelineList({
             const healthClass = isBreached ? 'balance-breached' : (isNearFloor ? 'balance-warning' : 'balance-healthy');
 
             return (
-              <React.Fragment key={`${evt.date}-${evt.sourceIndex || idx}`}>
+              <React.Fragment key={rowIds[idx]}>
                 {showTodayMarker && (
                   <div className="timeline-today-divider">
                     <div className="today-line" />
@@ -376,7 +396,7 @@ export function TimelineList({
                 )}
 
                 {showDayHeader && dayGroup && (
-                  <div className="timeline-day-header" role="heading" aria-level={4}>
+                  <div className="timeline-day-header" data-row={`day-${evt.date}`} role="heading" aria-level={4}>
                     <span className="tdh-date">
                       {formatDisplayDate(evt.date, true)}
                       {evt.date === todayStr && <span className="tdh-today">Today</span>}
@@ -391,7 +411,9 @@ export function TimelineList({
                 )}
 
                 <div
-                  className={`apple-tx-row tx-card timeline-card timeline-event-row ${isBreached ? 'row-breached' : ''} ${isPlanned ? 'planned' : 'settled'} ${cardTypeClass}`}
+                  data-row={rowIds[idx]}
+                  data-value={rowValue(evt)}
+                  className={`apple-tx-row tx-card timeline-card timeline-event-row ${isOpen ? 'is-open ' : ''}${isBreached ? 'row-breached' : ''} ${isPlanned ? 'planned' : 'settled'} ${cardTypeClass}`}
                 >
                   {/* Same round button as the Planned list on Transactions */}
                   {isPlanned && (
@@ -409,7 +431,15 @@ export function TimelineList({
                   {/* Left Zone: Title, Status Tags & Account Attribution */}
                   <div className="tx-card-left timeline-event-info">
                     <div className="tx-card-headline">
-                      <span className="tx-card-title timeline-event-label" title={evt.label}>{evt.label}</span>
+                      <button
+                        type="button"
+                        className="tx-card-title timeline-event-label tx-row-open"
+                        title={evt.label}
+                        aria-expanded={isOpen}
+                        onClick={() => setOpenId(isOpen ? null : rowIds[idx])}
+                      >
+                        {evt.label}
+                      </button>
 
                       {/* Status / Type Tags */}
                       {isTransfer && <span className="apple-tx-tag tx-tag tag-transfer">Transfer</span>}
@@ -508,12 +538,33 @@ export function TimelineList({
                       </div>
                     )}
                   </div>
+                  <Fold open={isOpen} reveal className="tx-row-fold">
+                    <TransactionDetails
+                      rows={[
+                        ['Type', isTransfer ? 'Transfer' : isCredit ? 'Income' : 'Spend'],
+                        ['Date', [formatDisplayDate(evt.date, true), entryTime].filter(Boolean).join(', ')],
+                        !isTransfer && ['Category', evt.category || target?.category],
+                        ['Account', isTransfer ? String(evt.transferDetail || '').replace(/^transfer • /, '') : accountName],
+                        ['Place', target?.location],
+                        ['Note', target?.note !== evt.label && target?.note],
+                        ['Status', isOverdue ? 'Planned · Overdue' : isDue ? 'Planned · Due soon' : isPlanned ? 'Planned' : 'Paid', isPlanned ? 'warn' : 'good'],
+                        evt.displayBalance != null && ['Balance after', formatCurrency(evt.displayBalance, currencySymbol)]
+                      ]}
+                      // Today's list is for viewing; its planned rows can still be paid or cancelled
+                      actions={[
+                        onEditTransaction && !isTransfer && target !== evt && (canEdit || canCancel) && { label: 'Edit', onClick: () => onEditTransaction(target) },
+                        isPlanned && { label: 'Mark as paid', tone: 'good', onClick: () => handleQuickPay(evt) },
+                        canCancel && { label: 'Cancel payment', tone: 'bad', onClick: () => onCancelTransaction(cancelTarget) }
+                      ].filter(Boolean)}
+                    />
+                  </Fold>
                 </div>
               </React.Fragment>
             );
           })}
           {listEnd}
         </div>
+        </MotionList>
       )}
     </div>
   );

@@ -30,7 +30,8 @@
 
 .timeline-grouped .apple-tx-row.tx-card.timeline-event-row {
   display: flex;
-  gap: 12px;
+  flex-wrap: wrap; /* the details take the line below */
+  gap: 0 12px;
   min-height: 58px;
   padding: 9px 8px 9px 14px;
   background: var(--surface);
@@ -44,9 +45,17 @@
 }
 .timeline-grouped :is(.timeline-day-header, .timeline-today-divider) + .timeline-event-row.tx-card:is(:last-child, :has(+ .list-more), :has(+ .timeline-day-header), :has(+ .timeline-today-divider)) { border-radius: var(--radius-lg); }
 
+/* An open row comes away from its neighbours (transactions-list.css has the rest) */
+.timeline-grouped .timeline-event-row.tx-card.is-open { margin-block: 6px; border-color: transparent; border-radius: var(--radius-lg); }
+.timeline-grouped .timeline-event-row.tx-card:has(+ .is-open) { border-color: transparent; border-bottom-left-radius: var(--radius-lg); border-bottom-right-radius: var(--radius-lg); }
+.timeline-grouped .is-open + .timeline-event-row.tx-card { border-top-left-radius: var(--radius-lg); border-top-right-radius: var(--radius-lg); }
+.timeline-grouped .tx-row-fold { flex: 0 0 100%; }
+
 /* Title and tag on the first line; account, time and balance share the second */
 .timeline-grouped .timeline-event-info {
   display: grid;
+  flex: 1 1 0;
+  min-width: 0;
   grid-template-columns: fit-content(58%) minmax(0, 1fr);
   align-items: baseline;
   gap: 2px 5px;

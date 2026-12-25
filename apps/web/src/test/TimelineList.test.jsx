@@ -136,7 +136,7 @@ describe('Today Transactions Card Redesign (TimelineList)', () => {
     expect(internetCard).toContainElement(settleButtons[0]);
   });
 
-  it('renders settled items without actionable clutter (no buttons)', () => {
+  it('renders settled items without actionable clutter (only the name, which opens the card)', () => {
     render(
       <TimelineList
         events={sampleEvents}
@@ -148,14 +148,15 @@ describe('Today Transactions Card Redesign (TimelineList)', () => {
       />
     );
 
+    const actions = (card) => card.querySelectorAll('button:not(.tx-row-open)');
     // Team Lunch (settled debit) should have no action buttons inside its card
     const teamLunchCard = screen.getByText('Team Lunch').closest('.tx-card');
-    expect(teamLunchCard.querySelectorAll('button').length).toBe(0);
+    expect(actions(teamLunchCard).length).toBe(0);
     expect(teamLunchCard.querySelector('.tx-tag.tag-settled')).toBeInTheDocument();
 
     // Salary credit should have no action buttons
     const salaryCard = screen.getByText('Monthly Salary').closest('.tx-card');
-    expect(salaryCard.querySelectorAll('button').length).toBe(0);
+    expect(actions(salaryCard).length).toBe(0);
   });
 
   it('clicking "Mark paid" stops event propagation and calls onTogglePaid', () => {
