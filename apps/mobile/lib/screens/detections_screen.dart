@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show LengthLimitingTextInputFormatter;
 import 'package:provider/provider.dart';
 
 import '../engine/currency.dart';
@@ -54,8 +55,14 @@ class _DetectionsScreenState extends State<DetectionsScreen> {
 
   /// Accounts picked on a card (detection id -> account id).
   final Map<String, String> _accountPicks = {};
+
+  /// Notes typed on a card (detection id -> text).
+  final Map<String, String> _notes = {};
   final Set<String> _busy = {};
   bool _loading = true;
+
+  /// The first load finished: later ones refresh the list in place, without a spinner.
+  bool _loaded = false;
   String? _error;
 
   @override
@@ -103,6 +110,7 @@ class _DetectionsScreenState extends State<DetectionsScreen> {
               ),
         };
         _loading = false;
+        _loaded = true;
       });
     } on ApiException catch (e) {
       final local = await capture.localQueue();
@@ -114,6 +122,7 @@ class _DetectionsScreenState extends State<DetectionsScreen> {
             if (i['state'] == 'queued') i,
         ];
         _loading = false;
+        _loaded = true;
       });
     }
   }
@@ -201,7 +210,19 @@ class _DetectionsScreenState extends State<DetectionsScreen> {
     ];
     _places.remove(id);
     _accountPicks.remove(id);
+    _notes.remove(id);
   });
+
+  /// The note as it stands on the card: typed there, else who the SMS names.
+  String _noteFor(Map<String, dynamic> d) =>
+      (_notes['${d['id']}'] ?? '${d['counterparty'] ?? ''}').trim();
+
+  /// What the note adds to a confirm: nothing when left alone, since the
+  /// server already names the entry after the SMS.
+  Map<String, dynamic> _noteBody(Map<String, dynamic> d, String field) {
+    final note = _noteFor(d);
+    return note.isEmpty || note == '${d['counterparty'] ?? ''}'.trim() ? const {} : {field: note};
+  }
 
   /// The account to log to: the one on the card, else asked for now ('' with no
   /// accounts at all). Null = backed out.
@@ -224,6 +245,7 @@ class _DetectionsScreenState extends State<DetectionsScreen> {
     await _submit(d, {
       'as': as,
       'category': category,
+      ..._noteBody(d, 'name'),
       if (account.isNotEmpty) 'accountId': account,
       ...place,
     }, done: 'Logged as $category');
@@ -268,6 +290,7 @@ class _DetectionsScreenState extends State<DetectionsScreen> {
     await _submit(d, {
       'as': 'transfer',
       'otherAccountId': other,
+      ..._noteBody(d, 'note'),
       if (account.isNotEmpty) 'accountId': account,
     }, done: 'Logged as a transfer');
   }
@@ -306,7 +329,7 @@ class _DetectionsScreenState extends State<DetectionsScreen> {
     final carry = EntryCarry(
       amountText: foreign ? '' : (minor / 100).toStringAsFixed(minor % 100 == 0 ? 0 : 2),
       date: DateTime.tryParse('${d['txnDate'] ?? ''}') ?? DateTime.now(),
-      note: '${d['counterparty'] ?? ''}'.trim(),
+      note: _noteFor(d),
       accountType: acc == null
           ? 'bank'
           : (acc.isCard ? 'credit_card' : (acc.kind == AccountKind.wallet ? 'wallet' : 'bank')),
@@ -357,14 +380,14 @@ class _DetectionsScreenState extends State<DetectionsScreen> {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final empty = !_loading && _pending.isEmpty && _waiting.isEmpty;
+    final empty = _loaded && _pending.isEmpty && _waiting.isEmpty;
     final accounts = _accounts(context.watch<BudgetProvider>());
     final list = RefreshIndicator(
       onRefresh: _load,
       child: ListView(
         padding: EdgeInsets.fromLTRB(16, 8, 16, 32 + (widget.embedded ? MediaQuery.paddingOf(context).bottom : 0)),
         children: [
-          if (_loading)
+          if (!_loaded)
             const Padding(
               padding: EdgeInsets.all(32),
               child: Center(child: CircularProgressIndicator()),
@@ -394,6 +417,8 @@ class _DetectionsScreenState extends State<DetectionsScreen> {
               onAccount: (id) => setState(() => _accountPicks['${d['id']}'] = id),
               busy: _busy.contains('${d['id']}'),
               place: _places['${d['id']}'],
+              note: _notes['${d['id']}'] ?? '${d['counterparty'] ?? ''}'.trim(),
+              onNote: (text) => _notes['${d['id']}'] = text,
               accountName: (id) => _accountLabel(accounts, id),
               onCategory: (c, as) => _category(d, c, as),
               onOther: (as) => _other(d, as),
@@ -540,6 +565,8 @@ class _DetectionCard extends StatelessWidget {
     required this.accountId,
     required this.busy,
     required this.place,
+    required this.note,
+    required this.onNote,
     required this.accountName,
     required this.onAccount,
     required this.onCategory,
@@ -559,6 +586,8 @@ class _DetectionCard extends StatelessWidget {
   final String? accountId;
   final bool busy;
   final EntryPlace? place;
+  final String note;
+  final ValueChanged<String> onNote;
   final String? Function(Object? id) accountName;
   final ValueChanged<String> onAccount;
   final void Function(String category, String as) onCategory;
@@ -608,7 +637,14 @@ class _DetectionCard extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
-      child: Glass(
+      // Solid, like every card: a blur per card made this list slow to open
+      child: Container(
+        clipBehavior: Clip.antiAlias, // the chip rails scroll out under its edge
+        decoration: BoxDecoration(
+          color: p.glassFill,
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(color: p.glassEdge, width: 0.8),
+        ),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 14, 8, 12),
           child: Column(
@@ -680,6 +716,11 @@ class _DetectionCard extends StatelessWidget {
                       ? 'Looks like a transfer ${debit ? 'to' : 'from'} your $other'
                       : 'Looks like a bank transfer${who.isEmpty ? '' : ' with $who'}',
                 ),
+              const SizedBox(height: 10),
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: _NoteField(initial: note, enabled: !busy, onChanged: onNote),
+              ),
               const SizedBox(height: 12),
               if (accounts.isNotEmpty)
                 Padding(
@@ -776,6 +817,61 @@ class _DetectionCard extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// The entry's note, edited right on the card.
+class _NoteField extends StatefulWidget {
+  const _NoteField({required this.initial, required this.enabled, required this.onChanged});
+  final String initial;
+  final bool enabled;
+  final ValueChanged<String> onChanged;
+
+  @override
+  State<_NoteField> createState() => _NoteFieldState();
+}
+
+class _NoteFieldState extends State<_NoteField> {
+  late final _ctrl = TextEditingController(text: widget.initial);
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final radius = BorderRadius.circular(12);
+    OutlineInputBorder border(Color c) => OutlineInputBorder(borderRadius: radius, borderSide: BorderSide(color: c));
+    // Its own node: without it a screen reader takes the whole card for the text field
+    return Semantics(container: true, child: TextField(
+      key: const ValueKey('detection-note'),
+      controller: _ctrl,
+      enabled: widget.enabled,
+      onChanged: widget.onChanged,
+      onTapOutside: (_) => FocusScope.of(context).unfocus(),
+      textInputAction: TextInputAction.done,
+      textCapitalization: TextCapitalization.sentences,
+      autofillHints: const <String>[],
+      inputFormatters: [LengthLimitingTextInputFormatter(80)], // the server's limit for a name
+      style: AppTypography.inter(fontSize: 14, color: p.text),
+      decoration: InputDecoration(
+        isDense: true,
+        hintText: 'Note',
+        hintStyle: AppTypography.inter(fontSize: 14, color: p.textMuted),
+        prefixIcon: Icon(Icons.notes_rounded, size: 18, color: p.textMuted),
+        prefixIconConstraints: const BoxConstraints(minWidth: 40, minHeight: 48),
+        contentPadding: const EdgeInsets.symmetric(vertical: 14),
+        filled: true,
+        fillColor: p.surfaceSubtle,
+        border: border(Colors.transparent),
+        enabledBorder: border(Colors.transparent),
+        disabledBorder: border(Colors.transparent),
+        focusedBorder: border(p.accent),
+      ),
+    ));
   }
 }
 

@@ -7,6 +7,7 @@ import 'package:budget_mobile/providers/theme_provider.dart';
 import 'package:budget_mobile/screens/plan_screen.dart';
 import 'package:budget_mobile/screens/settings_screen.dart';
 import 'package:budget_mobile/screens/transactions_screen.dart';
+import 'package:budget_mobile/widgets/add_button.dart';
 import 'package:budget_mobile/widgets/app_dock.dart';
 import 'package:budget_mobile/widgets/month_menu.dart';
 import 'package:budget_mobile/widgets/screen_header.dart';
@@ -58,6 +59,7 @@ void main() {
 
   Widget shell() => Column(children: [
         const Expanded(child: ScreenHeader(title: 'Transactions', actions: [MonthMenu()], child: SizedBox.expand())),
+        AddButton(visible: ValueNotifier(true)),
         AppDock(index: 0, onTab: (_) {}),
       ]);
 
@@ -67,13 +69,13 @@ void main() {
       await pumpAt(tester, shell(), budget, width: width, textScale: scale);
       expect(tester.takeException(), isNull, reason: 'no RenderFlex overflow');
       expect(find.byKey(const ValueKey('header-month')), findsOneWidget);
-      for (final tab in ['Plan', 'Transactions', 'Detected', 'Accounts']) {
+      for (final tab in ['Plan', 'Transactions', 'Detected', 'Goals', 'Accounts']) {
         expect(find.byKey(ValueKey('dock-tab-$tab')), findsOneWidget);
       }
     });
   }
 
-  testWidgets('the profile bubble beside the dock shows on Plan only, and opens Settings with goals, salary, assistant, theme, app lock, server and sign-out', (tester) async {
+  testWidgets('the profile bubble beside the dock shows on Plan only, and opens Settings with salary, assistant, theme, app lock, server and sign-out', (tester) async {
     final budget = await loaded(tester);
     // Other tabs: the bubble is tucked away and can't be tapped
     await pumpAt(
@@ -91,10 +93,47 @@ void main() {
     expect(tester.getSize(find.byKey(const ValueKey('dock-you'))).height, greaterThanOrEqualTo(48));
     await tester.tap(find.byKey(const ValueKey('dock-you')));
     await tester.pumpAndSettle();
-    for (final label in ['Goals', 'Salary schedule', 'Assistant', 'Theme', 'App lock', 'Server settings', 'Sign out']) {
+    for (final label in ['Salary schedule', 'Assistant', 'Theme', 'App lock', 'Server settings', 'Sign out']) {
       await tester.scrollUntilVisible(find.text(label), 100, scrollable: find.byType(Scrollable).last);
       expect(find.text(label), findsOneWidget, reason: label);
     }
+    expect(find.text('Goals'), findsNothing, reason: 'Goals are a tab of the dock');
+  });
+
+  group('the floating +', () {
+    double opacity(WidgetTester tester) =>
+        tester.widget<AnimatedOpacity>(find.byKey(const ValueKey('add-button-fade'))).opacity;
+    final add = find.byKey(const ValueKey('today-bar'));
+
+    testWidgets('sits right above the profile bubble', (tester) async {
+      await pumpAt(tester, const AppShell(), await loaded(tester), width: 393);
+      await tester.pumpAndSettle();
+      final button = tester.getRect(add), bubble = tester.getRect(find.byKey(const ValueKey('dock-you')));
+      expect(button.center.dx, moreOrLessEquals(bubble.center.dx, epsilon: 1));
+      expect(button.bottom, lessThan(tester.getRect(find.byType(AppDock)).top));
+      expect(bubble.top - button.bottom, lessThan(32));
+    });
+
+    testWidgets('tucks away while scrolling down, comes back on scrolling up or changing tab', (tester) async {
+      await pumpAt(tester, const AppShell(), await loaded(tester), width: 393);
+      await tester.pumpAndSettle();
+      expect(opacity(tester), 1);
+      final plan = find.byType(PlanScreen);
+      await tester.drag(plan, const Offset(0, -300));
+      await tester.pumpAndSettle();
+      expect(opacity(tester), 0);
+      expect(add.hitTestable(), findsNothing);
+      await tester.drag(plan, const Offset(0, 120));
+      await tester.pumpAndSettle();
+      expect(opacity(tester), 1);
+
+      await tester.drag(plan, const Offset(0, -120));
+      await tester.pumpAndSettle();
+      expect(opacity(tester), 0);
+      await tester.tap(find.byKey(const ValueKey('dock-tab-Goals')));
+      await tester.pumpAndSettle();
+      expect(opacity(tester), 1);
+    });
   });
 
   // The Detected inbox opens as a tab or, from a notification, as a page: both
@@ -146,8 +185,9 @@ void main() {
     final handle = tester.ensureSemantics();
     final budget = await loaded(tester);
     await pumpAt(tester, shell(), budget, width: 393);
-    for (final label in ['Quick Add Entry', 'Plan', 'Transactions', 'Detected', 'Accounts']) {
-      final node = tester.getSemantics(find.descendant(of: find.byType(AppDock), matching: find.bySemanticsLabel(label)));
+    for (final label in ['Quick Add Entry', 'Plan', 'Transactions', 'Detected', 'Goals', 'Accounts']) {
+      final within = label == 'Quick Add Entry' ? find.byType(AddButton) : find.byType(AppDock);
+      final node = tester.getSemantics(find.descendant(of: within, matching: find.bySemanticsLabel(label)));
       expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isTrue, reason: label);
     }
     handle.dispose();

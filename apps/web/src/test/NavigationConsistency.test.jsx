@@ -22,12 +22,12 @@ describe("Consistent navigation and page titles", () => {
     expect(phoneOrder).toEqual(desktopOrder);
   });
 
-  it("puts add in the middle of the phone dock and shows You on Plan only", () => {
+  it("floats add above the phone dock and shows You on Plan only", () => {
     const onOpen = vi.fn();
     const props = { onSelectTab: vi.fn(), onOpenUnifiedEntry: onOpen, youMenu: <button type="button">You</button> };
     const { container, rerender } = render(<BottomNav activeTab="plan" {...props} />);
     const names = within(screen.getByRole('navigation')).getAllByRole('button').map((b) => b.getAttribute('aria-label') || b.textContent);
-    expect(names).toEqual(['Plan', 'Transactions', 'Quick Add Entry', 'Goals', 'Accounts']);
+    expect(names).toEqual(['Plan', 'Transactions', 'Goals', 'Accounts']);
     fireEvent.click(screen.getByRole('button', { name: 'Quick Add Entry' }));
     expect(onOpen).toHaveBeenCalledWith('log');
     expect(screen.getByRole('button', { name: 'You' })).toBeInTheDocument();
@@ -35,6 +35,28 @@ describe("Consistent navigation and page titles", () => {
     rerender(<BottomNav activeTab="goals" {...props} />);
     expect(screen.queryByRole('button', { name: 'You' })).not.toBeInTheDocument();
     expect(container.querySelector('.nav-tab.active').textContent).toBe('Goals');
+  });
+
+  it("tucks add away while scrolling down, and brings it back on scrolling up or changing tab", () => {
+    const props = { onSelectTab: vi.fn(), onOpenUnifiedEntry: vi.fn() };
+    vi.spyOn(document.documentElement, 'scrollHeight', 'get').mockReturnValue(4000);
+    const scrollTo = (y) => {
+      window.scrollY = y;
+      fireEvent.scroll(window);
+    };
+    const { rerender } = render(<BottomNav activeTab="plan" {...props} />);
+    const add = screen.getByRole('button', { name: 'Quick Add Entry' });
+    expect(add).not.toHaveClass('is-away');
+    scrollTo(200);
+    expect(add).toHaveClass('is-away');
+    scrollTo(150);
+    expect(add).not.toHaveClass('is-away');
+    scrollTo(400);
+    expect(add).toHaveClass('is-away');
+    rerender(<BottomNav activeTab="goals" {...props} />);
+    expect(add).not.toHaveClass('is-away');
+    scrollTo(0);
+    vi.restoreAllMocks();
   });
 
   it("offers the next month instead of add while a closed month is open", () => {

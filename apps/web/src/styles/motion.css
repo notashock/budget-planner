@@ -4,7 +4,7 @@
    few pixels, and finishes in 100–320ms. With prefers-reduced-motion it
    all turns off (end of file).
 
-   - Screens fade up when you switch tabs
+   - Screens slide in a little from the side of the tab you tapped
    - Cards and list rows fade up as they appear, a few ms apart
    - Buttons, chips, pills and rows ease their colours and sink a little
      when pressed
@@ -34,9 +34,20 @@
   100% { transform: scale(1); }
 }
 
-/* ---- Screens: a short fade-up each time a tab opens ---- */
+/* ---- Screens: a short slide from the side of the tapped tab (--tab-dir: 1 right, -1 left) ---- */
+@keyframes motion-tab-in {
+  from {
+    opacity: 0.4;
+    transform: translateX(calc(var(--tab-dir, 0) * 24px));
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 .app-box-3 > :where(:not(.modal-overlay)) {
-  animation: motion-fade-up var(--dur-slow) var(--ease-spring) backwards;
+  animation: motion-tab-in var(--dur-base) var(--ease-out) backwards;
 }
 
 /* ---- Cards and rows: fade up as they appear, slightly staggered ---- */
@@ -52,14 +63,14 @@
   .ui-row,
   .goal-card
 ) {
-  animation: motion-fade-up var(--dur-slow) var(--ease-spring) backwards;
+  animation: motion-fade-up var(--dur-base) var(--ease-spring) backwards;
 }
 
-:where(.timeline-card, .acct-row, .hl-row, .ui-row, .summary-card, .card):nth-child(2) { animation-delay: 20ms; }
-:where(.timeline-card, .acct-row, .hl-row, .ui-row, .summary-card, .card):nth-child(3) { animation-delay: 40ms; }
-:where(.timeline-card, .acct-row, .hl-row, .ui-row, .summary-card, .card):nth-child(4) { animation-delay: 60ms; }
-:where(.timeline-card, .acct-row, .hl-row, .ui-row, .summary-card, .card):nth-child(5) { animation-delay: 80ms; }
-:where(.timeline-card, .acct-row, .hl-row, .ui-row, .summary-card, .card):nth-child(n + 6) { animation-delay: 100ms; }
+:where(.timeline-card, .acct-row, .hl-row, .ui-row, .summary-card, .card):nth-child(2) { animation-delay: 10ms; }
+:where(.timeline-card, .acct-row, .hl-row, .ui-row, .summary-card, .card):nth-child(3) { animation-delay: 20ms; }
+:where(.timeline-card, .acct-row, .hl-row, .ui-row, .summary-card, .card):nth-child(4) { animation-delay: 30ms; }
+:where(.timeline-card, .acct-row, .hl-row, .ui-row, .summary-card, .card):nth-child(5) { animation-delay: 40ms; }
+:where(.timeline-card, .acct-row, .hl-row, .ui-row, .summary-card, .card):nth-child(n + 6) { animation-delay: 50ms; }
 
 /* Cards that lift on hover ease into it */
 :where(.ui-card, .card, .summary-card, .timeline-card, .acct-row, .goal-card) {

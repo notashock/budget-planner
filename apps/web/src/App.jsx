@@ -1,11 +1,11 @@
-import React, { useState, useEffect, useMemo, useRef, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useMemo, useRef, lazy, Suspense } from 'react';
 import { moveMoneyFirstPrompt } from './utils/archiveAccount.js';
 import { api, setUnauthorizedHandler } from './api.js';
 import { simulate, formatCurrency, isFuturePeriod } from '@budget/engine';
 import { MonthMenu } from './components/MonthMenu.jsx';
 import { YouMenu } from './components/YouMenu.jsx';
 import { BottomNav } from './components/BottomNav.jsx';
-import { AppSidebar } from './components/AppSidebar.jsx';
+import { AppSidebar, NAV_TABS } from './components/AppSidebar.jsx';
 import { PlanScreen } from './screens/PlanScreen.jsx';
 import { TransactionsScreen } from './screens/TransactionsScreen.jsx';
 import { GoalsScreen } from './screens/GoalsScreen.jsx';
@@ -135,7 +135,22 @@ export default function App() {
   const [transfers, setTransfers] = useState([]);
   // Credit cards with what is owed and the payability score, from the server simulation
   const [creditCards, setCreditCards] = useState([]);
-  const [activeTab, setTab] = useState('plan');
+  const [activeTab, showTab] = useState('plan');
+  // Where each tab was scrolled to, and which side the next one slides in from
+  const tabScrollRef = useRef({});
+  const tabDirRef = useRef(0);
+  const setTab = (tab) => {
+    const place = (id) => NAV_TABS.findIndex((t) => t.id === id);
+    tabScrollRef.current[activeTab] = window.scrollY;
+    tabDirRef.current = Math.sign(place(tab) - place(activeTab));
+    showTab(tab);
+  };
+  const shownTabRef = useRef(activeTab);
+  useLayoutEffect(() => {
+    if (shownTabRef.current === activeTab) return;
+    shownTabRef.current = activeTab;
+    document.documentElement.scrollTop = tabScrollRef.current[activeTab] ?? 0;
+  }, [activeTab]);
   // Back returns to the tab you came from; each tab is remembered once
   const [pastTabs, setPastTabs] = useState([]);
   const setActiveTab = (tab) => {
@@ -1505,7 +1520,7 @@ export default function App() {
         <LoadErrorBanner message={loadError.message} onRetry={loadError.retry} onDismiss={() => setLoadError(null)} />
       )}
 
-      <main className="app-box-3">
+      <main className="app-box-3" style={{ '--tab-dir': tabDirRef.current }}>
         <ErrorBoundary title="Screen rendering error">
           {activeTab === 'plan' && (
             (dataLoading && !currentMonth) ? (

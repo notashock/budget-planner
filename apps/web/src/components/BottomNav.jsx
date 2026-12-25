@@ -1,6 +1,36 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { PlusIcon, ZapIcon } from './Icons.jsx';
 import { NAV_TABS } from './AppSidebar.jsx';
+
+/**
+ * False while the user scrolls down the page, true again as soon as they scroll
+ * up, reach the top or change tab.
+ */
+function useShownWhileScrolling(activeTab) {
+  const [shown, setShown] = useState(true);
+  const lastY = useRef(0);
+
+  useEffect(() => {
+    lastY.current = window.scrollY;
+    setShown(true);
+  }, [activeTab]);
+
+  useEffect(() => {
+    const onScroll = () => {
+      // Clamped: the rubber band at either end of the page is not reading on
+      const end = document.documentElement.scrollHeight - window.innerHeight;
+      const y = Math.max(0, Math.min(window.scrollY, end));
+      const moved = y - lastY.current;
+      if (y > 8 && Math.abs(moved) < 8) return;
+      lastY.current = y;
+      setShown(y <= 8 || moved < 0);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  return shown;
+}
 
 export function BottomNav({
   activeTab,
@@ -12,9 +42,8 @@ export function BottomNav({
   nextMonthLabel = 'Next Month',
   youMenu = null
 }) {
-  // Slots left to right, like Android's dock: tab, tab, +, tab, tab
-  const slots = [...NAV_TABS.slice(0, 2), null, ...NAV_TABS.slice(2)];
-  const activeSlot = slots.findIndex((tab) => tab?.id === activeTab);
+  const activeSlot = NAV_TABS.findIndex((tab) => tab.id === activeTab);
+  const addShown = useShownWhileScrolling(activeTab);
   const youVisible = activeTab === 'plan';
 
   return (
@@ -30,25 +59,26 @@ export function BottomNav({
           <ZapIcon size={14} /><span>Start {nextMonthLabel || 'Next Month'}</span>
         </button>
       )}
+      {/* Above the "You" bubble; keyboard focus brings it back while it is away */}
+      {!isReviewMode && (
+        <button
+          type="button"
+          className={`dock-add${addShown ? '' : ' is-away'}`}
+          onClick={() => onOpenUnifiedEntry?.('log')}
+          aria-label="Quick Add Entry"
+          title="Add an entry"
+        >
+          <PlusIcon size={26} color="currentColor" strokeWidth={2.2} />
+        </button>
+      )}
       <div className="dock-row">
         <nav className="bottom-nav" aria-label="Tabs">
           <span
             className="dock-indicator"
             aria-hidden="true"
-            style={{ '--dock-slot': Math.max(activeSlot, 0), opacity: activeSlot < 0 ? 0 : 1 }}
+            style={{ '--dock-slots': NAV_TABS.length, '--dock-slot': Math.max(activeSlot, 0), opacity: activeSlot < 0 ? 0 : 1 }}
           />
-          {slots.map((tab) => {
-            if (!tab) {
-              return (
-                <div key="add" className="dock-add-slot">
-                  {!isReviewMode && (
-                    <button type="button" className="dock-add" onClick={() => onOpenUnifiedEntry?.('log')} aria-label="Quick Add Entry" title="Add an entry">
-                      <PlusIcon size={22} color="currentColor" strokeWidth={2.4} />
-                    </button>
-                  )}
-                </div>
-              );
-            }
+          {NAV_TABS.map((tab) => {
             const isActive = activeTab === tab.id;
             return (
               <button

@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.os.SystemClock
 import androidx.core.app.RemoteInput
 import org.json.JSONObject
 import java.util.concurrent.Executors
@@ -81,7 +82,8 @@ class CaptureActionReceiver : BroadcastReceiver() {
         }
     }
 
-    private fun answer(context: Context, item: CapturedItem, answer: JSONObject) {
+    private fun answer(context: Context, stored: CapturedItem, answer: JSONObject) {
+        val item = if (answer.optBoolean("ignore")) stored else withPlace(context, stored)
         if (item.answerState != null) {
             CaptureNotifier.showDone(context, item.id, "Already logged ✓")
             return
@@ -96,6 +98,19 @@ class CaptureActionReceiver : BroadcastReceiver() {
         val text = if (answer.optBoolean("ignore")) "Ignored" else "Logged as ${answer.optString("category")} ✓"
         CaptureNotifier.showDone(context, item.id, text)
         CaptureSendWorker.enqueue(context)
+    }
+
+    /** Tapped within seconds of the SMS: give the search for a place time to finish. */
+    private fun withPlace(context: Context, stored: CapturedItem): CapturedItem {
+        if (stored.state != CaptureStore.STATE_LOCATING) return stored
+        CaptureNotifier.showDetection(context, stored, note = "Getting your location…")
+        val until = SystemClock.elapsedRealtime() + AlertLocation.WAIT_MS
+        var item = stored
+        while (item.state == CaptureStore.STATE_LOCATING && SystemClock.elapsedRealtime() < until) {
+            Thread.sleep(200)
+            item = CaptureStore.get(context).get(stored.id) ?: return item
+        }
+        return item
     }
 
     companion object {

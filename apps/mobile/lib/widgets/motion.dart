@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
+import '../theme/app_palette.dart';
 import '../theme/app_tokens.dart';
 
 /// The app's motion, as on web's motion.css: quick (100–320 ms), a few
@@ -115,28 +116,26 @@ class _FadeSlideInState extends State<FadeSlideIn> with SingleTickerProviderStat
       );
 }
 
-/// Plays a short fade-up each time [index] changes (tab switches), keeping
-/// the child (an IndexedStack) and its state as it is.
+/// The tabs: shows [children] at [index] and keeps the rest alive. A switch is
+/// instant, with a short slide in from the side of the tab that was tapped.
 class TabFade extends StatefulWidget {
-  const TabFade({super.key, required this.index, required this.child});
+  const TabFade({super.key, required this.index, required this.children});
   final int index;
-  final Widget child;
+  final List<Widget> children;
 
   @override
   State<TabFade> createState() => _TabFadeState();
 }
 
 class _TabFadeState extends State<TabFade> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: AppTokens.durSlow, value: 1);
+  late final AnimationController _c = AnimationController(vsync: this, duration: AppTokens.durBase, value: 1);
   late final Animation<double> _t = CurvedAnimation(parent: _c, curve: AppTokens.easeOut);
-  late final Animation<double> _move = CurvedAnimation(parent: _c, curve: AppMotion.spring);
-  // The new screen comes in from the side of the tab that was tapped
   double _dir = 1;
 
   @override
   void didUpdateWidget(TabFade old) {
     super.didUpdateWidget(old);
-    if (old.index != widget.index && AppMotion.of(context, AppTokens.durSlow) != Duration.zero) {
+    if (old.index != widget.index && AppMotion.of(context, AppTokens.durBase) != Duration.zero) {
       _dir = widget.index > old.index ? 1 : -1;
       _c.forward(from: 0);
     }
@@ -154,20 +153,25 @@ class _TabFadeState extends State<TabFade> with SingleTickerProviderStateMixin {
   // own background colour fades out over the new screen instead.
   @override
   Widget build(BuildContext context) {
-    final bg = Theme.of(context).scaffoldBackgroundColor;
+    // Not scaffoldBackgroundColor: that is transparent, which turns black with an alpha
+    final bg = context.palette.bg;
     return AnimatedBuilder(
       animation: _c,
       builder: (context, child) {
         final t = _t.value;
         return Stack(fit: StackFit.passthrough, children: [
-          Transform.translate(offset: Offset(_dir * 18 * (1 - _move.value), 0), child: child),
+          Transform.translate(offset: Offset(_dir * 24 * (1 - t), 0), child: child),
           if (t < 1)
             Positioned.fill(
               child: IgnorePointer(child: ColoredBox(key: const ValueKey('tab-fade-scrim'), color: bg.withValues(alpha: 0.6 * (1 - t)))),
             ),
         ]);
       },
-      child: widget.child,
+      child: IndexedStack(index: widget.index, children: [
+        // Its own layer: the slide moves the finished picture of the screen
+        // instead of painting the whole screen again on every frame.
+        for (final screen in widget.children) RepaintBoundary(child: screen),
+      ]),
     );
   }
 }

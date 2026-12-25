@@ -1,41 +1,48 @@
 package com.budgetplanner.budget_mobile.capture
 
 import android.content.Context
+import android.os.SystemClock
 import org.json.JSONObject
 import java.security.MessageDigest
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import java.util.concurrent.Executors
 
 /**
  * Everything a bank message goes through, wherever it came from (the SMS
  * receiver now, the catch-up scan, later Phase 5's notification listener):
- * sender check, parse, queue, notify, schedule the send. Runs off the main
- * thread; never touches the network.
+ * sender check, parse, queue, notify, find the place, schedule the send. Runs
+ * off the main thread; never touches the network.
  */
 object CapturePipeline {
     enum class Outcome { OFF, NOT_BANK, NOT_TRANSACTION, DUPLICATE, CAPTURED, NEW_BANK }
 
-    fun onMessage(context: Context, address: String?, body: String, receivedAt: Long, notify: Boolean = true): Outcome {
+    /** [locateId]: the stored alert that still needs a place; pass it to [locate]. */
+    class Result(val outcome: Outcome, val locateId: Long? = null)
+
+    private val locator = Executors.newSingleThreadExecutor()
+
+    fun onMessage(context: Context, address: String?, body: String, receivedAt: Long, notify: Boolean = true): Result {
         val config = CaptureConfig.get(context)
-        if (!config.canCapture) return Outcome.OFF
+        if (!config.canCapture) return Result(Outcome.OFF)
         val header = AlertParser.normalizeSender(address)
-        if (header.isEmpty() || AlertParser.isPersonalNumber(header)) return Outcome.NOT_BANK
-        if (header in config.ignoredBanks) return Outcome.NOT_BANK
+        if (header.isEmpty() || AlertParser.isPersonalNumber(header)) return Result(Outcome.NOT_BANK)
+        if (header in config.ignoredBanks) return Result(Outcome.NOT_BANK)
 
         val bank = config.directory().bankFor(header)
-        if (bank != null && bank.code in config.ignoredBanks) return Outcome.NOT_BANK
-        if (bank == null && !looksLikeBankHeader(header)) return Outcome.NOT_BANK
+        if (bank != null && bank.code in config.ignoredBanks) return Result(Outcome.NOT_BANK)
+        if (bank == null && !looksLikeBankHeader(header)) return Result(Outcome.NOT_BANK)
 
-        val parsed = AlertParser.parse(body, receivedAt) ?: return Outcome.NOT_TRANSACTION
+        val parsed = AlertParser.parse(body, receivedAt) ?: return Result(Outcome.NOT_TRANSACTION)
         // An unknown sender only counts when it names an account or card, like a bank does.
-        if (bank == null && parsed.last4 == null) return Outcome.NOT_TRANSACTION
+        if (bank == null && parsed.last4 == null) return Result(Outcome.NOT_TRANSACTION)
 
         val owner = config.owner
         val store = CaptureStore.get(context)
         val payload = payloadOf(parsed, bank?.code, body, receivedAt)
-        AlertLocation.attach(context, payload, receivedAt)
+        val locating = AlertLocation.isRecent(receivedAt)
         val kind = if (bank == null) CaptureStore.KIND_NEW_BANK else CaptureStore.KIND_TXN
         val alreadyAsked = bank == null && store.held(owner, header).isNotEmpty()
         // A second SMS with the bank's same reference number is the same transaction:
@@ -45,7 +52,7 @@ object CapturePipeline {
         var repeatOf: CapturedItem? = null
         for (earlier in store.recent(owner, receivedAt)) {
             when (DuplicateRule.match(alertOf(earlier.payload, earlier.receivedAt), alert)) {
-                DuplicateRule.Match.SAME_REFERENCE -> return Outcome.DUPLICATE
+                DuplicateRule.Match.SAME_REFERENCE -> return Result(Outcome.DUPLICATE)
                 DuplicateRule.Match.LOOKS_LIKE_REPEAT -> if (repeatOf == null) repeatOf = earlier
                 DuplicateRule.Match.NONE -> Unit
             }
@@ -58,17 +65,46 @@ object CapturePipeline {
                     .put("counterparty", it.payload.optString("counterparty", "")),
             )
         }
-        val id = store.insert(owner, localKey(owner, header, body), kind, bank?.code, header, payload, receivedAt)
-            ?: return Outcome.DUPLICATE
+        val id = store.insert(owner, localKey(owner, header, body), kind, bank?.code, header, payload, receivedAt, locating)
+            ?: return Result(Outcome.DUPLICATE)
 
-        val item = store.get(id) ?: return Outcome.DUPLICATE
+        val item = store.get(id) ?: return Result(Outcome.DUPLICATE)
         if (bank == null) {
             if (notify && !alreadyAsked) CaptureNotifier.showNewBank(context, item)
-            return Outcome.NEW_BANK
+            return Result(Outcome.NEW_BANK, if (locating) id else null)
         }
         if (notify) CaptureNotifier.showDetection(context, item)
-        CaptureSendWorker.enqueue(context)
-        return Outcome.CAPTURED
+        if (!locating) CaptureSendWorker.enqueue(context)
+        return Result(Outcome.CAPTURED, if (locating) id else null)
+    }
+
+    /**
+     * Finds where the phone is, once for all of [ids], saves it on them and
+     * sends them. The prompt is already showing by now, so a slow fix never
+     * delays it. [done] always runs.
+     */
+    fun locate(context: Context, ids: List<Long>, deadline: Long = SystemClock.elapsedRealtime() + AlertLocation.WAIT_MS, done: () -> Unit = {}) {
+        if (ids.isEmpty()) return done()
+        locator.execute {
+            try {
+                // If Android kills the app during the search, the alerts still go out.
+                CaptureSendWorker.enqueueBackstop(context)
+                val fix = try {
+                    AlertLocation.find(context, deadline)
+                } catch (_: Exception) {
+                    null // a phone's location service misbehaving must not cost the entry
+                }
+                val store = CaptureStore.get(context)
+                for (id in ids) {
+                    store.finishLocating(id, fix?.latitude, fix?.longitude)
+                    if (fix == null) store.get(id)?.let { CaptureNotifier.refreshDetection(context, it) }
+                }
+                CaptureSendWorker.enqueue(context)
+                CaptureSendWorker.cancelBackstop(context)
+            } finally {
+                done()
+            }
+        }
     }
 
     /** The user chose "Track" on a new sender: name it, keep it, and send what it already sent. */
