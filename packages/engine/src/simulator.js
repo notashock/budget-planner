@@ -1456,6 +1456,7 @@ export function simulate(
         unbilled: cardUnbilled,
         spare: todayBalance - committedUpcomingItems - heldReserve - cardReserve - safetyFloor,
         goalSavings: activeGoalsCost,
+        minimumBalance: safetyFloor,
         dueDate: cardDebt.filter((d) => d.unbilled > 0).map((d) => d.card.cycleDueDate).filter(Boolean).sort()[0] || null,
         currencySymbol: settings.currencySymbol || '₹'
       })

@@ -127,6 +127,36 @@ describe('Salary Linking and Income Logging Integration', () => {
       expect(handleClose).toHaveBeenCalled();
     });
   });
+
+  it('fills in the raised minimum balance once the salary is marked credited, and keeps what the user types', async () => {
+    const onSave = vi.fn().mockResolvedValue({});
+    const loadSalaryWindow = vi.fn().mockResolvedValue({
+      state: 'open', opensOn: '2026-10-27', minimumBalance: 900000, period: { year: 2026, month: 11 }
+    });
+    render(
+      <SalarySafelineModal
+        isOpen={true}
+        onClose={vi.fn()}
+        month={{ ...mockMonth, isSalaryCredited: false, salaryCreditedDate: null }}
+        bankAccounts={[mockBank]}
+        currencySymbol="₹"
+        onSave={onSave}
+        loadSalaryWindow={loadSalaryWindow}
+        currentDate={openWindowDate}
+      />
+    );
+    const floor = screen.getByLabelText(/^Minimum balance/, { selector: 'input' });
+    expect(floor.value).toBe('5000');
+    fireEvent.click(screen.getByLabelText('Already credited this month', { selector: '#salary-credited-checkbox' }));
+    await waitFor(() => expect(floor.value).toBe('9000'));
+
+    fireEvent.change(floor, { target: { value: '5000' } });
+    fireEvent.click(screen.getByRole('button', { name: /save salary schedule/i }));
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({ safetyFloor: 500000, isSalaryCredited: true, isSafetyFloorChosen: true })
+    ));
+  });
+
   it('allows editing safeline floor while locking salary fields when outside 10-day window', async () => {
     // Month 9 of 2026 is completely past and locked on 2026-11-01
     const lockedMonth = {

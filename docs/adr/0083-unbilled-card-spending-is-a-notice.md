@@ -1,6 +1,6 @@
 # 0083: Unbilled card spending is a notice, not a reserve
 
-Status: proposed (asked for by Ashok, 25 Dec 2026). Changes point 4 of ADR 0070.
+Status: proposed (asked for by Ashok, 25 Dec 2026). Changes point 4 of ADR 0070. ADR 0084 adds the minimum balance as a last way to pay.
 
 ## Decision
 

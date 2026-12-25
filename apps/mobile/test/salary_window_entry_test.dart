@@ -49,8 +49,11 @@ class FakeBudget extends BudgetProvider {
       ];
 
   @override
-  Future<void> creditSalary({num? amount, String? bankAccountId, String? date, bool late = false, int? year, int? month}) async {
-    credited = {'amount': amount, 'bank': bankAccountId, 'date': date, 'late': late, 'year': year, 'month': month};
+  Future<void> creditSalary({num? amount, String? bankAccountId, String? date, bool late = false, int? year, int? month, int? safetyFloor}) async {
+    credited = {
+      'amount': amount, 'bank': bankAccountId, 'date': date, 'late': late, 'year': year, 'month': month,
+      if (safetyFloor != null) 'floor': safetyFloor,
+    };
   }
 }
 
@@ -135,6 +138,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(budget.credited, {'amount': 8000000, 'bank': 'b1', 'date': _day(0), 'late': false, 'year': 2026, 'month': 11});
     expect(find.text('Salary logged'), findsOneWidget);
+  });
+
+  testWidgets('the raised minimum balance is shown with the salary, and sent only when changed', (tester) async {
+    final window = {..._window('open'), 'lastCreditedDate': _day(-29), 'opensOn': _day(-3), 'closesOn': _day(7), 'today': _day(0), 'minimumBalance': 1400000};
+    final field = find.byKey(const ValueKey('entry-minimum-balance'));
+    for (final typed in [null, '12000']) {
+      final budget = await open(tester, window);
+      expect(tester.widget<TextField>(field).controller!.text, '14000');
+      await tester.enterText(find.byKey(const ValueKey('entry-amount')), '80000');
+      if (typed != null) await tester.enterText(field, typed);
+      await tester.pump();
+      await tester.tap(find.text('Add'));
+      await tester.pumpAndSettle();
+      expect(budget.credited?['floor'], typed == null ? null : 1200000);
+    }
   });
 
   testWidgets('Add spend inside the salary window opens with an empty amount', (tester) async {

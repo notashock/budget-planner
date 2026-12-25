@@ -777,6 +777,7 @@ class BudgetProvider with ChangeNotifier {
     String? bankAccountId,
     String? salaryCreditedDate,
     bool? isSalaryCredited,
+    bool isFloorChosen = false,
   }) => _write(() async {
       final updates = <String, dynamic>{};
       if (income != null) updates['incomeAmount'] = income;
@@ -788,6 +789,7 @@ class BudgetProvider with ChangeNotifier {
         updates['incomeCreditDate'] = salaryCreditedDate;
       }
       if (isSalaryCredited != null) updates['isSalaryCredited'] = isSalaryCredited;
+      if (isFloorChosen) updates['isSafetyFloorChosen'] = true;
 
       await _followAdvancedMonth(await _api.updateMonth(_currentYear, _currentMonth, updates));
   });
@@ -801,7 +803,7 @@ class BudgetProvider with ChangeNotifier {
     return data == null ? null : SalaryWindow.fromJson(data);
   }
 
-  Future<void> creditSalary({num? amount, String? bankAccountId, String? date, bool late = false, int? year, int? month}) {
+  Future<void> creditSalary({num? amount, String? bankAccountId, String? date, bool late = false, int? year, int? month, int? safetyFloor}) {
     Map? next;
     return _write(() async {
       final res = await _api.creditSalary(year ?? _currentYear, month ?? _currentMonth, {
@@ -809,6 +811,7 @@ class BudgetProvider with ChangeNotifier {
         if (bankAccountId != null) 'bankAccountId': bankAccountId,
         if (date != null) 'date': date,
         if (late) 'late': true,
+        if (safetyFloor != null) 'safetyFloor': safetyFloor,
         // Crediting this cycle's own salary keeps it open
         'advance': false,
       });

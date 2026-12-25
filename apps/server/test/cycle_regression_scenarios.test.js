@@ -55,7 +55,7 @@ describe('Cycle carryover, safetyFloor, held/goals, and cross-year regression sc
     return { auth, email, userId, salaryAcc, personalAcc, nov };
   }
 
-  it('carries multi-account balances, deferred goals, held context, and uses settings defaultSafetyFloor', async () => {
+  it('carries multi-account balances, deferred goals, held context, and grows the minimum balance', async () => {
     const { auth, userId, salaryAcc, personalAcc, nov } = await setupUser(150000);
 
     // Spend 50000 from Personal, and receive 30000 held_in into Salary
@@ -76,7 +76,8 @@ describe('Cycle carryover, safetyFloor, held/goals, and cross-year regression sc
 
     const dec = credit.body.data.advancedMonth;
     expect(dec.startDate).toBe('2030-11-30');
-    expect(dec.safetyFloor).toBe(150000);
+    // November's 500000, raised by the 300000 left above it (the 30000 held is not the user's to save)
+    expect(dec.safetyFloor).toBe(800000);
     // Salary: 100000 + 500000 + 30000 (held) = 630000; Personal: 250000 - 50000 = 200000; Total = 830000
     expect(dec.openingBalance).toBe(830000);
 
@@ -91,12 +92,12 @@ describe('Cycle carryover, safetyFloor, held/goals, and cross-year regression sc
     expect(movedGoal.monthId).toBe(dec.id);
   });
 
-  it('rolloverMonth uses settings defaultSafetyFloor unless explicit safetyFloor is passed', async () => {
+  it('rolloverMonth carries the minimum balance on, and does not raise it', async () => {
     const { auth } = await setupUser(200000);
     const r1 = await request(app).post('/api/months/2030/11/rollover').set('Authorization', auth)
       .send({ carryBalance: true });
     expect(r1.status).toBe(201);
-    expect(r1.body.data.month.safetyFloor).toBe(200000);
+    expect(r1.body.data.month.safetyFloor).toBe(500000);
   });
 
   it('cross-year salary credit on Dec 30 opens Jan of next year with carried balances', async () => {
@@ -116,7 +117,8 @@ describe('Cycle carryover, safetyFloor, held/goals, and cross-year regression sc
       month: 1,
       startDate: '2030-12-30',
       incomeAmount: 550000,
-      safetyFloor: 100000
+      // 500000 raised to 800000 for December, then by December's 500000 left over
+      safetyFloor: 1300000
     });
     expect(janRes.body.data.advancedMonth.openingBalance).toBeGreaterThan(0);
   });

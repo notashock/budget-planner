@@ -7,6 +7,7 @@ import { config } from '../config.js';
 import { serialize } from '../utils/serializer.js';
 import { NotFoundError } from '../utils/errors.js';
 import { getTodayIso } from './monthHelpers.js';
+import { accountMinimums } from './minimumBalance.js';
 import { PersonFundService } from './personFundService.js';
 
 /**
@@ -264,7 +265,7 @@ export const ReportsExecution = {
 
     const [periods, entries, funds] = await Promise.all([
       db.query.months.findMany({
-        columns: { id: true, year: true, month: true, startDate: true, endDate: true },
+        columns: { id: true, year: true, month: true, startDate: true, endDate: true, safetyFloor: true },
         where: eq(s.months.userId, userId)
       }),
       settledByCategory(userId, accountId),
@@ -274,7 +275,11 @@ export const ReportsExecution = {
       ? account.currentBalance
       : getNetWorth({ accounts, cards: accounts.filter((a) => a.type === 'credit_card'), personFunds: funds.totals }).total;
 
-    return buildBreakdown({ entries, periods, today: getTodayIso(), balanceNow, accountId });
+    // As the plan reads it: a month without its own minimum balance has its accounts' minimums
+    const minimums = accountId ? 0 : await accountMinimums(userId);
+    const months = periods.map(({ safetyFloor, ...p }) => ({ ...p, minimumBalance: safetyFloor || minimums }));
+
+    return buildBreakdown({ entries, periods: months, today: getTodayIso(), balanceNow, accountId });
   },
 
   /** The entries behind one month of the breakdown, each on the day it is counted. */

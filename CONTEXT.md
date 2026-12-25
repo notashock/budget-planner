@@ -9,8 +9,8 @@ A dated projection of running balances for a specific month calculated determini
 _Avoid_: Budget sheet, spreadsheet, forecast.
 
 **Safety Floor**:
-A minimum cash threshold specified by the user, below which any projected daily balance is flagged as a breach.
-_Avoid_: Minimum balance, buffer, overdraft limit.
+A minimum cash threshold specified by the user, below which any projected daily balance is flagged as a breach. It is also the month's savings, and grows by whole thousands of what a cycle leaves over when the next salary is logged (ADR 0084). Both apps show it as "Minimum balance".
+_Avoid_: buffer, overdraft limit.
 
 **Timeline**:
 A chronological sequence of dated events and running balances resulting from the simulation of a month.

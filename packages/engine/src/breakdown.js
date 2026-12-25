@@ -80,7 +80,7 @@ function layOutPeriods(periods, entries, today) {
     const cal = calendarPeriod(p.year, p.month);
     const start = p.startDate || cal.start;
     if (start > today) return;
-    const row = add({ ...cal, start, end: p.endDate || cal.end });
+    const row = add({ ...cal, start, end: p.endDate || cal.end, minimumBalance: p.minimumBalance || 0 });
     if (p.id) byId.set(p.id, row);
   });
   const own = [...byKey.values()];
@@ -160,6 +160,9 @@ function listCategories(now, before) {
 }
 
 const rateOf = (t) => (t.income > 0 ? Math.round((t.saved / t.income) * 100) : null);
+/** With minimum balances in use, a period's savings are its minimum balance, not all it has not spent yet. */
+const asSavings = (minimumBalance) => ({ saved: minimumBalance || 0, savingsRate: null });
+const leftOver = (t) => t.income - t.spent;
 const figures = (t) => ({
   income: t.income,
   spent: t.spent,
@@ -199,13 +202,15 @@ function addTotals(list) {
  * @param {object} params
  * @param {Array} params.entries - settled entries (rows may be pre-added by day): date, monthId, amount,
  *   isIncome, origin, category, goalId, isBill, accountId, destinationAccountId
- * @param {Array} params.periods - the user's months: id, year, month, startDate, endDate
+ * @param {Array} params.periods - the user's months: id, year, month, startDate, endDate, minimumBalance
  * @param {string} params.today - 'YYYY-MM-DD'
  * @param {number} params.balanceNow - net worth now, or the account's balance when accountId is set
  * @param {string|null} [params.accountId] - one account: transfers and held money then move its cash
  *
  * A period still running is compared with the same number of days of the one before.
  * `endBalance` walks back from balanceNow, so it always ends on today's real figure.
+ * `saved` is the period's minimum balance (ADR 0084), or income less spending for a user without one.
+ * A year's averageSaved and bestMonth are always what months left over: income less spending.
  */
 export function buildBreakdown({ entries = [], periods = [], today, balanceNow = 0, accountId = null }) {
   const settled = entries.filter(isSettled);
@@ -225,6 +230,8 @@ export function buildBreakdown({ entries = [], periods = [], today, balanceNow =
     }));
     p.totals = addUp(p, p.elapsedDays);
   });
+
+  const hasSavings = !accountId && list.some((p) => p.minimumBalance > 0);
 
   let balance = balanceNow;
   for (let i = list.length - 1; i >= 0; i -= 1) {
@@ -249,6 +256,7 @@ export function buildBreakdown({ entries = [], periods = [], today, balanceNow =
       lengthDays: p.lengthDays,
       elapsedDays: p.elapsedDays,
       ...figures(p.totals),
+      ...(hasSavings && asSavings(p.minimumBalance)),
       perDay: p.totals.perDay,
       noSpendDays: p.totals.noSpendDays,
       biggestDay: biggest && { date: addDays(p.start, biggest.day), amount: biggest.amount },
@@ -264,7 +272,8 @@ export function buildBreakdown({ entries = [], periods = [], today, balanceNow =
         isSameDays: span < prev.lengthDays,
         ...changesFrom(p.totals, before),
         endBalance: getChange(p.endBalance, prev.endBalance),
-        savingsRate: rateOf(before),
+        savingsRate: hasSavings ? null : rateOf(before),
+        ...(hasSavings && { saved: getChange(p.minimumBalance || 0, prev.minimumBalance || 0) }),
         spentByDay: addUp(prev, prev.lengthDays).days.map((d) => d.everyday + d.bills)
       }
     };
@@ -289,11 +298,12 @@ export function buildBreakdown({ entries = [], periods = [], today, balanceNow =
       year,
       isRunning: last.isRunning,
       ...figures(totals),
+      ...(hasSavings && asSavings(last.minimumBalance)),
       endBalance: last.endBalance,
       averageSpent: whole.length > 0 ? Math.round(sum(whole.map((m) => m.spent)) / whole.length) : null,
-      averageSaved: whole.length > 0 ? Math.round(sum(whole.map((m) => m.saved)) / whole.length) : null,
+      averageSaved: whole.length > 0 ? Math.round(sum(whole.map(leftOver)) / whole.length) : null,
       wholeMonths: whole.length,
-      bestMonth: pick((a, b) => a.saved > b.saved),
+      bestMonth: pick((a, b) => leftOver(a) > leftOver(b)),
       costliestMonth: pick((a, b) => a.spent > b.spent),
       categories: listCategories(totals.categories, past?.categories),
       months: own.map((p) => ({
@@ -302,7 +312,7 @@ export function buildBreakdown({ entries = [], periods = [], today, balanceNow =
         month: p.month,
         income: p.totals.income,
         spent: p.totals.spent,
-        saved: p.totals.saved,
+        saved: hasSavings ? p.minimumBalance || 0 : p.totals.saved,
         moneyIn: p.totals.moneyIn,
         moneyOut: p.totals.moneyOut,
         endBalance: p.endBalance
@@ -312,7 +322,8 @@ export function buildBreakdown({ entries = [], periods = [], today, balanceNow =
         isSameDays: last.isRunning,
         ...changesFrom(totals, past),
         endBalance: getChange(last.endBalance, before[before.length - 1].endBalance),
-        savingsRate: rateOf(past)
+        savingsRate: hasSavings ? null : rateOf(past),
+        ...(hasSavings && { saved: getChange(last.minimumBalance || 0, before[before.length - 1].minimumBalance || 0) })
       }
     };
   });

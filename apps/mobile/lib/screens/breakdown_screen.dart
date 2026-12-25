@@ -331,8 +331,8 @@ class _BreakdownScreenState extends State<BreakdownScreen> {
       if (year.wholeMonths > 0)
         FactList(title: 'Typical month', facts: [
           fact('Spent', _money(year['averageSpent'])),
-          if (!_isAccount) fact('Saved', _money(year['averageSaved'])),
-          if (!_isAccount && year.bestMonth != null) fact('Saved the most', monthNameOf(year.bestMonth!)),
+          if (!_isAccount) fact('Left over', _money(year['averageSaved'])),
+          if (!_isAccount && year.bestMonth != null) fact('Most left over', monthNameOf(year.bestMonth!)),
           if (year.costliestMonth != null) fact('Spent the most', monthNameOf(year.costliestMonth!)),
         ]),
       MonthTable(months: year.months, isAccount: _isAccount, symbol: _symbol),

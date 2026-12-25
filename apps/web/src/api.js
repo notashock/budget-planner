@@ -300,6 +300,7 @@ export const api = {
   getMonthDetail: (year, month) => request(`${V1}/periods/${year}/${month}`),
   getMonthSummary: (year, month) => request(`${V1}/periods/${year}/${month}/summary`, { bypassCache: true }),
   updateMonth: (year, month, updates) => request(`${V1}/periods/${year}/${month}`, { method: 'PATCH', body: JSON.stringify(updates) }),
+  getSalaryWindow: () => request(`${V1}/periods/salary-window`),
   creditSalary: (year, month, data = {}) => request(`${V1}/periods/${year}/${month}/credit-salary`, { method: 'POST', body: JSON.stringify(data) }),
   rolloverMonth: (year, month, carryBalance = true, rolloverUnpaidOneTimeItems = false) => request(`${V1}/periods/${year}/${month}/rollover`, { method: 'POST', body: JSON.stringify({ carryBalance, rolloverUnpaidOneTimeItems }) }),
   deleteMonth: (year, month, force = false) => request(`${V1}/periods/${year}/${month}${force ? '?force=true' : ''}`, { method: 'DELETE' }),

@@ -131,6 +131,9 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
   // Form Controllers
   final _nameCtrl = TextEditingController();
   final _amountCtrl = TextEditingController();
+  // The minimum balance the salary sets (ADR 0084); sent only when the user typed it
+  final _floorCtrl = TextEditingController();
+  bool _floorTouched = false;
   final _dayCtrl = TextEditingController(text: '${DateTime.now().day}');
   final _customCategoryCtrl = TextEditingController();
   // Optional place tag: the field shows its name; GPS adds coordinates
@@ -545,6 +548,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
   /// typed in for the user: the amount stays empty (the user asked for no autofill).
   void _applySalaryWindow(SalaryWindow w) {
     _salaryWindow = w;
+    if (!_floorTouched && w.minimumBalance != null) _floorCtrl.text = _amountInput(w.minimumBalance!);
     if (_isEditing || _sourceTouched || !w.canLog) return;
     _incSource = 'Salary';
     if (_activeType == EntryType.income) _prefillSalary(w);
@@ -668,6 +672,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
     _placeCtrl.dispose();
     _amountCtrl.dispose();
     _dayCtrl.dispose();
+    _floorCtrl.dispose();
     _customCategoryCtrl.dispose();
     _amountFocus.dispose();
     super.dispose();
@@ -1365,12 +1370,13 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
     );
   }
 
-  Widget _rowInput(TextEditingController ctrl, String hint, {Key? key, ValueChanged<String>? onChanged}) {
+  Widget _rowInput(TextEditingController ctrl, String hint, {Key? key, ValueChanged<String>? onChanged, TextInputType? keyboardType}) {
     final p = context.palette;
     return TextField(
       key: key,
       controller: ctrl,
       onChanged: onChanged,
+      keyboardType: keyboardType,
       autofillHints: const <String>[],
       textAlign: TextAlign.end,
       textCapitalization: TextCapitalization.sentences,
@@ -1445,6 +1451,14 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
           child: _rowInput(_nameCtrl, hint, key: const ValueKey('entry-name'), onChanged: _onDescriptionChanged),
         ),
         if (isRecurring) SetupRow(label: 'When', child: _buildDayStepper()),
+        if (_isSalaryCredit && w?.minimumBalance != null)
+          SetupRow(
+            label: 'Minimum balance (${budget.monthInfo?.currencySymbol ?? '₹'})',
+            child: _rowInput(_floorCtrl, '0',
+                key: const ValueKey('entry-minimum-balance'),
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                onChanged: (_) => _floorTouched = true),
+          ),
       ]),
       if (hasCategory) ...[
         const SizedBox(height: 14),
@@ -2340,6 +2354,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
             late: w?.isLate ?? false,
             year: w?.year,
             month: w?.month,
+            safetyFloor: _floorTouched && _floorCtrl.text.trim().isNotEmpty ? toMinorUnits(num.tryParse(_floorCtrl.text.trim()) ?? 0) : null,
           );
           if (!mounted) return;
           final messenger = ScaffoldMessenger.of(context);

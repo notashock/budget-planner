@@ -19,6 +19,7 @@ import { newRecurringPlan } from './recurringPlans.js';
 import { localNow } from '../utils/clock.js';
 import { locationFields } from './entryLocation.js';
 import { monthAfterSalary, salaryTxCondition } from './monthHelpers.js';
+import { grownMinimumBalance } from './minimumBalance.js';
 import { loadRecommenderInputs } from './simulationService.js';
 
 /** The goal, transfer and month an entry names must be the user's own. Returns the month, if named. */
@@ -619,6 +620,16 @@ export const BudgetExecution = {
 
     if (tx.destinationAccountId) {
       return this._settlePlannedTransfer(userId, tx, { amount: actualAmount, date: rawDate, fromAccountId: finalAccountId });
+    }
+
+    // Confirming a planned salary logs it, so the minimum balance grows as for any other (ADR 0084)
+    if (tx.isIncome && tx.origin === 'salary' && tx.monthId) {
+      const paidMonth = await db.query.months.findFirst({ where: eq(s.months.id, tx.monthId) });
+      if (paidMonth && !paidMonth.isSalaryCredited) {
+        await db.update(s.months)
+          .set({ safetyFloor: await grownMinimumBalance(userId, paidMonth) })
+          .where(eq(s.months.id, paidMonth.id));
+      }
     }
 
     const [updatedTx] = await db.update(s.transactions).set({
