@@ -9,6 +9,7 @@ import { attachAccountOpeningsToMonth, resolveCurrentDay } from './monthHelpers.
 import { localNow } from '../utils/clock.js';
 import { PersonFundService } from './personFundService.js';
 import { CardService } from './cardService.js';
+import { safeError } from '../utils/safeError.js';
 
 /**
  * Loads a user's goals for simulation. The engine only reserves money for open,
@@ -23,7 +24,7 @@ export async function loadGoalsForUser(userId) {
     const rows = await savepoint(() => db.select().from(schema.goals).where(eq(schema.goals.userId, userId)));
     return serialize(rows);
   } catch (err) {
-    console.warn('[Simulation] Could not load goals; simulating without goal reserves:', err.message || err);
+    console.warn('[Simulation] Could not load goals; simulating without goal reserves:', safeError(err).message || safeError(err));
     return [];
   }
 }

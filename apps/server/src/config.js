@@ -90,7 +90,16 @@ export function resolveCorsOrigin(raw, { isProduction = false } = {}) {
   return list.length === 1 ? list[0] : list;
 }
 
-const isProd = process.env.NODE_ENV === 'production';
+/**
+ * Production rules (secure cookies, a real signing secret, the client's address from
+ * the proxy) also apply to Vercel previews: anyone can open one, and NODE_ENV is only
+ * set there for production.
+ */
+export function isProductionEnv(env = process.env) {
+  return env.NODE_ENV === 'production' || ['production', 'preview'].includes(env.VERCEL_ENV);
+}
+
+const isProd = isProductionEnv();
 const resolvedSecret = resolveSecret(process.env, { isProduction: isProd });
 
 export const config = {

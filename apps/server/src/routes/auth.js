@@ -10,15 +10,29 @@ import { signToken } from '../utils/jwt.js';
 import { resolveAuthUser, requireAuth, isValidUuid } from '../middleware/auth.js';
 import { serialize } from '../utils/serializer.js';
 import { sharedRateLimitStore } from '../middleware/rateLimitStore.js';
+import { safeError } from '../utils/safeError.js';
 
 export const authRouter = express.Router();
 
 const MIN_PASSWORD_LENGTH = 8;
+// bcrypt reads no further, so anything after this would silently not count
+const MAX_PASSWORD_BYTES = 72;
 const DAY_SEC = 24 * 60 * 60;
 
 // Checked when the email has no account, so that answer takes as long as a wrong
 // password does and the timing doesn't tell which emails are registered.
 const NO_ACCOUNT_HASH = bcrypt.hashSync('no account has this password', 10);
+
+/**
+ * The sign-in answer. The web app (which sends X-Requested-With) gets its login only as
+ * the httpOnly cookie, so page scripts never see it; the mobile app keeps the token itself.
+ */
+function signedIn(req, user, token) {
+  return {
+    user: { id: user.id, _id: user.id, email: user.email },
+    ...(req.get('X-Requested-With') ? {} : { token })
+  };
+}
 
 /**
  * A fresh token for a login past half its life, so someone who uses the app every
@@ -101,6 +115,10 @@ authRouter.post('/register', registerLimiter, async (req, res) => {
       return res.status(400).json({ error: `Password must be at least ${MIN_PASSWORD_LENGTH} characters` });
     }
 
+    if (Buffer.byteLength(password, 'utf8') > MAX_PASSWORD_BYTES) {
+      return res.status(400).json({ error: `Password can be at most ${MAX_PASSWORD_BYTES} characters` });
+    }
+
     const normalizedEmail = email.trim().toLowerCase();
     const existing = await db.query.users.findFirst({
       where: eq(s.users.email, normalizedEmail)
@@ -134,12 +152,11 @@ authRouter.post('/register', registerLimiter, async (req, res) => {
     );
 
     setAuthCookie(res, token);
-    return res.status(201).json({
-      user: { id: user.id, _id: user.id, email: user.email },
-      token
-    });
+    return res.status(201).json(signedIn(req, user, token));
   } catch (err) {
-    console.error('Registration error:', err);
+    // Two sign-ups with one email at the same moment: the second is refused by the database
+    if ((err.code ?? err.cause?.code) === '23505') return res.status(409).json({ error: 'Email already registered' });
+    console.error('Registration error:', safeError(err));
     return res.status(500).json({ error: 'Failed to register user' });
   }
 });
@@ -168,12 +185,9 @@ authRouter.post('/login', loginLimiter, loginEmailLimiter, async (req, res) => {
     );
 
     setAuthCookie(res, token);
-    return res.json({
-      user: { id: user.id, _id: user.id, email: user.email },
-      token
-    });
+    return res.json(signedIn(req, user, token));
   } catch (err) {
-    console.error('Login error:', err);
+    console.error('Login error:', safeError(err));
     return res.status(500).json({ error: 'Login failed' });
   }
 });
@@ -201,7 +215,7 @@ authRouter.post('/logout-everywhere', requireAuth, async (req, res) => {
     clearAuthCookie(res);
     return res.json({ message: 'Signed out on every device' });
   } catch (err) {
-    console.error('Sign out everywhere error:', err);
+    console.error('Sign out everywhere error:', safeError(err));
     return res.status(500).json({ error: 'Could not sign out everywhere. Please try again.' });
   }
 });
@@ -241,7 +255,7 @@ authRouter.get('/me', async (req, res) => {
       ...(viaBearer && renewed ? { token: renewed } : {})
     });
   } catch (err) {
-    console.error('Session retrieval error:', err);
+    console.error('Session retrieval error:', safeError(err));
     return res.status(500).json({ error: 'Failed to retrieve session' });
   }
 });

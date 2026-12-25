@@ -97,6 +97,17 @@ export function createPgIdempotencyStore(pool) {
 }
 
 /**
+ * Drops every user's expired keys. reserve() clears only the user who is writing, so the
+ * saved answers (amounts, names, notes) of someone who stopped using the app would stay.
+ */
+export async function dropExpiredKeys(pool) {
+  await pool.query(
+    `DELETE FROM idempotency_keys WHERE created_at < now() - ($1 || ' milliseconds')::interval`,
+    [String(KEY_TTL_MS)]
+  );
+}
+
+/**
  * In-memory store with the same contract, for tests.
  */
 export function createMemoryIdempotencyStore({ now = () => Date.now() } = {}) {

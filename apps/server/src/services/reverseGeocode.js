@@ -11,6 +11,8 @@ const USER_AGENT = 'budget-planner/1.0 (+https://github.com/notashock/budget-pla
 const CACHE_LIMIT = 500;
 const MIN_GAP_MS = 1100;
 const TIMEOUT_MS = 4000;
+// The queue is shared by everyone, so nobody waits behind a long one (or one user's flood)
+const MAX_WAIT_MS = 4000;
 
 const cache = new Map();
 let nextSlot = 0;
@@ -37,11 +39,14 @@ export function placeName(result) {
   return name ? name.slice(0, 80) : null;
 }
 
+/** Waits for this lookup's turn. False when the queue is too long to join. */
 async function waitForSlot() {
   const now = Date.now();
   const at = Math.max(now, nextSlot);
+  if (at - now > MAX_WAIT_MS) return false;
   nextSlot = at + MIN_GAP_MS;
   if (at > now) await new Promise((r) => setTimeout(r, at - now));
+  return true;
 }
 
 export async function reverseGeocode(latIn, lngIn, { fetchImpl = globalThis.fetch } = {}) {
@@ -50,7 +55,7 @@ export async function reverseGeocode(latIn, lngIn, { fetchImpl = globalThis.fetc
   const key = `${lat.toFixed(3)},${lng.toFixed(3)}`;
   if (cache.has(key)) return { name: cache.get(key), lat, lng };
 
-  await waitForSlot();
+  if (!(await waitForSlot())) return { name: null, lat, lng };
   const url = `${ENDPOINT}?format=jsonv2&zoom=18&addressdetails=1&lat=${lat}&lon=${lng}`;
   let name = null;
   try {

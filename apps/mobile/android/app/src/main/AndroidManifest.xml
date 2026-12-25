@@ -9,11 +9,15 @@
          asks before showing them, and alarms are set again after a reboot. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <!-- No backup or phone-to-phone copy: the saved month, unsent entries and captured bank
+         messages would leave the phone, and all of it comes back from the server on sign-in. -->
     <application
         android:label="Budget Planner"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
-        android:enableOnBackInvokedCallback="true">
+        android:enableOnBackInvokedCallback="true"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules">
         <activity
             android:name=".MainActivity"
             android:exported="true"
