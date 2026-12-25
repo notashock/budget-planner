@@ -85,8 +85,11 @@ export function Trend({ values, tone = 'brand' }) {
   );
 }
 
-/** A headline figure: its change at the top right, the amount it is measured against under it. */
-export function StatCard({ label, value, note = null, trend = null, tone, ...delta }) {
+/**
+ * A headline figure: its change at the top right, the amount it is measured against under it.
+ * `facts` (label and value rows) take the place of that amount.
+ */
+export function StatCard({ label, value, note = null, facts = null, trend = null, tone, ...delta }) {
   const { change, currencySymbol, isMoney = true } = delta;
   const before = change ? `vs ${isMoney ? formatCurrencyWhole(change.previous, currencySymbol) : change.previous}` : null;
   return (
@@ -96,10 +99,16 @@ export function StatCard({ label, value, note = null, trend = null, tone, ...del
         <Delta {...delta} />
       </span>
       <span className="bd-stat-value">{value}</span>
-      <span className="bd-stat-foot">
-        {before && <span>{before}</span>}
-        {note && <span>{note}</span>}
-      </span>
+      {facts ? (
+        <dl className="bd-stat-facts">
+          {facts.map((f) => <div key={f.label}><dt>{f.label}</dt><dd className="tabular-nums">{f.value}</dd></div>)}
+        </dl>
+      ) : (
+        <span className="bd-stat-foot">
+          {before && <span>{before}</span>}
+          {note && <span>{note}</span>}
+        </span>
+      )}
       {trend && <Trend values={trend} tone={tone} />}
     </div>
   );

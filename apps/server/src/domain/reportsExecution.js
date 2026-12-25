@@ -8,7 +8,6 @@ import { serialize } from '../utils/serializer.js';
 import { NotFoundError } from '../utils/errors.js';
 import { getTodayIso } from './monthHelpers.js';
 import { CardService } from './cardService.js';
-import { accountMinimums } from './minimumBalance.js';
 import { PersonFundService } from './personFundService.js';
 
 /**
@@ -57,6 +56,23 @@ function settledByCategory(userId, accountId) {
     .where(and(...conditions))
     .groupBy(t.date, t.monthId, t.category, t.origin, t.isIncome, t.accountId, t.destinationAccountId, t.goalId, sql`is_bill`)
     .orderBy(asc(t.date));
+}
+
+/** Everything planned and not settled yet, at its planned amount. */
+async function plannedEntries(userId, accountId) {
+  const t = s.transactions;
+  const rows = await db.query.transactions.findMany({
+    columns: {
+      date: true, monthId: true, amount: true, plannedAmount: true, category: true, origin: true,
+      isIncome: true, goalId: true, accountId: true, destinationAccountId: true
+    },
+    where: and(
+      eq(t.userId, userId),
+      eq(t.status, 'planned'),
+      accountId ? or(eq(t.accountId, accountId), eq(t.destinationAccountId, accountId)) : undefined
+    )
+  });
+  return rows.map((r) => ({ ...r, amount: r.plannedAmount ?? r.amount }));
 }
 
 /** Bills that come every month, paid or still planned, as buildBreakdown lists them. */
@@ -284,12 +300,13 @@ export const ReportsExecution = {
     if (accountId && !account) throw new NotFoundError('Account not found');
 
     const today = getTodayIso();
-    const [periods, entries, repeating, funds, debtOn] = await Promise.all([
+    const [periods, entries, planned, repeating, funds, debtOn] = await Promise.all([
       db.query.months.findMany({
-        columns: { id: true, year: true, month: true, startDate: true, endDate: true, safetyFloor: true },
+        columns: { id: true, year: true, month: true, startDate: true, endDate: true },
         where: eq(s.months.userId, userId)
       }),
       settledByCategory(userId, accountId),
+      plannedEntries(userId, accountId),
       repeatingBills(userId, accountId),
       accountId ? null : PersonFundService.listFunds(userId),
       accountId ? null : CardService.loadDebtByDate(userId)
@@ -299,11 +316,11 @@ export const ReportsExecution = {
       : getNetWorth({ accounts, cards: debtOn(today), personFunds: funds.totals }).total;
 
     const unbilledOn = debtOn ? (date) => debtOn(date).reduce((sum, c) => sum + c.unbilled, 0) : undefined;
-    // As the plan reads it: a month without its own minimum balance has its accounts' minimums
-    const minimums = accountId ? 0 : await accountMinimums(userId);
-    const months = periods.map(({ safetyFloor, ...p }) => ({ ...p, minimumBalance: safetyFloor || minimums }));
+    const toBeBilledBy = debtOn
+      ? (date) => debtOn(today).reduce((sum, c) => sum + (c.nextStatement <= date ? c.unbilled : 0), 0)
+      : undefined;
 
-    return buildBreakdown({ entries, periods: months, today, balanceNow, unbilledOn, repeating, accountId });
+    return buildBreakdown({ entries, periods, today, balanceNow, unbilledOn, planned, toBeBilledBy, repeating, accountId });
   },
 
   /** The entries behind one month of the breakdown, or a whole year without `month`, each on the day it is counted. */

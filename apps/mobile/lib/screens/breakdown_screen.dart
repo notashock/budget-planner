@@ -205,7 +205,6 @@ class _BreakdownScreenState extends State<BreakdownScreen> {
           trend: [for (final h in history) h[key]],
           tone: tone,
         );
-    final rate = period.savingsRate;
     return _stats([
       if (_isAccount) ...[
         stat('Money in', 'moneyIn', tone: Tone.moneyIn),
@@ -215,10 +214,32 @@ class _BreakdownScreenState extends State<BreakdownScreen> {
       ] else ...[
         stat('Income', 'income', tone: Tone.moneyIn),
         stat('Spent', 'spent', tone: Tone.out, upIsGood: false),
-        stat('Saved', 'saved', note: rate != null && period['saved'] > 0 ? '$rate% saved' : null),
+        _saved(period, history),
         stat('Net worth', 'endBalance'),
       ],
     ]);
+  }
+
+  /// How far net worth moved from the close before, and where the month is heading.
+  StatCard _saved(BreakdownPeriod period, List<BreakdownPeriod> history) {
+    final from = period.savedFrom, saved = period['saved'];
+    final key = from?.key;
+    final close = key == null ? 'Opening' : '${period.month > 0 ? monthNameOf(key) : key.substring(0, 4)} close';
+    final pct = from == null || from.balance <= 0 ? 0 : (saved / from.balance * 100).round();
+    final projected = period.projectedSaved;
+    return StatCard(
+      label: 'Saved',
+      value: _money(saved),
+      delta: from == null || key == null
+          ? null
+          // Below half a percent it shows the amount
+          : DeltaText(Change(previous: from.balance, diff: saved, pct: pct == 0 ? null : pct), symbol: _symbol, against: close),
+      facts: [
+        if (from != null) (close, _money(from.balance)),
+        if (projected != null) ('Projected', _money(projected)),
+      ],
+      trend: [for (final h in history) h['saved']],
+    );
   }
 
   List<Widget> _month(BreakdownPeriod month, List<BreakdownPeriod> months, bool isPlanMonth) {

@@ -131,10 +131,13 @@ class DeltaText extends StatelessWidget {
 
 /// A headline figure: its change at the top right, the amount it is measured against under it.
 class StatCard extends StatelessWidget {
-  const StatCard({super.key, required this.label, required this.value, this.delta, this.note, this.trend, this.tone = Tone.accent});
+  const StatCard({super.key, required this.label, required this.value, this.delta, this.note, this.facts, this.trend, this.tone = Tone.accent});
   final String label, value;
   final DeltaText? delta;
   final String? note;
+
+  /// Label and value rows in place of the amount it is measured against.
+  final List<(String, String)>? facts;
   final List<int>? trend;
   final Tone tone;
 
@@ -145,20 +148,33 @@ class StatCard extends StatelessWidget {
     return BreakdownCard(
       padding: const EdgeInsets.all(12),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(child: Text(label, style: _text(12, p.textSecondary, FontWeight.w500))),
-          if (change != null) ...[const SizedBox(width: 6), d!],
-        ]),
+        SizedBox(
+          width: double.infinity,
+          child: Wrap(alignment: WrapAlignment.spaceBetween, spacing: 6, children: [
+            Text(label, style: _text(12, p.textSecondary, FontWeight.w500)),
+            if (change != null) d!,
+          ]),
+        ),
         const SizedBox(height: 4),
         FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(value, style: _text(22, p.text, FontWeight.w700))),
         const SizedBox(height: 4),
-        SizedBox(
-          width: double.infinity,
-          child: Wrap(alignment: WrapAlignment.spaceBetween, spacing: 6, runSpacing: 2, children: [
-            if (change != null) MetaText('vs ${d!.isMoney ? formatCurrencyWhole(change.previous, symbol: d.symbol) : change.previous}'),
-            if (note != null) MetaText(note!) else if (change == null) const MetaText(''),
-          ]),
-        ),
+        if (facts != null)
+          for (final (name, amount) in facts!)
+            SizedBox(
+              width: double.infinity,
+              child: Wrap(alignment: WrapAlignment.spaceBetween, spacing: 6, children: [
+                MetaText(name),
+                Text(amount, style: _text(12, p.textSecondary, FontWeight.w600)),
+              ]),
+            )
+        else
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(alignment: WrapAlignment.spaceBetween, spacing: 6, runSpacing: 2, children: [
+              if (change != null) MetaText('vs ${d!.isMoney ? formatCurrencyWhole(change.previous, symbol: d.symbol) : change.previous}'),
+              if (note != null) MetaText(note!) else if (change == null) const MetaText(''),
+            ]),
+          ),
         if ((trend?.length ?? 0) >= 2) ...[
           const SizedBox(height: 8),
           ExcludeSemantics(

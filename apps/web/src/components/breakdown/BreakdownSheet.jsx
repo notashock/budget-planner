@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { formatCurrencyWhole, formatDisplayDate } from '@budget/engine';
+import { formatCurrencyWhole, formatDisplayDate, getChange } from '@budget/engine';
 import { api } from '../../api.js';
 import { Sheet } from '../ui/Sheet.jsx';
 import { Button } from '../ui/Button.jsx';
@@ -112,12 +112,21 @@ function Against({ period, isYear, accountName }) {
 
 const nameOf = (key) => monthName({ year: Number(key.slice(0, 4)), month: Number(key.slice(5)) });
 
+/** How far the balance moved from the last close, if there is one; below half a percent it shows the amount. */
+function savedChange({ saved, savedFrom }) {
+  if (!savedFrom.key) return null;
+  const change = getChange(savedFrom.balance + saved, savedFrom.balance);
+  return { ...change, pct: change.pct || null };
+}
+
 /** The four headline figures, the same for a month and a year. */
 function Headline({ period, history, against, currencySymbol, isAccount }) {
   const money = (v) => formatCurrencyWhole(v, currencySymbol);
   const c = period.comparison;
   const trend = (key) => history.map((p) => p[key]);
   const shared = { against, currencySymbol };
+  const from = period.savedFrom?.key;
+  const closeName = from ? `${period.month ? nameOf(from) : from.slice(0, 4)} close` : 'Opening';
   return (
     <div className="bd-stats">
       {isAccount ? (
@@ -133,10 +142,14 @@ function Headline({ period, history, against, currencySymbol, isAccount }) {
           <StatCard
             label="Saved"
             value={money(period.saved)}
-            change={c?.saved}
-            note={period.savingsRate !== null && period.saved > 0 ? `${period.savingsRate}% saved` : null}
+            change={savedChange(period)}
+            facts={[
+              { label: closeName, value: money(period.savedFrom.balance) },
+              period.projectedSaved != null && { label: 'Projected', value: money(period.projectedSaved) }
+            ].filter(Boolean)}
             trend={trend('saved')}
             {...shared}
+            against={closeName}
           />
         </>
       )}

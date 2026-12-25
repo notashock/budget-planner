@@ -66,7 +66,12 @@ void main() {
     expect(change.top, lessThan(tester.getRect(inStat('Spent', '₹12,000')).top));
     expect(tester.getRect(inStat('Spent', 'vs ₹10,000')).top, greaterThan(tester.getRect(inStat('Spent', '₹12,000')).bottom));
     expect(inStat('Income', '▲ 10%'), findsOneWidget);
-    expect(inStat('Saved', '78% saved'), findsOneWidget);
+    expect(inStat('Saved', '₹43,000'), findsOneWidget);
+    expect(inStat('Saved', '▲ 56%'), findsOneWidget);
+    expect(inStat('Saved', 'Nov close'), findsOneWidget);
+    expect(inStat('Saved', '₹77,000'), findsOneWidget);
+    expect(inStat('Saved', 'Projected'), findsOneWidget);
+    expect(inStat('Saved', '₹31,100'), findsOneWidget);
     expect(find.text('Rest of this month'), findsOneWidget);
   });
 

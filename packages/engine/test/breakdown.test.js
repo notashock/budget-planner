@@ -147,7 +147,7 @@ describe('buildBreakdown', () => {
       today: '2026-12-10',
       entries: [e('2026-12-01', 1000, { origin: 'planned', category: 'Rent' }), e('2026-12-02', 300), e('2026-12-03', -100), e('2026-12-04', 500, { category: 'Mutual fund' }), pay('2026-12-01', 4000)]
     });
-    expect(month(b, '2026-12')).toMatchObject({ spent: 1200, bills: 1000, everyday: 200, invested: 500, saved: 2800, savingsRate: 70, perDay: 20, noSpendDays: 9, biggestDay: { date: '2026-12-02', amount: 300 } });
+    expect(month(b, '2026-12')).toMatchObject({ spent: 1200, bills: 1000, everyday: 200, invested: 500, saved: 2300, savingsRate: 57, perDay: 20, noSpendDays: 9, biggestDay: { date: '2026-12-02', amount: 300 } });
   });
 
   it('folds the smallest categories together and keeps ones that stopped', () => {
@@ -200,6 +200,34 @@ describe('buildBreakdown', () => {
     const b = buildBreakdown({ today: '2026-12-10', entries: [e('2026-10-01', 100), e('2026-12-02', 50)] });
     expect(b.months.map((m) => m.key)).toEqual(['2026-10', '2026-11', '2026-12']);
     expect(month(b, '2026-12').comparison.spent).toEqual({ previous: 0, diff: 50, pct: null });
+  });
+});
+
+describe('savings', () => {
+  const entries = [pay('2026-11-01', 1000), e('2026-11-11', 300), pay('2026-12-01', 1000), e('2026-12-05', 300, { accountId: 'card' })];
+  const base = { today: '2026-12-10', entries, balanceNow: 5700, unbilledOn: (date) => (date === '2026-12-10' ? 300 : 0) };
+
+  it('are how far net worth moved from the close before', () => {
+    const [nov, dec] = buildBreakdown(base).months;
+    // The card swipe is not billed yet, so it has not cost anything so far
+    expect(dec).toMatchObject({ saved: 1000, savedFrom: { key: '2026-11', balance: 4700 }, endBalance: 5700, savingsRate: 100 });
+    expect(dec.comparison.saved).toEqual({ previous: 4700, diff: 1000, pct: 21 });
+    expect(nov).toMatchObject({ saved: 700, savedFrom: { key: null, balance: 4000 }, projectedSaved: null });
+    const [year] = buildBreakdown(base).years;
+    expect(year).toMatchObject({ saved: 1700, savedFrom: { key: null, balance: 4000 } });
+    expect(year.months.map((m) => m.saved)).toEqual([700, 1000]);
+  });
+
+  it('are projected to the end of the running month', () => {
+    const planned = [
+      e('2026-12-20', 100, { category: 'Rent' }), e('2026-12-21', 50, { isIncome: true }),
+      e('2026-12-22', 999, { origin: 'transfer', destinationAccountId: 'b' }), e('2027-01-05', 999)
+    ];
+    const dec = (over) => buildBreakdown({ ...base, ...over }).months[1];
+    // 600 of everyday spending in 30 days is 20 a day, for the 21 days left
+    expect(dec({}).projectedSaved).toBe(1000 - 420);
+    expect(dec({ planned }).projectedSaved).toBe(1000 - 420 - 100 + 50);
+    expect(dec({ toBeBilledBy: (date) => (date >= '2026-12-28' ? 300 : 0) }).projectedSaved).toBe(1000 - 420 - 300);
   });
 });
 

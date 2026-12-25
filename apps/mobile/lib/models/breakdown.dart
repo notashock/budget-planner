@@ -93,7 +93,17 @@ class BreakdownPeriod {
   String get start => _r.date('start');
   bool get isRunning => _r.flag('isRunning');
   int get lengthDays => _r.optInt('lengthDays') ?? everydayByDay.length;
-  int? get savingsRate => _r.optInt('savingsRate');
+
+  /// The close that 'saved' counts from; its key is null for the very first month.
+  ({String? key, int balance})? get savedFrom {
+    final raw = _r.json['savedFrom'];
+    if (raw == null) return null;
+    final r = JsonReader('SavedFrom', raw);
+    return (key: r.optString('key'), balance: r.money('balance'));
+  }
+
+  /// Where a running month's savings are heading; null for a finished one.
+  int? get projectedSaved => _r.optMoney('projectedSaved');
 
   /// Everyday spending to plan for next month; null until the month is over.
   int? get suggestedEveryday => _r.optMoney('suggestedEveryday');

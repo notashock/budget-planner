@@ -353,7 +353,11 @@ export const CardService = {
       });
       loaded.push({ card, txs, statements });
     }
-    return (iso) => loaded.map(({ card, txs, statements }) => ({ id: card.id, ...debtAsOf(card, txs, statements, iso) }));
+    return (iso) => loaded.map(({ card, txs, statements }) => ({
+      id: card.id,
+      ...debtAsOf(card, txs, statements, iso),
+      nextStatement: card.statementDay ? nextStatementOnOrAfter(addDays(iso, 1), card.statementDay) : null
+    }));
   },
 
   async getCard(userId, cardId) {
