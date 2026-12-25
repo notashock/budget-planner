@@ -28,6 +28,11 @@ export function UpcomingOutflows({
 
   const shown = items.slice(0, maxRows);
   const hidden = items.length - shown.length;
+  const subtitle = [
+    items.length > 0 && `${items.length} payment${items.length === 1 ? '' : 's'}`,
+    overdueCount > 0 && `${overdueCount} overdue`,
+    daysToSalary !== null && (daysToSalary === 0 ? 'salary due today' : `${daysToSalary} day${daysToSalary === 1 ? '' : 's'} to salary`)
+  ].filter(Boolean).join(' · ');
 
   return (
     <section className="summary-card plan-insight-card plan-upcoming-card" aria-labelledby="upcoming-title">
@@ -36,14 +41,7 @@ export function UpcomingOutflows({
         <span className="pic-total tabular-nums">{formatCurrencyWhole(total, currencySymbol)}</span>
       </div>
 
-      <p className="pic-sub">
-        {items.length === 0
-          ? 'No planned payments due.'
-          : `${items.length} payment${items.length === 1 ? '' : 's'}${overdueCount ? ` · ${overdueCount} overdue` : ''}`}
-        {daysToSalary !== null && (
-          <> · {daysToSalary === 0 ? 'salary due today' : `${daysToSalary} day${daysToSalary === 1 ? '' : 's'} to salary`}</>
-        )}
-      </p>
+      {subtitle && <p className="pic-sub">{subtitle}</p>}
 
       {items.length === 0 ? (
         <div className="upcoming-empty">
