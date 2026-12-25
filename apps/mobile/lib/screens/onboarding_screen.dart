@@ -7,6 +7,8 @@ import '../theme/app_palette.dart';
 import '../theme/app_typography.dart';
 import '../widgets/web_icons.dart';
 import '../widgets/glass.dart';
+import '../widgets/app_icon.dart';
+import 'legal_screen.dart' show LegalNotice;
 
 enum _Step { welcome, account, income, salary, done }
 
@@ -210,18 +212,18 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   Widget _page(AppPalette p) => switch (_step) {
-        _Step.welcome => _Page(
-            centered: true,
-            mark: WebIcons.sparkles,
-            markColor: p.accent,
-            title: 'Welcome to Budget Planner',
+        _Step.welcome => SetupPage(
+            mark: const AppIcon(),
+            title: 'Welcome',
+            subtitle: 'Your money, on one screen.',
+            footer: const [SizedBox(height: 12), LegalNotice()],
             button: ('Get started', () => _go(_Step.account)),
             buttonKey: 'ob-get-started',
             children: [
               for (final (icon, title, desc) in const [
-                (WebIcons.sparkles, 'Know what’s safe to spend', 'One number for today, after every bill still to come.'),
-                (WebIcons.calendar, 'See bills before they’re due', 'Your month laid out day by day, from payday on.'),
-                (WebIcons.shieldAlert, 'Keep a minimum balance', 'A warning before any plan would take you below it.'),
+                (WebIcons.wallet, 'What’s safe to spend', 'One number for today, after bills'),
+                (WebIcons.calendar, 'What’s coming up', 'Your bills, day by day'),
+                (WebIcons.trendingUp, 'Where it went', 'Spending by day, month and year'),
               ])
                 Padding(
                   padding: const EdgeInsets.only(bottom: 22),
@@ -239,9 +241,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 ),
             ],
           ),
-        _Step.account => _Page(
-            title: 'Add your main account',
-            subtitle: 'Every transaction belongs to an account. You can add more later.',
+        _Step.account => SetupPage(
+            title: 'Your main account',
+            subtitle: 'You can add more later.',
             error: _error,
             button: (_loading ? 'Saving…' : 'Continue', _loading ? null : _submitAccount),
             buttonKey: 'ob-continue',
@@ -274,21 +276,20 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   ),
                 ),
               ]),
-              const _Footnote('Enter what the account holds on that day. The app keeps it up to date from your transactions.'),
             ],
           ),
-        _Step.income => _Page(
+        _Step.income => SetupPage(
             title: 'How are you paid?',
-            subtitle: 'This sets how each month is planned.',
+            subtitle: 'Pick the closest one.',
             error: _error,
             button: (_loading ? 'Saving…' : (_incomeMode == 'irregular' ? 'Finish' : 'Continue'), _loading ? null : _submitIncome),
             buttonKey: 'ob-continue',
             children: [
               SetupGroup(children: [
                 for (final (id, label, desc) in const [
-                  ('salary', 'Regular salary', 'The same amount around the same day each month'),
-                  ('irregular', 'Variable or freelance', 'Income that changes; track your runway instead'),
-                  ('both', 'Both', 'A salary plus extra income now and then'),
+                  ('salary', 'Regular salary', 'The same amount each month'),
+                  ('irregular', 'Variable or freelance', 'The amount changes each time'),
+                  ('both', 'Both', 'A salary and extra income'),
                 ])
                   Semantics(
                     selected: _incomeMode == id,
@@ -313,9 +314,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               ]),
             ],
           ),
-        _Step.salary => _Page(
+        _Step.salary => SetupPage(
             title: 'Your salary',
-            subtitle: 'Each month is planned from payday to payday.',
+            subtitle: 'Months run payday to payday.',
             error: _error,
             button: (_loading ? 'Saving…' : 'Finish', _loading ? null : _submitSalary),
             buttonKey: 'ob-finish',
@@ -334,7 +335,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   ),
                 ),
               ]),
-              _Footnote('We’ll expect it around day ${_salaryDate.day} each month, into ${_account?['name'] ?? 'this account'}.'),
+              _Footnote('Expected around day ${_salaryDate.day} each month'),
               if (_accountType == 'bank') ...[
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
@@ -349,77 +350,67 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               ],
             ],
           ),
-        _Step.done => _Page(
-            centered: true,
-            mark: WebIcons.checkCircle,
-            markColor: p.good,
+        _Step.done => SetupPage(
+            mark: Container(
+              width: 80,
+              height: 80,
+              decoration: BoxDecoration(color: p.good, borderRadius: BorderRadius.circular(18)),
+              child: const Center(child: WebIcon(WebIcons.checkCircle, size: 34, color: Colors.white)),
+            ),
             title: 'You’re all set',
             subtitle: _incomeMode == 'irregular'
-                ? 'Log income as it arrives. Your runway shows how long your balance lasts.'
-                : 'Your first month starts on your last payday. Add bills and spending as they come.',
-            button: ('Start Planning', () => context.read<BudgetProvider>().loadInitialData()),
+                ? 'Log income as it arrives.'
+                : 'Your month starts on your last payday.',
+            button: ('Start planning', () => context.read<BudgetProvider>().loadInitialData()),
             buttonKey: 'ob-start',
             children: const [],
           ),
       };
 }
 
-class _Page extends StatelessWidget {
-  const _Page({
+/// One start screen: sign-in and every setup step share this centred title,
+/// one-line subtitle and bottom button, so nothing jumps from page to page.
+class SetupPage extends StatelessWidget {
+  const SetupPage({
+    super.key,
     required this.title,
-    this.subtitle,
+    required this.subtitle,
     this.error,
     required this.button,
     required this.buttonKey,
     required this.children,
-    this.centered = false,
+    this.footer = const [],
     this.mark,
-    this.markColor,
   });
 
   final String title;
-  final String? subtitle;
+  final String subtitle;
   final String? error;
   final (String, VoidCallback?) button;
   final String buttonKey;
   final List<Widget> children;
-  final bool centered;
-  final WebIconData? mark;
-  final Color? markColor;
+
+  /// Under the button (sign-in's links, the notice).
+  final List<Widget> footer;
+
+  /// The app icon or the done tick, above the title.
+  final Widget? mark;
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final align = centered ? TextAlign.center : TextAlign.start;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Expanded(
-        child: ListView(padding: EdgeInsets.only(top: centered ? 48 : 12), children: [
-          if (mark != null)
-            Center(
-              child: Container(
-                width: 72,
-                height: 72,
-                margin: const EdgeInsets.only(bottom: 20),
-                decoration: BoxDecoration(
-                  color: markColor,
-                  borderRadius: BorderRadius.circular(18),
-                  boxShadow: [BoxShadow(color: (markColor ?? p.accent).withValues(alpha: 0.25), blurRadius: 24, offset: const Offset(0, 8))],
-                ),
-                child: Center(child: WebIcon(mark!, size: 32, color: Colors.white)),
-              ),
-            ),
-          Text(title,
-              textAlign: align,
-              style: AppTypography.inter(fontSize: 32, fontWeight: FontWeight.w700, height: 1.15, letterSpacing: -0.6, color: p.text)),
-          SizedBox(height: subtitle == null ? (centered ? 32 : 24) : 8),
-          if (subtitle != null) ...[
-            Text(subtitle!, textAlign: align, style: AppTypography.inter(fontSize: 15, height: 1.45, color: p.textSecondary)),
-            const SizedBox(height: 24),
-          ],
+        child: ListView(padding: EdgeInsets.only(top: mark == null ? 12 : 48), children: [
+          if (mark != null) ...[Center(child: mark), const SizedBox(height: 16)],
+          _OneLine(title, style: AppTypography.inter(fontSize: 26, fontWeight: FontWeight.w700, height: 1.15, letterSpacing: -0.5, color: p.text)),
+          const SizedBox(height: 8),
+          _OneLine(subtitle, style: AppTypography.inter(fontSize: 15, height: 1.45, color: p.textSecondary)),
+          const SizedBox(height: 24),
           ...children,
           if (error != null)
             Container(
-              margin: const EdgeInsets.only(top: 4),
+              margin: const EdgeInsets.only(top: 12),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               decoration: BoxDecoration(color: p.badSubtle, borderRadius: BorderRadius.circular(10)),
               child: Text(error!, style: AppTypography.inter(fontSize: 13, color: p.badInk)),
@@ -428,18 +419,32 @@ class _Page extends StatelessWidget {
       ),
       Padding(
         padding: const EdgeInsets.only(top: 12, bottom: 12),
-        child: SizedBox(
-          height: 50,
-          child: ElevatedButton(
-            key: ValueKey(buttonKey),
-            onPressed: button.$2,
-            style: ElevatedButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
-            child: Text(button.$1, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          SizedBox(
+            height: 50,
+            child: ElevatedButton(
+              key: ValueKey(buttonKey),
+              onPressed: button.$2,
+              style: ElevatedButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+              child: Text(button.$1, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+            ),
           ),
-        ),
+          ...footer,
+        ]),
       ),
     ]);
   }
+}
+
+/// Centred text that shrinks to fit a narrow phone or large font instead of wrapping.
+class _OneLine extends StatelessWidget {
+  const _OneLine(this.text, {required this.style});
+  final String text;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) =>
+      FittedBox(fit: BoxFit.scaleDown, child: Text(text, maxLines: 1, style: style));
 }
 
 /// iOS grouped inset list: one rounded card, rows split by hairlines.
@@ -509,6 +514,9 @@ class _Input extends StatelessWidget {
         prefixStyle: AppTypography.inter(fontSize: 16, color: p.textMuted),
         constraints: const BoxConstraints(minHeight: 44),
         contentPadding: const EdgeInsets.symmetric(vertical: 12),
+        // No box of its own inside the group, as on sign-in
+        enabledBorder: InputBorder.none,
+        focusedBorder: InputBorder.none,
       ),
     );
   }
@@ -603,6 +611,6 @@ class _Footnote extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
-        child: Text(text, style: AppTypography.inter(fontSize: 13, height: 1.4, color: context.palette.textMuted)),
+        child: Text(text, textAlign: TextAlign.center, style: AppTypography.inter(fontSize: 13, height: 1.4, color: context.palette.textMuted)),
       );
 }

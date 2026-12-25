@@ -1322,7 +1322,7 @@ export default function App() {
           <div className="app-splash-loader-progress" />
         </div>
         <span className="app-note">
-          Initializing Budget Planner
+          Opening Budget Planner
         </span>
       </div>
     );

@@ -79,6 +79,9 @@ flutter:
   # of downloaded at runtime (upgrade plan 2.5).
   assets:
     - google_fonts/
+    # Copies of the web's icon and legal text; legal_test.dart keeps them equal
+    - assets/app_icon.svg
+    - assets/legal.json
 
   # To add assets to your application, add an assets section, like this:
   # assets:

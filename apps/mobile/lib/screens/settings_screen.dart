@@ -19,6 +19,7 @@ import '../widgets/server_settings_dialog.dart';
 import '../widgets/tab_states.dart';
 import 'assistant_screen.dart';
 import 'goals_screen.dart';
+import 'legal_screen.dart';
 import 'sms_capture_screen.dart';
 
 /// Everything behind the profile button, as one page of grouped rows (the
@@ -275,6 +276,22 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
                   ),
               ]),
             ),
+          AcctSection(
+            title: 'About',
+            foot: legalNotice,
+            child: AcctInset(children: [
+              for (final (doc, icon) in const [
+                (LegalDoc.terms, Icons.description_outlined),
+                (LegalDoc.privacy, Icons.privacy_tip_outlined),
+              ])
+                _Row(
+                  key: ValueKey('settings-${doc.name}'),
+                  icon: icon,
+                  label: doc.title,
+                  onTap: () => LegalScreen.open(context, doc),
+                ),
+            ]),
+          ),
           AcctSection(
             title: 'Account',
             child: AcctInset(children: [

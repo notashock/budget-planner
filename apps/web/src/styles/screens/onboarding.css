@@ -65,32 +65,27 @@
   .ob-page { animation: none; }
 }
 
+/* Every step: the same centred title and one-line subtitle, in the same place */
 .ob-title {
   margin: 0 0 8px;
-  font-size: var(--fs-large-title);
+  text-align: center;
+  font-size: var(--fs-2xl);
   font-weight: 700;
   letter-spacing: -0.02em;
   line-height: 1.15;
 }
 
-.ob-subtitle { margin: 0 0 24px; font-size: var(--fs-body); line-height: 1.45; color: var(--text-secondary); }
-.ob-center { text-align: center; }
+.ob-subtitle { margin: 0 0 24px; text-align: center; font-size: var(--fs-body); line-height: 1.45; color: var(--text-secondary); }
 
-/* Welcome and done pages: centred, like iOS's "Welcome to …" sheet */
-.ob-welcome { align-items: center; text-align: center; padding-top: 8vh; }
-.ob-welcome .ob-title { margin-bottom: 32px; }
+/* Pages that open with the app icon (sign-in, welcome) or the done tick */
+.ob-auth, .ob-welcome { padding-top: 6vh; }
 .ob-appmark {
-  display: grid;
-  place-items: center;
-  width: 72px;
-  height: 72px;
-  margin-bottom: 20px;
-  border-radius: var(--radius-xl);
-  background: var(--brand);
-  color: var(--brand-contrast);
-  box-shadow: 0 8px 24px var(--brand-subtle);
+  align-self: center;
+  width: 80px;
+  height: 80px;
+  margin-bottom: 16px;
 }
-.ob-appmark-done { background: var(--good); }
+.ob-appmark-done { display: grid; place-items: center; border-radius: var(--radius-xl); background: var(--good); color: var(--brand-contrast); }
 
 .ob-features { display: flex; flex-direction: column; gap: 22px; width: 100%; margin: 0; padding: 0; list-style: none; text-align: left; }
 .ob-feature { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 14px; align-items: start; }
@@ -193,8 +188,8 @@
 .ob-segment.on { background: var(--surface); font-weight: 600; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12); }
 .ob-segment:disabled { opacity: 0.55; }
 
-.ob-footnote { margin: 8px 16px 20px; font-size: var(--fs-sm); line-height: 1.4; color: var(--text-muted); }
-.ob-error { margin: 0 0 12px; padding: 10px 14px; border-radius: var(--radius-md); background: var(--bad-subtle, rgba(239, 68, 68, 0.1)); color: var(--bad-ink); font-size: var(--fs-sm); }
+.ob-footnote { margin: 8px 16px 20px; text-align: center; font-size: var(--fs-sm); line-height: 1.4; color: var(--text-muted); }
+.ob-error { margin: 12px 0 0; padding: 10px 14px; border-radius: var(--radius-md); background: var(--bad-subtle, rgba(239, 68, 68, 0.1)); color: var(--bad-ink); font-size: var(--fs-sm); }
 
 .ob-footer { margin-top: auto; padding-top: 24px; width: 100%; display: flex; flex-direction: column; gap: 8px; }
 .ob-primary {
@@ -210,10 +205,20 @@
 .ob-primary:disabled { opacity: 0.5; }
 .ob-link { min-height: 44px; border: none; background: none; color: var(--brand); font-size: var(--fs-body); font-weight: 500; }
 
+.ob-legal, .ob-notice { margin: 0; font-size: var(--fs-caption); line-height: 1.4; text-align: center; color: var(--text-muted); }
+.ob-legal a { display: inline-block; padding: 8px 2px; color: var(--text-secondary); text-decoration: underline; text-underline-offset: 2px; }
+
+/* Terms and privacy pages */
+.legal-page { padding-bottom: 40px; }
+.legal-brand { display: inline-flex; align-items: center; gap: 8px; align-self: center; min-height: 44px; margin-bottom: 12px; color: var(--text); font-weight: 600; text-decoration: none; }
+.legal-page .ob-segmented { flex: none; }
+.legal-page .ob-segment { color: var(--text); text-decoration: none; }
+.legal-meta { margin: 0 0 16px; font-size: var(--fs-caption); text-align: center; color: var(--text-muted); }
+.legal-notice { margin: 0; padding: 12px 16px; border-radius: var(--radius-card); background: var(--surface); font-weight: 600; font-size: var(--fs-sm); text-align: center; }
+.legal-page h2 { margin: 24px 0 6px; font-size: var(--fs-input); font-weight: 600; }
+.legal-page section p { margin: 0 0 8px; font-size: var(--fs-body); line-height: 1.5; color: var(--text-secondary); }
+
 /* Sign-in page */
-.ob-auth .ob-title { text-align: center; }
-.ob-auth .ob-subtitle { text-align: center; }
-.ob-auth-mark { align-self: center; margin-top: 6vh; }
 .ob-auth .ob-input { text-align: left; }
 .ob-auth .ob-row-label { min-width: 84px; }
 

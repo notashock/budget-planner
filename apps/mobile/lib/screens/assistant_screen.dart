@@ -224,7 +224,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
       AcctSection(
         title: 'Timeline analysis & suggestions',
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Looks at your plan and suggests what to change if you are about to go below your minimum balance.',
+          Text('Suggestions only. Not financial advice.',
               style: muted),
           const SizedBox(height: 10),
           FilledButton(

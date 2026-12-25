@@ -8,7 +8,8 @@ import {
   SparklesIcon,
   LockIcon,
   UserIcon,
-  BuildingLibraryIcon
+  BuildingLibraryIcon,
+  ShieldAlertIcon
 } from './Icons.jsx';
 import { MenuDivider, MenuItem, MenuPanel, openWithArrows } from './ui/Menu.jsx';
 
@@ -83,6 +84,10 @@ export function YouMenu({
             {`Accent: ${accentMode === 'system' ? 'System colors' : 'Green'}`}
           </MenuItem>
         )}
+
+        <MenuItem icon={<ShieldAlertIcon size={14} />} onClick={pick(() => window.open('/terms', '_blank', 'noopener'))}>
+          Terms and privacy
+        </MenuItem>
 
         <MenuDivider />
         {onLogoutEverywhere && (
