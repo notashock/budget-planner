@@ -1005,7 +1005,6 @@
   .alloc, .unbilled-notice { order: 1; }
   .dashboard-chart-panel { order: 4; }
   .plan-pace-card { order: 5; }
-  .plan-category-card { order: 6; }
   .dashboard-bottom-timeline { order: 7; }
 }
 

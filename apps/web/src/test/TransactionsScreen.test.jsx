@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import React from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { TransactionsScreen, groupByDay, dayLabel } from '../screens/TransactionsScreen.jsx';
 
 // Row actions live behind each row's ⋯ menu
@@ -441,16 +441,22 @@ describe('TransactionsScreen', () => {
     expect(headers.length).toBeGreaterThan(1);
   });
 
-  it('shows the month spending shelf and opens the category breakdown', () => {
+  it('opens and closes the spending card in place, as one card', () => {
     render(
       <TransactionsScreen transactions={mockTransactions} currencySymbol="₹" bankAccounts={mockBankAccounts}
         wallets={mockWallets} month={{ year: 2026, month: 10 }} />
     );
     const shelf = screen.getByRole('button', { name: /Spending in October/ });
     expect(shelf).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('img', { name: /% of spending/ })).toBeNull();
     fireEvent.click(shelf);
     expect(shelf).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByText('Spending by category')).toBeInTheDocument();
+    const card = shelf.closest('.spend-card');
+    expect(within(card).getAllByRole('img', { name: /% of spending/ }).length).toBeGreaterThan(0);
+    expect(card.querySelectorAll('.spend-card-total')).toHaveLength(1);
+    expect(screen.queryByText('Spending by category')).toBeNull();
+    fireEvent.click(shelf);
+    expect(screen.queryByRole('img', { name: /% of spending/ })).toBeNull();
   });
 
   it('sorts and filters from one menu that stays open, and clears with the chips', () => {

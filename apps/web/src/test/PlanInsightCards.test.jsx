@@ -3,7 +3,7 @@ import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { UpcomingOutflows } from '../components/UpcomingOutflows.jsx';
 import { AllowancePaceMeter } from '../components/AllowancePaceMeter.jsx';
-import { CategoryBreakdown } from '../components/CategoryBreakdown.jsx';
+import { SpendingCard } from '../components/SpendingCard.jsx';
 import { TimelineList } from '../components/TimelineList.jsx';
 import { RunwayGauge } from '../components/RunwayGauge.jsx';
 import { IrregularHeroCards, QuarterlyBreakdownTable } from '../components/SummaryCards.jsx';
@@ -85,10 +85,12 @@ describe('AllowancePaceMeter', () => {
   });
 });
 
-describe('CategoryBreakdown', () => {
+describe('SpendingCard', () => {
   it('ranks categories by total with share and a paid/planned legend', () => {
     render(
-      <CategoryBreakdown
+      <SpendingCard
+        open
+        title="Spending in June"
         currencySymbol="₹"
         events={[
           { category: 'Rent', amount: -4000000 },
@@ -100,7 +102,7 @@ describe('CategoryBreakdown', () => {
       />
     );
 
-    expect(screen.getByText('Spending by category')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Spending in June/ })).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByText('₹42,000')).toBeInTheDocument();
     expect(screen.getByText('Paid')).toBeInTheDocument();
     expect(screen.getByText('Planned')).toBeInTheDocument();
@@ -111,7 +113,7 @@ describe('CategoryBreakdown', () => {
   });
 
   it('renders nothing when there is no spending', () => {
-    const { container } = render(<CategoryBreakdown events={[{ amount: 5000, isSalary: true }]} />);
+    const { container } = render(<SpendingCard events={[{ amount: 5000, isSalary: true }]} />);
     expect(container).toBeEmptyDOMElement();
   });
 });

@@ -134,9 +134,23 @@ void main() {
 
     await pump(tester, budget);
     expect(find.textContaining('Spending in '), findsOneWidget);
+    // One card: it grows in place and folds back, and the total is shown once
+    final card = find.byKey(const ValueKey('tx-spend-card'));
+    final closed = tester.getSize(card).height;
     await tester.tap(find.byKey(const ValueKey('tx-spend-shelf')));
     await tester.pump();
-    expect(find.text('Spending by category'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 60));
+    final opening = tester.getSize(card).height;
+    await tester.pumpAndSettle();
+    final open = tester.getSize(card).height;
+    expect(opening, allOf(greaterThan(closed), lessThan(open)));
+    for (final c in spend.categories) {
+      expect(find.descendant(of: card, matching: find.text(c.name)), findsOneWidget);
+    }
+    expect(find.descendant(of: card, matching: find.text(formatCurrencyWhole(spend.total))), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('tx-spend-shelf')));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(card).height, closed);
   });
 
   testWidgets('rows show the right sign and badge for each kind', (tester) async {

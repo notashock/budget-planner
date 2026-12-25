@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/budget_provider.dart';
@@ -315,7 +317,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
               if (chips.isNotEmpty)
                 Wrap(spacing: 8, children: [for (final (kind, label, clear) in chips) _filterChip(p, kind, label, clear)]),
               const SizedBox(height: 14),
-              if (!planned) ..._spendingShelf(p, lists.recorded, month, currency),
+              if (!planned) ..._spendingCard(lists.recorded, month, currency),
             ]),
           ),
           if (list.isEmpty)
@@ -482,128 +484,22 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
         ),
       );
 
-  // ---- "Spending in November › ▇▅▃ ₹X" (web .tx-spend-shelf) ---------------
-  List<Widget> _spendingShelf(AppPalette p, List<Transaction> recorded, int? month, String currency) {
+  // ---- "Spending in November ▇▅▃ ₹X" (web SpendingCard) ---------------------
+  List<Widget> _spendingCard(List<Transaction> recorded, int? month, String currency) {
     final spend = spendByCategory(recorded);
     if (spend.total <= 0) return const [];
     const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
     final monthName = month != null && month >= 1 && month <= 12 ? monthNames[month - 1] : 'this month';
     return [
-      Semantics(
-        button: true,
-        expanded: _showBreakdown,
-        child: InkWell(
-          key: const ValueKey('tx-spend-shelf'),
-          borderRadius: BorderRadius.circular(14),
-          onTap: () => setState(() => _showBreakdown = !_showBreakdown),
-          child: Container(
-            constraints: const BoxConstraints(minHeight: MinTap.size),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            decoration: BoxDecoration(
-              color: p.glassFill,
-              border: Border.all(color: p.glassEdge),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Row(children: [
-              Expanded(
-                child: Row(children: [
-                  Flexible(
-                    child: Text('Spending in $monthName',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTypography.inter(fontSize: 15, fontWeight: FontWeight.w600, color: p.text)),
-                  ),
-                  const SizedBox(width: 10),
-                  AnimatedRotation(
-                    turns: _showBreakdown ? 0.25 : 0,
-                    duration: const Duration(milliseconds: 150),
-                    child: Text('›', style: AppTypography.inter(fontSize: 15, color: p.text)),
-                  ),
-                ]),
-              ),
-              SizedBox(
-                height: 18,
-                child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                  for (final (i, c) in spend.categories.indexed) ...[
-                    if (i > 0) const SizedBox(width: 3),
-                    Container(
-                      width: 6,
-                      height: 18 * (c.total / spend.max).clamp(0.18, 1.0),
-                      decoration: BoxDecoration(
-                        color: p.indigo.withValues(alpha: 0.75),
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                  ],
-                ]),
-              ),
-              const SizedBox(width: 10),
-              Text(formatCurrencyWhole(spend.total, symbol: currency),
-                  style: AppTypography.inter(fontSize: 15, fontWeight: FontWeight.w600, color: p.text)),
-            ]),
-          ),
-        ),
+      _SpendingCard(
+        title: 'Spending in $monthName',
+        spend: spend,
+        currency: currency,
+        open: _showBreakdown,
+        onToggle: () => setState(() => _showBreakdown = !_showBreakdown),
       ),
       const SizedBox(height: 14),
-      if (_showBreakdown) ...[
-        Transform.translate(offset: const Offset(0, -4), child: _breakdown(p, spend, currency)),
-        const SizedBox(height: 10),
-      ],
     ];
-  }
-
-  /// Web's CategoryBreakdown on the paid list: all bars are paid (solid indigo).
-  Widget _breakdown(AppPalette p, SpendByCategory spend, String currency) {
-    return Container(
-      key: const ValueKey('tx-category-breakdown'),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      decoration: BoxDecoration(
-        color: p.glassFill,
-        border: Border.all(color: p.glassEdge),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
-          Expanded(
-            child: Text('Spending by category',
-                style: AppTypography.inter(fontSize: 13, fontWeight: FontWeight.w600, color: p.text)),
-          ),
-          Text(formatCurrencyWhole(spend.total, symbol: currency),
-              style: AppTypography.inter(fontSize: 17, fontWeight: FontWeight.w700, color: p.text)),
-        ]),
-        for (final c in spend.categories) ...[
-          const SizedBox(height: 9),
-          Row(children: [
-            SizedBox(
-              width: 80,
-              child: Text(c.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTypography.inter(fontSize: 13, fontWeight: FontWeight.w500, color: p.text)),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: FractionallySizedBox(
-                  widthFactor: spend.max > 0 ? (c.total / spend.max).clamp(0.02, 1.0) : 0,
-                  child: Container(
-                    height: 10,
-                    decoration: BoxDecoration(
-                      color: p.indigo,
-                      borderRadius: const BorderRadius.horizontal(right: Radius.circular(4)),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Text(formatCurrencyWhole(c.total, symbol: currency),
-                style: AppTypography.inter(fontSize: 13, fontWeight: FontWeight.w600, color: p.text)),
-          ]),
-        ],
-      ]),
-    );
   }
 
   // ---- Day-grouped list ---------------------------------------------------
@@ -846,6 +742,135 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
       ),
     );
   }
+}
+
+/// A month's spending as one card (web's SpendingCard). Closed, it is a line
+/// with the total and a small bar per category; open, the same card grows and
+/// those bars give way to the categories, drawn out from the left.
+class _SpendingCard extends StatelessWidget {
+  const _SpendingCard({
+    required this.title,
+    required this.spend,
+    required this.currency,
+    required this.open,
+    required this.onToggle,
+  });
+
+  final String title;
+  final SpendByCategory spend;
+  final String currency;
+  final bool open;
+  final VoidCallback onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(end: open ? 1 : 0),
+      duration: AppMotion.of(context, AppTokens.durSlow),
+      builder: (context, t, _) {
+        final grown = AppTokens.easeOut.transform(t);
+        return Material(
+          key: const ValueKey('tx-spend-card'),
+          color: p.glassFill,
+          clipBehavior: Clip.antiAlias,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: p.glassEdge)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Semantics(
+              button: true,
+              expanded: open,
+              child: InkWell(key: const ValueKey('tx-spend-shelf'), onTap: onToggle, child: _head(p, grown)),
+            ),
+            if (t > 0)
+              ClipRect(
+                child: Align(alignment: Alignment.topCenter, heightFactor: grown, child: _categories(p, t)),
+              ),
+          ]),
+        );
+      },
+    );
+  }
+
+  Widget _head(AppPalette p, double grown) => Container(
+        constraints: const BoxConstraints(minHeight: MinTap.size),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Row(children: [
+          Expanded(
+            child: Text(title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.inter(fontSize: 15, fontWeight: FontWeight.w600, color: p.text)),
+          ),
+          const SizedBox(width: 10),
+          SizedBox(
+            height: 18,
+            child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              for (final (i, c) in spend.categories.indexed) ...[
+                if (i > 0) const SizedBox(width: 3),
+                Container(
+                  width: 6,
+                  height: 18 * (c.total / spend.max).clamp(0.18, 1.0) * (1 - grown),
+                  decoration: BoxDecoration(
+                    color: p.indigo.withValues(alpha: 0.75 * (1 - grown)),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ],
+            ]),
+          ),
+          const SizedBox(width: 10),
+          Text(formatCurrencyWhole(spend.total, symbol: currency),
+              style: AppTypography.inter(fontSize: 15, fontWeight: FontWeight.w600, color: p.text)),
+          const SizedBox(width: 10),
+          Transform.rotate(
+            angle: math.pi * grown,
+            child: WebIcon(WebIcons.chevronDown, size: 12, color: p.textMuted),
+          ),
+        ]),
+      );
+
+  /// All bars are paid here (solid indigo). Each row starts a little after the one above.
+  Widget _categories(AppPalette p, double t) => Padding(
+        padding: const EdgeInsets.fromLTRB(14, 4, 14, 14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          for (final (i, c) in spend.categories.indexed) ...[
+            if (i > 0) const SizedBox(height: 9),
+            _category(p, c, Interval((i * 0.08).clamp(0.0, 0.4), 1, curve: AppTokens.easeOut).transform(t)),
+          ],
+        ]),
+      );
+
+  Widget _category(AppPalette p, SpendCategory c, double shown) => Opacity(
+        opacity: shown.clamp(0.0, 1.0),
+        child: Row(children: [
+          SizedBox(
+            width: 80,
+            child: Text(c.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.inter(fontSize: 13, fontWeight: FontWeight.w500, color: p.text)),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: FractionallySizedBox(
+                widthFactor: (spend.max > 0 ? (c.total / spend.max).clamp(0.02, 1.0) : 0.0) * shown.clamp(0.0, 1.0),
+                child: Container(
+                  height: 10,
+                  decoration: BoxDecoration(
+                    color: p.indigo,
+                    borderRadius: const BorderRadius.horizontal(right: Radius.circular(4)),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Text(formatCurrencyWhole(c.total, symbol: currency),
+              style: AppTypography.inter(fontSize: 13, fontWeight: FontWeight.w600, color: p.text)),
+        ]),
+      );
 }
 
 /// Web's "⋯" trigger, drawn (the glyph is missing from some phone fonts).

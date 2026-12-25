@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef, useDeferredValue } from 'react';
-import { formatCurrency, formatCurrencyWhole, formatDisplayDate, formatEntryTime, groupSpendByCategory } from '@budget/engine';
+import { formatCurrency, formatDisplayDate, formatEntryTime } from '@budget/engine';
 import { XIcon, SearchIcon, EyeIcon, CheckIcon } from '../components/Icons.jsx';
 import { SortFilterMenu } from '../components/SortFilterMenu.jsx';
 import { ScreenHeader } from '../components/ScreenHeader.jsx';
@@ -9,7 +9,7 @@ import { ReclassifyHeldLentModal } from '../components/ReclassifyHeldLentModal.j
 import { SettleSheet, needsPayDetails } from '../components/SettleSheet.jsx';
 import { ActionMenu } from '../components/ActionMenu.jsx';
 import { useGrowingList } from '../hooks/useGrowingList.jsx';
-import { CategoryBreakdown } from '../components/CategoryBreakdown.jsx';
+import { SpendingCard } from '../components/SpendingCard.jsx';
 
 // Held & Lent money (ADR 0069): moves cash, never income or spending
 const PASS_THROUGH_IN = ['held_in', 'lent_repaid'];
@@ -340,7 +340,6 @@ export function TransactionsScreen({
     .filter((t) => !t.isIncome && t.origin !== 'transfer'
       && !PASS_THROUGH_IN.includes(t.origin) && !PASS_THROUGH_OUT.includes(t.origin) && t.amount > 0)
     .map((t) => ({ amount: -Math.abs(t.amount), category: t.category, origin: t.origin, isActual: true })), [successfulTransactions]);
-  const spending = useMemo(() => groupSpendByCategory(spendEvents, { topN: 5 }), [spendEvents]);
   const monthName = month?.month
     ? new Date(month.year, month.month - 1, 1).toLocaleDateString('en-US', { month: 'long' })
     : 'this month';
@@ -596,31 +595,13 @@ export function TransactionsScreen({
 
       {activeSegment === 'transactions' ? (
         <div id="panel-transactions" role="tabpanel" aria-labelledby="tab-transactions">
-          {spending.total > 0 && (
-            <>
-              <button
-                type="button"
-                className="tx-spend-shelf"
-                aria-expanded={showBreakdown}
-                aria-controls="tx-category-breakdown"
-                onClick={() => setShowBreakdown((v) => !v)}
-              >
-                <span className="tx-spend-shelf-label">Spending in {monthName}</span>
-                <span className={`tx-spend-shelf-chev${showBreakdown ? ' open' : ''}`} aria-hidden="true">›</span>
-                <span className="tx-spend-shelf-bars" aria-hidden="true">
-                  {spending.categories.map((c) => (
-                    <span key={c.name} style={{ height: `${Math.max(18, (c.total / spending.max) * 100)}%` }} />
-                  ))}
-                </span>
-                <span className="tx-spend-shelf-total tabular-nums">{formatCurrencyWhole(spending.total, currencySymbol)}</span>
-              </button>
-              {showBreakdown && (
-                <div id="tx-category-breakdown" className="tx-category-breakdown">
-                  <CategoryBreakdown events={spendEvents} currencySymbol={currencySymbol} />
-                </div>
-              )}
-            </>
-          )}
+          <SpendingCard
+            title={`Spending in ${monthName}`}
+            events={spendEvents}
+            currencySymbol={currencySymbol}
+            open={showBreakdown}
+            onToggle={() => setShowBreakdown((v) => !v)}
+          />
 
           {displayedSuccessful.length === 0 ? (
             <div className="apple-tx-empty-state tx-empty-state">
