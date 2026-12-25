@@ -1,16 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
-  <!-- Outer Shield Frame -->
-  <rect x="32" y="32" width="448" height="448" rx="112" fill="#09090b" stroke="#27272a" stroke-width="20"/>
+  <!-- Everything drawn on the plate stays within 204 of the centre, so any launcher mask (circle, squircle, teardrop, hexagon) leaves it whole. -->
+  <rect width="512" height="512" rx="114" fill="#18181b"/>
 
-  <!-- Safety Floor Axis (Dotted Line) -->
-  <line x1="80" y1="368" x2="432" y2="368" stroke="#71717a" stroke-width="16" stroke-dasharray="24 24"/>
+  <!-- Safety floor -->
+  <path d="M150 380h37m50.5 0h37m50.5 0h37" fill="none" stroke="#85858f" stroke-width="28" stroke-linecap="round"/>
 
-  <!-- Dynamic Running Balance Spline Curve -->
-  <path d="M 80 336 C 160 336, 192 160, 272 192 C 352 224, 368 112, 432 144" fill="none" stroke="#ffffff" stroke-width="28" stroke-linecap="round"/>
+  <!-- Running balance -->
+  <path d="M109 297C187 297 192 180 256 192S339 208 394 141" fill="none" stroke="#ffffff" stroke-width="46" stroke-linecap="round"/>
 
-  <!-- Outer Glow Halo on Balance Node -->
-  <circle cx="272" cy="192" r="64" fill="none" stroke="#71717a" stroke-width="12" opacity="0.6"/>
-
-  <!-- Core Solid Balance Node -->
-  <circle cx="272" cy="192" r="32" fill="#ffffff"/>
+  <!-- Today, with a gap in the plate's colour around it -->
+  <circle cx="256" cy="192" r="62" fill="#34d399" stroke="#18181b" stroke-width="24"/>
 </svg>
