@@ -8,7 +8,6 @@ import '../widgets/timeline_list.dart';
 import '../modals/transfer_calculations_modal.dart';
 import 'breakdown_screen.dart';
 import '../theme/app_colors.dart';
-import '../theme/app_palette.dart';
 import '../theme/app_typography.dart';
 import '../engine/net_position.dart';
 import '../engine/plan_insights.dart';
