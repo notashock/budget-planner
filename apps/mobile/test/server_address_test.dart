@@ -1,5 +1,7 @@
-import 'package:budget_mobile/widgets/server_settings_dialog.dart';
+import 'package:budget_mobile/services/server_address.dart';
+import 'package:budget_mobile/services/storage_service.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   test('a released app only signs in over https, or to this device', () {
@@ -16,5 +18,14 @@ void main() {
 
   test('a development build may use a server on the same network', () {
     expect(isAllowedServer('http://192.168.1.5:4000', release: false), isTrue);
+  });
+
+  test('a released app ignores an http address saved by an older version', () async {
+    SharedPreferences.setMockInitialValues({StorageService.keyBaseUrl: 'http://192.168.1.5:4000'});
+    expect(await StorageService.getBaseUrl(release: true), StorageService.defaultBaseUrl);
+    expect(await StorageService.getBaseUrl(release: false), 'http://192.168.1.5:4000');
+
+    SharedPreferences.setMockInitialValues({StorageService.keyBaseUrl: 'https://example.com'});
+    expect(await StorageService.getBaseUrl(release: true), 'https://example.com');
   });
 }
