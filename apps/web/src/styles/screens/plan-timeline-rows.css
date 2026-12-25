@@ -45,10 +45,8 @@
 }
 .timeline-grouped :is(.timeline-day-header, .timeline-today-divider) + .timeline-event-row.tx-card:is(:last-child, :has(+ .list-more), :has(+ .timeline-day-header), :has(+ .timeline-today-divider)) { border-radius: var(--radius-lg); }
 
-/* An open row comes away from its neighbours (transactions-list.css has the rest) */
-.timeline-grouped .timeline-event-row.tx-card.is-open { margin-block: 6px; border-color: transparent; border-radius: var(--radius-lg); }
-.timeline-grouped .timeline-event-row.tx-card:has(+ .is-open) { border-color: transparent; border-bottom-left-radius: var(--radius-lg); border-bottom-right-radius: var(--radius-lg); }
-.timeline-grouped .is-open + .timeline-event-row.tx-card { border-top-left-radius: var(--radius-lg); border-top-right-radius: var(--radius-lg); }
+/* No lift under the pointer: it hid the line above */
+.timeline-grouped .timeline-event-row.tx-card:hover { transform: none; }
 .timeline-grouped .tx-row-fold { flex: 0 0 100%; }
 
 /* Title and tag on the first line; account, time and balance share the second */

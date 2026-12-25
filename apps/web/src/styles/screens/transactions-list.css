@@ -123,29 +123,21 @@
 .tx-day .tx-row:first-of-type { border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
 .tx-day .tx-row:last-of-type { border-bottom: none; border-radius: 0 0 var(--radius-lg) var(--radius-lg); }
 .tx-day .tx-row:first-of-type:last-of-type { border-radius: var(--radius-lg); }
-/* A row opens in place. Open, it comes away from its neighbours, whose corners
-   round to meet it. Shared with Plan's timeline rows. */
-:is(.tx-row, .timeline-event-row) {
-  position: relative;
-  transition:
-    margin var(--dur-spring) var(--spring),
-    border-radius var(--dur-spring) var(--spring),
-    border-color var(--dur-fast) var(--ease-out),
-    background-color var(--dur-fast) var(--ease-out);
-}
-.tx-day .tx-row.is-open { margin-block: 6px; border-color: transparent; border-radius: var(--radius-lg); }
-.tx-day .tx-row.is-open:first-of-type { margin-top: 0; }
-.tx-day .tx-row.is-open:last-of-type { margin-bottom: 0; }
-.tx-day .tx-row:has(+ .is-open) { border-color: transparent; border-bottom-left-radius: var(--radius-lg); border-bottom-right-radius: var(--radius-lg); }
-.tx-day .is-open + .tx-row { border-top-left-radius: var(--radius-lg); border-top-right-radius: var(--radius-lg); }
-/* The title is the button and the whole row its click area */
+/* A row opens inside its group: same corners, same line below as when closed.
+   Shared with Plan's timeline rows. */
+:is(.tx-row, .timeline-event-row) { position: relative; }
+/* The title is the button and the whole row its click area. It reads as the plain
+   text it was: same line height, spacing and cut-off. */
 .tx-row-open {
+  display: block;
   min-height: 0;
   padding: 0;
   border: none;
   background: none;
   color: inherit;
   font: inherit;
+  line-height: 1.3;
+  letter-spacing: inherit;
   text-align: left;
   cursor: pointer;
 }
@@ -158,7 +150,7 @@
 
 .tx-row { row-gap: 0; }
 .tx-row-fold { grid-column: 1 / -1; scroll-margin-bottom: calc(var(--bottom-nav-height) + 34px + env(safe-area-inset-bottom, 0px)); }
-.tx-details { display: flex; flex-direction: column; gap: 14px; margin-top: 10px; padding: 12px 6px 6px 0; border-top: 1px solid var(--border); font-size: var(--fs-sm); cursor: default; }
+.tx-details { display: flex; flex-direction: column; gap: 14px; padding: 12px 6px 6px 0; font-size: var(--fs-sm); cursor: default; }
 .tx-details-list { display: grid; gap: 8px 40px; margin: 0; }
 .tx-details-list > div { display: flex; justify-content: space-between; gap: 16px; min-width: 0; }
 .tx-details-list dt { flex: none; color: var(--text-muted); }
