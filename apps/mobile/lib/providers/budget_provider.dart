@@ -794,15 +794,15 @@ class BudgetProvider with ChangeNotifier {
       await _followAdvancedMonth(await _api.updateMonth(_currentYear, _currentMonth, updates));
   });
 
-  /// Logs the salary as paid. In a cycle whose salary is already in, the
-  /// server takes it as the next payday's: it starts the next cycle, which
-  /// this then opens.
   /// The next salary's window; null before the first salary is credited.
   Future<SalaryWindow?> getSalaryWindow() async {
     final data = await _api.getSalaryWindow();
     return data == null ? null : SalaryWindow.fromJson(data);
   }
 
+  /// Logs the salary as paid and opens the cycle it pays for. In a cycle whose
+  /// salary is already in, the server takes it as the next payday's: it starts
+  /// the next cycle.
   Future<void> creditSalary({num? amount, String? bankAccountId, String? date, bool late = false, int? year, int? month, int? safetyFloor}) {
     Map? next;
     return _write(() async {
@@ -817,7 +817,8 @@ class BudgetProvider with ChangeNotifier {
       });
       next = res['advancedMonth'] is Map ? res['advancedMonth'] as Map : null;
     }, reload: () async {
-      final y = num.tryParse('${next?['year']}')?.toInt(), m = num.tryParse('${next?['month']}')?.toInt();
+      // A next month that already existed is credited itself: open that one
+      final y = num.tryParse('${next?['year']}')?.toInt() ?? year, m = num.tryParse('${next?['month']}')?.toInt() ?? month;
       if (y != null && m != null) {
         _currentYear = y;
         _currentMonth = m;

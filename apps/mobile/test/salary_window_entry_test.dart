@@ -11,6 +11,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'helpers/fixture_budget.dart';
+
 String _iso(DateTime d) => '${d.year}-${'${d.month}'.padLeft(2, '0')}-${'${d.day}'.padLeft(2, '0')}';
 final _now = DateTime.now();
 String _day(int offset) => _iso(DateTime(_now.year, _now.month, _now.day + offset));
@@ -88,6 +90,17 @@ Future<FakeBudget> open(WidgetTester tester, Map<String, dynamic> window, {Entry
 }
 
 void main() {
+  test('logging the salary of a next month that already exists opens that month', () async {
+    final fb = FixtureBudget();
+    final budget = await fb.load();
+    // Started by hand before payday: the server credits it and names no new month
+    final y = budget.currentMonth == 12 ? budget.currentYear + 1 : budget.currentYear, m = budget.currentMonth % 12 + 1;
+    (fb.fixtures['periods'] as List).add({'_id': 'next', 'year': y, 'month': m, 'isSalaryCredited': true});
+    await budget.creditSalary(amount: 5000000, date: _day(0), year: y, month: m);
+    expect((budget.currentYear, budget.currentMonth), (y, m));
+    expect(fb.requests.map((r) => r.url.path), contains('/api/v1/periods/$y/$m'));
+  });
+
   group('SalaryWindow', () {
     final w = SalaryWindow.fromJson(_window('open'));
     test('reads the window and the period it credits', () {
