@@ -339,8 +339,6 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                         child: ExpandingCard(
                           first: j == 0,
                           last: j == g.items.length - 1,
-                          afterOpen: j > 0 && g.items[j - 1].id == _open,
-                          beforeOpen: j < g.items.length - 1 && g.items[j + 1].id == _open,
                           glow: Object.hash(tx.name, tx.note, tx.category, tx.displayAmount, tx.accountId, tx.location, tx.loggedAt),
                           details: tx.id == _open
                               ? TransactionDetails(

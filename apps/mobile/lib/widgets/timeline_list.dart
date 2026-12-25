@@ -200,8 +200,6 @@ class _TimelineListWidgetState extends State<TimelineListWidget> {
           child: ExpandingCard(
             first: j == 0,
             last: j == items.length - 1,
-            afterOpen: j > 0 && items[j - 1].id == _open,
-            beforeOpen: j < items.length - 1 && items[j + 1].id == _open,
             glow: Object.hash(r.label, e.amount, e.category, e.accountId),
             details: r.id == _open
                 ? TransactionDetails(

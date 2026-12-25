@@ -118,7 +118,6 @@ class TransactionDetails extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Divider(color: p.border, height: 1),
         const SizedBox(height: 12),
         _row(p, 'Type', v.kindLabel, key: const ValueKey('detail-kind')),
         _row(p, 'Date', v.dateLabel),

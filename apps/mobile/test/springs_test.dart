@@ -174,8 +174,19 @@ void main() {
       final felt = feel(tester);
       await pump(tester);
       final closed = tester.getSize(card('Groceries')).height;
+      // The group's corners and lines, and no gap between its rows
+      List<Object?> group() => [
+            for (final e in find.byType(ExpandingCard).evaluate()) ...[
+              tester.widget<Material>(find.descendant(of: find.byWidget(e.widget), matching: find.byType(Material)).first).borderRadius,
+              tester.widget<DecoratedBox>(find.descendant(of: find.byWidget(e.widget), matching: find.byType(DecoratedBox)).first).decoration,
+            ],
+          ];
+      final look = group();
+      final gap = tester.getTopLeft(card('Coffee')).dy - tester.getBottomLeft(card('Groceries')).dy;
       await tester.tap(find.text('Groceries'));
       await tester.pumpAndSettle();
+      expect(group(), look);
+      expect(tester.getTopLeft(card('Coffee')).dy - tester.getBottomLeft(card('Groceries')).dy, gap);
       expect(find.descendant(of: card('Groceries'), matching: kind), findsOneWidget);
       expect(find.byType(BottomSheet), findsNothing);
 
