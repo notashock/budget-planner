@@ -117,8 +117,11 @@ class _TimelineListWidgetState extends State<TimelineListWidget> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _header(p, todayOnly: todayOnly),
-        const SizedBox(height: 10),
+        // The day's own header already says Today, so that view has no title
+        if (!todayOnly || widget.accountName != null) ...[
+          _header(p, todayOnly: todayOnly),
+          const SizedBox(height: 10),
+        ],
         if (rows.isNotEmpty)
           _list(p, rows, today)
         else if (todayOnly)
@@ -138,11 +141,12 @@ class _TimelineListWidgetState extends State<TimelineListWidget> {
       runSpacing: 8,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        Semantics(
-          header: true,
-          child: Text(todayOnly ? 'Today' : 'Timeline',
-              style: AppTypography.inter(fontSize: 18, fontWeight: FontWeight.w700, color: p.text, letterSpacing: -0.36)),
-        ),
+        if (!todayOnly)
+          Semantics(
+            header: true,
+            child: Text('Timeline',
+                style: AppTypography.inter(fontSize: 18, fontWeight: FontWeight.w700, color: p.text, letterSpacing: -0.36)),
+          ),
         if (widget.accountName != null)
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),

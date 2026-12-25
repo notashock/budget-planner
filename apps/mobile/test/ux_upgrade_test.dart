@@ -67,7 +67,7 @@ void main() {
     expect(find.text('Today spend'), findsOneWidget);
     expect(find.text('Yesterday spend'), findsNothing);
     expect(find.text('Tomorrow spend'), findsNothing);
-    expect(find.text('Today'), findsOneWidget);
+    expect(find.text('Today'), findsNothing);
     expect(find.text('Whole month'), findsNothing);
   });
 

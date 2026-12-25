@@ -243,22 +243,23 @@ export function TimelineList({
 
   return (
     <div className="apple-timeline-section">
-      {/* Section header — mirrors the Transactions page: title left, contextual chips right */}
-      <div className="apple-timeline-header">
-        <div className="apple-timeline-title-group">
-          <h2 className="apple-timeline-title">{todayOnly ? 'Today' : 'Timeline'}</h2>
-          {isFilteringAccount && selectedAccount && (
-            <span className="apple-timeline-meta-chip">
-              {selectedAccount.accountType === 'wallet' ? <WalletIcon size={11} /> : <BuildingLibraryIcon size={11} />}
-              <span>{selectedAccount.name}</span>
-              {safetyFloor > 0 && (
-                <span className="apple-timeline-meta-muted">• Minimum {formatCurrency(safetyFloor, currencySymbol)}</span>
-              )}
-            </span>
-          )}
+      {/* The day's own header already says Today, so that view has no title */}
+      {(!todayOnly || (isFilteringAccount && selectedAccount)) && (
+        <div className="apple-timeline-header">
+          <div className="apple-timeline-title-group">
+            {!todayOnly && <h2 className="apple-timeline-title">Timeline</h2>}
+            {isFilteringAccount && selectedAccount && (
+              <span className="apple-timeline-meta-chip">
+                {selectedAccount.accountType === 'wallet' ? <WalletIcon size={11} /> : <BuildingLibraryIcon size={11} />}
+                <span>{selectedAccount.name}</span>
+                {safetyFloor > 0 && (
+                  <span className="apple-timeline-meta-muted">• Minimum {formatCurrency(safetyFloor, currencySymbol)}</span>
+                )}
+              </span>
+            )}
+          </div>
         </div>
-
-      </div>
+      )}
 
       {filteredEvents.length === 0 ? (
         <p className="timeline-quiet-day">Nothing today</p>

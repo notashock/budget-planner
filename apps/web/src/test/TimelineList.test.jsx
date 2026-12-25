@@ -312,7 +312,7 @@ describe('Today Transactions Card Redesign (TimelineList)', () => {
       ev('Tea', iso(d), { day: 2 })
     ];
     const { rerender } = render(<TimelineList todayOnly month={mockMonth} events={events} />);
-    expect(screen.getByRole('heading', { name: 'Today' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Today' })).not.toBeInTheDocument();
     expect(screen.getByText('Tea')).toBeInTheDocument();
     expect(screen.queryByText('Old bill')).not.toBeInTheDocument();
     expect(screen.queryByText('Whole month')).not.toBeInTheDocument();
