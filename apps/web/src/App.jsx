@@ -18,7 +18,7 @@ import { ErrorBoundary } from './components/ErrorBoundary.jsx';
 import { LoadErrorScreen, LoadErrorBanner } from './components/LoadError.jsx';
 import { DashboardSkeleton } from './components/DashboardSkeleton.jsx';
 
-import { AnimatedLogo } from './components/AnimatedLogo.jsx';
+import { AppIcon } from './components/AppIcon.jsx';
 import { EyeIcon, ZapIcon, BanknoteIcon } from './components/Icons.jsx';
 import { useThemeMode } from './hooks/useThemeMode.js';
 import { useBackLayer } from './hooks/useBackLayer.js';
@@ -1332,7 +1332,7 @@ export default function App() {
   if (authLoading) {
     return (
       <div className="app-splash-screen" role="status" aria-label="Loading application">
-        <AnimatedLogo size={36} />
+        <AppIcon size={48} />
         <div className="app-splash-loader-bar">
           <div className="app-splash-loader-progress" />
         </div>

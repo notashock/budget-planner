@@ -1,7 +1,7 @@
 import React from 'react';
 import { formatCurrencyWhole } from '@budget/engine';
 import { LayoutDashboardIcon, ListOrderedIcon, TargetIcon, WalletIcon, SparklesIcon, PlusIcon } from './Icons.jsx';
-import { AnimatedLogo } from './AnimatedLogo.jsx';
+import { AppIcon } from './AppIcon.jsx';
 import { liveBalance } from '../utils/liveBalance.js';
 
 export const NAV_TABS = [
@@ -28,7 +28,7 @@ export function AppSidebar({
   return (
     <aside className="app-sidebar" aria-label="Sidebar">
       <div className="app-sidebar-brand">
-        <AnimatedLogo size={24} />
+        <AppIcon size={28} />
         <span className="app-sidebar-label">Budget Planner</span>
       </div>
 
