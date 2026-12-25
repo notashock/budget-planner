@@ -11,6 +11,12 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) .bd-sheet.ui-sheet { --bd-in: var(--text-muted); }
 }
+/* Black and white: money in and bills are greys well apart from the accent and each other */
+:root:not([data-accent]) .bd-sheet.ui-sheet {
+  --bd-in: var(--text-muted);
+  --bd-bill: color-mix(in srgb, var(--brand) 32%, var(--surface));
+}
+[data-theme='dark']:not([data-accent]) .bd-sheet.ui-sheet { --bd-in: var(--text-secondary); }
 @media (min-width: 768px) {
   .bd-sheet.ui-sheet { max-height: 92vh; height: 92vh; }
 }
@@ -232,6 +238,7 @@ button.bd-col { cursor: pointer; }
 .bd-level-1 { background: color-mix(in srgb, var(--brand) 16%, var(--surface)); }
 .bd-level-2 { background: color-mix(in srgb, var(--brand) 32%, var(--surface)); }
 .bd-level-3 { background: color-mix(in srgb, var(--brand) 50%, var(--surface)); }
+:root:not([data-accent]) .bd-level-3 { background: color-mix(in srgb, var(--brand) 40%, var(--surface)); }
 .bd-level-4 { background: var(--brand); }
 .bd-scale { display: inline-flex; align-items: center; gap: 4px; }
 .bd-scale .bd-swatch:first-of-type { margin-left: 2px; }

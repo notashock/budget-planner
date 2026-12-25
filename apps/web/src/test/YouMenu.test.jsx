@@ -36,4 +36,15 @@ describe('YouMenu', () => {
     fireEvent.mouseDown(document.body);
     expect(screen.queryByText('Sign out')).toBeNull();
   });
+
+  it('names the chosen accent and leaves the menu open when another is picked', () => {
+    const onChangeAccent = vi.fn();
+    open({ accentMode: 'blue', onChangeAccent });
+    expect(screen.getByRole('menuitemradio', { name: 'Blue' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getAllByRole('menuitemradio')).toHaveLength(6);
+
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Black & white' }));
+    expect(onChangeAccent).toHaveBeenCalledWith('mono');
+    expect(screen.getByText('Sign out')).toBeInTheDocument();
+  });
 });

@@ -175,6 +175,61 @@
   background: var(--brand);
 }
 
+.app-dropdown-swatches-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px 0;
+  font-size: var(--fs-base);
+  line-height: 1.3;
+}
+
+.app-dropdown-swatches {
+  display: flex;
+  justify-content: space-between;
+  padding: 2px 4px 4px;
+}
+
+.app-dropdown-swatch {
+  display: grid;
+  place-items: center;
+  flex: 1 1 0;
+  min-width: 34px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  cursor: pointer;
+}
+
+.app-dropdown-swatch > span {
+  display: grid;
+  place-items: center;
+  color: AccentColorText;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--swatch);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+
+.app-dropdown-swatch[aria-checked='true'] > span {
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--text);
+}
+
+.app-dropdown-swatch:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: -2px;
+}
+
+[data-swatch='mono'] { --swatch: linear-gradient(135deg, #09090b 50%, #ffffff 50%); }
+[data-swatch='green'] { --swatch: var(--accent-green); }
+[data-swatch='blue'] { --swatch: var(--accent-blue); }
+[data-swatch='purple'] { --swatch: var(--accent-purple); }
+[data-swatch='pink'] { --swatch: var(--accent-pink); }
+[data-swatch='system'] { --swatch: AccentColor; }
+
 .app-dropdown-heading {
   padding: 8px 10px 4px;
   color: var(--text-muted);

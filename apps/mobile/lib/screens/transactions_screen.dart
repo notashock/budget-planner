@@ -379,14 +379,14 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     Widget pill(String text, {required bool active, bool urgent = false}) => Container(
           padding: const EdgeInsets.symmetric(horizontal: 6.5, vertical: 1.5),
           decoration: BoxDecoration(
-            color: urgent ? p.badSubtle : (active ? p.text : p.surfaceSubtle),
+            color: urgent ? p.badSubtle : (active ? p.accent : p.surfaceSubtle),
             borderRadius: BorderRadius.circular(999),
           ),
           child: Text(text,
               style: AppTypography.inter(
                 fontSize: 11,
                 fontWeight: FontWeight.w600,
-                color: urgent ? p.bad : (active ? p.bg : p.textMuted),
+                color: urgent ? p.bad : (active ? Theme.of(context).colorScheme.onPrimary : p.textMuted),
               )),
         );
     final planned = _filters.planned;

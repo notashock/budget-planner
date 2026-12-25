@@ -99,7 +99,7 @@ const MONTH_NAMES = [
 
 export default function App() {
   const confirm = useConfirm();
-  const { themeMode, cycleTheme, accentMode, cycleAccent } = useThemeMode();
+  const { themeMode, cycleTheme, accentMode, setAccentMode } = useThemeMode();
 
   // Auth & Settings state
   const [user, setUser] = useState(null);
@@ -1407,7 +1407,7 @@ export default function App() {
       themeMode={themeMode}
       onCycleTheme={cycleTheme}
       accentMode={accentMode}
-      onCycleAccent={cycleAccent}
+      onChangeAccent={setAccentMode}
       onSelectTab={setActiveTab}
     />
   );

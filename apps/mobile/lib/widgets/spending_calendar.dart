@@ -63,7 +63,7 @@ class _SpendingCalendarState extends State<SpendingCalendar> {
         0 => p.surfaceSubtle,
         1 => Color.lerp(p.surface, p.accent, 0.16)!,
         2 => Color.lerp(p.surface, p.accent, 0.32)!,
-        3 => Color.lerp(p.surface, p.accent, 0.5)!,
+        3 => Color.lerp(p.surface, p.accent, p.isMono ? 0.4 : 0.5)!,
         _ => p.accent,
       };
 

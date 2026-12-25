@@ -1,5 +1,6 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { ACCENTS } from '../utils/accents.js';
 import { loadTokens, buildCss, CSS_PATH } from '../../../../packages/tokens/build.mjs';
 
 describe('design tokens', () => {
@@ -10,6 +11,28 @@ describe('design tokens', () => {
   it('light and dark define the same colour names, so dark mode never falls back to a light value', () => {
     const { color } = loadTokens();
     expect(Object.keys(color.dark).sort()).toEqual(Object.keys(color.light).sort());
+  });
+
+  it('every accent to pick has its colours, and text reads on it and in it (4.5:1)', () => {
+    const { color, accent } = loadTokens();
+    const names = Object.keys(accent).filter((k) => !k.startsWith('$'));
+    expect(ACCENTS.map((a) => a.value)).toEqual(['mono', ...names, 'system']);
+
+    const luminance = (hex) => {
+      const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+        .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const contrast = (a, b) => {
+      const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+      return (hi + 0.05) / (lo + 0.05);
+    };
+    for (const mode of ['light', 'dark']) {
+      for (const c of [color[mode], ...names.map((n) => accent[n][mode])]) {
+        expect(contrast(c.brand, c['brand-contrast'])).toBeGreaterThan(4.5);
+        expect(contrast(c.brand, color[mode].surface)).toBeGreaterThan(4.5);
+      }
+    }
   });
 
   it('no stylesheet or component uses a removed token name', () => {

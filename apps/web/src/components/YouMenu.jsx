@@ -11,7 +11,8 @@ import {
   BuildingLibraryIcon,
   ShieldAlertIcon
 } from './Icons.jsx';
-import { MenuDivider, MenuItem, MenuPanel, openWithArrows } from './ui/Menu.jsx';
+import { MenuDivider, MenuItem, MenuPanel, MenuSwatches, openWithArrows } from './ui/Menu.jsx';
+import { ACCENTS } from '../utils/accents.js';
 
 /** The "You" menu: on the phone dock and at the foot of the web sidebar. */
 export function YouMenu({
@@ -23,8 +24,8 @@ export function YouMenu({
   onLogoutEverywhere,
   themeMode = 'system',
   onCycleTheme,
-  accentMode = 'default',
-  onCycleAccent,
+  accentMode = 'mono',
+  onChangeAccent,
   onSelectTab,
   className = ''
 }) {
@@ -79,11 +80,7 @@ export function YouMenu({
         <MenuItem data-testid="cycle-theme-btn" icon={<ThemeIcon size={14} />} onClick={pick(onCycleTheme)}>
           {`Appearance: ${themeMode === 'system' ? 'System' : themeMode === 'dark' ? 'Dark' : 'Light'}`}
         </MenuItem>
-        {onCycleAccent && (
-          <MenuItem data-testid="cycle-accent-btn" icon={<span className="app-dropdown-dot" />} onClick={pick(onCycleAccent)}>
-            {`Accent: ${accentMode === 'system' ? 'System colors' : 'Green'}`}
-          </MenuItem>
-        )}
+        {onChangeAccent && <MenuSwatches label="Accent" value={accentMode} options={ACCENTS} onChange={onChangeAccent} />}
 
         <MenuItem icon={<ShieldAlertIcon size={14} />} onClick={pick(() => window.open('/terms', '_blank', 'noopener'))}>
           Terms and privacy
