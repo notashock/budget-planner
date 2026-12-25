@@ -14,7 +14,8 @@ import { UpcomingOutflows } from '../components/UpcomingOutflows.jsx';
 import { RunwayGauge } from '../components/RunwayGauge.jsx';
 import { BreakdownSheet } from '../components/breakdown/BreakdownSheet.jsx';
 import { TimelineList } from '../components/TimelineList.jsx';
-import { PlusIcon, BuildingLibraryIcon, WalletIcon, ArrowRightLeftIcon, AlertTriangleIcon, EyeIcon } from '../components/Icons.jsx';
+import { PlusIcon, BuildingLibraryIcon, WalletIcon, ArrowRightLeftIcon, EyeIcon } from '../components/Icons.jsx';
+import { AccountPills } from '../components/AccountPills.jsx';
 import { ScreenHeader } from '../components/ScreenHeader.jsx';
 import { ErrorBoundary } from '../components/ErrorBoundary.jsx';
 import { liveBalance } from '../utils/liveBalance.js';
@@ -380,6 +381,35 @@ export function PlanScreen({
     return playEntrance(containerRef.current.querySelectorAll('.summary-card, .plan-insight-card'));
   }, { dependencies: [selectedAccountId, viewSubmode, timeframe], scope: containerRef });
 
+  const accountPills = isIrregularDashboard ? [] : [
+    {
+      id: 'all',
+      label: 'All',
+      amount: formatCurrencyWhole(
+        [...bankAccounts, ...wallets].reduce((sum, a) => sum + liveBalance(a, simulation?.accounts?.[a._id || a.id], month), 0),
+        month.currencySymbol
+      )
+    },
+    ...[...bankAccounts, ...wallets].map((a) => {
+      const id = a._id || a.id;
+      const accSim = simulation?.accounts?.[id];
+      const bal = liveBalance(a, accSim, month);
+      const minBal = Number(a.minimumBalance) || 0;
+      const headroom = minBal > 0 ? getHeadroom(bal, minBal) : null;
+      return {
+        id,
+        label: a.name,
+        Icon: wallets.includes(a) ? WalletIcon : BuildingLibraryIcon,
+        amount: formatCurrencyWhole(bal, month.currencySymbol),
+        breached: Boolean(accSim?.floorBreached),
+        headroom,
+        title: headroom
+          ? `${formatCurrency(Math.abs(headroom.amount), month.currencySymbol)} ${headroom.amount < 0 ? 'below' : 'above'} its ${formatCurrency(minBal, month.currencySymbol)} minimum`
+          : undefined
+      };
+    })
+  ];
+
   if (isIrregularDashboard) {
     // There is no simulation without a month: the planned payments themselves
     const plannedEvents = transactions
@@ -421,35 +451,19 @@ export function PlanScreen({
 
         {/* Account Filter Bar */}
         <div className="account-filter-bar">
-          <div className="account-filter-track">
-            <button
-              type="button"
-              className={`filter-pill account-filter-pill ${selectedAccountId === 'all' ? 'active' : ''}`}
-              onClick={() => setSelectedAccountId('all')}
-            >
-              <span>All Accounts ({formatCurrency(irregularMetrics.currentBalance, currencySymbol)})</span>
-            </button>
-            {bankAccounts.map((b) => (
-              <button
-                key={b._id || b.id}
-                type="button"
-                className={`filter-pill account-filter-pill ${selectedAccountId === (b._id || b.id) ? 'active' : ''}`}
-                onClick={() => setSelectedAccountId(b._id || b.id)}
-              >
-                <span>{b.name} ({formatCurrency(b.currentBalance ?? b.openingBalance, currencySymbol)})</span>
-              </button>
-            ))}
-            {wallets.map((w) => (
-              <button
-                key={w._id || w.id}
-                type="button"
-                className={`filter-pill account-filter-pill ${selectedAccountId === (w._id || w.id) ? 'active' : ''}`}
-                onClick={() => setSelectedAccountId(w._id || w.id)}
-              >
-                <span>{w.name} ({formatCurrency(w.currentBalance ?? w.openingBalance, currencySymbol)})</span>
-              </button>
-            ))}
-          </div>
+          <AccountPills
+            selectedId={selectedAccountId}
+            onSelect={setSelectedAccountId}
+            pills={[
+              { id: 'all', label: 'All', amount: formatCurrency(irregularMetrics.currentBalance, currencySymbol) },
+              ...[...bankAccounts, ...wallets].map((a) => ({
+                id: a._id || a.id,
+                label: a.name,
+                Icon: wallets.includes(a) ? WalletIcon : BuildingLibraryIcon,
+                amount: formatCurrency(a.currentBalance ?? a.openingBalance, currencySymbol)
+              }))
+            ]}
+          />
 
           {!isReviewMode && (
             <div className="desktop-only-btn plan-row-3">
@@ -665,97 +679,13 @@ export function PlanScreen({
       {/* Account Filter & Action Toolbar */}
       <div className="account-filter-wrapper plan-stack-2">
         <div className="account-filter-bar">
-        <div className="account-filter-track">
-          {hasAccounts && (
-            <>
-              <button
-                type="button"
-                className={`filter-pill account-filter-pill ${selectedAccountId === 'all' ? 'active' : ''}`}
-                onClick={() => setSelectedAccountId('all')}
-              >
-                <span>All</span>
-                <span className="tabular-nums" style={{ opacity: selectedAccountId === 'all' ? 1 : 0.8, fontWeight: 700 }}>
-                  {formatCurrencyWhole(
-                    [...bankAccounts, ...wallets].reduce((sum, a) => sum + liveBalance(a, simulation?.accounts?.[a._id || a.id], month), 0),
-                    month.currencySymbol
-                  )}
-                </span>
-              </button>
-
-              {bankAccounts.map((b) => {
-                const accId = b._id || b.id;
-                const isSelected = selectedAccountId === accId;
-                const accSim = simulation?.accounts?.[accId];
-                const bal = liveBalance(b, accSim, month);
-                const hasBreach = accSim?.floorBreached;
-                const minBal = Number(b.minimumBalance) || 0;
-                const headroom = minBal > 0 ? getHeadroom(bal, minBal) : null;
-
-                return (
-                  <button
-                    key={accId}
-                    type="button"
-                    className={`filter-pill account-filter-pill ${isSelected ? 'active' : ''} ${hasBreach ? 'breached' : ''} ${headroom ? 'has-headroom' : ''}`}
-                    onClick={() => setSelectedAccountId(accId)}
-                    title={headroom
-                      ? `${formatCurrency(Math.abs(headroom.amount), month.currencySymbol)} ${headroom.amount < 0 ? 'below' : 'above'} its ${formatCurrency(minBal, month.currencySymbol)} minimum`
-                      : undefined}
-                  >
-                    <BuildingLibraryIcon size={12} />
-                    <span>{b.name}</span>
-                    <span className="tabular-nums" style={{ opacity: isSelected ? 1 : 0.8, fontWeight: 700 }}>
-                      {formatCurrencyWhole(bal, month.currencySymbol)}
-                    </span>
-                    {hasBreach && <AlertTriangleIcon size={10} color="var(--bad)" />}
-                    {headroom && (
-                      <span
-                        className={`pill-headroom headroom-${headroom.status}`}
-                        style={{ width: `${Math.max(6, headroom.ratio * 100)}%` }}
-                        aria-hidden="true"
-                      />
-                    )}
-                  </button>
-                );
-              })}
-
-              {wallets.map((w) => {
-                const accId = w._id || w.id;
-                const isSelected = selectedAccountId === accId;
-                const accSim = simulation?.accounts?.[accId];
-                const bal = liveBalance(w, accSim, month);
-                const hasBreach = accSim?.floorBreached;
-                const minBal = Number(w.minimumBalance) || 0;
-                const headroom = minBal > 0 ? getHeadroom(bal, minBal) : null;
-
-                return (
-                  <button
-                    key={accId}
-                    type="button"
-                    className={`filter-pill account-filter-pill ${isSelected ? 'active' : ''} ${hasBreach ? 'breached' : ''} ${headroom ? 'has-headroom' : ''}`}
-                    onClick={() => setSelectedAccountId(accId)}
-                    title={headroom
-                      ? `${formatCurrency(Math.abs(headroom.amount), month.currencySymbol)} ${headroom.amount < 0 ? 'below' : 'above'} its ${formatCurrency(minBal, month.currencySymbol)} minimum`
-                      : undefined}
-                  >
-                    <WalletIcon size={12} />
-                    <span>{w.name}</span>
-                    <span className="tabular-nums" style={{ opacity: isSelected ? 1 : 0.8, fontWeight: 700 }}>
-                      {formatCurrencyWhole(bal, month.currencySymbol)}
-                    </span>
-                    {hasBreach && <AlertTriangleIcon size={10} color="var(--bad)" />}
-                    {headroom && (
-                      <span
-                        className={`pill-headroom headroom-${headroom.status}`}
-                        style={{ width: `${Math.max(6, headroom.ratio * 100)}%` }}
-                        aria-hidden="true"
-                      />
-                    )}
-                  </button>
-                );
-              })}
-            </>
-          )}
-        </div>
+        {hasAccounts && (
+          <AccountPills
+            selectedId={selectedAccountId}
+            onSelect={setSelectedAccountId}
+            pills={accountPills}
+          />
+        )}
 
         <div className="account-toolbar-actions">
           {isReviewMode && (
