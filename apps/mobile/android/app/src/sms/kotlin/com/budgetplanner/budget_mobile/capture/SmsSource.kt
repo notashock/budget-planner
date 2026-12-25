@@ -38,6 +38,7 @@ object SmsSource {
         val config = CaptureConfig.get(context)
         val directory = config.directory()
         var captured = 0
+        val toLocate = ArrayList<Long>()
         val checkpoint = maxOf(config.smsCheckpoint, 0L)
         var newest = checkpoint
         context.contentResolver.query(
@@ -57,11 +58,13 @@ object SmsSource {
                 if (directory.bankFor(header) == null && !CapturePipeline.looksLikeBankHeader(header)) continue
                 val sent = c.getLong(3)
                 val at = if (sent > 0) sent else c.getLong(2)
-                val outcome = CapturePipeline.onMessage(context, address, c.getString(4) ?: "", at)
-                if (outcome == CapturePipeline.Outcome.CAPTURED) captured++
+                val result = CapturePipeline.onMessage(context, address, c.getString(4) ?: "", at)
+                result.locateId?.let { toLocate.add(it) }
+                if (result.outcome == CapturePipeline.Outcome.CAPTURED) captured++
             }
         }
         config.smsCheckpoint = newest
+        CapturePipeline.locate(context, toLocate)
         return captured
     }
 

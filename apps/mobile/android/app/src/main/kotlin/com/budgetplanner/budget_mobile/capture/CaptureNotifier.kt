@@ -164,7 +164,7 @@ object CaptureNotifier {
         val hint = when {
             repeatNote != null -> repeatNote
             foreign -> "$line · open to log it in rupees"
-            !AlertLocation.has(item.payload) -> "$line · open to add a place and log it"
+            !AlertLocation.has(item.payload) && item.state != CaptureStore.STATE_LOCATING -> "$line · open to add a place and log it"
             else -> "$line · tap a category to log it"
         }
         val b = base(context, item.id)
@@ -201,6 +201,13 @@ object CaptureNotifier {
                 .build(),
         )
         post(context, notificationId(item.id), b)
+    }
+
+    /** Redraws a prompt that is still waiting; one the user swiped away or answered stays gone. */
+    fun refreshDetection(context: Context, item: CapturedItem) {
+        if (item.kind != CaptureStore.KIND_TXN || item.answerState != null) return
+        val showing = NotificationManagerCompat.from(context).activeNotifications.any { it.id == notificationId(item.id) }
+        if (showing) showDetection(context, item)
     }
 
     fun showNewBank(context: Context, item: CapturedItem) {
