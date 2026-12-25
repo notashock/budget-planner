@@ -1,16 +1,21 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/budget_provider.dart';
 import '../engine/engine.dart';
+import '../theme/app_menu.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_typography.dart';
 import '../theme/app_tokens.dart';
+import '../modals/cancel_with_undo.dart';
 import '../modals/mark_paid_modal.dart';
 import '../modals/pay_with_undo.dart';
 import '../modals/reclassify_held_lent_sheet.dart';
 import '../modals/transaction_detail_modal.dart';
 import '../models/transaction.dart';
 import '../models/transaction_lists.dart';
+import '../widgets/cancel_plan_button.dart';
 import '../widgets/confirm_dialog.dart';
 import '../widgets/min_tap.dart';
 import '../widgets/segmented_pill.dart';
@@ -23,30 +28,36 @@ import '../widgets/glass.dart';
 enum TxSort { recent, oldest, amountDesc, amountAsc }
 
 const _sortLabels = {
-  TxSort.recent: ('Most recent', 'Recent'),
-  TxSort.oldest: ('Oldest first', 'Oldest'),
-  TxSort.amountDesc: ('Amount: high to low', 'Amount ↓'),
-  TxSort.amountAsc: ('Amount: low to high', 'Amount ↑'),
+  TxSort.recent: 'Most recent',
+  TxSort.oldest: 'Oldest first',
+  TxSort.amountDesc: 'Amount: high to low',
+  TxSort.amountAsc: 'Amount: low to high',
 };
 
 /// Planned "Status" filter: null is "All statuses", TxSchedule.planned is "Planned".
 const _statusLabels = {null: 'All statuses', TxSchedule.due: 'Due', TxSchedule.overdue: 'Overdue', TxSchedule.planned: 'Planned'};
 
-/// The Transactions filters, shared by the header's ⋯ menu and the screen.
+/// How the Transactions list is sorted and filtered, shared by the header's menu and the screen.
 class TxFilters extends ChangeNotifier {
   bool planned = false;
   String? accountId;
   TxSchedule? status;
+  TxSort sort = TxSort.recent;
 
-  void update({bool? planned, String? accountId, bool clearAccount = false, TxSchedule? status, bool clearStatus = false}) {
+  /// Something other than the plain list is showing. Status only counts on Planned.
+  bool get active => sort != TxSort.recent || accountId != null || (planned && status != null);
+
+  void update({bool? planned, String? accountId, bool clearAccount = false, TxSchedule? status, bool clearStatus = false, TxSort? sort}) {
     if (planned != null) this.planned = planned;
     if (accountId != null || clearAccount) this.accountId = accountId;
     if (status != null || clearStatus) this.status = status;
+    if (sort != null) this.sort = sort;
     notifyListeners();
   }
 }
 
-/// Header "⋯": Account, plus Status on Planned (web's "Filter transactions" menu).
+/// The header's round button: sort order and filters in one menu (web's
+/// SortFilterMenu). It is tinted while anything is set.
 class TxFilterMenu extends StatelessWidget {
   const TxFilterMenu({super.key, required this.filters});
 
@@ -57,44 +68,37 @@ class TxFilterMenu extends StatelessWidget {
     final p = context.palette;
     return ListenableBuilder(
       listenable: filters,
-      builder: (context, _) => PopupMenuButton<VoidCallback>(
+      builder: (context, _) => AppMenuButton(
         key: const ValueKey('tx-filter-menu'),
-        tooltip: 'Filter transactions',
-        onSelected: (apply) => apply(),
-        itemBuilder: (context) {
-          final names = context.read<BudgetProvider>().accountNamesById;
-          PopupMenuEntry<VoidCallback> heading(String t) => PopupMenuItem(
-                enabled: false,
-                height: 32,
-                child: Text(t.toUpperCase(),
-                    style: AppTypography.inter(fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: 0.5, color: p.textMuted)),
-              );
-          PopupMenuEntry<VoidCallback> option(String label, bool checked, VoidCallback apply) => PopupMenuItem(
-                value: apply,
-                child: Row(children: [
-                  Expanded(child: Text(label, overflow: TextOverflow.ellipsis)),
-                  if (checked) WebIcon(WebIcons.check, size: 13, color: p.text),
-                ]),
-              );
-          return [
-            heading('Account'),
-            option('All accounts', filters.accountId == null, () => filters.update(clearAccount: true)),
-            for (final e in names.entries)
-              option(e.value, filters.accountId == e.key, () => filters.update(accountId: e.key)),
-            if (filters.planned) ...[
-              heading('Status'),
+        tooltip: 'Sort and filter',
+        entries: () => [
+          AppMenuGroup('Sort', [
+            for (final e in _sortLabels.entries)
+              AppMenuItem(e.value, checked: filters.sort == e.key, onTap: () => filters.update(sort: e.key)),
+          ]),
+          AppMenuGroup('Account', [
+            AppMenuItem('All accounts', checked: filters.accountId == null, onTap: () => filters.update(clearAccount: true)),
+            for (final e in context.read<BudgetProvider>().accountNamesById.entries)
+              AppMenuItem(e.value, checked: filters.accountId == e.key, onTap: () => filters.update(accountId: e.key)),
+          ]),
+          if (filters.planned)
+            AppMenuGroup('Status', [
               for (final e in _statusLabels.entries)
-                option(e.value, filters.status == e.key, () => filters.update(status: e.key, clearStatus: e.key == null)),
-            ],
-          ];
-        },
+                AppMenuItem(e.value,
+                    checked: filters.status == e.key,
+                    onTap: () => filters.update(status: e.key, clearStatus: e.key == null)),
+            ]),
+        ],
         child: MinTap(
           child: Container(
-            width: 32,
+            width: 34,
             height: 34,
             alignment: Alignment.center,
-            decoration: BoxDecoration(color: const Color(0x1A7F7F7F), borderRadius: BorderRadius.circular(17)),
-            child: _Dots(color: p.textMuted),
+            decoration: BoxDecoration(
+              color: filters.active ? p.accent.withValues(alpha: 0.1) : const Color(0x1A7F7F7F),
+              shape: BoxShape.circle,
+            ),
+            child: WebIcon(WebIcons.sortFilter, size: 16, color: filters.active ? p.accent : p.textMuted),
           ),
         ),
       ),
@@ -116,11 +120,10 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   late final TxFilters _filters = widget.filters ?? TxFilters();
 
   // Just marked paid and being sent: already hidden from Planned.
-  final Set<String> _paying = {};
+  final Set<String> _leaving = {};
 
   final _search = TextEditingController();
   final _searchFocus = FocusNode();
-  TxSort _sort = TxSort.recent;
   bool _showBreakdown = false;
 
   @override
@@ -142,58 +145,14 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     super.dispose();
   }
 
-  Future<void> _handleCancelPlanned(BuildContext context, Transaction tx) async {
-    final budget = context.read<BudgetProvider>();
-    final messenger = ScaffoldMessenger.of(context);
-    String? goalAction;
-    if (tx.isFromGoal) {
-      // Goal cancellation prompt: Return to Logged vs Mark as Dropped
-      final action = await showDialog<String>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('Cancel this planned goal?'),
-          content: Text.rich(TextSpan(children: [
-            const TextSpan(text: 'This planned transaction is linked to your goal '),
-            TextSpan(text: tx.name, style: const TextStyle(fontWeight: FontWeight.bold)),
-            const TextSpan(text: '. What should happen to the goal?'),
-          ])),
-          // The server reads these two values (BudgetExecution.cancelTransaction).
-          actions: [
-            FilledButton(
-              key: const ValueKey('goal-cancel-return'),
-              onPressed: () => Navigator.pop(ctx, 'return_to_logged'),
-              child: const Text('Keep the goal, plan it later', textAlign: TextAlign.center),
-            ),
-            TextButton(
-              key: const ValueKey('goal-cancel-drop'),
-              onPressed: () => Navigator.pop(ctx, 'dropped'),
-              child: Text('Drop the goal', style: TextStyle(color: context.palette.badInk)),
-            ),
-          ],
-        ),
-      );
-      if (action == null) return;
-      goalAction = action;
-    } else {
-      final ok = await confirmDestructive(
-        context,
-        title: 'Cancel scheduled transaction',
-        message: 'Cancel scheduled transaction "${tx.name}"? It will be removed from your forecast.',
-        confirmLabel: 'Cancel it',
-      );
-      if (!ok) return;
-    }
+  /// The ✕ of a planned row: gone from the list at once, back if it couldn't be cancelled.
+  Future<void> _cancelPlanned(BuildContext context, Transaction tx) async {
+    // A goal's plan stays until its question is answered
+    if (!tx.isFromGoal) setState(() => _leaving.add(tx.id));
     try {
-      await budget.cancelTransaction(tx.id, goalAction: goalAction);
-      messenger.showSnackBar(SnackBar(
-        content: Text(switch (goalAction) {
-          'return_to_logged' => 'Payment cancelled. The goal is kept.',
-          'dropped' => 'Payment cancelled and goal dropped.',
-          _ => 'Payment cancelled',
-        }),
-      ));
-    } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text('Failed to cancel: $e')));
+      await cancelWithUndo(context, tx);
+    } finally {
+      if (mounted) setState(() => _leaving.remove(tx.id));
     }
   }
 
@@ -212,7 +171,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
 
   /// Swipe right on a planned row, or its tick: paid in full from its usual account today.
   Future<void> _quickPay(BuildContext context, Transaction tx) async {
-    setState(() => _paying.add(tx.id));
+    setState(() => _leaving.add(tx.id));
     try {
       await payWithUndo(
         context,
@@ -223,7 +182,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
         accountId: defaultPayFrom(context.read<BudgetProvider>(), tx)?.id,
       );
     } finally {
-      if (mounted) setState(() => _paying.remove(tx.id));
+      if (mounted) setState(() => _leaving.remove(tx.id));
     }
   }
 
@@ -259,7 +218,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   void _sortList(List<Transaction> list, {required bool planned}) {
     int rank(Transaction t) => switch (t.schedule) { TxSchedule.overdue => 0, TxSchedule.due => 1, _ => 2 };
     String date(Transaction t) => planned ? t.dueDate : t.date;
-    list.sort((a, b) => switch (_sort) {
+    list.sort((a, b) => switch (_filters.sort) {
           TxSort.amountDesc => b.displayAmount - a.displayAmount,
           TxSort.amountAsc => a.displayAmount - b.displayAmount,
           TxSort.oldest => date(a) != date(b) ? date(a).compareTo(date(b)) : compareLoggedAt(a, b),
@@ -284,7 +243,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     // A payment waiting on this phone for a connection is no longer "to pay"
     final waiting = context.select<BudgetProvider, String>(
         (b) => [for (final t in lists.planned) if (b.isPaymentPending(t.id)) t.id].join(','));
-    final plannedAll = lists.planned.where((t) => !_paying.contains(t.id) && !waiting.contains(t.id)).toList();
+    final plannedAll = lists.planned.where((t) => !_leaving.contains(t.id) && !waiting.contains(t.id)).toList();
     final status = _filters.status;
     final shownPlanned = _filter(plannedAll, names).where((t) => status == null || t.schedule == status).toList();
     _sortList(shownPlanned, planned: true);
@@ -292,12 +251,14 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     final due = plannedAll.where((t) => t.schedule == TxSchedule.due).length;
 
     final chips = [
+      if (_filters.sort != TxSort.recent)
+        ('sort', _sortLabels[_filters.sort]!, () => _filters.update(sort: TxSort.recent)),
       if (_filters.accountId != null)
-        (names[_filters.accountId] ?? 'Account', () => _filters.update(clearAccount: true)),
-      if (planned && status != null) (_statusLabels[status]!, () => _filters.update(clearStatus: true)),
+        ('filter', names[_filters.accountId] ?? 'Account', () => _filters.update(clearAccount: true)),
+      if (planned && status != null) ('filter', _statusLabels[status]!, () => _filters.update(clearStatus: true)),
     ];
 
-    final grouped = _sort == TxSort.recent || _sort == TxSort.oldest;
+    final grouped = _filters.sort == TxSort.recent || _filters.sort == TxSort.oldest;
     final list = planned ? shownPlanned : paid;
     final bottom = MediaQuery.paddingOf(context).bottom + 16; // clears the dock
 
@@ -312,9 +273,9 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
               const SizedBox(height: 14),
               _tabs(p, paid.length, shownPlanned.length, overdue, due),
               if (chips.isNotEmpty)
-                Wrap(spacing: 8, children: [for (final (label, clear) in chips) _filterChip(p, label, clear)]),
+                Wrap(spacing: 8, children: [for (final (kind, label, clear) in chips) _filterChip(p, kind, label, clear)]),
               const SizedBox(height: 14),
-              if (!planned) ..._spendingShelf(p, lists.recorded, month, currency),
+              if (!planned) ..._spendingCard(lists.recorded, month, currency),
             ]),
           ),
           if (list.isEmpty)
@@ -407,42 +368,6 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
               onTap: _search.clear,
               child: MinTap(child: WebIcon(WebIcons.x, size: 12, color: p.textMuted, semanticLabel: 'Clear search')),
             ),
-          Container(width: 1, height: 18, color: p.border),
-          const SizedBox(width: 4),
-          PopupMenuButton<TxSort>(
-            key: const ValueKey('tx-sort'),
-            tooltip: 'Sort transactions: ${_sortLabels[_sort]!.$1}',
-            onSelected: (s) => setState(() => _sort = s),
-            itemBuilder: (context) => [
-              PopupMenuItem(
-                enabled: false,
-                height: 32,
-                child: Text('SORT BY',
-                    style: AppTypography.inter(fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: 0.5, color: p.textMuted)),
-              ),
-              for (final s in TxSort.values)
-                PopupMenuItem(
-                  value: s,
-                  child: Row(children: [
-                    Expanded(child: Text(_sortLabels[s]!.$1)),
-                    if (s == _sort) WebIcon(WebIcons.check, size: 13, strokeWidth: 2.4, color: p.text),
-                  ]),
-                ),
-            ],
-            child: MinTap(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  WebIcon(WebIcons.arrowRightLeft, size: 12, color: p.textSecondary),
-                  const SizedBox(width: 5),
-                  Text(_sortLabels[_sort]!.$2,
-                      style: AppTypography.inter(fontSize: 12, fontWeight: FontWeight.w500, color: p.textSecondary)),
-                  const SizedBox(width: 5),
-                  WebIcon(WebIcons.chevronDown, size: 10, color: p.textSecondary),
-                ]),
-              ),
-            ),
-          ),
           const SizedBox(width: 4),
         ]),
       ]),
@@ -491,9 +416,10 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     );
   }
 
-  Widget _filterChip(AppPalette p, String label, VoidCallback clear) => Semantics(
+  Widget _filterChip(AppPalette p, String kind, String label, VoidCallback clear) => Semantics(
+        container: true,
         button: true,
-        label: 'Remove filter $label',
+        label: 'Remove $kind $label',
         excludeSemantics: true,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
@@ -516,128 +442,22 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
         ),
       );
 
-  // ---- "Spending in November › ▇▅▃ ₹X" (web .tx-spend-shelf) ---------------
-  List<Widget> _spendingShelf(AppPalette p, List<Transaction> recorded, int? month, String currency) {
+  // ---- "Spending in November ▇▅▃ ₹X" (web SpendingCard) ---------------------
+  List<Widget> _spendingCard(List<Transaction> recorded, int? month, String currency) {
     final spend = spendByCategory(recorded);
     if (spend.total <= 0) return const [];
     const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
     final monthName = month != null && month >= 1 && month <= 12 ? monthNames[month - 1] : 'this month';
     return [
-      Semantics(
-        button: true,
-        expanded: _showBreakdown,
-        child: InkWell(
-          key: const ValueKey('tx-spend-shelf'),
-          borderRadius: BorderRadius.circular(14),
-          onTap: () => setState(() => _showBreakdown = !_showBreakdown),
-          child: Container(
-            constraints: const BoxConstraints(minHeight: MinTap.size),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            decoration: BoxDecoration(
-              color: p.glassFill,
-              border: Border.all(color: p.glassEdge),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Row(children: [
-              Expanded(
-                child: Row(children: [
-                  Flexible(
-                    child: Text('Spending in $monthName',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTypography.inter(fontSize: 15, fontWeight: FontWeight.w600, color: p.text)),
-                  ),
-                  const SizedBox(width: 10),
-                  AnimatedRotation(
-                    turns: _showBreakdown ? 0.25 : 0,
-                    duration: const Duration(milliseconds: 150),
-                    child: Text('›', style: AppTypography.inter(fontSize: 15, color: p.text)),
-                  ),
-                ]),
-              ),
-              SizedBox(
-                height: 18,
-                child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                  for (final (i, c) in spend.categories.indexed) ...[
-                    if (i > 0) const SizedBox(width: 3),
-                    Container(
-                      width: 6,
-                      height: 18 * (c.total / spend.max).clamp(0.18, 1.0),
-                      decoration: BoxDecoration(
-                        color: p.indigo.withValues(alpha: 0.75),
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                  ],
-                ]),
-              ),
-              const SizedBox(width: 10),
-              Text(formatCurrencyWhole(spend.total, symbol: currency),
-                  style: AppTypography.inter(fontSize: 15, fontWeight: FontWeight.w600, color: p.text)),
-            ]),
-          ),
-        ),
+      _SpendingCard(
+        title: 'Spending in $monthName',
+        spend: spend,
+        currency: currency,
+        open: _showBreakdown,
+        onToggle: () => setState(() => _showBreakdown = !_showBreakdown),
       ),
       const SizedBox(height: 14),
-      if (_showBreakdown) ...[
-        Transform.translate(offset: const Offset(0, -4), child: _breakdown(p, spend, currency)),
-        const SizedBox(height: 10),
-      ],
     ];
-  }
-
-  /// Web's CategoryBreakdown on the paid list: all bars are paid (solid indigo).
-  Widget _breakdown(AppPalette p, SpendByCategory spend, String currency) {
-    return Container(
-      key: const ValueKey('tx-category-breakdown'),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      decoration: BoxDecoration(
-        color: p.glassFill,
-        border: Border.all(color: p.glassEdge),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
-          Expanded(
-            child: Text('Spending by category',
-                style: AppTypography.inter(fontSize: 13, fontWeight: FontWeight.w600, color: p.text)),
-          ),
-          Text(formatCurrencyWhole(spend.total, symbol: currency),
-              style: AppTypography.inter(fontSize: 17, fontWeight: FontWeight.w700, color: p.text)),
-        ]),
-        for (final c in spend.categories) ...[
-          const SizedBox(height: 9),
-          Row(children: [
-            SizedBox(
-              width: 80,
-              child: Text(c.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTypography.inter(fontSize: 13, fontWeight: FontWeight.w500, color: p.text)),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: FractionallySizedBox(
-                  widthFactor: spend.max > 0 ? (c.total / spend.max).clamp(0.02, 1.0) : 0,
-                  child: Container(
-                    height: 10,
-                    decoration: BoxDecoration(
-                      color: p.indigo,
-                      borderRadius: const BorderRadius.horizontal(right: Radius.circular(4)),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Text(formatCurrencyWhole(c.total, symbol: currency),
-                style: AppTypography.inter(fontSize: 13, fontWeight: FontWeight.w600, color: p.text)),
-          ]),
-        ],
-      ]),
-    );
   }
 
   // ---- Day-grouped list ---------------------------------------------------
@@ -740,12 +560,10 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
 
   Widget _rowMenu(AppPalette p, String title, List<(String, bool, VoidCallback)> items) {
     if (items.isEmpty) return const SizedBox(width: MinTap.size);
-    return PopupMenuButton<VoidCallback>(
+    return AppMenuButton(
       tooltip: 'Actions for $title',
-      onSelected: (apply) => apply(),
-      itemBuilder: (context) => [
-        for (final (label, danger, apply) in items)
-          PopupMenuItem(value: apply, child: Text(label, style: TextStyle(color: danger ? p.bad : null))),
+      entries: () => [
+        for (final (label, danger, apply) in items) AppMenuItem(label, danger: danger, onTap: apply),
       ],
       child: MinTap(child: _Dots(color: p.textMuted)),
     );
@@ -844,7 +662,9 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
       id: tx.id,
       onMarkPaid: () => _quickPay(context, tx),
       onEdit: canEditTransaction(tx) ? () => openEditTransaction(context, tx) : null,
-      child: _rowBody(
+      child: InkWell(
+        onTap: () => TransactionDetailModal.show(context, transaction: tx, currencySymbol: currency),
+        child: _rowBody(
         p,
         leading: InkWell(
           key: ValueKey('mark-paid-${tx.id}'),
@@ -875,13 +695,145 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
         caption: caption,
         amount: Text(amount,
             style: AppTypography.inter(fontSize: 14, fontWeight: FontWeight.w600, color: isOverdue ? p.bad : p.text)),
-        menu: _rowMenu(p, title, [
-          ('Mark paid with details', false, () => _openMarkPaidModal(context, tx)),
-          ('Cancel', true, () => _handleCancelPlanned(context, tx)),
-        ]),
+        menu: canCancelInOneTap(tx)
+            ? CancelPlanButton(name: title, onPressed: () => _cancelPlanned(context, tx))
+            : _rowMenu(p, title, [
+                ('Mark paid with details', false, () => _openMarkPaidModal(context, tx)),
+                ('Cancel', true, () => _cancelPlanned(context, tx)),
+              ]),
+      ),
       ),
     );
   }
+}
+
+/// A month's spending as one card (web's SpendingCard). Closed, it is a line
+/// with the total and a small bar per category; open, the same card grows and
+/// those bars give way to the categories, drawn out from the left.
+class _SpendingCard extends StatelessWidget {
+  const _SpendingCard({
+    required this.title,
+    required this.spend,
+    required this.currency,
+    required this.open,
+    required this.onToggle,
+  });
+
+  final String title;
+  final SpendByCategory spend;
+  final String currency;
+  final bool open;
+  final VoidCallback onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(end: open ? 1 : 0),
+      duration: AppMotion.of(context, AppTokens.durSlow),
+      builder: (context, t, _) {
+        final grown = AppTokens.easeOut.transform(t);
+        return Material(
+          key: const ValueKey('tx-spend-card'),
+          color: p.glassFill,
+          clipBehavior: Clip.antiAlias,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: p.glassEdge)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Semantics(
+              button: true,
+              expanded: open,
+              child: InkWell(key: const ValueKey('tx-spend-shelf'), onTap: onToggle, child: _head(p, grown)),
+            ),
+            if (t > 0)
+              ClipRect(
+                child: Align(alignment: Alignment.topCenter, heightFactor: grown, child: _categories(p, t)),
+              ),
+          ]),
+        );
+      },
+    );
+  }
+
+  Widget _head(AppPalette p, double grown) => Container(
+        constraints: const BoxConstraints(minHeight: MinTap.size),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Row(children: [
+          Expanded(
+            child: Text(title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.inter(fontSize: 15, fontWeight: FontWeight.w600, color: p.text)),
+          ),
+          const SizedBox(width: 10),
+          SizedBox(
+            height: 18,
+            child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              for (final (i, c) in spend.categories.indexed) ...[
+                if (i > 0) const SizedBox(width: 3),
+                Container(
+                  width: 6,
+                  height: 18 * (c.total / spend.max).clamp(0.18, 1.0) * (1 - grown),
+                  decoration: BoxDecoration(
+                    color: p.indigo.withValues(alpha: 0.75 * (1 - grown)),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ],
+            ]),
+          ),
+          const SizedBox(width: 10),
+          Text(formatCurrencyWhole(spend.total, symbol: currency),
+              style: AppTypography.inter(fontSize: 15, fontWeight: FontWeight.w600, color: p.text)),
+          const SizedBox(width: 10),
+          Transform.rotate(
+            angle: math.pi * grown,
+            child: WebIcon(WebIcons.chevronDown, size: 12, color: p.textMuted),
+          ),
+        ]),
+      );
+
+  /// All bars are paid here (solid indigo). Each row starts a little after the one above.
+  Widget _categories(AppPalette p, double t) => Padding(
+        padding: const EdgeInsets.fromLTRB(14, 4, 14, 14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          for (final (i, c) in spend.categories.indexed) ...[
+            if (i > 0) const SizedBox(height: 9),
+            _category(p, c, Interval((i * 0.08).clamp(0.0, 0.4), 1, curve: AppTokens.easeOut).transform(t)),
+          ],
+        ]),
+      );
+
+  Widget _category(AppPalette p, SpendCategory c, double shown) => Opacity(
+        opacity: shown.clamp(0.0, 1.0),
+        child: Row(children: [
+          SizedBox(
+            width: 80,
+            child: Text(c.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.inter(fontSize: 13, fontWeight: FontWeight.w500, color: p.text)),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: FractionallySizedBox(
+                widthFactor: (spend.max > 0 ? (c.total / spend.max).clamp(0.02, 1.0) : 0.0) * shown.clamp(0.0, 1.0),
+                child: Container(
+                  height: 10,
+                  decoration: BoxDecoration(
+                    color: p.indigo,
+                    borderRadius: const BorderRadius.horizontal(right: Radius.circular(4)),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Text(formatCurrencyWhole(c.total, symbol: currency),
+              style: AppTypography.inter(fontSize: 13, fontWeight: FontWeight.w600, color: p.text)),
+        ]),
+      );
 }
 
 /// Web's "⋯" trigger, drawn (the glyph is missing from some phone fonts).

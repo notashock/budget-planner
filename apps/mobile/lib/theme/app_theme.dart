@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'app_menu.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../widgets/glass.dart';
@@ -113,7 +112,8 @@ class AppTheme {
         shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(14))),
         backgroundColor: isDark ? p.surfaceHover : p.text,
         contentTextStyle: AppTypography.inter(fontSize: 14, color: isDark ? p.text : p.bg),
-        actionTextColor: accent ?? (isDark ? p.goodInk : const Color(0xFF6EE7B7)),
+        // The light theme's bar is dark, where its own (dark) accent can't be read
+        actionTextColor: isDark ? accent ?? p.goodInk : const Color(0xFF6EE7B7),
       ),
       // Web's buttons (base.css): 8px radius, .btn-primary brand fill at 600,
       // plain buttons on the surface with a 1px border at 500. No elevation.
@@ -131,10 +131,7 @@ class AppTheme {
           textStyle: AppTypography.inter(fontSize: 14, fontWeight: FontWeight.w500),
         ),
       ),
-      // One menu look (AppMenu): surface panel, 12px corners, hairline edge, opens under its trigger.
       canvasColor: p.surface,
-      popupMenuTheme: AppMenu.popupTheme(p, isDark: isDark),
-      menuTheme: AppMenu.menuTheme(p),
       // Web's .modal-content on phones: surface, 18px top corners, 1px top border.
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: p.surface,

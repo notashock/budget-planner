@@ -124,12 +124,16 @@ export function SalarySafelineModal({
   currencySymbol = '₹',
   onSave,
   onSetUp = null,
+  loadSalaryWindow = null,
   wallets = [],
   currentDate
 }) {
   const [salaryBankAccountId, setSalaryBankAccountId] = useState('');
   const [incomeAmount, setIncomeAmount] = useState('');
   const [safetyFloor, setSafetyFloor] = useState('');
+  const [floorDirty, setFloorDirty] = useState(false);
+  // Its minimumBalance is what logging the salary now raises the minimum balance to (ADR 0084)
+  const [salaryWindow, setSalaryWindow] = useState(null);
   const [salaryCreditedDate, setSalaryCreditedDate] = useState('');
   const [isSalaryCredited, setIsSalaryCredited] = useState(false);
   const [dateDirty, setDateDirty] = useState(false);
@@ -155,9 +159,29 @@ export function SalarySafelineModal({
       setIsSalaryCredited(Boolean(month.isSalaryCredited));
       setDateDirty(false);
       setCreditedDirty(false);
+      setFloorDirty(false);
                   setError(null);
     }
   }, [isOpen, month, bankAccounts]);
+
+  const periodKey = month ? `${month.year}-${month.month}` : null;
+  useEffect(() => {
+    setSalaryWindow(null);
+    if (!isOpen || !periodKey || !loadSalaryWindow) return undefined;
+    let isCurrent = true;
+    loadSalaryWindow()
+      .then((w) => {
+        if (isCurrent && w?.period && `${w.period.year}-${w.period.month}` === periodKey) setSalaryWindow(w);
+      })
+      .catch(() => {}); // The server raises it on saving all the same
+    return () => { isCurrent = false; };
+  }, [isOpen, periodKey, loadSalaryWindow]);
+
+  // Moving the date of the salary already in logs nothing new
+  const isLoggingSalary = creditedDirty && isSalaryCredited
+    && (!month?.isSalaryCredited || (dateDirty && salaryCreditedDate >= salaryWindow?.opensOn));
+  const raisedFloor = isLoggingSalary ? salaryWindow?.minimumBalance ?? null : null;
+  const floorValue = !floorDirty && raisedFloor !== null ? (raisedFloor / 100).toString() : safetyFloor;
 
   const salaryLockStatus = useMemo(() => {
     return month ? getSalaryWindowStatus(month, currentDate) : { isLocked: false };
@@ -191,7 +215,7 @@ export function SalarySafelineModal({
     setError(null);
 
     try {
-      const parsedSafetyFloor = Math.round(Number(safetyFloor || 0) * 100);
+      const parsedSafetyFloor = Math.round(Number(floorValue || 0) * 100);
 
       let payload;
       if (salaryLockStatus.isLocked) {
@@ -215,6 +239,7 @@ export function SalarySafelineModal({
         }
         if (creditedDirty) {
           payload.isSalaryCredited = isSalaryCredited;
+          if (floorDirty) payload.isSafetyFloorChosen = true;
         }
       }
 
@@ -345,8 +370,11 @@ export function SalarySafelineModal({
                   required
                   className="sheet-row-input tabular-nums"
                   placeholder="0.00"
-                  value={safetyFloor}
-                  onChange={(e) => setSafetyFloor(e.target.value)}
+                  value={floorValue}
+                  onChange={(e) => {
+                    setSafetyFloor(e.target.value);
+                    setFloorDirty(true);
+                  }}
                 />
               </div>
             </div>

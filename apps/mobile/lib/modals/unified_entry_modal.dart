@@ -131,6 +131,9 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
   // Form Controllers
   final _nameCtrl = TextEditingController();
   final _amountCtrl = TextEditingController();
+  // The minimum balance the salary sets (ADR 0084); sent only when the user typed it
+  final _floorCtrl = TextEditingController();
+  bool _floorTouched = false;
   final _dayCtrl = TextEditingController(text: '${DateTime.now().day}');
   final _customCategoryCtrl = TextEditingController();
   // Optional place tag: the field shows its name; GPS adds coordinates
@@ -167,7 +170,6 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
 
   // Editing: the plan's paid switch, the inline delete / change-type menus,
   // and the values the "Changing: …" line compares against
-  bool _isPaid = false;
   bool _confirmDelete = false;
   bool _showConvert = false;
   bool _deleting = false;
@@ -426,20 +428,13 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
       );
     }
     final valid = targets.any((t) => t.id == _refundTargetId);
-    return DropdownButtonFormField<String?>(
-      borderRadius: AppMenu.radius,
-      dropdownColor: AppMenu.dropdownColor(context),
-      menuMaxHeight: AppMenu.maxHeight,
+    return AppSelectField<String?>(
       key: const ValueKey('refund-for'),
-      initialValue: valid ? _refundTargetId : null,
-      isExpanded: true,
+      value: valid ? _refundTargetId : null,
       decoration: const InputDecoration(labelText: 'Refund for'),
-      items: [
-        const DropdownMenuItem<String?>(value: null, child: Text('Not linked to a spend')),
-        ...targets.map((t) => DropdownMenuItem<String?>(
-              value: t.id,
-              child: Text(_txLabel(t, remaining: _refundRemaining(budget, t)), overflow: TextOverflow.ellipsis),
-            )),
+      options: [
+        const AppSelectOption(null, 'Not linked to a spend'),
+        for (final t in targets) AppSelectOption(t.id, _txLabel(t, remaining: _refundRemaining(budget, t))),
       ],
       onChanged: (id) => setState(() {
         _refundTargetId = id;
@@ -490,7 +485,6 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
       _itemType = t.recurrence != null ? 'recurring' : 'one-time';
       if (_itemType == 'recurring') _dayCtrl.text = '${t.recurrenceDay ?? parsed?.day ?? 1}';
       _isFixed = t.isFixed;
-      _isPaid = !t.isPlanned;
     }
     final accType = _accountTypeOf(budget, t.accountId);
     if (t.accountId != null) {
@@ -545,6 +539,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
   /// typed in for the user: the amount stays empty (the user asked for no autofill).
   void _applySalaryWindow(SalaryWindow w) {
     _salaryWindow = w;
+    if (!_floorTouched && w.minimumBalance != null) _floorCtrl.text = _amountInput(w.minimumBalance!);
     if (_isEditing || _sourceTouched || !w.canLog) return;
     _incSource = 'Salary';
     if (_activeType == EntryType.income) _prefillSalary(w);
@@ -668,6 +663,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
     _placeCtrl.dispose();
     _amountCtrl.dispose();
     _dayCtrl.dispose();
+    _floorCtrl.dispose();
     _customCategoryCtrl.dispose();
     _amountFocus.dispose();
     super.dispose();
@@ -916,7 +912,8 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
         else if (_activeType != EntryType.transfer)
           _buildRows(budget, isRecurring),
 
-        if (_activeType == EntryType.item) ...[
+        // Fixed or Variable is a choice for monthly plans only
+        if (_activeType == EntryType.item && isRecurring) ...[
           const SizedBox(height: 12),
           Row(children: [
             Expanded(child: Text('Rollover', style: AppTypography.inter(fontSize: 13, fontWeight: FontWeight.w600, color: context.palette.textSecondary))),
@@ -1365,12 +1362,13 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
     );
   }
 
-  Widget _rowInput(TextEditingController ctrl, String hint, {Key? key, ValueChanged<String>? onChanged}) {
+  Widget _rowInput(TextEditingController ctrl, String hint, {Key? key, ValueChanged<String>? onChanged, TextInputType? keyboardType}) {
     final p = context.palette;
     return TextField(
       key: key,
       controller: ctrl,
       onChanged: onChanged,
+      keyboardType: keyboardType,
       autofillHints: const <String>[],
       textAlign: TextAlign.end,
       textCapitalization: TextCapitalization.sentences,
@@ -1412,7 +1410,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
         ),
       ),
       if (c != null) ...[
-        line('carry-moved', 'Moves in, still owed (Fixed)', c.moved),
+        line('carry-moved', 'Moves in, still owed', c.moved),
         line('carry-dropped', 'Dropped (Variable, unpaid)', c.dropped),
         line('carry-repeated', 'Repeats on the same date', c.repeated),
       ],
@@ -1445,6 +1443,15 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
           child: _rowInput(_nameCtrl, hint, key: const ValueKey('entry-name'), onChanged: _onDescriptionChanged),
         ),
         if (isRecurring) SetupRow(label: 'When', child: _buildDayStepper()),
+        if (_isSalaryCredit && w?.minimumBalance != null)
+          SetupRow(
+            label: 'Minimum balance (${budget.monthInfo?.currencySymbol ?? '₹'})',
+            labelWidth: 180,
+            child: _rowInput(_floorCtrl, '0',
+                key: const ValueKey('entry-minimum-balance'),
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                onChanged: (_) => _floorTouched = true),
+          ),
       ]),
       if (hasCategory) ...[
         const SizedBox(height: 14),
@@ -1637,7 +1644,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
   /// the calendar, which then shows the picked date.
   Widget _dateRail(String label) {
     final t = _today;
-    final logged = _isPaid || (_activeType != EntryType.item && _activeType != EntryType.goal);
+    final logged = _activeType != EntryType.item && _activeType != EntryType.goal;
     final presets = logged
         ? [t, DateTime(t.year, t.month, t.day - 1), DateTime(t.year, t.month, t.day - 2)]
         : [t, DateTime(t.year, t.month, t.day + 1)];
@@ -1743,7 +1750,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
   /// Spends, income and moves can't be dated after today; a one-time plan can't be before it.
   Future<DateTime?> _pickEntryDate() {
     final logged = _activeType == EntryType.transaction || _activeType == EntryType.income || _activeType == EntryType.transfer;
-    final plan = _activeType == EntryType.item && !_isPaid;
+    final plan = _activeType == EntryType.item;
     return showAppDatePicker(context, _selectedDate,
         firstDate: plan ? _today : null, lastDate: logged ? _today : null);
   }
@@ -1762,7 +1769,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
     if ((_activeType == EntryType.transaction || _activeType == EntryType.income) && day.isAfter(_today)) {
       return "A spend or income can't be dated in the future.";
     }
-    if (_activeType == EntryType.item && !isRecurring && !_isPaid && day.isBefore(_today)) {
+    if (_activeType == EntryType.item && !isRecurring && day.isBefore(_today)) {
       return "A planned payment can't be dated in the past.";
     }
     return null;
@@ -1840,8 +1847,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
       if (_activeType == EntryType.transaction) 'Type': _txType == 'income' ? 'Refund' : 'Spend',
       if (_activeType == EntryType.item) ...{
         'Repeat': recurring ? 'Monthly' : 'One-time',
-        'Rollover': _isFixed ? 'Fixed' : 'Variable',
-        'Status': _isPaid ? 'Paid' : 'Planned',
+        if (recurring) 'Rollover': _isFixed ? 'Fixed' : 'Variable',
       },
       if (_activeType == EntryType.goal) 'Priority': const ['High', 'Medium', 'Low'][_goalPriority.clamp(0, 2)],
     };
@@ -2013,28 +2019,6 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
               child: const Text('Already paid?', overflow: TextOverflow.ellipsis),
             ),
           )
-        else if (isPlan)
-          Flexible(
-            child: Semantics(
-              toggled: _isPaid,
-              label: _isPaid ? 'Payment done' : 'Payment pending',
-              child: InkWell(
-                key: const ValueKey('entry-paid-toggle'),
-                onTap: () => setState(() => _isPaid = !_isPaid),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  ExcludeSemantics(
-                    child: Switch(value: _isPaid, onChanged: (v) => setState(() => _isPaid = v)),
-                  ),
-                  const SizedBox(width: 4),
-                  Flexible(
-                    child: Text(_isPaid ? 'Payment done' : 'Payment pending',
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTypography.inter(fontSize: 13, fontWeight: FontWeight.w600, color: _isPaid ? p.goodInk : p.textSecondary)),
-                  ),
-                ]),
-              ),
-            ),
-          )
         else if (_canAddAnother)
           Flexible(
             child: TextButton(
@@ -2045,7 +2029,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
           )
         else
           const Spacer(),
-        if (isPlan || _canAddAnother) const Spacer(),
+        if ((isPlan && !_isEditing) || _canAddAnother) const Spacer(),
         FilledButton(
           key: const ValueKey('entry-primary'),
           style: FilledButton.styleFrom(
@@ -2340,6 +2324,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
             late: w?.isLate ?? false,
             year: w?.year,
             month: w?.month,
+            safetyFloor: _floorTouched && _floorCtrl.text.trim().isNotEmpty ? toMinorUnits(num.tryParse(_floorCtrl.text.trim()) ?? 0) : null,
           );
           if (!mounted) return;
           final messenger = ScaffoldMessenger.of(context);
@@ -2406,8 +2391,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
           'date': isRecurring ? null : dateStr,
           'type': _itemType,
           'category': cat.isNotEmpty ? cat : 'Other',
-          'isFixed': _isFixed,
-          if (_isEditing) 'isPaid': _isPaid,
+          'isFixed': isRecurring ? _isFixed : true,
           if (_selectedAccountId != null) ...{
             'accountType': isWallet ? 'wallet' : 'bank',
             if (!isWallet) 'bankAccountId': _selectedAccountId,
@@ -2473,7 +2457,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
       if (_activeType == EntryType.transaction || _activeType == EntryType.item) await memory.rememberCategoryUse(cat);
       if (_activeType == EntryType.item) {
         await memory.rememberChoice('repeat', _itemType);
-        await memory.rememberChoice('fixed', '$_isFixed');
+        if (_itemType == 'recurring') await memory.rememberChoice('fixed', '$_isFixed');
       }
       if (_activeType == EntryType.transfer) await memory.rememberChoice('move', _moveTarget);
 

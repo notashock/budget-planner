@@ -134,9 +134,23 @@ void main() {
 
     await pump(tester, budget);
     expect(find.textContaining('Spending in '), findsOneWidget);
+    // One card: it grows in place and folds back, and the total is shown once
+    final card = find.byKey(const ValueKey('tx-spend-card'));
+    final closed = tester.getSize(card).height;
     await tester.tap(find.byKey(const ValueKey('tx-spend-shelf')));
     await tester.pump();
-    expect(find.text('Spending by category'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 60));
+    final opening = tester.getSize(card).height;
+    await tester.pumpAndSettle();
+    final open = tester.getSize(card).height;
+    expect(opening, allOf(greaterThan(closed), lessThan(open)));
+    for (final c in spend.categories) {
+      expect(find.descendant(of: card, matching: find.text(c.name)), findsOneWidget);
+    }
+    expect(find.descendant(of: card, matching: find.text(formatCurrencyWhole(spend.total))), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('tx-spend-shelf')));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(card).height, closed);
   });
 
   testWidgets('rows show the right sign and badge for each kind', (tester) async {
@@ -182,5 +196,56 @@ void main() {
     final header = rent.schedule == TxSchedule.overdue ? 'OVERDUE' : dayLabel(rent.plannedDate!, today).toUpperCase();
     expect(find.text(header), findsOneWidget);
     expect(find.byKey(ValueKey('mark-paid-${rent.id}')), findsOneWidget);
+  });
+
+  testWidgets('sorts and filters from one menu that stays open, and clears with the chips', (tester) async {
+    final budget = (await tester.runAsync(load))!;
+    final filters = TxFilters();
+    addTearDown(filters.dispose);
+    await tester.pumpWidget(ChangeNotifierProvider<BudgetProvider>.value(
+      value: budget,
+      child: MaterialApp(
+        home: Scaffold(
+          appBar: AppBar(actions: [TxFilterMenu(filters: filters)]),
+          body: TransactionsScreen(filters: filters),
+        ),
+      ),
+    ));
+    await tester.pump();
+    final account = budget.accountNamesById.entries.first;
+    Finder inMenu(String text) =>
+        find.descendant(of: find.byKey(const ValueKey('app-menu')), matching: find.text(text)).hitTestable();
+    Future<void> tap(Finder f) async {
+      await tester.tap(f);
+      await tester.pumpAndSettle();
+    }
+
+    await tap(find.byKey(const ValueKey('tx-filter-menu')));
+    expect(inMenu('Oldest first'), findsNothing, reason: 'folded');
+    expect(inMenu('Status'), findsNothing, reason: 'only on Planned');
+
+    await tap(inMenu('Sort'));
+    await tap(inMenu('Oldest first'));
+    expect(filters.sort, TxSort.oldest);
+    expect(inMenu('Oldest first'), findsOneWidget, reason: 'named on the folded row');
+
+    await tap(inMenu('Account'));
+    await tap(inMenu(account.value));
+    expect(filters.accountId, account.key);
+    expect(filters.active, isTrue);
+
+    await tester.tapAt(const Offset(20, 500));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('app-menu')), findsNothing);
+    await tap(find.bySemanticsLabel('Remove sort Oldest first'));
+    await tap(find.bySemanticsLabel('Remove filter ${account.value}'));
+    expect(filters.active, isFalse);
+
+    filters.update(planned: true);
+    await tester.pumpAndSettle();
+    await tap(find.byKey(const ValueKey('tx-filter-menu')));
+    await tap(inMenu('Status'));
+    await tap(inMenu('Overdue'));
+    expect(filters.status, TxSchedule.overdue);
   });
 }

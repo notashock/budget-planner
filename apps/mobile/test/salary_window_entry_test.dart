@@ -11,6 +11,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'helpers/fixture_budget.dart';
+
 String _iso(DateTime d) => '${d.year}-${'${d.month}'.padLeft(2, '0')}-${'${d.day}'.padLeft(2, '0')}';
 final _now = DateTime.now();
 String _day(int offset) => _iso(DateTime(_now.year, _now.month, _now.day + offset));
@@ -45,12 +47,16 @@ class FakeBudget extends BudgetProvider {
   @override
   List<dynamic> get transactions => [
         {'_id': 'rent', 'name': 'Rent', 'status': 'planned', 'origin': 'planned', 'amount': 2500000, 'date': '2026-11-28', 'isFixed': true, 'recurrence': 'monthly'},
-        {'_id': 'dinner', 'name': 'Dinner', 'status': 'planned', 'origin': 'planned', 'amount': 200000, 'date': '2026-11-29', 'isFixed': false},
+        {'_id': 'dinner', 'name': 'Dinner', 'status': 'planned', 'origin': 'planned', 'amount': 200000, 'date': '2026-11-29', 'isFixed': false, 'recurrence': 'monthly'},
+        {'_id': 'gift', 'name': 'Gift', 'status': 'planned', 'origin': 'planned', 'amount': 100000, 'date': '2026-11-29', 'isFixed': false},
       ];
 
   @override
-  Future<void> creditSalary({num? amount, String? bankAccountId, String? date, bool late = false, int? year, int? month}) async {
-    credited = {'amount': amount, 'bank': bankAccountId, 'date': date, 'late': late, 'year': year, 'month': month};
+  Future<void> creditSalary({num? amount, String? bankAccountId, String? date, bool late = false, int? year, int? month, int? safetyFloor}) async {
+    credited = {
+      'amount': amount, 'bank': bankAccountId, 'date': date, 'late': late, 'year': year, 'month': month,
+      if (safetyFloor != null) 'floor': safetyFloor,
+    };
   }
 }
 
@@ -85,6 +91,17 @@ Future<FakeBudget> open(WidgetTester tester, Map<String, dynamic> window, {Entry
 }
 
 void main() {
+  test('logging the salary of a next month that already exists opens that month', () async {
+    final fb = FixtureBudget();
+    final budget = await fb.load();
+    // Started by hand before payday: the server credits it and names no new month
+    final y = budget.currentMonth == 12 ? budget.currentYear + 1 : budget.currentYear, m = budget.currentMonth % 12 + 1;
+    (fb.fixtures['periods'] as List).add({'_id': 'next', 'year': y, 'month': m, 'isSalaryCredited': true});
+    await budget.creditSalary(amount: 5000000, date: _day(0), year: y, month: m);
+    expect((budget.currentYear, budget.currentMonth), (y, m));
+    expect(fb.requests.map((r) => r.url.path), contains('/api/v1/periods/$y/$m'));
+  });
+
   group('SalaryWindow', () {
     final w = SalaryWindow.fromJson(_window('open'));
     test('reads the window and the period it credits', () {
@@ -110,11 +127,11 @@ void main() {
       expect(SalaryWindow.fromJson(after('2026-12-05')).canEditLast, isTrue);
       expect(SalaryWindow.fromJson(after('2026-12-06')).canEditLast, isFalse);
     });
-    test('carryPreview: unpaid Fixed moves, unpaid Variable drops, monthly plans repeat', () {
+    test('carryPreview: unpaid one-time and Fixed move, unpaid Variable drops, monthly plans repeat', () {
       final c = carryPreview(FakeBudget(_window('open')).transactions.map(Transaction.fromJson).toList());
-      expect(c.moved, ['Rent']);
+      expect(c.moved, ['Rent', 'Gift']);
       expect(c.dropped, ['Dinner']);
-      expect(c.repeated, ['Rent']);
+      expect(c.repeated, ['Rent', 'Dinner']);
     });
   });
 
@@ -123,7 +140,7 @@ void main() {
     final budget = await open(tester, {..._window('open'), 'lastCreditedDate': _day(-29), 'opensOn': _day(-3), 'closesOn': _day(7), 'today': _day(0)});
     expect(find.text('Salary'), findsOneWidget);
     expect(find.byKey(const ValueKey('entry-salary-window')), findsOneWidget);
-    expect(find.text('Moves in, still owed (Fixed): Rent'), findsOneWidget);
+    expect(find.text('Moves in, still owed: Rent, Gift'), findsOneWidget);
     expect(find.text('Dropped (Variable, unpaid): Dinner'), findsOneWidget);
     expect(find.byKey(const ValueKey('entry-income-note')), findsNothing);
     // No autofill: the user types the amount
@@ -135,6 +152,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(budget.credited, {'amount': 8000000, 'bank': 'b1', 'date': _day(0), 'late': false, 'year': 2026, 'month': 11});
     expect(find.text('Salary logged'), findsOneWidget);
+  });
+
+  testWidgets('the raised minimum balance is shown with the salary, and sent only when changed', (tester) async {
+    final window = {..._window('open'), 'lastCreditedDate': _day(-29), 'opensOn': _day(-3), 'closesOn': _day(7), 'today': _day(0), 'minimumBalance': 1400000};
+    final field = find.byKey(const ValueKey('entry-minimum-balance'));
+    for (final typed in [null, '12000']) {
+      final budget = await open(tester, window);
+      expect(tester.widget<TextField>(field).controller!.text, '14000');
+      await tester.enterText(find.byKey(const ValueKey('entry-amount')), '80000');
+      if (typed != null) await tester.enterText(field, typed);
+      await tester.pump();
+      await tester.tap(find.text('Add'));
+      await tester.pumpAndSettle();
+      expect(budget.credited?['floor'], typed == null ? null : 1200000);
+    }
   });
 
   testWidgets('Add spend inside the salary window opens with an empty amount', (tester) async {

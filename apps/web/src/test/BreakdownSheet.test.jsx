@@ -32,8 +32,9 @@ describe('BreakdownSheet', () => {
     expect(await screen.findByText('vs 1 Nov – 10 Nov')).toBeInTheDocument();
     expect(within(stat('Spent')).getByText('₹12,000')).toBeInTheDocument();
     expect(within(stat('Spent')).getByLabelText('20% more than Nov')).toHaveClass('is-bad');
+    expect(within(stat('Spent')).getByText('vs ₹10,000')).toBeInTheDocument();
     expect(within(stat('Income')).getByLabelText('10% more than Nov')).toHaveClass('is-good');
-    expect(within(stat('Saved')).getByText('78% of income')).toBeInTheDocument();
+    expect(within(stat('Saved')).getByText('78% saved')).toBeInTheDocument();
   });
 
   it('steps to an earlier month and stops at the first one', async () => {
@@ -96,6 +97,15 @@ describe('BreakdownSheet', () => {
     // A finished month opens on its dearest day
     fireEvent.click(screen.getByRole('button', { name: 'Month before' }));
     expect(screen.getByRole('button', { name: 'Thu, 5 Nov: ₹10,000' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('shows the amount or count each Day figure is measured against', async () => {
+    open();
+    fireEvent.click(await screen.findByRole('tab', { name: 'Day' }));
+    expect(stat('Everyday per day')).toHaveTextContent('vs ₹1,000');
+    expect(stat('No-spend days')).toHaveTextContent('vs 9');
+    // Nothing to measure today against
+    expect(stat('Today')).not.toHaveTextContent('vs');
   });
 
   it("tries again when a day's entries could not load", async () => {

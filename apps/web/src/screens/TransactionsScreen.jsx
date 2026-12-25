@@ -1,15 +1,14 @@
 import React, { useState, useMemo, useEffect, useRef, useDeferredValue } from 'react';
-import { formatCurrency, formatCurrencyWhole, formatDisplayDate, formatEntryTime, groupSpendByCategory } from '@budget/engine';
+import { formatCurrency, formatDisplayDate, formatEntryTime } from '@budget/engine';
 import { XIcon, SearchIcon, EyeIcon, CheckIcon } from '../components/Icons.jsx';
-import { SortMenu } from '../components/SortMenu.jsx';
+import { SortFilterMenu } from '../components/SortFilterMenu.jsx';
 import { ScreenHeader } from '../components/ScreenHeader.jsx';
 import { AnimatedModal } from '../components/AnimatedModal.jsx';
-import { useConfirm } from '../components/ui/ConfirmDialog.jsx';
 import { ReclassifyHeldLentModal } from '../components/ReclassifyHeldLentModal.jsx';
 import { SettleSheet, needsPayDetails } from '../components/SettleSheet.jsx';
 import { ActionMenu } from '../components/ActionMenu.jsx';
 import { useGrowingList } from '../hooks/useGrowingList.jsx';
-import { CategoryBreakdown } from '../components/CategoryBreakdown.jsx';
+import { SpendingCard } from '../components/SpendingCard.jsx';
 
 // Held & Lent money (ADR 0069): moves cash, never income or spending
 const PASS_THROUGH_IN = ['held_in', 'lent_repaid'];
@@ -21,13 +20,18 @@ function pad(n) {
 }
 
 const SORT_OPTIONS = [
-  { value: 'recent', label: 'Most recent', short: 'Recent' },
-  { value: 'oldest', label: 'Oldest first', short: 'Oldest' },
-  { value: 'amount-desc', label: 'Amount: high to low', short: 'Amount ↓' },
-  { value: 'amount-asc', label: 'Amount: low to high', short: 'Amount ↑' }
+  { value: 'recent', label: 'Most recent' },
+  { value: 'oldest', label: 'Oldest first' },
+  { value: 'amount-desc', label: 'Amount: high to low' },
+  { value: 'amount-asc', label: 'Amount: low to high' }
 ];
 
-const PLANNED_FILTERS = [['all', 'All statuses'], ['due', 'Due'], ['overdue', 'Overdue'], ['upcoming', 'Planned']];
+const PLANNED_FILTERS = [
+  { value: 'all', label: 'All statuses' },
+  { value: 'due', label: 'Due' },
+  { value: 'overdue', label: 'Overdue' },
+  { value: 'upcoming', label: 'Planned' }
+];
 
 /** Day header for a YYYY-MM-DD date: "Today · Mon 23", "Yesterday · Sun 22", else "Thu, 5 Nov". */
 export function dayLabel(dateStr, todayStr) {
@@ -83,7 +87,6 @@ export function TransactionsScreen({
   // Given while older entries are still on the server: loads the next part
   onLoadEarlier
 }) {
-  const confirm = useConfirm();
   // Main view segment: 'transactions' (successful) vs 'planned' (commitments)
   const [activeSegment, setActiveSegment] = useState('transactions'); // 'transactions' | 'planned'
   
@@ -102,7 +105,6 @@ export function TransactionsScreen({
 
   // Modals for Actions
   const [payingTx, setPayingTx] = useState(null);
-  const [cancellingGoalTx, setCancellingGoalTx] = useState(null);
 
   const now = new Date();
   const todayStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
@@ -112,12 +114,11 @@ export function TransactionsScreen({
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') {
         if (payingTx) setPayingTx(null);
-        if (cancellingGoalTx) setCancellingGoalTx(null);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [payingTx, cancellingGoalTx]);
+  }, [payingTx]);
 
   // Combined accounts list
   const allAccounts = useMemo(() => {
@@ -288,23 +289,6 @@ export function TransactionsScreen({
     return list.sort((a, b) => compareTransactions(a, b, sortBy, true));
   }, [plannedTransactions, originFilter, selectedAccountFilter, plannedFilter, searchTokens, accountLookupMap, sortBy]);
 
-  // Cancellation prompt
-  const handlePromptCancel = async (tx) => {
-    if (tx.origin === 'goal' || tx.goalId) {
-      setCancellingGoalTx(tx);
-    } else {
-      if (await confirm({ title: `Cancel "${tx.name}"?`, message: 'It will be removed from your forecast.', confirmLabel: 'Remove', cancelLabel: 'Keep', danger: true })) {
-        onCancelTransaction?.(tx.id || tx._id);
-      }
-    }
-  };
-
-  const handleConfirmCancelGoal = async (action) => {
-    if (!cancellingGoalTx) return;
-    await onCancelTransaction?.(cancellingGoalTx.id || cancellingGoalTx._id, { goalAction: action });
-    setCancellingGoalTx(null);
-  };
-
   const hasUrgentCommitments = overdueCount > 0 || dueCount > 0;
 
   // Only the open tab is drawn, and a long one in steps
@@ -335,29 +319,27 @@ export function TransactionsScreen({
     .filter((t) => !t.isIncome && t.origin !== 'transfer'
       && !PASS_THROUGH_IN.includes(t.origin) && !PASS_THROUGH_OUT.includes(t.origin) && t.amount > 0)
     .map((t) => ({ amount: -Math.abs(t.amount), category: t.category, origin: t.origin, isActual: true })), [successfulTransactions]);
-  const spending = useMemo(() => groupSpendByCategory(spendEvents, { topN: 5 }), [spendEvents]);
   const monthName = month?.month
     ? new Date(month.year, month.month - 1, 1).toLocaleDateString('en-US', { month: 'long' })
     : 'this month';
 
-  const filterItems = [
-    { heading: 'Account' },
-    { label: 'All accounts', checked: selectedAccountFilter === 'all', onClick: () => setSelectedAccountFilter('all') },
-    ...allAccounts.map((a) => {
-      const id = a.id || a._id;
-      return { label: a.name, checked: selectedAccountFilter === id, onClick: () => setSelectedAccountFilter(id) };
-    }),
-    ...(activeSegment === 'planned' ? [
-      { heading: 'Status' },
-      ...PLANNED_FILTERS.map(([value, label]) => ({
-        label,
-        checked: plannedFilter === value,
-        onClick: () => setPlannedFilter(value),
-      })),
-    ] : []),
-  ];
+  const listGroups = [
+    { label: 'Sort', value: sortBy, onChange: setSortBy, options: SORT_OPTIONS },
+    {
+      label: 'Account',
+      value: selectedAccountFilter,
+      onChange: setSelectedAccountFilter,
+      options: [{ value: 'all', label: 'All accounts' }, ...allAccounts.map((a) => ({ value: a.id || a._id, label: a.name }))],
+    },
+    activeSegment === 'planned' && { label: 'Status', value: plannedFilter, onChange: setPlannedFilter, options: PLANNED_FILTERS },
+  ].filter(Boolean);
 
   const activeFilterChips = [
+    sortBy !== 'recent' && {
+      key: 'sort',
+      label: SORT_OPTIONS.find((o) => o.value === sortBy)?.label,
+      clear: () => setSortBy('recent'),
+    },
     selectedAccountFilter !== 'all' && {
       key: 'account',
       label: accountName(selectedAccountFilter) || 'Account',
@@ -365,7 +347,7 @@ export function TransactionsScreen({
     },
     activeSegment === 'planned' && plannedFilter !== 'all' && {
       key: 'status',
-      label: PLANNED_FILTERS.find(([value]) => value === plannedFilter)?.[1],
+      label: PLANNED_FILTERS.find((o) => o.value === plannedFilter)?.label,
       clear: () => setPlannedFilter('all'),
     },
   ].filter(Boolean);
@@ -445,6 +427,7 @@ export function TransactionsScreen({
     const plannedAmt = tx.plannedAmount !== undefined && tx.plannedAmount !== null ? tx.plannedAmount : Math.abs(tx.amount || 0);
     const date = tx.plannedDate || tx.date;
     const title = tx.name || tx.category;
+    const isSalary = tx.origin === 'salary';
     const accountText = accountName(tx.accountId) || 'Default Account';
     const categoryText = tx.isIncome ? 'Income' : (tx.category || 'Uncategorised');
     const caption = [accountText, categoryText, (!isGrouped || isOverdue) && formatDisplayDate(date, true)]
@@ -475,17 +458,25 @@ export function TransactionsScreen({
         <span className="tx-col tx-col-account">{accountText}</span>
         <span className="tx-col tx-col-date tabular-nums">{formatDisplayDate(date, true)}</span>
         <span className="tx-amount-display tabular-nums">
-          {tx.origin === 'salary' && plannedAmt === 0 ? '—' : formatCurrency(plannedAmt, currencySymbol)}
+          {isSalary && plannedAmt === 0 ? '—' : formatCurrency(plannedAmt, currencySymbol)}
         </span>
         <div className="tx-row-actions">
           {!isReviewMode && (
-            <ActionMenu
-              label={`Actions for ${title}`}
-              items={[
-                { label: 'Mark paid with details', ariaLabel: 'Mark paid with details', onClick: () => setPayingTx(tx) },
-                { label: 'Cancel', ariaLabel: 'Cancel commitment', danger: true, onClick: () => handlePromptCancel(tx) }
-              ]}
-            />
+            <>
+              {/* The planned salary is not a payment to call off by a slip of the finger: it stays in the menu */}
+              {!isSalary && (
+                <button type="button" className="tx-cancel" onClick={() => onCancelTransaction?.(tx)} title="Cancel" aria-label={`Cancel ${title}`}>
+                  <XIcon size={13} />
+                </button>
+              )}
+              <ActionMenu
+                label={`Actions for ${title}`}
+                items={[
+                  { label: 'Mark paid with details', ariaLabel: 'Mark paid with details', onClick: () => setPayingTx(tx) },
+                  isSalary && { label: 'Cancel', ariaLabel: `Cancel ${title}`, danger: true, onClick: () => onCancelTransaction?.(tx) }
+                ].filter(Boolean)}
+              />
+            </>
           )}
         </div>
       </div>
@@ -514,7 +505,7 @@ export function TransactionsScreen({
         <ScreenHeader
           className="apple-tx-title-group tx-desktop-header"
           title="Transactions"
-          actions={<ActionMenu label="Filter transactions" className="tx-filter-menu" items={filterItems} />}
+          actions={<SortFilterMenu label="Sort and filter" groups={listGroups} />}
         />
 
         <div className="apple-tx-row1-actions">
@@ -536,8 +527,6 @@ export function TransactionsScreen({
                 <XIcon size={12} />
               </button>
             )}
-            <span className="apple-search-sort-divider" />
-            <SortMenu value={sortBy} onChange={setSortBy} label="Sort transactions" options={SORT_OPTIONS} />
           </div>
 
           {isReviewMode && (
@@ -585,7 +574,7 @@ export function TransactionsScreen({
         </div>
 
         {activeFilterChips.map((chip) => (
-          <button key={chip.key} type="button" className="tx-active-filter" onClick={chip.clear} aria-label={`Remove filter ${chip.label}`}>
+          <button key={chip.key} type="button" className="tx-active-filter" onClick={chip.clear} aria-label={`Remove ${chip.key === 'sort' ? 'sort' : 'filter'} ${chip.label}`}>
             <span>{chip.label}</span>
             <XIcon size={11} />
           </button>
@@ -594,31 +583,13 @@ export function TransactionsScreen({
 
       {activeSegment === 'transactions' ? (
         <div id="panel-transactions" role="tabpanel" aria-labelledby="tab-transactions">
-          {spending.total > 0 && (
-            <>
-              <button
-                type="button"
-                className="tx-spend-shelf"
-                aria-expanded={showBreakdown}
-                aria-controls="tx-category-breakdown"
-                onClick={() => setShowBreakdown((v) => !v)}
-              >
-                <span className="tx-spend-shelf-label">Spending in {monthName}</span>
-                <span className={`tx-spend-shelf-chev${showBreakdown ? ' open' : ''}`} aria-hidden="true">›</span>
-                <span className="tx-spend-shelf-bars" aria-hidden="true">
-                  {spending.categories.map((c) => (
-                    <span key={c.name} style={{ height: `${Math.max(18, (c.total / spending.max) * 100)}%` }} />
-                  ))}
-                </span>
-                <span className="tx-spend-shelf-total tabular-nums">{formatCurrencyWhole(spending.total, currencySymbol)}</span>
-              </button>
-              {showBreakdown && (
-                <div id="tx-category-breakdown" className="tx-category-breakdown">
-                  <CategoryBreakdown events={spendEvents} currencySymbol={currencySymbol} />
-                </div>
-              )}
-            </>
-          )}
+          <SpendingCard
+            title={`Spending in ${monthName}`}
+            events={spendEvents}
+            currencySymbol={currencySymbol}
+            open={showBreakdown}
+            onToggle={() => setShowBreakdown((v) => !v)}
+          />
 
           {displayedSuccessful.length === 0 ? (
             <div className="apple-tx-empty-state tx-empty-state">
@@ -651,30 +622,6 @@ export function TransactionsScreen({
         currencySymbol={currencySymbol}
         simulation={simulation}
       />
-
-      {/* Goal Cancellation Destination Prompt Modal */}
-      <AnimatedModal
-        isOpen={Boolean(cancellingGoalTx)}
-        onClose={() => setCancellingGoalTx(null)}
-        maxWidth="440px"
-        title="Cancel scheduled goal"
-      >
-        {cancellingGoalTx && (
-          <div className="form-stack">
-            <p className="field-hint">
-              This planned transaction is linked to your goal <strong>{cancellingGoalTx.name}</strong>. What should happen to the goal?
-            </p>
-            <div className="sheet-actions">
-              <button type="button" className="btn-primary" onClick={() => handleConfirmCancelGoal('return_to_logged')}>
-                Keep the goal, plan it later
-              </button>
-              <button type="button" className="link-btn danger" onClick={() => handleConfirmCancelGoal('dropped')}>
-                Drop the goal
-              </button>
-            </div>
-          </div>
-        )}
-      </AnimatedModal>
 
       {/* Held & Lent entries can't be edited in place: delete and log again */}
       <AnimatedModal isOpen={Boolean(relogTx)} onClose={() => setRelogTx(null)} maxWidth="440px" dataTestId="relog-held-lent" title="Change this entry">

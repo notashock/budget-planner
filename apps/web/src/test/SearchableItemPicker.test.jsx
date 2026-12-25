@@ -4,7 +4,7 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { SearchableItemPicker } from '../components/SearchableItemPicker.jsx';
 
 const mockItems = [
-  { _id: 'item-1', name: 'Apartment Rent', amount: 2500000, type: 'expense', isFixed: true },
+  { _id: 'item-1', name: 'Apartment Rent', amount: 2500000, type: 'recurring', isFixed: true },
   { _id: 'item-2', name: 'Grocery Budget', amount: 800000, type: 'expense', isFixed: false },
   { _id: 'item-3', name: 'Freelance Payout', amount: 1500000, type: 'income', isFixed: false }
 ];
@@ -34,7 +34,7 @@ describe('SearchableItemPicker component', () => {
     );
 
     expect(screen.getByText('Apartment Rent')).toBeInTheDocument();
-    expect(screen.getByText('(₹25,000.00)')).toBeInTheDocument();
+    expect(screen.getByText('₹25,000.00')).toBeInTheDocument();
     expect(screen.getByText('Fixed')).toBeInTheDocument();
   });
 

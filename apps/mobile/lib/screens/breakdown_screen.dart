@@ -237,7 +237,7 @@ class _BreakdownScreenState extends State<BreakdownScreen> {
       ] else ...[
         stat('Income', 'income', tone: Tone.moneyIn),
         stat('Spent', 'spent', tone: Tone.out, upIsGood: false),
-        stat('Saved', 'saved', note: rate != null && period['saved'] > 0 ? '$rate% of income' : null),
+        stat('Saved', 'saved', note: rate != null && period['saved'] > 0 ? '$rate% saved' : null),
         stat('Net worth', 'endBalance'),
       ],
     ]);
@@ -291,7 +291,7 @@ class _BreakdownScreenState extends State<BreakdownScreen> {
             label: 'Last 7 days',
             value: _money(data.last7),
             delta: DeltaText(data.last7Change, symbol: _symbol, upIsGood: false, against: 'the 7 days before'),
-            note: data.last7Change == null ? null : 'vs 7 before',
+            note: data.last7Change == null ? null : '7 days before',
           ),
         ] else ...[
           StatCard(label: 'Everyday spending', value: _money(month['everyday']), delta: delta('everyday')),
@@ -331,8 +331,8 @@ class _BreakdownScreenState extends State<BreakdownScreen> {
       if (year.wholeMonths > 0)
         FactList(title: 'Typical month', facts: [
           fact('Spent', _money(year['averageSpent'])),
-          if (!_isAccount) fact('Saved', _money(year['averageSaved'])),
-          if (!_isAccount && year.bestMonth != null) fact('Saved the most', monthNameOf(year.bestMonth!)),
+          if (!_isAccount) fact('Left over', _money(year['averageSaved'])),
+          if (!_isAccount && year.bestMonth != null) fact('Most left over', monthNameOf(year.bestMonth!)),
           if (year.costliestMonth != null) fact('Spent the most', monthNameOf(year.costliestMonth!)),
         ]),
       MonthTable(months: year.months, isAccount: _isAccount, symbol: _symbol),

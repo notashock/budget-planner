@@ -11,6 +11,7 @@ import '../theme/app_palette.dart';
 import '../theme/app_typography.dart';
 import '../widgets/confirm_dialog.dart';
 import '../widgets/glass.dart';
+import 'cancel_with_undo.dart';
 import 'mark_paid_modal.dart';
 import 'unified_entry_modal.dart';
 
@@ -308,15 +309,15 @@ class TransactionDetailModal extends StatelessWidget {
                           : () async {
                               final navigator = Navigator.of(context);
                               final scaffoldMessenger = ScaffoldMessenger.of(context);
+                              if (v.payable != null) {
+                                // A plan is cancelled at once, with Undo in the message
+                                if (await cancelWithUndo(context, v.payable!)) navigator.pop();
+                                return;
+                              }
                               final confirmed = await confirmDestructive(
                                 context,
-                                title: v.isPlanned
-                                    ? 'Cancel this commitment?'
-                                    : (v.flow == MoneyFlow.moved ? 'Delete this transfer?' : 'Delete this transaction?'),
-                                message: v.isPlanned
-                                    ? 'It will be removed from your plan.'
-                                    : 'Account balances will be recalculated. This can\'t be undone.',
-                                confirmLabel: v.isPlanned ? 'Cancel commitment' : 'Delete',
+                                title: v.flow == MoneyFlow.moved ? 'Delete this transfer?' : 'Delete this transaction?',
+                                message: 'Account balances will be recalculated. This can\'t be undone.',
                               );
                               if (!confirmed) return;
                               try {
@@ -379,7 +380,7 @@ class _DetailView {
   /// Set when it is a planned bill that can be marked paid.
   final Transaction? payable;
 
-  /// Deletes (or, for a planned bill, cancels) it; null when there is nothing to remove.
+  /// Deletes it (a planned bill is cancelled through [payable]); null when there is nothing to remove.
   final Future<void> Function(BudgetProvider budget)? remove;
 
   const _DetailView({
@@ -439,7 +440,7 @@ class _DetailView {
       editable: canEdit ? t : null,
       payable: t.isPlanned ? t : null,
       // The server removes a transfer's linked transfer record with its transaction.
-      remove: cancelled ? null : (b) => t.isPlanned ? b.cancelTransaction(t.id) : b.deleteTransaction(t.id),
+      remove: cancelled ? null : (b) => b.deleteTransaction(t.id),
     );
   }
 

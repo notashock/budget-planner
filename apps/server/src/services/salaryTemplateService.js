@@ -13,6 +13,7 @@ import { AppError, ValidationError, NotFoundError } from '../utils/errors.js';
 import { serialize } from '../utils/serializer.js';
 import { isHistoricalPastMonth } from '../domain/monthLifecycle.js';
 import { adoptEntriesWithoutMonth } from '../domain/monthHelpers.js';
+import { inheritedMinimumBalance } from '../domain/minimumBalance.js';
 import { LedgerService } from '../domain/ledgerService.js';
 import { carryPlansIntoCycle } from '../domain/recurringPlans.js';
 import { localNow } from '../utils/clock.js';
@@ -331,6 +332,7 @@ export const SalaryTemplateService = {
         orderBy: [desc(s.months.year), desc(s.months.month)]
       });
 
+      const settings = await db.query.settings.findFirst({ where: eq(s.settings.userId, userId) });
       const userAccounts = await db.query.accounts.findMany({
         where: and(eq(s.accounts.userId, userId), eq(s.accounts.isArchived, false))
       });
@@ -364,7 +366,7 @@ export const SalaryTemplateService = {
         openingBalance: initialTotalOpening,
         incomeAmount: template.amount,
         salaryAccountId: template.receivingAccountId,
-        safetyFloor: predecessor?.safetyFloor || 0,
+        safetyFloor: inheritedMinimumBalance(predecessor, settings),
         unplannedAllowance: 0,
         isSalaryCredited: false,
         salaryCreditedDate: null

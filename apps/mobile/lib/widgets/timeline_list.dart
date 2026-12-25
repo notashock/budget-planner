@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../engine/engine.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_typography.dart';
+import 'cancel_plan_button.dart';
 import 'min_tap.dart';
 import 'web_icons.dart';
 import 'motion.dart';
@@ -39,6 +40,12 @@ class TimelineListWidget extends StatefulWidget {
   final void Function(TimelineEvent event)? onPay;
   final void Function(TimelineEvent event)? onEdit;
 
+  /// The action of a planned row's ✕, or null when that event can't be
+  /// cancelled in one tap. Such a row has ✕ in place of the pencil and opens
+  /// [onOpen] on a tap, where it can be edited.
+  final VoidCallback? Function(TimelineEvent event)? cancelFor;
+  final void Function(TimelineEvent event)? onOpen;
+
   const TimelineListWidget({
     super.key,
     required this.simulation,
@@ -56,6 +63,8 @@ class TimelineListWidget extends StatefulWidget {
     this.accountIsWallet = false,
     this.onPay,
     this.onEdit,
+    this.cancelFor,
+    this.onOpen,
   });
 
   @override
@@ -393,6 +402,7 @@ class _TimelineListWidgetState extends State<TimelineListWidget> {
   /// caption line (account · balance), amount on the right.
   Widget _row(AppPalette p, _Row r) {
     final selected = widget.selectedDay == r.e.day;
+    final cancel = r.isPlanned ? widget.cancelFor?.call(r.e) : null;
     final transferAmount = (num.tryParse('${r.e.raw['transferAmount']}') ?? 0).round();
     final (amount, amountColour) = r.isTransfer && widget.accountName == null
         ? (formatCurrency(transferAmount, symbol: widget.currencySymbol), p.textSecondary)
@@ -407,7 +417,9 @@ class _TimelineListWidgetState extends State<TimelineListWidget> {
     return Material(
       color: rowBg ?? Colors.transparent,
       child: InkWell(
-        onTap: () => widget.onSelectDay?.call(selected ? null : r.e.day),
+        onTap: cancel != null && widget.onOpen != null
+            ? () => widget.onOpen!(r.e)
+            : () => widget.onSelectDay?.call(selected ? null : r.e.day),
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 58),
           child: Row(children: [
@@ -462,7 +474,9 @@ class _TimelineListWidgetState extends State<TimelineListWidget> {
             ),
             const SizedBox(width: 10),
             Text(amount, style: AppTypography.inter(fontSize: 14, fontWeight: FontWeight.w600, color: amountColour)),
-            if (widget.onEdit != null && r.e.transactionId != null)
+            if (cancel != null)
+              CancelPlanButton(name: r.label, onPressed: cancel)
+            else if (widget.onEdit != null && r.e.transactionId != null)
               IconButton(
                 tooltip: 'Edit entry',
                 constraints: const BoxConstraints(minWidth: 48, minHeight: 48),

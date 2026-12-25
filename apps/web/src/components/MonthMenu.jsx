@@ -1,6 +1,7 @@
-import React, { useState, useMemo, useRef, useEffect } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 import { isFuturePeriod, formatPeriodLabel } from '@budget/engine';
-import { PlusIcon, ChevronDownIcon } from './Icons.jsx';
+import { PlusIcon } from './Icons.jsx';
+import { MenuChevron, MenuDivider, MenuHeading, MenuItem, MenuPanel, openWithArrows } from './ui/Menu.jsx';
 
 const MONTH_NAMES = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -16,19 +17,8 @@ export function MonthMenu({
   onOpenRollover,
   nextMonthLabel = 'Next Month'
 }) {
-  const ref = useRef(null);
+  const triggerRef = useRef(null);
   const [open, setOpen] = useState(false);
-
-  useEffect(() => {
-    if (!open) return undefined;
-    const close = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
-    document.addEventListener('mousedown', close);
-    document.addEventListener('touchstart', close);
-    return () => {
-      document.removeEventListener('mousedown', close);
-      document.removeEventListener('touchstart', close);
-    };
-  }, [open]);
 
   const monthLabel = currentMonth
     ? (formatPeriodLabel(currentMonth) || 'Select month')
@@ -65,15 +55,31 @@ export function MonthMenu({
   }, [months]);
 
 
+  const monthItem = (m, tag) => (
+    <MenuItem
+      key={`${m.year}-${m.month}`}
+      checked={currentMonth?.year === m.year && currentMonth?.month === m.month}
+      tag={tag}
+      onClick={() => {
+        onSelectMonth(m.year, m.month);
+        setOpen(false);
+      }}
+    >
+      {formatPeriodLabel(m) || `${MONTH_NAMES[m.month - 1]} ${m.year}`}
+    </MenuItem>
+  );
+
   return (
-    <div ref={ref} className="month-menu" style={{ position: 'relative', zIndex: open ? 99999 : 'auto' }}>
+    <div className="month-menu">
       <button
+        ref={triggerRef}
         type="button"
         className="month-picker-btn"
         onClick={() => setOpen((v) => !v)}
+        onKeyDown={openWithArrows(() => setOpen(true))}
         aria-label="Select month"
+        aria-haspopup="menu"
         aria-expanded={open}
-        style={{ fontSize: 'var(--fs-sm)', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '6px' }}
       >
         <span>{monthLabel}</span>
         {isReviewMode && (
@@ -81,149 +87,35 @@ export function MonthMenu({
             Preview
           </span>
         )}
-        <span style={{ display: 'inline-flex', opacity: 0.5, transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 0.15s ease' }}>
-          <ChevronDownIcon size={11} />
-        </span>
+        <MenuChevron />
       </button>
 
-      {open && (
-        <div className="app-dropdown-menu" style={{ minWidth: '240px' }}>
-          {/* Active Cycles Section */}
-          <div className="app-dropdown-heading">
-            Active Planning Cycle
-          </div>
-          {activePlanningMonths.length === 0 ? (
-            <div style={{ padding: '8px 12px' }}>
-              <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text-muted)', marginBottom: '8px' }}>
-                No active planning cycle
-              </div>
-              {onOpenRollover && (
-                <button
-                  type="button"
-                  className="app-dropdown-item active"
-                  data-testid="header-start-month-btn"
-                  onClick={() => {
-                    onOpenRollover();
-                    setOpen(false);
-                  }}
-                  style={{
-                    width: '100%',
-                    color: 'var(--brand)',
-                    fontWeight: 600,
-                    fontSize: 'var(--fs-xs)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                    padding: '6px 8px',
-                    borderRadius: 'var(--radius-sm)',
-                    background: 'rgba(16, 185, 129, 0.08)',
-                    border: '1px solid rgba(16, 185, 129, 0.2)',
-                    cursor: 'pointer'
-                  }}
-                >
-                  <PlusIcon size={13} color="currentColor" />
-                  <span>{months.length === 0 ? 'Set up a monthly salary' : `Start ${nextMonthLabel || 'Current Month'}`}</span>
-                </button>
-              )}
-            </div>
-          ) : (
-            activePlanningMonths.map((m) => {
-              const isSelected = currentMonth?.year === m.year && currentMonth?.month === m.month;
-              return (
-                <div
-                  key={`active-${m.year}-${m.month}`}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    borderRadius: 'var(--radius-sm)',
-                    transition: 'background 0.15s ease'
-                  }}
-                  className={`app-dropdown-item-row ${isSelected ? 'active' : ''}`}
-                >
-                  <button
-                    type="button"
-                    className={`app-dropdown-item ${isSelected ? 'active' : ''}`}
-                    style={{
-                      flex: 1,
-                      border: 'none',
-                      background: 'transparent',
-                      textAlign: 'left',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      paddingRight: '6px'
-                    }}
-                    onClick={() => {
-                      onSelectMonth(m.year, m.month);
-                      setOpen(false);
-                    }}
-                  >
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                      <span>{formatPeriodLabel(m) || `${MONTH_NAMES[m.month - 1]} ${m.year}`}</span>
-                      <span className="active-cycle-tag" style={{ fontSize: 'var(--fs-2xs)', padding: '0 4px' }}>
-                        Current
-                      </span>
-                    </span>
-                  </button>
-                </div>
-              );
-            })
-          )}
+      <MenuPanel open={open} onClose={() => setOpen(false)} anchorRef={triggerRef} align="end" role="menu" aria-label="Select month">
+        <MenuHeading>Active planning cycle</MenuHeading>
+        {activePlanningMonths.map((m) => monthItem(m, 'Current'))}
+        {activePlanningMonths.length === 0 && (onOpenRollover ? (
+          <MenuItem
+            data-testid="header-start-month-btn"
+            icon={<PlusIcon size={14} />}
+            onClick={() => {
+              setOpen(false);
+              onOpenRollover();
+            }}
+          >
+            {months.length === 0 ? 'Set up a monthly salary' : `Start ${nextMonthLabel || 'Current Month'}`}
+          </MenuItem>
+        ) : (
+          <div className="app-dropdown-empty">No active planning cycle</div>
+        ))}
 
-          {/* Previous Month Previews Section */}
-          {previousPreviewMonths.length > 0 && (
-            <>
-              <div className="app-dropdown-divider" />
-              <div className="app-dropdown-heading">
-                <span>Previous</span>
-              </div>
-              {previousPreviewMonths.map((m) => {
-                const isSelected = currentMonth?.year === m.year && currentMonth?.month === m.month;
-                return (
-                  <div
-                    key={`review-${m.year}-${m.month}`}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      borderRadius: 'var(--radius-sm)',
-                      transition: 'background 0.15s ease'
-                    }}
-                    className={`app-dropdown-item-row ${isSelected ? 'active' : ''}`}
-                  >
-                    <button
-                      type="button"
-                      className={`app-dropdown-item ${isSelected ? 'active' : ''}`}
-                      style={{
-                        flex: 1,
-                        border: 'none',
-                        background: 'transparent',
-                        textAlign: 'left',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        paddingRight: '6px'
-                      }}
-                      onClick={() => {
-                        onSelectMonth(m.year, m.month);
-                        setOpen(false);
-                      }}
-                    >
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                        <span>{formatPeriodLabel(m) || `${MONTH_NAMES[m.month - 1]} ${m.year}`}</span>
-                        <span className="review-badge-tag" style={{ fontSize: 'var(--fs-2xs)', padding: '0 4px' }}>
-                          Preview
-                        </span>
-                      </span>
-                    </button>
-                  </div>
-                );
-              })}
-            </>
-          )}
-        </div>
-      )}
+        {previousPreviewMonths.length > 0 && (
+          <>
+            <MenuDivider />
+            <MenuHeading>Previous</MenuHeading>
+            {previousPreviewMonths.map((m) => monthItem(m, 'Preview'))}
+          </>
+        )}
+      </MenuPanel>
     </div>
   );
 }

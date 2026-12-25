@@ -12,6 +12,7 @@ import { serialize } from '../utils/serializer.js';
 import { loadAccountTypeMap, attachAccountTypes } from '../utils/accountTypes.js';
 import { pad, getTodayIso, isHistoricalPastMonth, attachAccountOpeningsToMonth, salaryTxCondition, isNextCycleCredit, resolveCurrentDay, openingsAfter, adoptEntriesWithoutMonth } from './monthHelpers.js';
 import { MonthTransitions } from './monthTransitions.js';
+import { grownMinimumBalance, inheritedMinimumBalance } from './minimumBalance.js';
 import { localNow } from '../utils/clock.js';
 
 // Re-exported for existing importers
@@ -317,7 +318,6 @@ export const MonthLifecycle = {
     });
 
     let defaultIncome = 0;
-    let defaultFloor = userSettings?.defaultSafetyFloor ?? 0;
     let defaultCreditDate = null;
     let defaultSalaryAcc = null;
 
@@ -412,7 +412,7 @@ export const MonthLifecycle = {
       incomeCreditDate: resolvedIncomeCreditDate,
       safetyFloor: typeof safetyFloor === 'number'
         ? Math.round(safetyFloor)
-        : defaultFloor,
+        : inheritedMinimumBalance(predecessor, userSettings),
       unplannedAllowance: typeof unplannedAllowance === 'number'
         ? Math.round(unplannedAllowance)
         : (userSettings?.defaultUnplannedAllowance ?? 0),
@@ -520,16 +520,26 @@ export const MonthLifecycle = {
     // A salary that lands in next month's window (from 5 days before its 1st, e.g. Nov 30)
     // pays next month, the way Oct 30 funds November. Book it there; this month keeps its own.
     let nextCycleCredit = null;
+    // A client that sends the whole form sends an untouched minimum balance too; the flag says it was typed
+    const isFloorEdited = update.safetyFloor !== undefined
+      && (update.safetyFloor !== existingMonth.safetyFloor || updates.isSafetyFloorChosen === true);
     if (update.isSalaryCredited && await isNextCycleCredit(userId, existingMonth, update.salaryCreditedDate)) {
       nextCycleCredit = {
         date: update.salaryCreditedDate,
         amount: update.incomeAmount ?? existingMonth.incomeAmount,
-        accountId: update.salaryAccountId ?? existingMonth.salaryAccountId
+        accountId: update.salaryAccountId ?? existingMonth.salaryAccountId,
+        // Edited with the salary, it is meant for the month that salary pays
+        safetyFloor: isFloorEdited ? update.safetyFloor : undefined
       };
+      delete update.safetyFloor;
       delete update.isSalaryCredited;
       delete update.salaryCreditedDate;
       delete update.incomeCreditDate;
       delete update.incomeAmount;
+    }
+
+    if (update.isSalaryCredited && !existingMonth.isSalaryCredited && !isFloorEdited) {
+      update.safetyFloor = await grownMinimumBalance(userId, existingMonth);
     }
 
     if (Array.isArray(accountOpeningBalances)) {

@@ -9,8 +9,8 @@ A dated projection of running balances for a specific month calculated determini
 _Avoid_: Budget sheet, spreadsheet, forecast.
 
 **Safety Floor**:
-A minimum cash threshold specified by the user, below which any projected daily balance is flagged as a breach.
-_Avoid_: Minimum balance, buffer, overdraft limit.
+A minimum cash threshold specified by the user, below which any projected daily balance is flagged as a breach. It is also the month's savings, and grows by whole thousands of what a cycle leaves over when the next salary is logged (ADR 0084). Both apps show it as "Minimum balance".
+_Avoid_: buffer, overdraft limit.
 
 **Timeline**:
 A chronological sequence of dated events and running balances resulting from the simulation of a month.
@@ -53,7 +53,7 @@ Spending on a credit card. It counts as an expense on the swipe day and raises w
 _Avoid_: Card expense deferral, pending card debit.
 
 **Card Liability**:
-What is owed on all credit cards today, in two parts. The billed part is set aside from Safe-to-Spend, so paying the bill leaves Safe-to-Spend unchanged. The unbilled part belongs to the next bill: it is shown as a notice on Plan and never set aside (ADR 0083).
+What is owed on all credit cards today, in two parts. The billed part is set aside from Safe-to-Spend, so paying the bill leaves Safe-to-Spend unchanged. The unbilled part belongs to the next bill: it is shown as a notice on Plan and never set aside or taken off net worth (ADR 0083).
 _Avoid_: Card balance reserve, credit hold.
 
 **Card Statement (Bill)**:
@@ -97,7 +97,7 @@ The transition of a planned transaction from `planned` to `successful`, recordin
 _Avoid_: Item payment, settling planned item, copying item to transaction.
 
 **Transaction Cancellation**:
-The transition of a planned transaction from `planned` to `cancelled`. Dead plans are excluded from the Planned view. Cannot be undone in v1.
+The transition of a planned transaction from `planned` to `cancelled`. Dead plans are excluded from the Planned view. One tap on a planned row cancels it, and the message that follows has Undo, which makes it a plan again (ADR 0085). For a monthly plan it calls off that occurrence only.
 _Avoid_: Item deletion, dropping item.
 
 **Credit / Refund Mapping**:
@@ -199,10 +199,6 @@ _Avoid_: End-of-month deferred date picker, static day scheduler.
 **Month-Scoped Payment Status**:
 The tracking of payment disbursement (`isPaid: true/false`) isolated strictly to a specific budget month, ensuring recurring monthly expenses automatically reset to pending upon the start of each month until explicitly confirmed.
 _Avoid_: Global recurring paid flag, permanent payment toggle.
-
-**Unified Payment Toggle Switch**:
-A standardized, animated sliding pill switch component (`.recurring-toggle-switch`) used consistently across all card types (recurring, one-time, debt) and modal entry forms (unified entry modal, item modal) to toggle payment disbursement status (`isPaid: true/false`), replacing disparate checkboxes, ad-hoc buttons, and redundant "in account" labels with a unified tactile interface.
-_Avoid_: Native checkbox, ad-hoc button toggle, "in account" label, disparate per-card controls.
 
 **Swiss-Linear Monochrome Aesthetic**:
 The visual design architecture of the application, defined by deep obsidian `#09090b` and pure white `#ffffff`, hairline 1px zinc borders (`#27272a` / `#e4e4e7`), Geist/Inter typography with tabular figures (`tnum`), and strictly zero chromatic saturation.

@@ -4,23 +4,6 @@
   width: 100%;
 }
 
-.datepicker-container.open,
-.datepicker-container.is-open {
-  position: relative;
-  z-index: 1000;
-  isolation: isolate;
-}
-
-.form-group:has(.datepicker-container.open),
-.form-group:has(.datepicker-container.is-open),
-.form-group.has-open-datepicker,
-.form-row:has(.datepicker-container.open),
-.form-row:has(.datepicker-container.is-open),
-.form-row.has-open-datepicker {
-  position: relative;
-  z-index: 1000;
-}
-
 .datepicker-trigger {
   width: 100%;
   min-height: var(--control-h);
@@ -57,51 +40,11 @@
   cursor: not-allowed;
 }
 
+/* The calendar inside the shared menu panel (menu.css) */
 .datepicker-popover {
-  position: absolute;
-  left: 0;
-  z-index: 1001;
   width: 270px;
-  max-width: calc(100vw - 32px);
-  background: var(--bg);
-  border: 1px solid var(--border-strong);
-  border-radius: calc(var(--radius) + 2px);
   padding: 12px;
-  display: flex;
-  flex-direction: column;
   gap: 10px;
-}
-
-.datepicker-popover.align-right {
-  left: auto;
-  right: 0;
-}
-
-/* Default / Pop-up positioning: when upside has clear space */
-.datepicker-popover,
-.datepicker-popover.placement-up {
-  bottom: calc(100% + 6px);
-  top: auto;
-  box-shadow: 0 -16px 40px rgba(0, 0, 0, 0.65), 0 0 0 1px var(--border);
-  animation: datepickerFadeInUp 0.16s ease-out;
-}
-
-/* Dynamic pop-down positioning: when downside has clear space */
-.datepicker-popover.placement-down {
-  top: calc(100% + 6px);
-  bottom: auto;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65), 0 0 0 1px var(--border);
-  animation: datepickerFadeInDown 0.16s ease-out;
-}
-
-@keyframes datepickerFadeInUp {
-  from { opacity: 0; transform: translateY(6px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-@keyframes datepickerFadeInDown {
-  from { opacity: 0; transform: translateY(-6px); }
-  to { opacity: 1; transform: translateY(0); }
 }
 
 .datepicker-header {
@@ -510,16 +453,4 @@
   background: rgba(99, 102, 241, 0.15);
   color: var(--indigo-ink);
   border: 1px solid rgba(99, 102, 241, 0.3);
-}
-
-.active-cycle-tag {
-  font-size: var(--fs-2xs);
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  padding: 2px 7px;
-  border-radius: var(--radius-xs);
-  background: rgba(16, 185, 129, 0.15);
-  color: var(--good-ink);
-  border: 1px solid rgba(16, 185, 129, 0.3);
 }

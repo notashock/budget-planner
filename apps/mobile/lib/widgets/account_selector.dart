@@ -162,12 +162,9 @@ class AccountSelector extends StatelessWidget {
             ),
           )
         else
-          DropdownButtonFormField<String>(
-            borderRadius: AppMenu.radius,
-            dropdownColor: AppMenu.dropdownColor(context),
-            menuMaxHeight: AppMenu.maxHeight,
+          AppSelectField<String?>(
             key: ValueKey('$accountType-$validAccountId'),
-            initialValue: validAccountId,
+            value: validAccountId,
             decoration: InputDecoration(
               contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               prefixIcon: Icon(
@@ -177,54 +174,18 @@ class AccountSelector extends StatelessWidget {
               ),
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
             ),
-            isExpanded: true,
-            items: currentAccounts.map<DropdownMenuItem<String>>((a) {
-              final id = a.id;
-              final name = a.name.isEmpty ? 'Account' : a.name;
-              // Today's balance (or what a card owes); never the opening balance.
-              final owed = a.owed;
-              final bal = isCard
-                  ? (owed == null ? '' : 'owes ${formatCurrency(owed)}')
-                  : (a.currentBalance == null ? '' : formatCurrency(a.currentBalance!));
-              final subtitle = isBank
-                  ? (a.accountNumberMasked != null ? '••${a.accountNumberMasked}' : '')
-                  : (a.walletType ?? '');
-
-              return DropdownMenuItem<String>(
-                value: id,
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        name,
-                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    if (subtitle.isNotEmpty) ...[
-                      const SizedBox(width: 6),
-                      Text(
-                        subtitle,
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
-                        ),
-                      ),
-                    ],
-                    const SizedBox(width: 8),
-                    Text(
-                      bal,
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        fontFamily: 'monospace',
-                        color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
-                      ),
-                    ),
-                  ],
+            options: [
+              for (final a in currentAccounts)
+                AppSelectOption(
+                  a.id,
+                  a.name.isEmpty ? 'Account' : a.name,
+                  tag: isBank ? (a.accountNumberMasked != null ? '••${a.accountNumberMasked}' : null) : a.walletType,
+                  // Today's balance (or what a card owes); never the opening balance.
+                  detail: isCard
+                      ? (a.owed == null ? null : 'owes ${formatCurrency(a.owed!)}')
+                      : (a.currentBalance == null ? null : formatCurrency(a.currentBalance!)),
                 ),
-              );
-            }).toList(),
+            ],
             onChanged: (newId) => onChanged(accountType, newId),
           ),
       ],

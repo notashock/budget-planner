@@ -18,7 +18,6 @@ describe('YouMenu', () => {
     const { container } = open();
     const signOut = screen.getByText('Sign out');
     expect(container.contains(signOut)).toBe(false);
-    expect(signOut.closest('.you-menu-panel').style.visibility).not.toBe('hidden');
   });
 
   it('runs the picked action and closes; a press outside or Escape closes it too', () => {

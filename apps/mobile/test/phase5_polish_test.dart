@@ -98,9 +98,7 @@ void main() {
     await pump(tester, budget, const TransactionsScreen());
     await tester.tap(find.byKey(const ValueKey('tab-planned')));
     await settle(tester);
-    await tester.tap(find.byTooltip('Actions for Rent'));
-    await settle(tester);
-    await tester.tap(find.text('Cancel').last);
+    await tester.tap(find.byTooltip('Cancel Rent'));
     await settle(tester);
 
     expect(find.text('Cancel this planned goal?'), findsOneWidget);

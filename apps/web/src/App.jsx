@@ -12,6 +12,7 @@ import { GoalsScreen } from './screens/GoalsScreen.jsx';
 import { AccountsScreen } from './screens/AccountsScreen.jsx';
 import { AppToast } from './components/AppToast.jsx';
 import { SettleSheet, needsPayDetails } from './components/SettleSheet.jsx';
+import { CancelGoalSheet } from './components/CancelGoalSheet.jsx';
 import { AuthScreen } from './components/AuthScreen.jsx';
 import { ErrorBoundary } from './components/ErrorBoundary.jsx';
 import { LoadErrorScreen, LoadErrorBanner } from './components/LoadError.jsx';
@@ -162,6 +163,9 @@ export default function App() {
   // The planned payment whose details are open from Plan
   const [payDetailsTx, setPayDetailsTx] = useState(null);
   const payingIdsRef = useRef(new Set());
+  // A cancelled plan that pays for a goal: waits for what happens to the goal
+  const [cancelGoalTx, setCancelGoalTx] = useState(null);
+  const cancellingIdsRef = useRef(new Set());
   const [autoOpenAddBank, setAutoOpenAddBank] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [reviewAccountId, setReviewAccountId] = useState('all');
@@ -858,22 +862,31 @@ export default function App() {
     return handlePayTransaction(txId, payData);
   };
 
-  const handleCancelTransaction = async (txId, cancelData) => {
+  // One tap cancels a plan on every screen, with Undo in the message. A plan that pays
+  // for a goal first asks what happens to the goal.
+  const cancelPlan = async (plan, cancelData = {}) => {
+    const id = plan.id || plan._id;
+    if (cancellingIdsRef.current.has(id)) return;
+    cancellingIdsRef.current.add(id);
+    const reloadGoals = () => (cancelData.goalAction && currentMonth ? loadGoals(currentMonth.year, currentMonth.month) : null);
     try {
-      await api.cancelTransaction(txId, cancelData);
-      if (currentMonth) {
-        await Promise.all([
-          loadMonthDetails(currentMonth.year, currentMonth.month),
-          loadGoals(currentMonth.year, currentMonth.month),
-          loadAccounts()
-        ]);
-      } else {
-        await Promise.all([loadHistory(), loadAccounts()]);
-      }
+      await api.cancelTransaction(id, cancelData);
+      showSavedToast(`Cancelled ${plan.name || 'the plan'}`, async () => {
+        await api.undoCancel(id);
+        await reloadGoals();
+      });
+      await Promise.all([refreshAfterEntry(), reloadGoals()])
+        .catch((err) => console.error('Failed to refresh after a cancelled plan:', err));
     } catch (err) {
-      alert(err.message || 'Failed to cancel transaction');
-      throw err;
+      setToast({ id: Date.now(), message: `Not cancelled. ${err?.message || 'Please try again.'}` });
+    } finally {
+      cancellingIdsRef.current.delete(id);
     }
+  };
+
+  const handleCancelTransaction = (plan) => {
+    if (plan.goalId || plan.origin === 'goal') setCancelGoalTx(plan);
+    else cancelPlan(plan);
   };
 
   // Item actions
@@ -1230,7 +1243,7 @@ export default function App() {
     }
   };
 
-  const handleSaveSalarySafeline = async ({ salaryBankAccountId, incomeAmount, salaryCreditedDate, isSalaryCredited, safetyFloor }) => {
+  const handleSaveSalarySafeline = async ({ salaryBankAccountId, incomeAmount, salaryCreditedDate, isSalaryCredited, safetyFloor, isSafetyFloorChosen }) => {
     if (!currentMonth) return;
     try {
       const updates = {
@@ -1243,6 +1256,7 @@ export default function App() {
       if (safetyFloor !== undefined) {
         updates.safetyFloor = safetyFloor;
       }
+      if (isSafetyFloorChosen) updates.isSafetyFloorChosen = true;
       const updated = await api.updateMonth(currentMonth.year, currentMonth.month, updates);
 
       // Reload months to see if a cycle advancement provisioned a new period
@@ -1527,6 +1541,7 @@ export default function App() {
                 }}
                 onPayTransaction={handleQuickPay}
                 onEditTransaction={handleEditItem}
+                onCancelTransaction={handleCancelTransaction}
               />
             )
           )}
@@ -1676,6 +1691,14 @@ export default function App() {
         currencySymbol={currentMonth?.currencySymbol || settings?.currencySymbol || '₹'}
         simulation={activeSimulation}
       />
+      <CancelGoalSheet
+        plan={cancelGoalTx}
+        onClose={() => setCancelGoalTx(null)}
+        onCancelPlan={(goalAction) => {
+          setCancelGoalTx(null);
+          cancelPlan(cancelGoalTx, { goalAction });
+        }}
+      />
       <AppToast toast={toast} onDismiss={() => setToast(null)} />
 
       {/* Month-End Review Modal */}
@@ -1702,6 +1725,7 @@ export default function App() {
           bankAccounts={bankAccounts}
           currencySymbol={currentMonth?.currencySymbol || settings?.currencySymbol || '₹'}
           onSave={handleSaveSalarySafeline}
+          loadSalaryWindow={api.getSalaryWindow}
         />
       </OnceOpened>
 

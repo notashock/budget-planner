@@ -206,17 +206,19 @@ export function splitCardDebt({ owed = 0, billed = 0, plannedPayments = 0 }) {
 
 /**
  * Could the unbilled card spending be paid off today, and what would that cost?
- * Free money goes first, then this month's goal savings. Bills, held money and the
- * minimum balance are never used. Nothing is reserved: this is only a notice.
+ * Free money goes first, then this month's goal savings, then the minimum balance, which is
+ * the month's savings (ADR 0084). Bills and held money are never used. Nothing is reserved
+ * or moved: this is only a notice.
  *
  * @param {object} p
  * @param {number} p.unbilled - owed on cards but not billed yet
  * @param {number} p.spare - today's balance less bills, held money, card bills and the minimum balance
  * @param {number} [p.goalSavings=0] - this month's goal savings, still inside `spare`
+ * @param {number} [p.minimumBalance=0] - the month's minimum balance, not in `spare`
  * @param {string} [p.dueDate] - when the bill these swipes land on is due
  * @returns {object|null} status: 'free' | 'savings' | 'partial' | 'none'; null with nothing unbilled
  */
-export function unbilledPayoff({ unbilled = 0, spare = 0, goalSavings = 0, dueDate = null, currencySymbol = '₹' }) {
+export function unbilledPayoff({ unbilled = 0, spare = 0, goalSavings = 0, minimumBalance = 0, dueDate = null, currencySymbol = '₹' }) {
   const amount = Math.max(0, toInt(unbilled));
   if (amount === 0) return null;
   const available = Math.max(0, toInt(spare));
@@ -224,15 +226,25 @@ export function unbilledPayoff({ unbilled = 0, spare = 0, goalSavings = 0, dueDa
   const free = available - savings;
   const fromFree = Math.min(amount, free);
   const fromSavings = Math.min(amount - fromFree, savings);
-  const shortfall = amount - fromFree - fromSavings;
-  const status = shortfall === 0 ? (fromSavings > 0 ? 'savings' : 'free') : (shortfall < amount ? 'partial' : 'none');
+  // Below the minimum already, only what is really there can be used
+  const kept = Math.min(Math.max(0, toInt(minimumBalance)), Math.max(0, toInt(spare) + toInt(minimumBalance)));
+  const fromMinimum = Math.min(amount - fromFree - fromSavings, kept);
+  const shortfall = amount - fromFree - fromSavings - fromMinimum;
+  const status = shortfall === 0 ? (fromSavings + fromMinimum > 0 ? 'savings' : 'free') : (shortfall < amount ? 'partial' : 'none');
   const m = (v) => rupees(v, currencySymbol);
 
   const message = {
     free: `Can be paid now, ${m(free - fromFree)} left to spend`,
-    savings: `Can be paid now using ${m(fromSavings)} of goal savings`,
-    partial: `${m(shortfall)} short to pay now${fromSavings > 0 ? ', even with goal savings' : ''}`,
+    savings: `Can be paid now using ${[
+      fromSavings > 0 && `${m(fromSavings)} of goal savings`,
+      fromMinimum > 0 && `${m(fromMinimum)} of your minimum balance`
+    ].filter(Boolean).join(' and ')}`,
+    partial: `${m(shortfall)} short to pay now${fromSavings + fromMinimum > 0 ? ', even with savings' : ''}`,
     none: "Can't be paid from your balance now"
   }[status];
-  return { amount, status, fromFree, fromSavings, shortfall, freeAfter: free - fromFree, savingsAfter: savings - fromSavings, dueDate, message };
+  return {
+    amount, status, fromFree, fromSavings, fromMinimum, shortfall,
+    freeAfter: free - fromFree, savingsAfter: savings - fromSavings, minimumAfter: kept - fromMinimum,
+    dueDate, message
+  };
 }

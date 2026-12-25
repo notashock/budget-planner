@@ -573,8 +573,7 @@
 .entry-btn-3,
 .entry-segment-btn,
 .entry-toggle,
-.modal-footer-row button,
-.recurring-toggle-label {
+.modal-footer-row button {
   white-space: nowrap;
 }
 
@@ -808,19 +807,6 @@
   display: inline-flex;
   align-items: center;
   gap: 2px;
-}
-
-.sheet-picker .app-dropdown-menu.is-inline,
-.sheet-picker .datepicker-popover.is-inline {
-  position: static;
-  width: 100%;
-  max-width: none;
-  min-width: 0;
-  margin: 0;
-  box-shadow: none;
-  animation: none;
-  border: 1px solid var(--border);
-  border-radius: var(--field-radius);
 }
 
 /* A row that opens a picker: the whole row is the button, value and chevron on the right */

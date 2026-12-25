@@ -12,7 +12,14 @@ const isCurrentMonth = (month, today) => {
   return today.startsWith(`${month.year}-${String(month.month).padStart(2, '0')}`);
 };
 
-// `extras` carries what the month detail lacks for net worth: card accounts and Held & Lent totals
+/** The day a month's card debt is read on: its last day, or today while it is running or ahead. */
+export function cardDebtDate(month, today) {
+  const lastDay = new Date(Date.UTC(Number(month.year), Number(month.month), 0)).getUTCDate();
+  const monthEnd = month.endDate || `${month.year}-${String(month.month).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+  return monthEnd < today ? monthEnd : today;
+}
+
+// `extras` carries what the month detail lacks for net worth: unpaid card bills and Held & Lent totals
 export function toSummary(detail, today, { cards = [], personFunds = {} } = {}) {
   const { month, simulation: sim, accountSimulations = {} } = detail;
   const current = isCurrentMonth(month, today);
@@ -36,18 +43,6 @@ export function toSummary(detail, today, { cards = [], personFunds = {} } = {}) 
     .map((t) => ({ id: t.id, name: t.name, amount: t.amount, date: t.date, accountId: t.accountId, isIncome: t.isIncome }));
 
   const cycleCashAccounts = accounts.map((a) => ({ ...a, currentBalance: a.balance }));
-  const monthStart = month.startDate || `${month.year}-${String(month.month).padStart(2, '0')}-01`;
-  const lastDay = new Date(Date.UTC(Number(month.year), Number(month.month), 0)).getUTCDate();
-  const monthEnd = month.endDate || `${month.year}-${String(month.month).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
-  const cycleCards = current
-    ? cards
-    : (sim.cards || [])
-        .filter((c) => {
-          const hasBillInCycle = (c.statements || []).some((st) => st.cycleEnd && st.cycleEnd >= monthStart && st.cycleEnd <= monthEnd);
-          const hasOpenBill = Boolean(c.openBill && (!c.openBill.cycleEnd || c.openBill.cycleEnd <= monthEnd));
-          return hasBillInCycle || hasOpenBill;
-        })
-        .map((c) => ({ ...c, outstanding: c.endingOutstanding ?? 0 }));
 
   return {
     year: month.year,
@@ -61,7 +56,7 @@ export function toSummary(detail, today, { cards = [], personFunds = {} } = {}) 
     safetyFloor: sim.safetyFloor ?? 0,
     accounts,
     nextDue,
-    netWorth: getNetWorth({ accounts: cycleCashAccounts, cards: cycleCards, personFunds })
+    netWorth: getNetWorth({ accounts: cycleCashAccounts, cards, personFunds })
   };
 }
 

@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../providers/budget_provider.dart';
 import '../engine/engine.dart';
 import '../models/goal.dart';
+import '../theme/app_menu.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_typography.dart';
 import '../modals/unified_entry_modal.dart';
@@ -95,15 +96,11 @@ class GoalsHeaderActions extends StatelessWidget {
       if (hasPast)
         ValueListenableBuilder<bool>(
           valueListenable: goalsShowPast,
-          builder: (context, showPast, _) => PopupMenuButton<VoidCallback>(
+          builder: (context, showPast, _) => AppMenuButton(
             key: const ValueKey('goals-options'),
             tooltip: 'Goal options',
-            onSelected: (apply) => apply(),
-            itemBuilder: (_) => [
-              PopupMenuItem(
-                value: () => goalsShowPast.value = !showPast,
-                child: Text(showPast ? 'Hide past goals' : 'Past goals'),
-              ),
+            entries: () => [
+              AppMenuItem(showPast ? 'Hide past goals' : 'Past goals', onTap: () => goalsShowPast.value = !showPast),
             ],
             child: const MinTap(child: AcctDots()),
           ),
@@ -338,21 +335,16 @@ class _GoalPageState extends State<GoalPage> {
                     overflow: TextOverflow.ellipsis,
                     style: AppTypography.inter(fontSize: 28, fontWeight: FontWeight.w700, color: p.text)),
               ),
-              PopupMenuButton<VoidCallback>(
+              AppMenuButton(
                 key: ValueKey('goal-menu-${g.id}'),
                 tooltip: 'More actions for $name',
-                onSelected: (apply) => apply(),
-                itemBuilder: (_) => [
-                  PopupMenuItem(
+                entries: () => [
+                  AppMenuItem(
+                    'Edit goal',
                     key: ValueKey('edit-goal-${g.id}'),
-                    value: () => _sheet(context, UnifiedEntryModal(initialType: EntryType.goal, initialGoal: g)),
-                    child: const Text('Edit goal'),
+                    onTap: () => _sheet(context, UnifiedEntryModal(initialType: EntryType.goal, initialGoal: g)),
                   ),
-                  PopupMenuItem(
-                    key: ValueKey('delete-goal-${g.id}'),
-                    value: delete,
-                    child: Text('Delete', style: TextStyle(color: p.bad)),
-                  ),
+                  AppMenuItem('Delete', key: ValueKey('delete-goal-${g.id}'), danger: true, onTap: delete),
                 ],
                 child: const MinTap(child: AcctDots()),
               ),

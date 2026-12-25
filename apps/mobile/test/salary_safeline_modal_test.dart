@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class FakeBudget extends BudgetProvider {
   Map<String, dynamic>? saved;
+  bool isCredited = true;
 
   /// The server's payday window; null = no salary credited yet (old calendar rule).
   SalaryWindow? window;
@@ -19,9 +20,9 @@ class FakeBudget extends BudgetProvider {
   Future<SalaryWindow?> getSalaryWindow() async => window;
 
   @override
-  MonthInfo? get monthInfo => MonthInfo.fromJson(const {
+  MonthInfo? get monthInfo => MonthInfo.fromJson({
         '_id': 'm1', 'year': 2026, 'month': 11, 'incomeAmount': 8000000, 'safetyFloor': 500000,
-        'salaryBankAccountId': 'b1', 'salaryAccountId': 'b1', 'salaryCreditedDate': '2026-10-30', 'isSalaryCredited': true,
+        'salaryBankAccountId': 'b1', 'salaryAccountId': 'b1', 'salaryCreditedDate': '2026-10-30', 'isSalaryCredited': isCredited,
       });
 
   @override
@@ -30,23 +31,26 @@ class FakeBudget extends BudgetProvider {
       ];
 
   @override
-  Future<void> updateSalaryFloor({num? income, num? floor, int? creditDay, String? bankAccountId, String? salaryCreditedDate, bool? isSalaryCredited}) async {
+  Future<void> updateSalaryFloor({num? income, num? floor, int? creditDay, String? bankAccountId, String? salaryCreditedDate, bool? isSalaryCredited, bool isFloorChosen = false}) async {
     saved = {
       if (income != null) 'income': income,
       if (floor != null) 'floor': floor,
       if (bankAccountId != null) 'bank': bankAccountId,
       if (salaryCreditedDate != null) 'date': salaryCreditedDate,
       if (isSalaryCredited != null) 'credited': isSalaryCredited,
+      if (isFloorChosen) 'chosen': true,
     };
   }
 }
 
-Future<FakeBudget> pump(WidgetTester tester, DateTime today, {SalaryWindow? window}) async {
+Future<FakeBudget> pump(WidgetTester tester, DateTime today, {SalaryWindow? window, bool isCredited = true}) async {
   SharedPreferences.setMockInitialValues({});
   tester.view.physicalSize = const Size(1080, 2600);
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
-  final budget = FakeBudget()..window = window;
+  final budget = FakeBudget()
+    ..window = window
+    ..isCredited = isCredited;
   await tester.pumpWidget(ChangeNotifierProvider<BudgetProvider>.value(
     value: budget,
     child: MaterialApp(home: Scaffold(body: SalarySafelineModal(currentDate: today))),
@@ -102,5 +106,31 @@ void main() {
     await tester.tap(find.text('Update minimum balance'));
     await tester.pump();
     expect(budget.saved, {'floor': 600000});
+  });
+
+  testWidgets('marking the salary credited fills in the raised minimum balance, which can be typed over', (tester) async {
+    final window = SalaryWindow.fromJson({
+      'lastCreditedDate': '2026-10-02', 'expectedDate': '2026-11-02', 'opensOn': '2026-10-28', 'closesOn': '2026-11-07',
+      'state': 'open', 'today': '2026-11-03', 'amount': 8000000, 'accountId': 'b1', 'minimumBalance': 900000,
+      'period': {'year': 2026, 'month': 11},
+    });
+    final floor = find.byKey(const ValueKey('safeline-floor-input'));
+    String shown() => tester.widget<RowInput>(floor).controller.text;
+
+    final budget = await pump(tester, DateTime(2026, 11, 3), window: window, isCredited: false);
+    await tester.pump();
+    expect(shown(), '5000');
+    await tester.tap(find.byKey(const ValueKey('salary-credited-checkbox')));
+    await tester.pump();
+    expect(shown(), '9000');
+    await tester.tap(find.byKey(const ValueKey('salary-credited-checkbox')));
+    await tester.pump();
+    expect(shown(), '5000');
+
+    await tester.tap(find.byKey(const ValueKey('salary-credited-checkbox')));
+    await tester.enterText(floor, '5000');
+    await tester.tap(find.text('Save salary schedule'));
+    await tester.pump();
+    expect(budget.saved, {'income': 8000000, 'floor': 500000, 'bank': 'b1', 'credited': true, 'chosen': true});
   });
 }

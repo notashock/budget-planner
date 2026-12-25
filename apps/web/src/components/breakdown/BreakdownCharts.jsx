@@ -67,14 +67,20 @@ export function Trend({ values, tone = 'brand' }) {
   );
 }
 
+/** A headline figure: its change at the top right, the amount it is measured against under it. */
 export function StatCard({ label, value, note = null, trend = null, tone, ...delta }) {
+  const { change, currencySymbol, isMoney = true } = delta;
+  const before = change ? `vs ${isMoney ? formatCurrencyWhole(change.previous, currencySymbol) : change.previous}` : null;
   return (
     <div className="card bd-stat">
-      <span className="bd-stat-label">{label}</span>
+      <span className="bd-stat-head">
+        <span className="bd-stat-label">{label}</span>
+        <Delta {...delta} />
+      </span>
       <span className="bd-stat-value">{value}</span>
       <span className="bd-stat-foot">
-        <Delta {...delta} />
-        {note && <span className="bd-stat-note">{note}</span>}
+        {before && <span>{before}</span>}
+        {note && <span>{note}</span>}
       </span>
       {trend && <Trend values={trend} tone={tone} />}
     </div>

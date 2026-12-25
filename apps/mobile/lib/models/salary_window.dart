@@ -18,6 +18,9 @@ class SalaryWindow {
   final int amount;
   final String? accountId;
 
+  /// What logging it now sets the minimum balance to (ADR 0084); null when it can't be logged.
+  final int? minimumBalance;
+
   /// The open period the salary is credited to.
   final int? year;
   final int? month;
@@ -31,6 +34,7 @@ class SalaryWindow {
     required this.today,
     this.amount = 0,
     this.accountId,
+    this.minimumBalance,
     this.year,
     this.month,
   });
@@ -47,6 +51,7 @@ class SalaryWindow {
       today: r.date('today'),
       amount: r.optMoney('amount') ?? 0,
       accountId: r.optString('accountId'),
+      minimumBalance: r.optMoney('minimumBalance'),
       year: num.tryParse('${period['year']}')?.toInt(),
       month: num.tryParse('${period['month']}')?.toInt(),
     );
@@ -78,13 +83,13 @@ class SalaryWindow {
 }
 
 /// What the next cycle gets from this one's plans (the server's carry rules):
-/// unpaid Fixed plans move in, unpaid Variable ones drop, monthly ones repeat.
+/// unpaid one-time and Fixed plans move in, unpaid Variable monthly ones drop, monthly ones repeat.
 ({List<String> moved, List<String> dropped, List<String> repeated}) carryPreview(List<Transaction> txs) {
   final moved = <String>[], dropped = <String>[], repeated = <String>{};
   for (final t in txs) {
     if (t.origin == TxOrigin.salary) continue;
     final name = t.name.isEmpty ? t.category : t.name;
-    if (t.isPlanned) (t.isFixed ? moved : dropped).add(name);
+    if (t.isPlanned) (t.isFixed || t.recurrence == null ? moved : dropped).add(name);
     if (t.recurrence != null) repeated.add(name);
   }
   return (moved: moved, dropped: dropped, repeated: repeated.toList());

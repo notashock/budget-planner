@@ -227,7 +227,7 @@ Not done yet:
 ```
 netWorth = Σ bank and wallet ledger balances
          + money others owe you (Lent)
-         − credit card outstanding
+         − card bills not paid yet (unbilled spending is left out, ADR 0083)
          − money you hold for others (Held)
 ```
 

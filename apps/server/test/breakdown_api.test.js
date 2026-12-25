@@ -39,7 +39,8 @@ describe('GET /api/v1/reports/breakdown', () => {
     expect(scope).toBe('all');
     expect(months[months.length - 1]).toMatchObject({
       income: 50000, spent: 12000, bills: 9000, everyday: 3000, saved: 38000,
-      endBalance: 100000 + 50000 - 12000, comparison: null
+      // The 2,000 card swipe is not on a bill yet, so net worth leaves it out
+      endBalance: 100000 + 50000 - 10000, comparison: null
     });
     expect(years[years.length - 1].spent).toBe(12000);
     expect(recent.today).toBe(3000);

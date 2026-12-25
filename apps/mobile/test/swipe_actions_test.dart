@@ -147,6 +147,40 @@ void main() {
     budget.dispose();
   });
 
+  testWidgets('the ✕ cancels a planned bill in one tap, and Undo brings it back', (tester) async {
+    final (fb, budget) = await pump(tester);
+    final rent = budget.transactionModels.firstWhere((t) => t.name == 'Rent');
+    await openPlanned(tester);
+    await tester.tap(find.byTooltip('Cancel Rent'));
+    await settle(tester);
+    expect(fb.writes, ['POST /api/v1/transactions/${rent.id}/cancel']);
+    expect(find.text('Cancelled “Rent”'), findsOneWidget);
+
+    await tester.tap(find.text('Undo'));
+    await settle(tester);
+    expect(fb.writes.last, 'POST /api/v1/transactions/${rent.id}/cancel/undo');
+  });
+
+  testWidgets('a cancel the server refuses keeps the bill and says so', (tester) async {
+    final (fb, _) = await pump(tester);
+    await openPlanned(tester);
+    fb.onWrite = (_) async => http.Response('{"error":"Closed month"}', 400);
+    await tester.tap(find.byTooltip('Cancel Rent'));
+    await settle(tester);
+    expect(find.textContaining('Couldn’t cancel “Rent”'), findsOneWidget);
+    expect(find.text('Rent'), findsOneWidget);
+  });
+
+  testWidgets('a tap on a planned row opens its details', (tester) async {
+    await pump(tester);
+    await openPlanned(tester);
+    await tester.tap(find.text('Rent'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('edit-transaction')), findsOneWidget);
+    expect(find.byKey(const ValueKey('detail-mark-paid')), findsOneWidget);
+    expect(find.text('Cancel payment'), findsOneWidget);
+  });
+
   testWidgets('swipe left opens the entry sheet to edit the row', (tester) async {
     await pump(tester);
     await tester.drag(find.text('Groceries'), const Offset(-300, 0));

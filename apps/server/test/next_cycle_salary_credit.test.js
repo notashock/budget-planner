@@ -139,7 +139,7 @@ describe('Salary credited in next month window', () => {
     expect(promoted.status).toBe('planned');
   });
 
-  it('does not copy previous month safetyFloor (500000) into the new cycle when settings defaultSafetyFloor is 200000', async () => {
+  it('raises the month minimum balance (500000) for the new cycle, not the settings default (200000)', async () => {
     const { auth, userId } = await userWithNovemberSalary();
     await db.update(s.months)
       .set({ safetyFloor: 500000 })
@@ -151,6 +151,6 @@ describe('Salary credited in next month window', () => {
     const credit = await request(app).post('/api/months/2030/11/credit-salary').set('Authorization', auth)
       .send({ amount: 520000, date: '2030-11-30' });
     expect(credit.status).toBe(200);
-    expect(credit.body.data.advancedMonth.safetyFloor).toBe(200000);
+    expect(credit.body.data.advancedMonth.safetyFloor).toBe(600000);
   });
 });

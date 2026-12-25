@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import React from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { TransactionsScreen, groupByDay, dayLabel } from '../screens/TransactionsScreen.jsx';
 
 // Row actions live behind each row's ⋯ menu
@@ -160,41 +160,25 @@ describe('TransactionsScreen', () => {
       expect(quickPay).not.toHaveBeenCalled();
     });
 
-  it('prompts user with return-to-logged vs mark-dropped when cancelling a goal transaction', async () => {
-    const handleCancel = vi.fn().mockResolvedValue({});
-
+  it('cancels a planned payment from its row, without a question', () => {
+    const handleCancel = vi.fn();
     render(
-      <TransactionsScreen
-        transactions={mockTransactions}
-        currencySymbol="₹"
-        bankAccounts={mockBankAccounts}
-        wallets={mockWallets}
-        onOpenUnifiedEntry={vi.fn()}
-        onEditTransaction={vi.fn()}
-        onPayTransaction={vi.fn()}
-        onCancelTransaction={handleCancel}
-        onDeleteTransaction={vi.fn()}
-      />
+      <TransactionsScreen transactions={mockTransactions} currencySymbol="₹" bankAccounts={mockBankAccounts} wallets={mockWallets} onCancelTransaction={handleCancel} />
     );
-
-    // Open Filter & Sort dropdown and switch to planned
     fireEvent.click(screen.getByTestId('tab-planned'));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel Sony Headphones Goal' }));
+    expect(handleCancel).toHaveBeenCalledWith(expect.objectContaining({ _id: 'tx-4' }));
+  });
 
-    openActions('Sony Headphones Goal');
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Cancel commitment' }));
-
-    // Goal cancellation prompt opens
-    expect(screen.getByText('Cancel scheduled goal')).toBeInTheDocument();
-    expect(screen.getByText(/Keep the goal/i)).toBeInTheDocument();
-    expect(screen.getByText(/Drop the goal/i)).toBeInTheDocument();
-
-    // Confirm cancel with default "return_to_logged" action
-    const returnToLoggedBtn = screen.getByRole('button', { name: /Keep the goal/i });
-    fireEvent.click(returnToLoggedBtn);
-
-    await waitFor(() => {
-      expect(handleCancel).toHaveBeenCalledWith('tx-4', { goalAction: 'return_to_logged' });
-    });
+  it('keeps cancelling the planned salary in the menu', () => {
+    const salary = { id: 's1', name: 'Salary', status: 'planned', derivedStatus: 'planned', origin: 'salary', isIncome: true, amount: 100, plannedDate: '2026-11-30' };
+    const handleCancel = vi.fn();
+    render(<TransactionsScreen transactions={[salary]} currencySymbol="₹" onCancelTransaction={handleCancel} />);
+    fireEvent.click(screen.getByTestId('tab-planned'));
+    expect(screen.queryByRole('button', { name: 'Cancel Salary' })).not.toBeInTheDocument();
+    openActions('Salary');
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Cancel Salary' }));
+    expect(handleCancel).toHaveBeenCalled();
   });
 
   it('switches view mode via Filter & Sort dropdown menu', () => {
@@ -384,7 +368,7 @@ describe('TransactionsScreen', () => {
     // Actions present on planned card: Mark Paid and Cancel (Edit is hidden until paid)
     expect(screen.getAllByRole('button', { name: /Mark Paid/i }).length).toBeGreaterThanOrEqual(1);
     openActions('Broadband Bill');
-    expect(screen.getByRole('menuitem', { name: 'Cancel commitment' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Cancel Broadband Bill' })).toBeInTheDocument();
     expect(screen.queryByRole('menuitem', { name: /Edit/i })).not.toBeInTheDocument();
   });
   it('renders the Transactions large title', () => {
@@ -441,25 +425,47 @@ describe('TransactionsScreen', () => {
     expect(headers.length).toBeGreaterThan(1);
   });
 
-  it('shows the month spending shelf and opens the category breakdown', () => {
+  it('opens and closes the spending card in place, as one card', () => {
     render(
       <TransactionsScreen transactions={mockTransactions} currencySymbol="₹" bankAccounts={mockBankAccounts}
         wallets={mockWallets} month={{ year: 2026, month: 10 }} />
     );
     const shelf = screen.getByRole('button', { name: /Spending in October/ });
     expect(shelf).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('img', { name: /% of spending/ })).toBeNull();
     fireEvent.click(shelf);
     expect(shelf).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByText('Spending by category')).toBeInTheDocument();
+    const card = shelf.closest('.spend-card');
+    expect(within(card).getAllByRole('img', { name: /% of spending/ }).length).toBeGreaterThan(0);
+    expect(card.querySelectorAll('.spend-card-total')).toHaveLength(1);
+    expect(screen.queryByText('Spending by category')).toBeNull();
+    fireEvent.click(shelf);
+    expect(screen.queryByRole('img', { name: /% of spending/ })).toBeNull();
   });
 
-  it('filters by account from the ⋯ filter menu and clears with the chip', () => {
+  it('sorts and filters from one menu that stays open, and clears with the chips', () => {
     render(<TransactionsScreen transactions={mockTransactions} currencySymbol="₹" bankAccounts={mockBankAccounts} wallets={mockWallets} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Filter transactions' }));
+    const trigger = screen.getByRole('button', { name: 'Sort and filter' });
+    fireEvent.click(trigger);
+    expect(trigger).not.toHaveClass('is-active');
+    expect(screen.queryByRole('menuitem', { name: 'Paytm Cash' })).toBeNull(); // folded
+    expect(screen.queryByRole('menuitem', { name: /^Status/ })).toBeNull(); // only on Planned
+
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Account: All accounts' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Paytm Cash' }));
     expect(screen.queryByText('Coffee & Snacks')).not.toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Account: Paytm Cash' })).toHaveAttribute('aria-expanded', 'false');
+    expect(trigger).toHaveClass('is-active');
+
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Sort: Most recent' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Oldest first' }));
+    fireEvent.keyDown(document.activeElement, { key: 'Escape' });
+    expect(screen.queryByRole('menu')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove sort Oldest first' }));
+    expect(screen.queryByRole('button', { name: /^Remove sort/ })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Remove filter Paytm Cash' }));
     expect(screen.getByText('Coffee & Snacks')).toBeInTheDocument();
+    expect(trigger).not.toHaveClass('is-active');
   });
 
   it('draws a long list in steps and starts again when the filter changes', () => {

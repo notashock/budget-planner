@@ -112,18 +112,15 @@ class _ReclassifyHeldLentSheetState extends State<ReclassifyHeldLentSheet> {
         ),
       ),
       const SizedBox(height: 8),
-      DropdownButtonFormField<String>(
-        borderRadius: AppMenu.radius,
-        dropdownColor: AppMenu.dropdownColor(context),
-        menuMaxHeight: AppMenu.maxHeight,
+      AppSelectField<String>(
         key: ValueKey('rc-person-$_direction'),
-        initialValue: fundId,
+        value: fundId,
         decoration: const InputDecoration(labelText: 'Person'),
-        items: [
-          for (final f in matching) DropdownMenuItem(value: f.id, child: Text(f.personName)),
-          const DropdownMenuItem(value: _newPerson, child: Text('+ New person')),
+        options: [
+          for (final f in matching) AppSelectOption(f.id, f.personName),
+          const AppSelectOption(_newPerson, '+ New person'),
         ],
-        onChanged: (v) => setState(() => _fundId = v ?? _newPerson),
+        onChanged: (v) => setState(() => _fundId = v),
       ),
       if (fundId == _newPerson) ...[
         const SizedBox(height: 10),

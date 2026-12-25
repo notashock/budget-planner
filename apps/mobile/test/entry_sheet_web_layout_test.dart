@@ -128,19 +128,23 @@ void main() {
     expect(find.text('INTO'), findsOneWidget);
   });
 
-  testWidgets('a new plan: Variable info, a day stepper when recurring, and Already paid? switches to spend', (tester) async {
+  testWidgets('a new plan: Rollover and a day stepper when recurring, and Already paid? switches to spend', (tester) async {
     await pumpSheet(tester, const UnifiedEntryModal(initialType: EntryType.item));
     expect(find.text('New plan'), findsOneWidget);
 
-    // Rollover starts on Variable; a tap cycles it to Fixed
-    expect(find.textContaining('drops automatically on rollover'), findsOneWidget);
-    await tester.tap(find.text('Variable'));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('Carries into next month'), findsOneWidget);
+    // Fixed or Variable is no choice for a one-time plan
+    expect(find.text('Rollover'), findsNothing);
+    expect(find.textContaining('rollover'), findsNothing);
 
     await tester.tap(find.text('One-Time'));
     await tester.pumpAndSettle();
     expect(find.text('New recurring bill'), findsOneWidget);
+    // Rollover starts on Variable; a tap cycles it to Fixed
+    expect(find.textContaining('drops automatically on rollover'), findsOneWidget);
+    await tester.ensureVisible(find.text('Variable'));
+    await tester.tap(find.text('Variable'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Carries into next month'), findsOneWidget);
     final day = tester.widget<Text>(find.byKey(const ValueKey('entry-day'))).data!;
     await tapKey(tester, 'entry-day-plus');
     expect(tester.widget<Text>(find.byKey(const ValueKey('entry-day'))).data, isNot(day));
@@ -248,15 +252,13 @@ void main() {
     expect(find.widgetWithText(OutlinedButton, 'Income').hitTestable(), findsOneWidget);
   });
 
-  testWidgets('editing a plan: the Payment pending switch marks it paid', (tester) async {
+  testWidgets('editing a plan has no paid switch, and saving leaves it planned', (tester) async {
     final budget = await pumpSheet(tester, UnifiedEntryModal(initialType: EntryType.item, initialTransaction: rentPlan()));
     expect(find.text('Edit plan'), findsOneWidget);
     expect(find.text('Editing planned payment'), findsOneWidget);
-    expect(find.text('Payment pending'), findsOneWidget);
-    await tapKey(tester, 'entry-paid-toggle');
-    expect(find.text('Payment done'), findsOneWidget);
-    expect(find.textContaining('Status Planned → Paid'), findsOneWidget);
+    expect(find.textContaining('Payment '), findsNothing);
+    expect(find.byType(Switch), findsNothing);
     await tapKey(tester, 'entry-primary');
-    expect(budget.updated['p1']!['isPaid'], isTrue);
+    expect(budget.updated['p1']!.containsKey('isPaid'), isFalse);
   });
 }

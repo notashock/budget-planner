@@ -23,6 +23,9 @@ extension GlassPalette on AppPalette {
   /// The edge of floating glass (`--glass-edge`).
   Color get glassRim => _dark ? AppTokens.darkGlassEdge : AppTokens.lightGlassEdge;
 
+  /// Fill of menus: the sheets' glass colour laid over a surface, so it is solid.
+  Color get menuFill => Color.alphaBlend(_dark ? AppTokens.darkGlassSheet : AppTokens.lightGlassSheet, surface);
+
   Color get glassShadow => _dark ? const Color(0x66000000) : const Color(0x1A1E293B);
 }
 

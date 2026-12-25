@@ -300,6 +300,7 @@ export const api = {
   getMonthDetail: (year, month) => request(`${V1}/periods/${year}/${month}`),
   getMonthSummary: (year, month) => request(`${V1}/periods/${year}/${month}/summary`, { bypassCache: true }),
   updateMonth: (year, month, updates) => request(`${V1}/periods/${year}/${month}`, { method: 'PATCH', body: JSON.stringify(updates) }),
+  getSalaryWindow: () => request(`${V1}/periods/salary-window`),
   creditSalary: (year, month, data = {}) => request(`${V1}/periods/${year}/${month}/credit-salary`, { method: 'POST', body: JSON.stringify(data) }),
   rolloverMonth: (year, month, carryBalance = true, rolloverUnpaidOneTimeItems = false) => request(`${V1}/periods/${year}/${month}/rollover`, { method: 'POST', body: JSON.stringify({ carryBalance, rolloverUnpaidOneTimeItems }) }),
   deleteMonth: (year, month, force = false) => request(`${V1}/periods/${year}/${month}${force ? '?force=true' : ''}`, { method: 'DELETE' }),
@@ -336,6 +337,7 @@ export const api = {
   payTransaction: (id, payload = {}) => request(`${V1}/transactions/${id}/pay`, { method: 'POST', body: JSON.stringify(payload) }),
   undoPayment: (id, payload = {}) => request(`${V1}/transactions/${id}/pay/undo`, { method: 'POST', body: JSON.stringify(payload) }),
   cancelTransaction: (id, payload = {}) => request(`${V1}/transactions/${id}/cancel`, { method: 'POST', body: JSON.stringify(payload) }),
+  undoCancel: (id) => request(`${V1}/transactions/${id}/cancel/undo`, { method: 'POST', body: JSON.stringify({}) }),
   deleteTransaction: (id) => request(`${V1}/transactions/${id}`, { method: 'DELETE' }),
   getMonthEndReview: (year, month, accountId) => request(`${V1}/periods/${year}/${month}/month-end-review${accountId && accountId !== 'all' ? `?accountId=${encodeURIComponent(accountId)}` : ''}`),
   getIrregularReports: (query = {}) => {

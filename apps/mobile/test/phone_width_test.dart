@@ -208,7 +208,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Create Month'), findsNothing);
     expect(find.text('Rollover Month'), findsNothing, reason: 'web has no rollover item');
-    expect(find.text('No active planning cycle'), findsOneWidget);
     expect(find.text('Set up a monthly salary'), findsOneWidget, reason: 'there is no month to go on from');
   });
 
@@ -221,7 +220,7 @@ void main() {
     await pumpAt(tester, shell(), budget, width: 393);
     await tester.tap(find.byKey(const ValueKey('header-month')));
     await tester.pumpAndSettle();
-    expect(find.text('ACTIVE PLANNING CYCLE'), findsOneWidget);
+    expect(find.text('Active planning cycle'), findsOneWidget);
     expect(find.text('Current'), findsOneWidget);
     expect(find.byKey(const ValueKey('header-start-month')), findsNothing);
     expect(find.text('Rollover Month'), findsNothing);

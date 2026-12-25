@@ -149,19 +149,6 @@
   flex: 1;
 }
 
-/* The You menu floats over the page (YouMenu.jsx places it above its button) */
-.you-menu-panel.app-dropdown-menu {
-  position: fixed;
-  top: auto;
-  margin: 0;
-  min-width: 210px;
-  max-width: min(280px, calc(100vw - 16px));
-}
-
-.you-menu-panel .app-dropdown-item {
-  justify-content: flex-start;
-}
-
 /* 768–1023px: icons only */
 @media (min-width: 768px) and (max-width: 1023px) {
   .app-sidebar-label {

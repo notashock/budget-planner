@@ -148,7 +148,7 @@ describe('UnifiedEntryModal - Plan Mode Recurring switch & Variable Info Popover
     expect(dayInput).toBeTruthy();
   });
 
-  it('toggles Fixed vs Variable rollover mode inline with a clear 1-line caption', () => {
+  it('offers Fixed vs Variable for monthly plans only', () => {
     render(
       <UnifiedEntryModal
         isOpen={true}
@@ -162,11 +162,45 @@ describe('UnifiedEntryModal - Plan Mode Recurring switch & Variable Info Popover
       />
     );
 
+    expect(screen.queryByText('Rollover')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Repeat: One-Time' }));
+
     const rollover = screen.getByRole('button', { name: 'Rollover: Fixed' });
     expect(screen.getByText(/Carries into next month/i)).toBeTruthy();
 
     fireEvent.click(rollover);
     expect(screen.getByRole('button', { name: 'Rollover: Variable' })).toBeTruthy();
     expect(screen.getByText(/drops automatically on rollover/i)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Repeat: Recurring' }));
+    expect(screen.queryByText('Rollover')).toBeNull();
+  });
+
+  it('opens a saved monthly plan as monthly, and a saved one-time plan without Rollover', () => {
+    const plan = { id: 'p1', name: 'Rent', status: 'planned', origin: 'planned', amount: 1800000, date: '2026-11-28', accountId: 'bank-1' };
+    const sheet = (item) => (
+      <UnifiedEntryModal isOpen onClose={vi.fn()} onLogTransaction={vi.fn()} onSaveItem={vi.fn()} initialMode="plan"
+        initialItem={item} month="2026-11" bankAccounts={mockBankAccounts} wallets={mockWallets} />
+    );
+    const { unmount } = render(sheet({ ...plan, recurrence: 'monthly', recurrenceDay: 28, isFixed: false }));
+    expect(screen.getByRole('button', { name: 'Repeat: Recurring' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Rollover: Variable' })).toBeTruthy();
+    expect(document.body.querySelector('.modal-day-stepper-dock input').value).toBe('28');
+    unmount();
+    render(sheet({ ...plan, recurrence: null, isFixed: false }));
+    expect(screen.queryByText('Rollover')).toBeNull();
+  });
+
+  it('editing a plan has no paid toggle, and saving does not touch whether it is paid', async () => {
+    const onSaveItem = vi.fn().mockResolvedValue({});
+    render(
+      <UnifiedEntryModal isOpen onClose={vi.fn()} onLogTransaction={vi.fn()} onSaveItem={onSaveItem} initialMode="plan"
+        initialItem={{ id: 'p1', name: 'Rent', status: 'planned', origin: 'planned', amount: 1800000, date: '2026-11-28', accountId: mockBankAccounts[0]._id || mockBankAccounts[0].id }}
+        month="2026-11" bankAccounts={mockBankAccounts} wallets={mockWallets} />
+    );
+    expect(screen.queryByText(/Payment (pending|done)/)).toBeNull();
+    fireEvent.submit(document.body.querySelector('form'));
+    await vi.waitFor(() => expect(onSaveItem).toHaveBeenCalled());
+    expect(onSaveItem.mock.calls[0][0]).not.toHaveProperty('isPaid');
   });
 });
