@@ -472,15 +472,15 @@ describe('TransactionsScreen', () => {
     const many = Array.from({ length: 250 }, (_, i) => ({ id: `n${i}`, name: `Entry ${i}`, amount: 100, status: 'successful', date: '2026-10-05' }));
     const { container } = render(<TransactionsScreen transactions={many} currencySymbol="₹" bankAccounts={mockBankAccounts} wallets={mockWallets} />);
     const rows = () => container.querySelectorAll('.tx-row').length;
-    expect(rows()).toBe(100);
-    fireEvent.click(screen.getByRole('button', { name: 'Show more (150 left)' }));
-    expect(rows()).toBe(200);
+    expect(rows()).toBe(30);
+    fireEvent.click(screen.getByRole('button', { name: 'Show more (220 left)' }));
+    expect(rows()).toBe(130);
     expect(screen.getByTestId('tab-transactions')).toHaveTextContent('250');
-    fireEvent.click(screen.getByRole('button', { name: /Show more/ }));
+    for (let i = 0; i < 2; i += 1) fireEvent.click(screen.getByRole('button', { name: /Show more/ }));
     expect(rows()).toBe(250);
     expect(screen.queryByRole('button', { name: /Show more/ })).toBeNull();
     fireEvent.change(screen.getByPlaceholderText('Search'), { target: { value: 'Entry' } });
-    expect(rows()).toBe(100);
+    expect(rows()).toBe(30);
   });
 
   it('offers earlier entries when the server has more', async () => {

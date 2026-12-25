@@ -38,7 +38,10 @@ void main() {
     Widget app(int i) => MaterialApp(
           home: TabFade(
             index: i,
-            child: BackdropFilter(filter: ColorFilter.mode(Colors.transparent, BlendMode.srcOver), child: Text('tab $i')),
+            children: [
+              for (final n in [0, 1])
+                BackdropFilter(filter: ColorFilter.mode(Colors.transparent, BlendMode.srcOver), child: Text('tab $n')),
+            ],
           ),
         );
     await tester.pumpWidget(app(0));
@@ -50,6 +53,21 @@ void main() {
     expect(find.byKey(const ValueKey('tab-fade-scrim')), findsNothing);
   });
 
+  testWidgets('a tab switch paints the new screen once, not on every frame', (tester) async {
+    var paints = 0;
+    final screens = [const SizedBox.expand(), CustomPaint(painter: _CountPaints(() => paints++), size: Size.infinite)];
+    Widget app(int i) => MaterialApp(home: TabFade(index: i, children: screens));
+    await tester.pumpWidget(app(0));
+    await tester.pumpWidget(app(1));
+    var frames = 0;
+    while (tester.binding.hasScheduledFrame) {
+      await tester.pump(const Duration(milliseconds: 16));
+      frames++;
+    }
+    expect(frames, inInclusiveRange(10, 18), reason: 'a real animation, done in about 220 ms');
+    expect(paints, 1);
+  });
+
   test('the spring curve starts at 0, overshoots a touch, and lands on 1', () {
     expect(AppMotion.spring.transform(0), 0);
     expect(AppMotion.spring.transform(1), 1);
@@ -58,4 +76,15 @@ void main() {
     expect(peak, lessThan(1.06));
     expect((AppMotion.spring.transform(0.99) - 1).abs(), lessThan(0.01));
   });
+}
+
+class _CountPaints extends CustomPainter {
+  _CountPaints(this.onPaint);
+  final VoidCallback onPaint;
+
+  @override
+  void paint(Canvas canvas, Size size) => onPaint();
+
+  @override
+  bool shouldRepaint(_CountPaints old) => false;
 }

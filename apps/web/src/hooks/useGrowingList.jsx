@@ -1,9 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 
+// The first rows fill a phone screen a few times over, so a tab opens at once
+const FIRST = 30;
 const STEP = 100;
 
 /**
- * Draws a long list in steps of 100 rows: the next step is added when the end comes near,
+ * Draws a long list in steps, 30 rows and then 100 at a time: the next step is added when the end comes near,
  * or with the button. Drawing 1,500 rows at once took over a second.
  *
  * Returns [the rows to draw, what goes under the list]. Growing under a new
@@ -12,8 +14,8 @@ const STEP = 100;
  * @param {string} resetKey
  */
 export function useGrowingList(list, resetKey) {
-  const [shown, setShown] = useState({ key: resetKey, count: STEP });
-  const count = shown.key === resetKey ? shown.count : STEP;
+  const [shown, setShown] = useState({ key: resetKey, count: FIRST });
+  const count = shown.key === resetKey ? shown.count : FIRST;
   const endRef = useRef(null);
   const more = list.length > count;
 

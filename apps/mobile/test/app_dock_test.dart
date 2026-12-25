@@ -44,7 +44,7 @@ void main() {
     final tab = await _pumpDock(tester);
 
     // Every tab out of Plan and back, frame by frame through the animation.
-    for (final to in [1, 0, 2, 0, 3]) {
+    for (final to in [1, 0, 2, 0, 3, 0, 4]) {
       tab.value = to;
       await tester.pump();
       for (var frame = 0; frame < 40; frame++) {

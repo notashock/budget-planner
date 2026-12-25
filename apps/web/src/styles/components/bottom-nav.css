@@ -1,5 +1,5 @@
-/* Phone dock (<768px): one slim row, the same as Android's. Tab, tab, +, tab, tab on a floating
-   glass bar, with "You" in its own round bubble beside it on Plan */
+/* Phone dock (<768px): one slim row, the same as Android's. The tabs on a floating glass bar,
+   with "You" in its own round bubble beside it on Plan and the round + above that bubble */
 .bottom-dock {
   position: fixed;
   left: 16px;
@@ -53,9 +53,9 @@
   top: 6px;
   bottom: 6px;
   left: 6px;
-  width: calc((100% - 12px) / 5);
+  width: calc((100% - 12px) / var(--dock-slots));
   transform: translateX(calc(var(--dock-slot) * 100%));
-  transition: transform var(--dur-slow) var(--ease-spring), opacity var(--dur-base) var(--ease-out);
+  transition: transform var(--dur-base) var(--ease-spring), opacity var(--dur-base) var(--ease-out);
   pointer-events: none;
 }
 
@@ -67,8 +67,7 @@
   background: color-mix(in srgb, var(--brand) 12%, transparent);
 }
 
-.nav-tab,
-.dock-add-slot {
+.nav-tab {
   position: relative;
   flex: 1;
   min-width: 0;
@@ -94,8 +93,10 @@
 }
 
 .dock-add {
-  width: 44px;
-  height: 44px;
+  align-self: flex-end;
+  width: var(--bottom-nav-height);
+  height: var(--bottom-nav-height);
+  margin-bottom: 6px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -104,8 +105,21 @@
   border-radius: 50%;
   background: var(--brand);
   color: var(--brand-contrast);
-  box-shadow: 0 4px 12px color-mix(in srgb, var(--brand) 28%, transparent);
+  box-shadow: 0 5px 14px color-mix(in srgb, var(--brand) 28%, transparent);
   cursor: pointer;
+  transition: transform var(--dur-slow) var(--ease-spring), opacity var(--dur-fast) var(--ease-out);
+}
+
+.dock-add:active {
+  transform: scale(0.94);
+}
+
+/* Away while the page scrolls down */
+.dock-add.is-away:not(:focus-visible) {
+  transform: translateY(60%) scale(0.4);
+  opacity: 0;
+  pointer-events: none;
+  transition-duration: var(--dur-fast);
 }
 
 .dock-you {
@@ -154,7 +168,15 @@
   cursor: pointer;
 }
 
+/* "Saved … Undo" rises clear of the + */
+@media (max-width: 767px) {
+  .app-toast {
+    bottom: calc(2 * var(--bottom-nav-height) + 34px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .dock-add,
   .dock-indicator,
   .dock-you {
     transition: none;
