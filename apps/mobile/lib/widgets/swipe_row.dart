@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 
@@ -8,7 +10,7 @@ import 'springs.dart';
 
 /// A transaction row with swipe actions (upgrade plan 3.7): swipe right to
 /// mark paid, left to edit. It moves like an Android notification: it follows
-/// the finger, ticks where letting go acts, and springs back with the speed it
+/// the finger, ticks where letting go acts, and glides back from the speed it
 /// was let go at. The row never slides away by itself; the action decides what
 /// happens next. Both actions are also screen-reader actions, since TalkBack
 /// users can't swipe a row.
@@ -84,8 +86,13 @@ class _SwipeRowState extends State<SwipeRow> with SingleTickerProviderStateMixin
     if (AppMotion.off(context)) {
       _x.value = 0;
     } else {
+      // Never flung much further out, nor so fast home that it swings past
+      final x = _x.value, home = x.abs() * math.sqrt(AppSprings.settle.stiffness);
       _x.animateWith(AppSprings.to(0,
-          from: _x.value, velocity: v.clamp(-3000, 3000), spring: AppSprings.spatialFast, tolerance: const Tolerance(distance: 0.3, velocity: 10)));
+          from: x,
+          velocity: v.clamp(x > 0 ? -home : -900.0, x > 0 ? 900.0 : home),
+          spring: AppSprings.settle,
+          tolerance: const Tolerance(distance: 0.3, velocity: 10)));
     }
     if (_armed) setState(() => _armed = false);
     if (act) action?.call();
@@ -108,9 +115,9 @@ class _SwipeRowState extends State<SwipeRow> with SingleTickerProviderStateMixin
           alignment: align,
           padding: const EdgeInsets.symmetric(horizontal: 20),
           decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(10)),
-          // Pops when letting go would act
+          // Grows a little when letting go would act
           child: SpringBuilder(
-            value: _armed ? 1.15 : 1,
+            value: _armed ? 1.08 : 1,
             spring: AppSprings.spatialFast,
             builder: (context, s, child) => Transform.scale(scale: s, alignment: align, child: child),
             child: Row(

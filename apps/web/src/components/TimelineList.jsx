@@ -480,12 +480,6 @@ export function TimelineList({
                         <span className="tx-meta-dot">•</span>
                         {formatDisplayDate(evt.date, true)}
                       </span>
-                      {entryTime && (
-                        <span className="event-time-text tabular-nums">
-                          <span className="tx-meta-dot">•</span>
-                          {entryTime}
-                        </span>
-                      )}
                     </div>
                     {/* Running balance: compact status-colored chip as a trailing third line (left zone) */}
                     {evt.displayBalance !== undefined && evt.displayBalance !== null && (

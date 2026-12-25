@@ -111,6 +111,6 @@ abstract final class AppTokens {
   static const durSlow = Duration(milliseconds: 320);
   static const easeOut = Cubic(0.20, 0.80, 0.20, 1.00);
   static const easeInOut = Cubic(0.40, 0.00, 0.20, 1.00);
-  static const easeSpring = Cubic(0.16, 1.00, 0.30, 1.00);
+  static const easeSpring = Cubic(0.32, 0.72, 0.00, 1.00);
   static const touchTarget = 44.0;
 }

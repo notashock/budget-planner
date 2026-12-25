@@ -100,8 +100,8 @@ class _ProfileBubble extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final duration = AppMotion.of(context, AppTokens.durSlow);
-    // In: slides out of the island's edge, pops a touch past full size and
-    // settles while the avatar turns in. Out: shrinks and slides back into the
+    // In: slides out of the island's edge and grows to full size while the
+    // avatar turns in. Out: shrinks and slides back into the
     // island, which widens to take the room.
     final bubble = Glass(
       radius: BorderRadius.circular(AppDock.height / 2),
@@ -109,9 +109,7 @@ class _ProfileBubble extends StatelessWidget {
     );
     return AnimatedContainer(
       duration: duration,
-      // The spring overshoots its target, and a width can't go below 0: only
-      // the way in may use it.
-      curve: visible ? AppMotion.spring : AppTokens.easeOut,
+      curve: visible ? AppMotion.spring : AppTokens.easeInOut,
       width: visible ? AppDock.height + 10 : 0,
       height: AppDock.height,
       // Not clipped: a clip cuts the bubble's round shadow into a square.
@@ -125,15 +123,15 @@ class _ProfileBubble extends StatelessWidget {
             excluding: !visible,
             child: AnimatedSlide(
               duration: duration,
-              curve: visible ? Curves.easeOutCubic : Curves.easeInCubic,
+              curve: visible ? AppMotion.spring : AppTokens.easeInOut,
               offset: visible ? Offset.zero : const Offset(-0.7, 0),
               child: AnimatedScale(
                 duration: duration,
-                curve: visible ? Curves.easeOutBack : Curves.easeInCubic,
-                scale: visible ? 1 : 0.3,
+                curve: visible ? AppMotion.spring : AppTokens.easeInOut,
+                scale: visible ? 1 : 0.6,
                 child: AnimatedRotation(
                   duration: duration,
-                  curve: Curves.easeOutCubic,
+                  curve: AppMotion.spring,
                   turns: visible ? 0 : -0.15,
                   child: AnimatedOpacity(
                     duration: AppMotion.of(context, AppTokens.durBase),

@@ -80,7 +80,7 @@
 .apple-rings-svg .ring-fill {
   fill: none;
   stroke-linecap: round;
-  transition: stroke-dashoffset 0.6s cubic-bezier(0.16, 1, 0.3, 1), filter 0.2s ease, stroke-width 0.2s ease;
+  transition: stroke-dashoffset 0.6s var(--ease-spring), filter 0.2s ease, stroke-width 0.2s ease;
   cursor: pointer;
 }
 

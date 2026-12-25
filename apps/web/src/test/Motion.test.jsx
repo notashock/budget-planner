@@ -20,12 +20,12 @@ describe('springs', () => {
     expect(css).toContain(`--dur-spring-fast: ${SPRINGS.spatialFast.ms}ms;`);
   });
 
-  it('pass their target a little, and have settled when their time is up', () => {
-    for (const [spring, most] of [[SPRINGS.spatial, 1.02], [SPRINGS.spatialFast, 1.1]]) {
+  it('set off softly, do not bounce, and have settled when their time is up', () => {
+    for (const spring of Object.values(SPRINGS)) {
       const at = Array.from({ length: 100 }, (_, i) => springAt(spring, (i / 100) * (spring.ms / 1000)));
       expect(at[0]).toBe(0);
-      expect(Math.max(...at)).toBeGreaterThan(1.01);
-      expect(Math.max(...at)).toBeLessThan(most);
+      expect(at[5]).toBeLessThan(0.1);
+      expect(Math.max(...at)).toBeLessThan(1.005);
       expect(Math.abs(springAt(spring, spring.ms / 1000) - 1)).toBeLessThan(0.01);
     }
   });

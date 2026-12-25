@@ -30,19 +30,19 @@ class AddButton extends StatelessWidget {
       valueListenable: visible,
       builder: (context, wanted, button) {
         final show = (wanted || keep) && !typing;
-        final duration = AppMotion.of(context, show ? AppTokens.durSlow : AppTokens.durFast);
+        final duration = AppMotion.of(context, show ? AppTokens.durSlow : AppTokens.durBase);
         return IgnorePointer(
           ignoring: !show,
           child: ExcludeSemantics(
             excluding: !show,
             child: AnimatedSlide(
               duration: duration,
-              curve: show ? AppMotion.spring : Curves.easeIn,
+              curve: show ? AppMotion.spring : AppTokens.easeInOut,
               offset: show ? Offset.zero : const Offset(0, 0.6),
               child: AnimatedScale(
                 duration: duration,
-                curve: show ? AppMotion.spring : Curves.easeIn,
-                scale: show ? 1 : 0.4,
+                curve: show ? AppMotion.spring : AppTokens.easeInOut,
+                scale: show ? 1 : 0.7,
                 child: AnimatedOpacity(
                   key: const ValueKey('add-button-fade'),
                   duration: AppMotion.of(context, AppTokens.durFast),

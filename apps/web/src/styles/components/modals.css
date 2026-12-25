@@ -223,7 +223,7 @@
   font-size: var(--fs-2xs);
   font-weight: 600;
   cursor: pointer;
-  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.15s ease;
+  transition: transform 0.22s var(--ease-spring), border-color 0.15s ease;
 }
 
 .modal-conduit-swap-btn:hover {
@@ -427,7 +427,7 @@
   color: var(--text);
   pointer-events: auto;
   text-align: left;
-  animation: popoverFadeIn 0.15s cubic-bezier(0.16, 1, 0.3, 1);
+  animation: popoverFadeIn 0.15s var(--ease-spring);
 }
 
 @keyframes popoverFadeIn {

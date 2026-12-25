@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useBackLayer } from '../../hooks/useBackLayer.js';
 
-const EXIT_MS = 180;
+const EXIT_MS = 240;
 
 function prefersReducedMotion() {
   return typeof window !== 'undefined'

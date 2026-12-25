@@ -107,10 +107,15 @@ void main() {
     expect(formatEntryDate('2026-11-30', DateTime(2026, 11, 30, 8, 34)), 'Mon, 30 Nov, 8:34 AM');
   });
 
-  testWidgets('a paid row starts its caption with the time it was logged', (tester) async {
+  testWidgets('a closed row leaves the time and category to its card', (tester) async {
     final budget = await load(loggedAt: (date) => '${date}T08:34:00');
     await pump(tester, budget);
-    expect(find.textContaining(RegExp(r'^8:34 AM · ')), findsWidgets);
+    expect(find.textContaining('8:34 AM'), findsNothing);
+    expect(find.descendant(of: rowWith('Groceries'), matching: find.textContaining('Food')), findsNothing);
+    await tester.tap(find.text('Groceries'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('8:34 AM'), findsOneWidget);
+    expect(find.text('Category'), findsOneWidget);
   });
 
   testWidgets('search keeps rows whose name, category or account match every word', (tester) async {
@@ -180,16 +185,14 @@ void main() {
     expect(amountIn(tester, 'Holding for Ravi'), startsWith('+₹'));
     expect(amountIn(tester, 'Inter-Account Transfer'), startsWith('₹'), reason: 'a transfer has no sign');
 
-    // Caption: account · category; held/lent rows get their tag, a refund names what it refunds.
+    // Caption: the account; held/lent rows get their tag, a refund names what it refunds.
     String caption(String name) => tester
         .widgetList<Text>(find.descendant(of: rowWith(name), matching: find.byType(Text)))
         .map((t) => t.data ?? '')
-        .firstWhere((d) => d.contains(' · '));
+        .firstWhere((d) => d.contains(' → '));
     expect(caption('Inter-Account Transfer'), contains(' → '));
-    expect(caption('Inter-Account Transfer'), endsWith('Transfer'));
     expect(find.descendant(of: rowWith('Holding for Ravi'), matching: find.text('Held')), findsOneWidget);
     expect(find.descendant(of: rowWith('Groceries refund'), matching: find.text('Refund for Groceries')), findsOneWidget);
-    expect(caption('Freelance'), contains('Income'));
   });
 
   testWidgets('goals load from their own endpoint (month detail has none)', (tester) async {

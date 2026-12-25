@@ -82,7 +82,7 @@ void main() {
     });
   });
 
-  testWidgets('FoldOpen passes its height a little, rests on it, and is gone when closed', (tester) async {
+  testWidgets('FoldOpen grows to its height without a bounce, and is gone when closed', (tester) async {
     Widget fold(bool open) => app(FoldOpen(child: open ? const SizedBox(height: 200, child: Text('in')) : null));
     await tester.pumpWidget(fold(false));
     await tester.pumpWidget(fold(true));
@@ -92,7 +92,7 @@ void main() {
       final h = tester.getSize(find.byType(FoldOpen)).height;
       if (h > tallest) tallest = h;
     }
-    expect(tallest, inExclusiveRange(200, 210));
+    expect(tallest, inInclusiveRange(200, 201));
     await tester.pumpAndSettle();
     expect(tester.getSize(find.byType(FoldOpen)).height, 200);
     await tester.pumpWidget(fold(false));
