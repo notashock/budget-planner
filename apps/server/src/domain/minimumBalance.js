@@ -30,7 +30,7 @@ const isUsersFirstMonth = async (userId, month) => !(await db.query.months.findF
 
 /** Money in the accounts that is not left over: held for others, billed on cards, unpaid plans, this month's goal share. */
 async function promisedMoney(userId, month) {
-  const [flows, cards, goals, plans] = await Promise.all([
+  const [flows, cards, goals, plans, monthlyItems] = await Promise.all([
     db.query.transactions.findMany({
       where: and(
         eq(s.transactions.userId, userId), eq(s.transactions.status, 'successful'),
@@ -45,12 +45,19 @@ async function promisedMoney(userId, month) {
         eq(s.transactions.userId, userId), eq(s.transactions.monthId, month.id),
         eq(s.transactions.status, 'planned'), eq(s.transactions.isIncome, false)
       )
+    }),
+    db.query.items.findMany({
+      where: and(eq(s.items.userId, userId), eq(s.items.type, 'recurring')),
+      columns: { id: true }
     })
   ]);
   const today = getTodayIso();
-  // At the end of a cycle its unpaid Fixed plans move into the next one. In a cycle still waiting
+  // At the end of a cycle its unpaid plans move into the next one, all but the monthly Variable
+  // ones (ADR 0085). In a cycle still waiting
   // for its salary, only what is overdue was the old money's to pay.
-  const unpaid = plans.filter((t) => t.isFixed && (month.isSalaryCredited || t.date <= today));
+  const monthlyIds = new Set(monthlyItems.map((i) => i.id));
+  const isMonthly = (t) => Boolean(t.recurrence) || monthlyIds.has(t.plannedItemId || t.legacyItemId);
+  const unpaid = plans.filter((t) => (t.isFixed || !isMonthly(t)) && (month.isSalaryCredited || t.date <= today));
   const held = sum(flows.map((t) => passThroughDeltas(t.origin, t.amount).held));
   return Math.max(0, held)
     + sum(cards.map((c) => c.openBill?.remaining))

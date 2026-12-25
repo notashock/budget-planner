@@ -97,6 +97,15 @@ describe('Minimum balance grows with month-end leftovers', () => {
       expect((await payday()).advancedMonth.safetyFloor).toBe(20000 * RUPEE);
     });
 
+    it('leaves out an unpaid one-time plan saved as Variable, but not a monthly one', async () => {
+      await spend('2026/11', '2026-11-05', 45300 * RUPEE);
+      const nov = await monthOf(2026, 11);
+      const plan = { userId, monthId: nov.id, origin: 'planned', status: 'planned', category: 'Other', amount: 2000 * RUPEE, date: '2026-11-20', isIncome: false, isFixed: false, accountId: bankId };
+      await db.insert(s.transactions).values([{ ...plan, name: 'Dentist' }, { ...plan, name: 'Gym', recurrence: 'monthly' }]);
+      // 14700 left; the dentist moves into the next cycle, the gym's old turn does not
+      expect((await payday()).advancedMonth.safetyFloor).toBe(12000 * RUPEE);
+    });
+
     it('can be edited after the raise, and the edit is what grows next', async () => {
       await spend('2026/11', '2026-11-05', 45300 * RUPEE);
       await payday();
