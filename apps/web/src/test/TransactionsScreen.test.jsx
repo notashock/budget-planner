@@ -3,8 +3,8 @@ import React from 'react';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { TransactionsScreen, groupByDay, dayLabel } from '../screens/TransactionsScreen.jsx';
 
-// Row actions live behind each row's ⋯ menu
-const openActions = (title) => fireEvent.click(screen.getByRole('button', { name: `Actions for ${title}` }));
+// What can be done to an entry is inside its opened card
+const openCard = (title) => fireEvent.click(screen.getByRole('button', { name: title }));
 
 describe('TransactionsScreen', () => {
   const mockBankAccounts = [
@@ -182,8 +182,8 @@ describe('TransactionsScreen', () => {
     render(<TransactionsScreen transactions={[salary]} currencySymbol="₹" onCancelTransaction={handleCancel} />);
     fireEvent.click(screen.getByTestId('tab-planned'));
     expect(screen.queryByRole('button', { name: 'Cancel Salary' })).not.toBeInTheDocument();
-    openActions('Salary');
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Cancel Salary' }));
+    openCard('Salary');
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel payment' }));
     expect(handleCancel).toHaveBeenCalled();
   });
 
@@ -224,8 +224,8 @@ describe('TransactionsScreen', () => {
     fireEvent.click(screen.getByTestId('tab-planned'));
 
     const name = mockTransactions.find((t) => t._id === 'tx-3').name;
-    openActions(name);
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Mark paid with details' }));
+    openCard(name);
+    fireEvent.click(screen.getByRole('button', { name: 'Mark as paid' }));
 
     // Modal opens pre-filled with 800 (80000 / 100)
     const confirmBtn = screen.getByRole('button', { name: /Confirm Paid/i });
@@ -337,17 +337,16 @@ describe('TransactionsScreen', () => {
     // Neutral Transfer: ₹5,000.00 (without + or -)
     expect(screen.getByText('₹5,000.00')).toBeInTheDocument();
 
-    // 4. Edit and Delete sit in each row's ⋯ menu
-    openActions('ATM Cash Withdrawal');
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Edit transaction' }));
+    // 4. Edit and Delete sit in the opened card
+    openCard('ATM Cash Withdrawal');
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
     expect(handleEdit).toHaveBeenCalledWith(diverseTransactions[2]);
 
-    openActions('ATM Cash Withdrawal');
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete transaction' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
     expect(handleDelete).toHaveBeenCalledWith('tx-transfer');
   });
 
-  it('renders planned transaction cards with description, bank account underneath, planned date, amount, Settle and Cancel actions (with Edit hidden until paid)', () => {
+  it('renders planned transaction cards with description, bank account underneath, planned date, amount, Settle and Cancel actions', () => {
     const handlePay = vi.fn();
     const handleCancel = vi.fn();
 
@@ -371,12 +370,24 @@ describe('TransactionsScreen', () => {
     // Bank account mentioned under description
     expect(screen.getAllByText('HDFC Salary').length).toBeGreaterThanOrEqual(1);
 
-    // Actions present on planned card: Mark Paid and Cancel (Edit is hidden until paid)
+    // Actions present on planned card: Mark Paid and Cancel, and the rest once it is open
     expect(screen.getAllByRole('button', { name: /Mark Paid/i }).length).toBeGreaterThanOrEqual(1);
-    openActions('Broadband Bill');
+    openCard('Broadband Bill');
     expect(screen.getByRole('button', { name: 'Cancel Broadband Bill' })).toBeInTheDocument();
-    expect(screen.queryByRole('menuitem', { name: /Edit/i })).not.toBeInTheDocument();
+    expect([...document.querySelectorAll('.tx-details-action')].map((b) => b.textContent))
+      .toEqual(['Edit', 'Mark as paid', 'Cancel payment']);
   });
+
+  it('has no menu on a row: moving an entry sits between Edit and Delete in its card', () => {
+    render(<TransactionsScreen transactions={mockTransactions} currencySymbol="₹" bankAccounts={mockBankAccounts} wallets={mockWallets} />);
+    expect(screen.queryByRole('button', { name: /^Actions for/ })).toBeNull();
+    openCard(mockTransactions.find((t) => t.status === 'successful' && !t.isIncome).name);
+    expect([...document.querySelectorAll('.tx-details-action')].map((b) => b.textContent))
+      .toEqual(['Edit', 'Move to Held & Lent', 'Delete']);
+    fireEvent.click(screen.getByRole('button', { name: 'Move to Held & Lent' }));
+    expect(screen.getByTestId('reclassify-held-lent')).toBeInTheDocument();
+  });
+
   it('renders the Transactions large title', () => {
     render(
       <TransactionsScreen

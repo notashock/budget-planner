@@ -112,8 +112,11 @@ void main() {
     final budget = (await tester.runAsync(() => fb.load()))!;
     await pump(tester, budget, const TransactionsScreen());
 
-    await tester.tap(find.byTooltip('Actions for Shoes'));
+    await tester.tap(find.text('Shoes'));
     await settle(tester);
+    // Between Edit and Delete
+    double x(String label) => tester.getCenter(find.text(label)).dx;
+    expect(x('Edit') < x('Move to Held & Lent') && x('Move to Held & Lent') < x('Delete'), isTrue);
     await tester.tap(find.text('Move to Held & Lent'));
     await settle(tester);
     expect(find.textContaining('will stop counting as spending'), findsOneWidget);
@@ -128,8 +131,9 @@ void main() {
     expect(body(fb, '/reclassify'), {'personName': 'Asha', 'direction': 'lent'});
 
     // Held/lent and transfer rows have no such action.
-    await tester.tap(find.byTooltip('Actions for Lent to Asha'));
+    await tester.tap(find.text('Lent to Asha'));
     await settle(tester);
+    expect(find.text('Delete'), findsOneWidget);
     expect(find.text('Move to Held & Lent'), findsNothing);
   });
 }

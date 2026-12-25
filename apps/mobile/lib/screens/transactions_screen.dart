@@ -15,9 +15,7 @@ import '../modals/reclassify_held_lent_sheet.dart';
 import '../models/transaction.dart';
 import '../models/transaction_lists.dart';
 import '../widgets/cancel_plan_button.dart';
-import '../widgets/confirm_dialog.dart';
 import '../widgets/expanding_card.dart';
-import '../widgets/haptics.dart';
 import '../widgets/min_tap.dart';
 import '../widgets/segmented_pill.dart';
 import '../widgets/springs.dart';
@@ -164,21 +162,6 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     }
   }
 
-  Future<void> _delete(BuildContext context, Transaction tx) async {
-    final budget = context.read<BudgetProvider>();
-    final messenger = ScaffoldMessenger.of(context);
-    final ok = await confirmDestructive(context,
-        title: 'Delete transaction', message: 'Delete "${tx.name.isEmpty ? 'this transaction' : tx.name}"?');
-    if (!ok) return;
-    try {
-      await budget.deleteTransaction(tx.id);
-      Haptics.confirm();
-    } catch (e) {
-      Haptics.reject();
-      messenger.showSnackBar(SnackBar(content: Text('Failed to delete: $e')));
-    }
-  }
-
   /// Swipe right on a planned row, or its tick: paid in full from its usual account today.
   Future<void> _quickPay(BuildContext context, Transaction tx) async {
     setState(() => _leaving.add(tx.id));
@@ -194,15 +177,6 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     } finally {
       if (mounted) setState(() => _leaving.remove(tx.id));
     }
-  }
-
-  void _openMarkPaidModal(BuildContext context, Transaction tx) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => MarkPaidModal(transaction: tx),
-    );
   }
 
   static String _today() {
@@ -345,6 +319,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                                   transaction: tx,
                                   currencySymbol: currency,
                                   onCancelPlan: () => _cancelPlanned(context, tx),
+                                  onMove: !planned && canMoveToHeldLent(tx) ? () => showReclassifyHeldLent(context, tx) : null,
                                 )
                               : null,
                           child: planned
@@ -560,7 +535,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
       );
 
   Widget _rowBody(AppPalette p, {Widget? leading, required String title, required List<Widget> tags, required String caption,
-      required Widget amount, required Widget menu, Color? titleColor, required bool open}) {
+      required Widget amount, Widget? trailing, Color? titleColor, required bool open}) {
     return Semantics(
       expanded: open,
       child: ConstrainedBox(
@@ -592,21 +567,9 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
         ),
         const SizedBox(width: 10),
         amount,
-        const SizedBox(width: 2),
-        menu,
+        trailing ?? const SizedBox(width: 14),
       ]),
       ),
-    );
-  }
-
-  Widget _rowMenu(AppPalette p, String title, List<(String, bool, VoidCallback)> items) {
-    if (items.isEmpty) return const SizedBox(width: MinTap.size);
-    return AppMenuButton(
-      tooltip: 'Actions for $title',
-      entries: () => [
-        for (final (label, danger, apply) in items) AppMenuItem(label, danger: danger, onTap: apply),
-      ],
-      child: MinTap(child: _Dots(color: p.textMuted)),
     );
   }
 
@@ -614,7 +577,6 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
       TransactionLists lists, bool grouped) {
     final kind = tx.kind;
     final isTransfer = kind == TxKind.transfer;
-    final isPassThrough = tx.isPassThrough;
     final isRefund = kind == TxKind.refund;
     final isCredit = tx.flow == MoneyFlow.moneyIn;
     final passTag = switch (tx.origin) {
@@ -667,11 +629,6 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                 fontWeight: FontWeight.w600,
                 color: isTransfer ? p.accent : (isCredit ? p.goodInk : p.text),
               )),
-          menu: _rowMenu(p, title, [
-            if (!isPassThrough && canEdit) ('Edit', false, () => openEditTransaction(context, tx)),
-            if (canMoveToHeldLent(tx)) ('Move to Held & Lent', false, () => showReclassifyHeldLent(context, tx)),
-            ('Delete', true, () => _delete(context, tx)),
-          ]),
         ),
       ),
     );
@@ -725,12 +682,13 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
         caption: caption,
         amount: Text(amount,
             style: AppTypography.inter(fontSize: 14, fontWeight: FontWeight.w600, color: isOverdue ? p.bad : p.text)),
-        menu: canCancelInOneTap(tx)
-            ? CancelPlanButton(name: title, onPressed: () => _cancelPlanned(context, tx))
-            : _rowMenu(p, title, [
-                ('Mark paid with details', false, () => _openMarkPaidModal(context, tx)),
-                ('Cancel', true, () => _cancelPlanned(context, tx)),
-              ]),
+        // The planned salary is only called off from its open card
+        trailing: canCancelInOneTap(tx)
+            ? Padding(
+                padding: const EdgeInsets.only(left: 2),
+                child: CancelPlanButton(name: title, onPressed: () => _cancelPlanned(context, tx)),
+              )
+            : const SizedBox(width: 2 + MinTap.size),
       ),
       ),
     );
@@ -865,19 +823,6 @@ class _Spending extends StatelessWidget {
 }
 
 /// Web's "⋯" trigger, drawn (the glyph is missing from some phone fonts).
-class _Dots extends StatelessWidget {
-  const _Dots({required this.color});
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
-        for (var i = 0; i < 3; i++) ...[
-          if (i > 0) const SizedBox(width: 3),
-          Container(width: 3.5, height: 3.5, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
-        ],
-      ]);
-}
-
 class _DayGroup {
   _DayGroup(this.label, this.overdue, this.items);
   final String? label;

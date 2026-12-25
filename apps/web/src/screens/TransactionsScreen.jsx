@@ -6,7 +6,6 @@ import { ScreenHeader } from '../components/ScreenHeader.jsx';
 import { AnimatedModal } from '../components/AnimatedModal.jsx';
 import { ReclassifyHeldLentModal } from '../components/ReclassifyHeldLentModal.jsx';
 import { SettleSheet, needsPayDetails } from '../components/SettleSheet.jsx';
-import { ActionMenu } from '../components/ActionMenu.jsx';
 import { useGrowingList } from '../hooks/useGrowingList.jsx';
 import { SpendingCard } from '../components/SpendingCard.jsx';
 import { TransactionDetails } from '../components/TransactionDetails.jsx';
@@ -399,14 +398,13 @@ export function TransactionsScreen({
       .filter(Boolean).join(' · ');
 
     const actions = isReviewMode ? [] : [
-      !isPassThrough && { label: 'Edit', ariaLabel: 'Edit transaction', onClick: () => onEditTransaction?.(tx) },
+      !isPassThrough && { label: 'Edit', onClick: () => onEditTransaction?.(tx) },
       isPassThrough && onRelogHeldLent && {
         label: 'Change',
-        ariaLabel: 'Change held or lent entry',
         onClick: () => { setRelogError(''); setRelogTx(tx); },
       },
-      canReclassify && { label: 'Move to Held & Lent', ariaLabel: 'Move to Held and Lent', onClick: () => setReclassifyTx(tx) },
-      { label: 'Delete', ariaLabel: 'Delete transaction', danger: true, onClick: () => onDeleteTransaction?.(tx.id || tx._id) },
+      canReclassify && { label: 'Move to Held & Lent', wide: true, onClick: () => setReclassifyTx(tx) },
+      { label: 'Delete', tone: 'bad', onClick: () => onDeleteTransaction?.(tx.id || tx._id) },
     ].filter(Boolean);
 
     return (
@@ -429,9 +427,6 @@ export function TransactionsScreen({
         <span className="tx-col tx-col-account">{accountText}</span>
         <span className="tx-col tx-col-date tabular-nums">{formatDisplayDate(tx.date, true)}</span>
         <span className={`tx-amount-display tabular-nums ${amountClass}`}>{formattedAmount}</span>
-        <div className="tx-row-actions">
-          {actions.length > 0 && <ActionMenu label={`Actions for ${title}`} items={actions} />}
-        </div>
         <Fold open={openId === idOf(tx)} reveal className="tx-row-fold">
           <TransactionDetails
             rows={[
@@ -443,7 +438,7 @@ export function TransactionsScreen({
               ['Note', tx.note !== tx.name && tx.note],
               ['Status', 'Paid', 'good']
             ]}
-            actions={actions.filter((a) => a.label !== 'Move to Held & Lent').map((a) => ({ ...a, tone: a.danger && 'bad' }))}
+            actions={actions}
           />
         </Fold>
       </div>
@@ -488,22 +483,11 @@ export function TransactionsScreen({
           {isSalary && plannedAmt === 0 ? '—' : formatCurrency(plannedAmt, currencySymbol)}
         </span>
         <div className="tx-row-actions">
-          {!isReviewMode && (
-            <>
-              {/* The planned salary is not a payment to call off by a slip of the finger: it stays in the menu */}
-              {!isSalary && (
-                <button type="button" className="tx-cancel" onClick={() => onCancelTransaction?.(tx)} title="Cancel" aria-label={`Cancel ${title}`}>
-                  <XIcon size={13} />
-                </button>
-              )}
-              <ActionMenu
-                label={`Actions for ${title}`}
-                items={[
-                  { label: 'Mark paid with details', ariaLabel: 'Mark paid with details', onClick: () => setPayingTx(tx) },
-                  isSalary && { label: 'Cancel', ariaLabel: `Cancel ${title}`, danger: true, onClick: () => onCancelTransaction?.(tx) }
-                ].filter(Boolean)}
-              />
-            </>
+          {/* The planned salary is not a payment to call off by a slip of the finger: only its open card can */}
+          {!isReviewMode && !isSalary && (
+            <button type="button" className="tx-cancel" onClick={() => onCancelTransaction?.(tx)} title="Cancel" aria-label={`Cancel ${title}`}>
+              <XIcon size={13} />
+            </button>
           )}
         </div>
         <Fold open={openId === idOf(tx)} reveal className="tx-row-fold">
@@ -537,7 +521,7 @@ export function TransactionsScreen({
       <div className="tx-col-head" aria-hidden="true">
         {planned && <span />}
         <span>Name</span><span>Account</span><span>Date</span>
-        <span className="tx-col-amount">Amount</span><span />
+        <span className="tx-col-amount">Amount</span>{planned && <span />}
       </div>
       {groupsFor(list, getDate, planned).map((group) => (
         <section key={group.key} className="tx-day" aria-label={group.label || 'Transactions'}>

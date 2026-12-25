@@ -32,6 +32,9 @@ class TransactionDetails extends StatelessWidget {
   /// Cancels a plan in place of the plain cancel, for a list that hides the row at once.
   final VoidCallback? onCancelPlan;
 
+  /// Moves the entry to Held & Lent; null where it can't be.
+  final VoidCallback? onMove;
+
   /// What the balance after a [timelineEvent] is of, and whether it is too low.
   final String balanceLabel;
   final bool belowMinimum;
@@ -43,6 +46,7 @@ class TransactionDetails extends StatelessWidget {
     this.currencySymbol = kDefaultCurrencySymbol,
     this.viewOnly = false,
     this.onCancelPlan,
+    this.onMove,
     this.balanceLabel = 'Balance after',
     this.belowMinimum = false,
   });
@@ -111,6 +115,14 @@ class TransactionDetails extends StatelessWidget {
             builder: (_) => MarkPaidModal(transaction: v.payable!),
           ),
         ),
+      if (onMove != null)
+        _action(
+          key: const ValueKey('detail-move'),
+          label: 'Move to Held & Lent',
+          ink: p.text,
+          fill: p.surfaceSubtle,
+          onPressed: onMove,
+        ),
       if (v.remove != null)
         _action(
           key: const ValueKey('detail-remove'),
@@ -145,7 +157,8 @@ class TransactionDetails extends StatelessWidget {
           Row(children: [
             for (final (i, a) in actions.indexed) ...[
               if (i > 0) const SizedBox(width: 8),
-              Expanded(child: a),
+              // Its label is twice as long as the others
+              Expanded(flex: a.key == const ValueKey('detail-move') ? 2 : 1, child: a),
             ],
           ]),
         ],

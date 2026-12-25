@@ -5,7 +5,7 @@ import React from 'react';
  * what can be done to it. The Android copy is widgets/transaction_details.dart.
  *
  * rows: [label, value, tone?] (empty values are left out);
- * actions: { label, onClick, tone? } with tone 'good' | 'bad'.
+ * actions: { label, onClick, tone?, wide? } with tone 'good' | 'bad'; wide for a long label.
  */
 export function TransactionDetails({ rows, actions = [] }) {
   return (
@@ -21,7 +21,7 @@ export function TransactionDetails({ rows, actions = [] }) {
       {actions.length > 0 && (
         <div className="tx-details-actions">
           {actions.map((a) => (
-            <button key={a.label} type="button" className={`tx-details-action${a.tone ? ` tone-${a.tone}` : ''}`} onClick={a.onClick}>
+            <button key={a.label} type="button" className={`tx-details-action${a.tone ? ` tone-${a.tone}` : ''}${a.wide ? ' is-wide' : ''}`} onClick={a.onClick}>
               {a.label}
             </button>
           ))}
