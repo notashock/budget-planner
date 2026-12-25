@@ -3,12 +3,12 @@
        Shadows are stacked shapes, not blur filters: the Android app's SVG renderer has no filters. -->
   <defs>
     <clipPath id="tile"><rect width="512" height="512" rx="114"/></clipPath>
-    <linearGradient id="plate" x1="256" y1="0" x2="256" y2="512" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#303338"/><stop offset="1" stop-color="#0d0e11"/></linearGradient>
-    <radialGradient id="glow" cx="330" cy="130" r="300" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#34d399" stop-opacity=".5"/><stop offset=".5" stop-color="#34d399" stop-opacity=".17"/><stop offset="1" stop-color="#34d399" stop-opacity="0"/></radialGradient>
-    <linearGradient id="back" x1="256" y1="120" x2="256" y2="512" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#34d399" stop-opacity=".5"/><stop offset="1" stop-color="#0f766e" stop-opacity=".12"/></linearGradient>
-    <linearGradient id="glass" x1="256" y1="170" x2="256" y2="512" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#d1fae5" stop-opacity=".5"/><stop offset=".55" stop-color="#6ee7b7" stop-opacity=".2"/><stop offset="1" stop-color="#6ee7b7" stop-opacity=".06"/></linearGradient>
-    <linearGradient id="tube" x1="256" y1="120" x2="256" y2="360" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#c9d3d6"/></linearGradient>
-    <radialGradient id="orb" cx="236" cy="226" r="112" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#a7f3d0"/><stop offset=".45" stop-color="#34d399"/><stop offset="1" stop-color="#059669"/></radialGradient>
+    <linearGradient id="plate" x1="256" y1="0" x2="256" y2="512" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#2a2a2e"/><stop offset="1" stop-color="#050506"/></linearGradient>
+    <radialGradient id="glow" cx="330" cy="130" r="300" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".5" stop-color="#fff" stop-opacity=".07"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+    <linearGradient id="back" x1="256" y1="120" x2="256" y2="512" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity=".3"/><stop offset="1" stop-color="#fff" stop-opacity=".05"/></linearGradient>
+    <linearGradient id="glass" x1="256" y1="170" x2="256" y2="512" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity=".42"/><stop offset=".55" stop-color="#fff" stop-opacity=".15"/><stop offset="1" stop-color="#fff" stop-opacity=".04"/></linearGradient>
+    <linearGradient id="tube" x1="256" y1="120" x2="256" y2="360" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#d0d0d4"/></linearGradient>
+    <radialGradient id="orb" cx="236" cy="226" r="112" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffffff"/><stop offset=".45" stop-color="#ececef"/><stop offset="1" stop-color="#8e8e96"/></radialGradient>
   </defs>
   <g clip-path="url(#tile)">
   <g id="background">
@@ -18,7 +18,7 @@
   <g id="foreground">
     <!-- Two sheets of glass -->
     <path d="M-140 220C-40 220 0 240 80 290S240 400 340 330S520 210 660 210V680H-140Z" fill="url(#back)"/>
-    <path d="M-140 220C-40 220 0 240 80 290S240 400 340 330S520 210 660 210" fill="none" stroke="#a7f3d0" stroke-opacity=".45" stroke-width="5"/>
+    <path d="M-140 220C-40 220 0 240 80 290S240 400 340 330S520 210 660 210" fill="none" stroke="#fff" stroke-opacity=".4" stroke-width="5"/>
     <path d="M-140 380C-20 380 60 380 116 336S196 256 256 256S356 256 396 204S560 100 660 100V680H-140Z" fill="url(#glass)"/>
     <!-- Running balance -->
     <path d="M-140 380C-20 380 60 380 116 336S196 256 256 256S356 256 396 204S560 100 660 100" transform="translate(0 13)" fill="none" stroke="#000" stroke-opacity=".08" stroke-width="40"/>
