@@ -53,7 +53,7 @@ Spending on a credit card. It counts as an expense on the swipe day and raises w
 _Avoid_: Card expense deferral, pending card debit.
 
 **Card Liability**:
-What is owed on all credit cards today, in two parts. The billed part is set aside from Safe-to-Spend, so paying the bill leaves Safe-to-Spend unchanged. The unbilled part belongs to the next bill: it is shown as a notice on Plan and never set aside (ADR 0083).
+What is owed on all credit cards today, in two parts. The billed part is set aside from Safe-to-Spend, so paying the bill leaves Safe-to-Spend unchanged. The unbilled part belongs to the next bill: it is shown as a notice on Plan and never set aside or taken off net worth (ADR 0083).
 _Avoid_: Card balance reserve, credit hold.
 
 **Card Statement (Bill)**:

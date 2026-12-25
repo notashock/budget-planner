@@ -20,20 +20,19 @@ describe('getNetWorth', () => {
     expect(getNetWorth({ personFunds: { held: 859900 } }).total).toBe(-859900);
   });
 
-  it('subtracts card debt from outstanding or from a card ledger balance', () => {
-    expect(getNetWorth({ cards: [{ outstanding: 250000 }] }).cardsOwed).toBe(250000);
-    expect(getNetWorth({ cards: [{ currentBalance: -216352 }] }).cardsOwed).toBe(216352);
-    // A card with no bill yet, or in credit, owes nothing
-    expect(getNetWorth({ cards: [{ outstanding: 0 }, { currentBalance: 1200 }] }).cardsOwed).toBe(0);
+  it('subtracts only what is on a card bill', () => {
+    expect(getNetWorth({ cards: [{ billed: 250000, unbilled: 90000 }] })).toMatchObject({ cardsOwed: 250000, total: -250000 });
+    expect(getNetWorth({ cards: [{ billed: 0, unbilled: 90000 }] }).cardsOwed).toBe(0);
+    expect(getNetWorth({ cards: [{ billed: 5000, isArchived: true }] }).cardsOwed).toBe(0);
   });
 
   it('mixes every input and can go negative', () => {
     const r = getNetWorth({
       accounts: [bank, wallet],
-      cards: [{ outstanding: 250000 }],
+      cards: [{ billed: 250000 }],
       personFunds: { lent: 50000, held: 100000 },
     });
     expect(r).toEqual({ total: 3250000, cash: 3550000, lent: 50000, cardsOwed: 250000, held: 100000 });
-    expect(getNetWorth({ accounts: [{ type: 'bank', currentBalance: 1000 }], cards: [{ outstanding: 5000 }] }).total).toBe(-4000);
+    expect(getNetWorth({ accounts: [{ type: 'bank', currentBalance: 1000 }], cards: [{ billed: 5000 }] }).total).toBe(-4000);
   });
 });

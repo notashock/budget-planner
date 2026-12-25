@@ -77,6 +77,17 @@ describe('buildBreakdown', () => {
     expect(month(b, '2026-11').endBalance).toBe(4200);
   });
 
+  it('leaves card spending out of net worth until it is billed, in past months too', () => {
+    // 300 swiped in November is billed on 5 December; 200 swiped on 8 December is not billed yet
+    const b = buildBreakdown({
+      today: '2026-12-10', balanceNow: 700,
+      unbilledOn: (date) => ({ '2026-11-30': 300, '2026-12-10': 200 })[date],
+      entries: [e('2026-11-20', 300, { accountId: 'card' }), e('2026-12-08', 200, { accountId: 'card' })]
+    });
+    expect(month(b, '2026-12').endBalance).toBe(700);
+    expect(month(b, '2026-11').endBalance).toBe(1000);
+  });
+
   it('counts transfers and held money for one account', () => {
     const b = buildBreakdown({
       today: '2026-12-10', balanceNow: 1000, accountId: 'a',

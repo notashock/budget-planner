@@ -202,12 +202,14 @@ function addTotals(list) {
  * @param {Array} params.periods - the user's months: id, year, month, startDate, endDate
  * @param {string} params.today - 'YYYY-MM-DD'
  * @param {number} params.balanceNow - net worth now, or the account's balance when accountId is set
+ * @param {(date: string) => number} [params.unbilledOn] - card spending not billed yet on a date; net worth
+ *   leaves it out until its bill comes
  * @param {string|null} [params.accountId] - one account: transfers and held money then move its cash
  *
  * A period still running is compared with the same number of days of the one before.
  * `endBalance` walks back from balanceNow, so it always ends on today's real figure.
  */
-export function buildBreakdown({ entries = [], periods = [], today, balanceNow = 0, accountId = null }) {
+export function buildBreakdown({ entries = [], periods = [], today, balanceNow = 0, unbilledOn = () => 0, accountId = null }) {
   const settled = entries.filter(isSettled);
   const laidOut = layOutPeriods(periods, settled, today);
   const firstDate = settled.reduce((min, t) => (!min || t.date < min ? t.date : min), null);
@@ -228,7 +230,8 @@ export function buildBreakdown({ entries = [], periods = [], today, balanceNow =
 
   let balance = balanceNow;
   for (let i = list.length - 1; i >= 0; i -= 1) {
-    list[i].endBalance = balance;
+    const isLast = i === list.length - 1;
+    list[i].endBalance = isLast ? balance : balance + unbilledOn(list[i].end) - unbilledOn(today);
     balance -= sum(list[i].entries.map((e) => e.r.effect));
   }
 
