@@ -149,6 +149,31 @@ describe('Email codes and password changes', () => {
     expect((await login(user.email, 'NewPassword1!')).status).toBe(200);
   });
 
+  it('stops SMS capture on other phones with the logins, but not on the phone that changed the password', async () => {
+    const user = await signUp();
+    const phone = async () => data(await request(app).post('/api/v1/capture/tokens').set(bearer(user.token)).send({ deviceName: 'Phone' }));
+    const captures = async ({ token }) => (await request(app).get('/api/v1/capture/templates').set(bearer(token))).status === 200;
+    const [mine, lost] = [await phone(), await phone()];
+    expect([await captures(mine), await captures(lost)]).toEqual([true, true]);
+
+    const changed = await post('/password/change',
+      { currentPassword: password, newPassword: 'NewPassword1!', captureTokenId: mine.id }, bearer(user.token));
+    expect(changed.status).toBe(200);
+    expect([await captures(mine), await captures(lost)]).toEqual([true, false]);
+
+    // From the web, or an id that isn't one: every phone stops
+    await post('/password/change', { currentPassword: 'NewPassword1!', newPassword: password, captureTokenId: 'x' }, bearer(data(changed).token));
+    expect(await captures(mine)).toBe(false);
+  });
+
+  it('stops SMS capture on every phone after a reset', async () => {
+    const user = await signUp();
+    const phone = data(await request(app).post('/api/v1/capture/tokens').set(bearer(user.token)).send({ deviceName: 'Phone' }));
+    await post('/password/forgot', { email: user.email });
+    expect((await post('/password/reset', { email: user.email, password: 'NewPassword1!', code: lastCode() })).status).toBe(200);
+    expect((await request(app).get('/api/v1/capture/templates').set(bearer(phone.token))).status).toBe(401);
+  });
+
   it('gives the web its new login after a password change only as the cookie', async () => {
     const user = await signUp();
     const res = await post('/password/change', { currentPassword: password, newPassword: 'NewPassword1!' },

@@ -7,7 +7,7 @@ Date: 26 December 2026
 - Sign-up, a forgotten password and a new email address are confirmed with a 6-digit code sent to that address. A code works once, for 10 minutes and 5 tries, and only its HMAC is stored (`services/emailCodes.js`, table `email_codes`).
 - The answer is the same whether or not an address has an account, so nobody can find out who uses the app. The owner of an existing account gets an email that says so instead of a code.
 - An email changes only once the code sent to the new address is entered. The old address is told.
-- Changing or resetting the password ends every other login. Bank SMS capture keeps its own token and keeps working; signing out on that phone revokes it.
+- Changing or resetting the password ends every other login and the bank SMS capture of those phones. A phone that changes the password names its own capture token, which stays. A signed-in phone whose token was revoked gets a new one the next time the app opens, and then reads the messages it missed.
 - A wrong current password or code answers 400, not 401, because both apps sign out on a 401.
 - Codes go through SMTP, with Gmail as the default. A server without `SMTP_USER` and `SMTP_PASS` signs people up without a code, as before, and answers 503 for a reset or an email change.
 - Accounts from before this change keep working with `email_verified_at` empty. The menu offers "Confirm email" until they do.

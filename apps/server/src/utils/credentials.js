@@ -1,4 +1,5 @@
 import bcrypt from 'bcryptjs';
+import { and, eq, isNull, ne, sql } from 'drizzle-orm';
 import { config } from '../config.js';
 import { db, withTransaction } from '../db/index.js';
 import * as s from '../db/schema.js';
@@ -28,6 +29,27 @@ export function passwordProblem(password) {
 }
 
 export const hashPassword = (password) => bcrypt.hash(password, 10);
+
+/**
+ * Ends every login of a user and the SMS capture of their phones, saving `changes`
+ * to the user with it. `keepCaptureToken` is the id of one phone's token to leave alone.
+ */
+export function endLogins(userId, changes = {}, keepCaptureToken = null) {
+  return withTransaction(async () => {
+    const [user] = await db.update(s.users)
+      .set({ ...changes, sessionVersion: sql`${s.users.sessionVersion} + 1`, updatedAt: new Date() })
+      .where(eq(s.users.id, userId))
+      .returning();
+    await db.update(s.captureTokens)
+      .set({ revokedAt: new Date() })
+      .where(and(
+        eq(s.captureTokens.userId, userId),
+        isNull(s.captureTokens.revokedAt),
+        keepCaptureToken ? ne(s.captureTokens.id, keepCaptureToken) : undefined
+      ));
+    return user;
+  });
+}
 
 /** The user as both apps see it. */
 export const publicUser = (user) => ({

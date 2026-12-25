@@ -326,9 +326,10 @@ class ApiService {
   Future<Map<String, dynamic>> resetPassword(String email, String password, String code) =>
       _authPost('password/reset', {'email': _email(email), 'password': password, 'code': code});
 
-  /// Signs out every other device; this one gets a new login.
-  Future<Map<String, dynamic>> changePassword(String current, String next) =>
-      _authPost('password/change', {'currentPassword': current, 'newPassword': next});
+  /// Signs out every other device and stops their SMS capture; this one gets a
+  /// new login and keeps its own capture, [captureTokenId].
+  Future<Map<String, dynamic>> changePassword(String current, String next, {String? captureTokenId}) =>
+      _authPost('password/change', {'currentPassword': current, 'newPassword': next, 'captureTokenId': ?captureTokenId});
 
   Future<Map<String, dynamic>> requestEmailChange(String newEmail, String password) =>
       _authPost('email/change', {'newEmail': _email(newEmail), 'password': password});

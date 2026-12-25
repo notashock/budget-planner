@@ -136,6 +136,7 @@ void main() {
   }
 
   testWidgets('changing the password keeps this phone signed in with its new login', (tester) async {
+    SharedPreferences.setMockInitialValues({'bp.capture.tokenId': 'c1'});
     await signIn(tester);
     answers['password/change'] = (400, {'error': 'Your current password is wrong'});
     await show(tester, const AccountSecurityScreen(AccountChange.password));
@@ -152,6 +153,8 @@ void main() {
     expect(find.text('Password changed'), findsOneWidget);
     expect(find.byType(AccountSecurityScreen), findsNothing);
     expect(await tester.runAsync(StorageService.getToken), 't2');
+    // Named, so the server leaves this phone's SMS capture on
+    expect(sent.last.$2['captureTokenId'], 'c1');
   });
 
   testWidgets('the email changes only once the code is entered', (tester) async {

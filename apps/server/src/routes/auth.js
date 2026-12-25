@@ -2,8 +2,8 @@ import express from 'express';
 import { setAuthCookie, clearAuthCookie } from '../utils/authCookie.js';
 import bcrypt from 'bcryptjs';
 import { rateLimit } from 'express-rate-limit';
-import { and, eq, isNull, sql } from 'drizzle-orm';
-import { db, withTransaction } from '../db/index.js';
+import { eq } from 'drizzle-orm';
+import { db } from '../db/index.js';
 import * as s from '../db/schema.js';
 import { config } from '../config.js';
 import { signToken } from '../utils/jwt.js';
@@ -12,7 +12,7 @@ import { serialize } from '../utils/serializer.js';
 import { sharedRateLimitStore } from '../middleware/rateLimitStore.js';
 import { safeError } from '../utils/safeError.js';
 import {
-  createUser, hashPassword, isDuplicate, isValidEmail, normalizeEmail, passwordProblem, publicUser, startLogin
+  createUser, endLogins, hashPassword, isDuplicate, isValidEmail, normalizeEmail, passwordProblem, publicUser, startLogin
 } from '../utils/credentials.js';
 import { mailer } from '../services/mailer.js';
 import { authEmailRouter, codeSendLimits, sendSignupCode } from './authEmail.js';
@@ -157,14 +157,7 @@ authRouter.post('/logout', (req, res) => {
 // the capture tokens of their phones. For a lost phone or a login left behind.
 authRouter.post('/logout-everywhere', requireAuth, async (req, res) => {
   try {
-    await withTransaction(async () => {
-      await db.update(s.users)
-        .set({ sessionVersion: sql`${s.users.sessionVersion} + 1`, updatedAt: new Date() })
-        .where(eq(s.users.id, req.userId));
-      await db.update(s.captureTokens)
-        .set({ revokedAt: new Date() })
-        .where(and(eq(s.captureTokens.userId, req.userId), isNull(s.captureTokens.revokedAt)));
-    });
+    await endLogins(req.userId);
     clearAuthCookie(res);
     return res.json({ message: 'Signed out on every device' });
   } catch (err) {

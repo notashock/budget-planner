@@ -1,15 +1,15 @@
 import express from 'express';
 import bcrypt from 'bcryptjs';
 import { rateLimit } from 'express-rate-limit';
-import { eq, sql } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { db } from '../db/index.js';
 import * as s from '../db/schema.js';
-import { requireAuth } from '../middleware/auth.js';
+import { isValidUuid, requireAuth } from '../middleware/auth.js';
 import { sharedRateLimitStore } from '../middleware/rateLimitStore.js';
 import { CODE_MINUTES, createCode, takeCode } from '../services/emailCodes.js';
 import { mailer } from '../services/mailer.js';
 import {
-  createUser, hashPassword, isDuplicate, isValidEmail, normalizeEmail, passwordProblem, publicUser, startLogin
+  createUser, endLogins, hashPassword, isDuplicate, isValidEmail, normalizeEmail, passwordProblem, publicUser, startLogin
 } from '../utils/credentials.js';
 import { safeError } from '../utils/safeError.js';
 
@@ -133,16 +133,9 @@ authEmailRouter.post('/password/reset', codeTryLimit, handle('Could not reset th
   if (problem) return res.status(400).json({ error: problem });
   if (!(await takeCode(resetKey(email), req.body?.code))) return res.status(400).json({ error: WRONG_CODE });
   // The code proves the inbox is theirs; every earlier login ends
-  const [user] = await db.update(s.users)
-    .set({
-      passwordHash: await hashPassword(req.body.password),
-      sessionVersion: sql`${s.users.sessionVersion} + 1`,
-      emailVerifiedAt: new Date(),
-      updatedAt: new Date()
-    })
-    .where(eq(s.users.email, email))
-    .returning();
-  if (!user) return res.status(400).json({ error: WRONG_CODE });
+  const account = await findByEmail(email);
+  if (!account) return res.status(400).json({ error: WRONG_CODE });
+  const user = await endLogins(account.id, { passwordHash: await hashPassword(req.body.password), emailVerifiedAt: new Date() });
   return res.json(startLogin(req, res, user));
 }));
 
@@ -156,14 +149,9 @@ authEmailRouter.post('/password/change', requireAuth, passwordTryLimit, handle('
   const problem = passwordProblem(req.body?.newPassword);
   if (problem) return res.status(400).json({ error: problem });
   if (!(await passwordMatches(req.body?.currentPassword, await findById(req.userId)))) return wrongPassword(res);
-  const [user] = await db.update(s.users)
-    .set({
-      passwordHash: await hashPassword(req.body.newPassword),
-      sessionVersion: sql`${s.users.sessionVersion} + 1`,
-      updatedAt: new Date()
-    })
-    .where(eq(s.users.id, req.userId))
-    .returning();
+  // A phone names its own SMS capture, which goes on; other phones stop with their logins
+  const keep = isValidUuid(req.body.captureTokenId) ? req.body.captureTokenId : null;
+  const user = await endLogins(req.userId, { passwordHash: await hashPassword(req.body.newPassword) }, keep);
   // Every other device is signed out; this one gets a new login
   return res.json(startLogin(req, res, user));
 }));

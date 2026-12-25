@@ -156,7 +156,8 @@ class AuthProvider with ChangeNotifier {
 
   /// These throw an [ApiException] when the server refuses; the login stays.
   Future<void> changePassword(String current, String next) async {
-    await _keepUser(await _api.changePassword(current, next));
+    final capture = await CaptureService.instance.tokenId();
+    await _keepUser(await _api.changePassword(current, next, captureTokenId: capture));
     notifyListeners();
   }
 

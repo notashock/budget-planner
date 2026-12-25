@@ -170,11 +170,14 @@ class CaptureService {
     unawaited(refreshTemplates(force: true));
   }
 
+  /// This phone's capture token on the server, or null while capture is off.
+  Future<String?> tokenId() async => (await SharedPreferences.getInstance()).getString(_tokenIdKey);
+
   /// Turns capture off: revokes the token on the server and wipes the phone's queue (C-27).
   Future<void> disable() async {
     if (!isSupported) return;
     final prefs = await SharedPreferences.getInstance();
-    final id = prefs.getString(_tokenIdKey);
+    final id = await tokenId();
     if (id != null && id.isNotEmpty) {
       try {
         await _api.revokeCaptureToken(id).timeout(const Duration(seconds: 5));
