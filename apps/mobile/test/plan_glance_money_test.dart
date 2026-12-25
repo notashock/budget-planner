@@ -25,6 +25,8 @@ void main() {
     expect(find.text(message), findsOneWidget);
     expect(find.byType(PlanCard), findsOneWidget);
     expect(find.byType(Divider), findsNothing);
+    expect(find.text('Nothing to pay this week.'), findsOneWidget);
+    expect(find.textContaining('No planned payments'), findsNothing);
     expect(tester.getTopLeft(find.text('Due soon')).dy, lessThan(tester.getTopLeft(find.text('Unbilled on cards')).dy));
   });
 

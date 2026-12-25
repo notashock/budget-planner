@@ -326,10 +326,11 @@ class DueSoonCard extends StatelessWidget {
     final r = getUpcomingOutflows(events, today);
     String money(int v) => formatCurrencyWhole(v, symbol: currencySymbol);
     final n = r.items.length;
-    var sub = n == 0 ? 'No planned payments due.' : '$n payment${n == 1 ? '' : 's'}${r.overdueCount > 0 ? ' · ${r.overdueCount} overdue' : ''}';
-    if (r.daysToSalary != null) {
-      sub += r.daysToSalary == 0 ? ' · salary due today' : ' · ${r.daysToSalary} day${r.daysToSalary == 1 ? '' : 's'} to salary';
-    }
+    final sub = [
+      if (n > 0) '$n payment${n == 1 ? '' : 's'}',
+      if (r.overdueCount > 0) '${r.overdueCount} overdue',
+      if (r.daysToSalary != null) r.daysToSalary == 0 ? 'salary due today' : '${r.daysToSalary} day${r.daysToSalary == 1 ? '' : 's'} to salary',
+    ].join(' · ');
     final shown = r.items.take(maxRows).toList();
     return PlanCard(
       child: Column(
@@ -339,8 +340,10 @@ class DueSoonCard extends StatelessWidget {
             Expanded(child: Semantics(header: true, child: Text('Due soon', style: _inter(13, FontWeight.w600, p.text)))),
             Text(money(r.total), style: _inter(15, FontWeight.w700, p.text)),
           ]),
-          const SizedBox(height: 2),
-          Text(sub, style: AppTypography.inter(fontSize: 12, color: p.textMuted)),
+          if (sub.isNotEmpty) ...[
+            const SizedBox(height: 2),
+            Text(sub, style: AppTypography.inter(fontSize: 12, color: p.textMuted)),
+          ],
           const SizedBox(height: 10),
           if (n == 0)
             Container(

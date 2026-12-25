@@ -48,6 +48,7 @@ describe('UpcomingOutflows', () => {
 
     rerender(<UpcomingOutflows events={[]} todayStr="2026-11-17" currencySymbol="₹" />);
     expect(screen.getByText('Nothing to pay this week.')).toBeInTheDocument();
+    expect(document.querySelector('.pic-sub')).toBeNull();
   });
 
   it('holds unbilled card spending in the same card, below the due payments', () => {
