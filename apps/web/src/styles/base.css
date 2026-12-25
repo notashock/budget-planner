@@ -73,7 +73,7 @@ textarea:focus-visible,
    the focus, so the field itself draws no second ring */
 .modal-amount-input:focus-visible,
 .sheet-row-input:focus-visible,
-.apple-search-input:focus-visible,
+.tx-panel-search input:focus-visible,
 .tx-search-input:focus-visible,
 .ob-input:focus-visible {
   outline: none;

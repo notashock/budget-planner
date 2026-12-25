@@ -568,37 +568,32 @@ export function TransactionsScreen({
           actions={<SortFilterMenu label="Sort and filter" groups={listGroups} />}
         />
 
-        <div className="apple-tx-row1-actions">
-          {/* No legacy `tx-search-*` classes here: their rules re-add a border and padding to the input */}
-          <div className="apple-search-sort-capsule">
-            <span className="apple-search-icon">
-              <SearchIcon size={14} />
-            </span>
-            <input autoComplete="off"
-              type="text"
-              className="apple-search-input"
-              placeholder="Search"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              aria-label="Search transactions"
-            />
-            {searchQuery && (
-              <button type="button" className="apple-search-clear" onClick={() => setSearchQuery('')} title="Clear search">
-                <XIcon size={12} />
-              </button>
-            )}
-          </div>
-
-          {isReviewMode && (
-            <span className="review-badge-tag desktop-only" style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '6px 12px' }}>
-              <EyeIcon size={13} /> Preview
-            </span>
-          )}
-        </div>
+        {isReviewMode && (
+          <span className="review-badge-tag desktop-only" style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '6px 12px' }}>
+            <EyeIcon size={13} /> Preview
+          </span>
+        )}
       </div>
 
-      <div className="tx-segment-row">
-        <div className="apple-segmented-bar tx-section-tabs-bar" role="tablist" aria-label="Transaction Sections">
+      {/* One card, a line between its parts: search, Paid / Planned, the month's spending */}
+      <section className="tx-panel" aria-label="Search and sections">
+        <label className="tx-panel-search">
+          <SearchIcon size={14} />
+          <input autoComplete="off"
+            type="text"
+            placeholder="Search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            aria-label="Search transactions"
+          />
+          {searchQuery && (
+            <button type="button" className="tx-panel-clear" onClick={() => setSearchQuery('')} title="Clear search">
+              <XIcon size={12} />
+            </button>
+          )}
+        </label>
+
+        <div className="tx-panel-tabs" role="tablist" aria-label="Transaction Sections">
           <SlidingThumb />
           <button
             type="button"
@@ -607,11 +602,11 @@ export function TransactionsScreen({
             data-testid="tab-transactions"
             aria-selected={activeSegment === 'transactions'}
             aria-controls="panel-transactions"
-            className={`apple-segmented-tab tx-section-tab ${activeSegment === 'transactions' ? 'active' : ''}`}
+            className={`tx-panel-tab${activeSegment === 'transactions' ? ' active' : ''}`}
             onClick={() => setActiveSegment('transactions')}
           >
-            <span className="tx-section-tab-label">Paid</span>
-            <span className="apple-segmented-count tx-section-tab-count">{displayedSuccessful.length}</span>
+            <span>Paid</span>
+            <span className="tx-panel-count">{displayedSuccessful.length}</span>
           </button>
           <button
             type="button"
@@ -620,38 +615,43 @@ export function TransactionsScreen({
             data-testid="tab-planned"
             aria-selected={activeSegment === 'planned'}
             aria-controls="panel-planned"
-            className={`apple-segmented-tab tx-section-tab ${activeSegment === 'planned' ? 'active' : ''}`}
+            className={`tx-panel-tab${activeSegment === 'planned' ? ' active' : ''}`}
             onClick={() => setActiveSegment('planned')}
           >
-            <span className="tx-section-tab-label">Planned</span>
+            <span>Planned</span>
             {hasUrgentCommitments ? (
               <span className="tx-tab-urgent-pill">
                 {overdueCount > 0 ? `${overdueCount} Overdue` : `${dueCount} Due`}
               </span>
             ) : (
-              <span className="apple-segmented-count tx-section-tab-count">{displayedPlanned.length}</span>
+              <span className="tx-panel-count">{displayedPlanned.length}</span>
             )}
           </button>
         </div>
 
-        {activeFilterChips.map((chip) => (
-          <button key={chip.key} type="button" className="tx-active-filter" onClick={chip.clear} aria-label={`Remove ${chip.key === 'sort' ? 'sort' : 'filter'} ${chip.label}`}>
-            <span>{chip.label}</span>
-            <XIcon size={11} />
-          </button>
-        ))}
-      </div>
+        <SpendingCard
+          title={`Spending in ${monthName}`}
+          events={spendEvents}
+          currencySymbol={currencySymbol}
+          shown={activeSegment === 'transactions'}
+          open={showBreakdown}
+          onToggle={() => setShowBreakdown((v) => !v)}
+        />
+      </section>
+
+      {activeFilterChips.length > 0 && (
+        <div className="tx-active-filters">
+          {activeFilterChips.map((chip) => (
+            <button key={chip.key} type="button" className="tx-active-filter" onClick={chip.clear} aria-label={`Remove ${chip.key === 'sort' ? 'sort' : 'filter'} ${chip.label}`}>
+              <span>{chip.label}</span>
+              <XIcon size={11} />
+            </button>
+          ))}
+        </div>
+      )}
 
       {activeSegment === 'transactions' ? (
         <div id="panel-transactions" role="tabpanel" aria-labelledby="tab-transactions">
-          <SpendingCard
-            title={`Spending in ${monthName}`}
-            events={spendEvents}
-            currencySymbol={currencySymbol}
-            open={showBreakdown}
-            onToggle={() => setShowBreakdown((v) => !v)}
-          />
-
           {displayedSuccessful.length === 0 ? (
             <div className="apple-tx-empty-state tx-empty-state">
               <div className="apple-tx-empty-title tx-empty-text">Nothing here yet</div>

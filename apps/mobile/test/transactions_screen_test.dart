@@ -153,6 +153,23 @@ void main() {
     expect(tester.getSize(card).height, closed);
   });
 
+  testWidgets('search, Paid / Planned and the spending are one card; the spending folds away on Planned', (tester) async {
+    final budget = (await tester.runAsync(load))!;
+    await pump(tester, budget);
+    final card = find.byKey(const ValueKey('tx-panel'));
+    for (final part in ['tx-search', 'tab-paid', 'tx-spend-shelf']) {
+      expect(find.descendant(of: card, matching: find.byKey(ValueKey(part))), findsOneWidget);
+    }
+    final paid = tester.getSize(card).height;
+    await tester.tap(find.byKey(const ValueKey('tab-planned')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    final folding = tester.getSize(card).height;
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('tx-spend-shelf')), findsNothing);
+    expect(folding, allOf(lessThan(paid), greaterThan(tester.getSize(card).height)));
+  });
+
   testWidgets('rows show the right sign and badge for each kind', (tester) async {
     final budget = (await tester.runAsync(load))!;
     await pump(tester, budget);

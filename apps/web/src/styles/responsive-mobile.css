@@ -275,11 +275,11 @@ main,
   .screen-header { align-items: center; min-height: 40px; }
 
   :is(.month-picker-btn,
-    .apple-segmented-tab, .account-filter-pill, .tx-mark-paid, .tx-btn-settle, .tx-btn-action, .acct-back, .accounts-btn) {
+    .account-filter-pill, .tx-mark-paid, .tx-btn-settle, .tx-btn-action, .acct-back, .accounts-btn) {
     position: relative;
   }
   :is(.month-picker-btn,
-    .apple-segmented-tab, .account-filter-pill, .tx-mark-paid, .tx-btn-settle, .tx-btn-action, .acct-back, .accounts-btn)::before {
+    .account-filter-pill, .tx-mark-paid, .tx-btn-settle, .tx-btn-action, .acct-back, .accounts-btn)::before {
     content: '';
     position: absolute;
     top: 50%;
@@ -291,7 +291,4 @@ main,
 
   /* These rows scroll sideways and would clip the taller tap area */
   .account-filter-track { padding-block: 6px; margin-block: -4px; }
-
-  /* The search box is 34px tall: the field fills it, so a tap anywhere starts typing */
-  .apple-search-sort-capsule .apple-search-input { align-self: stretch; }
 }

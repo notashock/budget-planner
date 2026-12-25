@@ -19,8 +19,82 @@
 .sort-filter-menu .action-menu-trigger { background: var(--surface-subtle); }
 .sort-filter-menu .action-menu-trigger.is-active { background: var(--brand-subtle); color: var(--brand); }
 
-/* Paid / Planned and the active-filter chips */
-.tx-segment-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0 14px; }
+/* The card on top: search, Paid / Planned and the month's spending, one below
+   the other with a line between them */
+.tx-panel {
+  margin-bottom: 14px;
+  overflow: clip;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+.tx-panel-search { display: flex; align-items: center; gap: 10px; min-height: var(--touch-target); padding: 0 6px 0 14px; color: var(--text-muted); cursor: text; }
+.tx-panel-search > svg { flex: none; transition: transform var(--dur-spring-fast) var(--spring-fast), color var(--dur-fast) var(--ease-out); }
+.tx-panel-search:focus-within > svg { color: var(--brand); transform: scale(1.18); }
+.tx-panel-search input {
+  flex: 1;
+  align-self: stretch;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-body);
+  outline: none;
+}
+.tx-panel-search input::placeholder { color: var(--text-muted); }
+.tx-panel-clear {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  animation: motion-chip-in var(--dur-spring-fast) var(--spring-fast);
+}
+.tx-panel-clear:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+
+.tx-panel-tabs { position: relative; display: flex; gap: 4px; padding: 4px; border-top: 1px solid var(--border); }
+.tx-panel-tabs .seg-thumb { top: 4px; bottom: 4px; }
+.tx-panel-tab {
+  position: relative; /* above the thumb */
+  display: inline-flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 0;
+  min-height: 36px;
+  padding: 0 8px;
+  border: none;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  cursor: pointer;
+  transition: color var(--dur-fast) var(--ease-out);
+}
+.tx-panel-tab::before { content: ''; position: absolute; inset: -4px 0; } /* the row's full height to tap */
+.tx-panel-tab:is(:hover, .active) { color: var(--text); }
+.tx-panel-tab.active { font-weight: 600; }
+.tx-panel-tab:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--brand); }
+.tx-panel-count {
+  padding: 1.5px 6.5px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-subtle);
+  color: var(--text-muted);
+  font-size: var(--fs-2xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.tx-panel-tab.active .tx-panel-count { background: var(--text); color: var(--bg); }
+
+.tx-active-filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
 .tx-active-filter {
   display: inline-flex;
   align-items: center;
@@ -35,15 +109,9 @@
   cursor: pointer;
 }
 
-/* "Spending in November ▇▅▃ ₹X": one card. Opening grows it, folds the small
-   bars away and draws the category bars out from the left. */
-.spend-card {
-  margin-bottom: 14px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-}
-.spend-card:has(> .spend-card-head:focus-visible) { box-shadow: var(--focus-ring); }
+/* "Spending in November ▇▅▃ ₹X", the card's last part. Opening grows it, folds the
+   small bars away and draws the category bars out from the left. */
+.spend-card { border-top: 1px solid var(--border); }
 .spend-card-head {
   display: flex;
   align-items: center;
@@ -51,14 +119,13 @@
   width: 100%;
   padding: 12px 14px;
   border: none;
-  border-radius: inherit;
   background: transparent;
   color: var(--text);
   font-size: var(--fs-body);
   text-align: left;
   cursor: pointer;
 }
-.spend-card-head:focus-visible { outline: none; }
+.spend-card-head:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--brand); }
 .spend-card-head .app-menu-chevron { margin-left: 0; }
 .spend-card-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 600; white-space: nowrap; }
 .spend-card-total { font-weight: 600; white-space: nowrap; }

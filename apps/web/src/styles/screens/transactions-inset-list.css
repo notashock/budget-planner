@@ -218,18 +218,3 @@
   border-color: rgba(239, 68, 68, 0.2);
   color: var(--bad-ink);
 }
-
-/* Apple Segmented Control Bar */
-.apple-segmented-bar.tx-section-tabs-bar {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  background: var(--surface-subtle);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  padding: 3px;
-  gap: 3px;
-  width: 100%;
-  max-width: 440px;
-  margin-bottom: 0;
-}

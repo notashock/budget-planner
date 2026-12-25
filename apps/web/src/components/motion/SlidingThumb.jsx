@@ -1,6 +1,9 @@
 import React, { useLayoutEffect, useRef } from 'react';
 
-/** The raised part of a segmented control: slides to the selected tab. Goes first inside the bar. */
+/**
+ * The mark behind the selected tab. It stretches towards the tab you tap: the
+ * edge in front leads and the one behind catches up. Goes first inside the bar.
+ */
 export function SlidingThumb() {
   const ref = useRef(null);
 
@@ -10,8 +13,11 @@ export function SlidingThumb() {
     const place = () => {
       const tab = bar.querySelector('[aria-selected="true"]');
       if (!tab) return;
-      thumb.style.width = `${tab.offsetWidth}px`;
-      thumb.style.transform = `translateX(${tab.offsetLeft}px)`;
+      const left = tab.offsetLeft;
+      const was = parseFloat(thumb.style.left);
+      if (left !== was) thumb.dataset.to = left < was ? 'left' : 'right';
+      thumb.style.left = `${left}px`;
+      thumb.style.right = `${bar.clientWidth - left - tab.offsetWidth}px`;
     };
     place();
     if (typeof ResizeObserver === 'undefined') return undefined;
