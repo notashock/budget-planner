@@ -276,11 +276,15 @@ button.bd-date { cursor: pointer; }
 .bd-rows { display: flex; flex-direction: column; gap: 14px; }
 .bd-row { display: grid; grid-template-columns: minmax(0, 1fr) 72px; column-gap: var(--space-3); row-gap: 5px; align-items: center; font-size: var(--fs-sm); }
 .bd-row-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+.bd-row-name small { margin-left: 8px; font-size: var(--fs-xs); color: var(--text-muted); }
 .bd-row-value { text-align: right; font-weight: 600; color: var(--text); }
 .bd-row-track { position: relative; height: 8px; border-radius: var(--radius-xs); background: var(--surface-subtle); }
 .bd-row-track > span { display: block; height: 100%; border-radius: var(--radius-xs); }
 .bd-row-track > i { position: absolute; top: -2px; bottom: -2px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--text); box-shadow: 0 0 0 1px var(--surface); }
 .bd-row .bd-delta { justify-self: end; }
+
+.bd-bills { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; font-size: var(--fs-sm); }
+.bd-bills li { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
 
 /* One whole in parts */
 .bd-split { display: flex; gap: 2px; height: 12px; }
@@ -307,7 +311,8 @@ button.bd-date { cursor: pointer; }
 .bd-table th:first-child { text-align: left; font-weight: 600; }
 .bd-table tbody tr:last-child > * { border-bottom: 0; }
 
-.bd-review { align-self: flex-start; }
+.bd-ask { display: flex; align-items: center; gap: var(--space-3); font-size: var(--fs-sm); color: var(--text-secondary); }
+.bd-insight { margin: 0; font-size: var(--fs-sm); line-height: 1.5; color: var(--text-secondary); }
 .bd-notice { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-4); font-size: var(--fs-sm); color: var(--text-secondary); }
 .bd-loading { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-3); }
 .bd-loading > span { height: 118px; border-radius: var(--radius-card); background: var(--surface-hover); animation: bd-pulse 1.2s ease-in-out infinite alternate; }

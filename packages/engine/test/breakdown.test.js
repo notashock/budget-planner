@@ -14,6 +14,46 @@ describe('getChange', () => {
 });
 
 describe('buildBreakdown', () => {
+  it('carries what the month review held: entry counts, monthly bills and a suggestion for next month', () => {
+    const periods = [
+      { id: 'nov', year: 2026, month: 11, startDate: '2026-10-30', endDate: '2026-11-29' },
+      { id: 'dec', year: 2026, month: 12, startDate: '2026-11-30', endDate: '2026-12-30' }
+    ];
+    const bill = (name, date, over) => ({ name, date, amount: 900, isFixed: true, ...over });
+    const b = buildBreakdown({
+      today: '2026-12-10', periods,
+      entries: [
+        e('2026-10-30', 60000, { count: 3 }), e('2026-11-02', 30000), e('2026-11-05', 90000, { category: 'Rent', isBill: true }),
+        e('2026-12-01', 100)
+      ],
+      repeating: [
+        bill('Phone', '2026-11-20', { monthId: 'nov', isFixed: false }),
+        bill('Rent', '2026-11-05', { monthId: 'nov' }),
+        // Kept with the month it was planned for, whatever its date
+        bill('Late', '2026-11-29', { monthId: 'dec' }),
+        bill('No month', '2026-12-02')
+      ]
+    });
+    const nov = month(b, '2026-11'), dec = month(b, '2026-12');
+    expect(nov.categories.map((c) => [c.name, c.count])).toEqual([['Food', 4], ['Rent', 1]]);
+    expect(b.years[0].categories[0]).toMatchObject({ name: 'Food', count: 5 });
+    expect(nov.repeating.map((r) => [r.name, r.isFixed])).toEqual([['Rent', true], ['Phone', false]]);
+    expect(dec.repeating.map((r) => r.name)).toEqual(['Late', 'No month']);
+    // 900 rupees of everyday spending and a tenth more, in steps of 50
+    expect(nov.suggestedEveryday).toBe(100000);
+    // Not before the month is over
+    expect(dec.suggestedEveryday).toBeNull();
+  });
+
+  it("splits an account's transfers from its income and spending", () => {
+    const b = buildBreakdown({
+      today: '2026-12-10', accountId: 'a',
+      entries: [pay('2026-12-01', 1000), e('2026-12-02', 200),
+        e('2026-12-03', 300, { origin: 'transfer', destinationAccountId: 'b' }), e('2026-12-04', 50, { accountId: 'b', origin: 'transfer', destinationAccountId: 'a' })]
+    });
+    expect(month(b, '2026-12')).toMatchObject({ moneyIn: 1050, transferIn: 50, moneyOut: 500, transferOut: 300 });
+  });
+
   it('has nothing to show without entries', () => {
     expect(buildBreakdown({ entries: [], today: '2026-12-10' })).toMatchObject({ months: [], years: [], recent: null, trackedSince: null });
   });
@@ -115,7 +155,7 @@ describe('buildBreakdown', () => {
     const b = buildBreakdown({ today: '2026-12-10', entries: [e('2026-11-01', 1000, { category: 'Trip' }), ...many] });
     const { categories } = month(b, '2026-12');
     expect(categories).toHaveLength(8);
-    expect(categories[7]).toEqual({ name: 'Everything else', amount: 93 + 92 + 91, previous: 1000 });
+    expect(categories[7]).toEqual({ name: 'Everything else', amount: 93 + 92 + 91, count: 3, previous: 1000 });
     expect(categories.reduce((s, c) => s + c.amount, 0)).toBe(month(b, '2026-12').spent);
   });
 

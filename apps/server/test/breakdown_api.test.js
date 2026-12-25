@@ -28,7 +28,9 @@ describe('GET /api/v1/reports/breakdown', () => {
       { ...row, name: 'Rent', date: iso(0), amount: 9000, origin: 'planned', category: 'Rent' },
       { ...row, name: 'Swipe', date: iso(0), amount: 2000, accountId: card.id },
       { ...row, name: 'To cash', date: iso(0), amount: 4000, origin: 'transfer', category: 'Transfer', destinationAccountId: wallet.id },
-      { ...row, name: 'Not paid', date: iso(0), amount: 99999, status: 'planned' }
+      { ...row, name: 'Not paid', date: iso(0), amount: 99999, status: 'planned' },
+      { ...row, name: 'Wifi', date: iso(0), amount: 800, plannedAmount: 900, status: 'planned', origin: 'planned', recurrence: 'monthly', isFixed: false },
+      { ...row, name: 'Stopped', date: iso(0), amount: 500, status: 'cancelled', origin: 'planned', recurrence: 'monthly' }
     ]);
   });
 
@@ -44,6 +46,14 @@ describe('GET /api/v1/reports/breakdown', () => {
     });
     expect(years[years.length - 1].spent).toBe(12000);
     expect(recent.today).toBe(3000);
+  });
+
+  it('lists the monthly bills, paid or not, and counts the entries of a category', async () => {
+    const last = async (query = '') => (await get(`/api/v1/reports/breakdown${query}`)).body.data.months.at(-1);
+    const all = await last();
+    expect(all.repeating).toEqual([{ name: 'Wifi', date: iso(0), amount: 900, isFixed: false }]);
+    expect(all.categories.find((c) => c.name === 'Food').count).toBe(3);
+    expect((await last(`?accountId=${wallet.id}`)).repeating).toEqual([]);
   });
 
   it('looks at one account, transfers included', async () => {

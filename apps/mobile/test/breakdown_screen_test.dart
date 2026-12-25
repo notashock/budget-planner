@@ -21,12 +21,13 @@ void main() {
   useFakeFontHttp();
   final sample = jsonDecode(File('test/fixtures/breakdown_three_months.json').readAsStringSync());
 
-  Future<FixtureBudget> pump(WidgetTester tester, {Object? data, bool offline = false, double text = 1, String? accountId, ThemeData? theme}) async {
+  Future<FixtureBudget> pump(WidgetTester tester, {Object? data, bool offline = false, bool assistant = false, double text = 1, String? accountId, ThemeData? theme}) async {
     tester.view.physicalSize = const Size(393 * 2, 3200 * 2);
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
     final fb = FixtureBudget();
     final budget = (await tester.runAsync(() => fb.load(edit: (f) => f['breakdown'] = data ?? sample)))!;
+    if (assistant) budget.userSettings['aiAssistantEnabled'] = true;
     fb.offline = offline;
     await tester.pumpWidget(ChangeNotifierProvider.value(
       value: budget,
@@ -43,7 +44,6 @@ void main() {
           accountName: accountId == null ? null : 'HDFC',
           allowance: const Text('allowance'),
           plan: (billsLeft: 300000, lowestBalance: 100000, lowestDate: '2026-12-27', safetyFloor: 500000, endBalance: 900000),
-          onOpenReview: () {},
         ),
       ),
     ));
@@ -78,12 +78,43 @@ void main() {
     expect(inStat('Spent', '₹15,000'), findsOneWidget);
     // What is still to come belongs to the month open on Plan
     expect(find.text('Rest of this month'), findsNothing);
-    expect(find.text('Month review'), findsNothing);
     await tester.tap(find.byTooltip('Month before'));
     await tester.pumpAndSettle();
     expect(find.text('Oct 2026'), findsOneWidget);
     expect(find.textContaining('vs '), findsNothing);
     expect(tester.widget<IconButton>(find.ancestor(of: find.byTooltip('Month before'), matching: find.byType(IconButton)).first).onPressed, isNull);
+  });
+
+  testWidgets("has the month review's bills, entry counts and suggestion under Month", (tester) async {
+    await pump(tester);
+    expect(find.text('20 Dec · Fixed'), findsOneWidget);
+    // December is not over, so it suggests nothing yet
+    expect(find.text('Suggested for next month'), findsNothing);
+    await tester.tap(find.byTooltip('Month before'));
+    await tester.pumpAndSettle();
+    expect(find.text('3 Nov · Fixed'), findsOneWidget);
+    expect(find.text('8 Nov · Variable'), findsOneWidget);
+    expect(find.text('Food  2 entries · 100%', findRichText: true), findsOneWidget);
+    expect(find.text('Suggested for next month'), findsOneWidget);
+    expect(find.text('₹16,500'), findsOneWidget);
+    expect(find.text("Assistant's insight"), findsNothing);
+  });
+
+  testWidgets('asks the assistant about a month only on a tap', (tester) async {
+    final fb = await pump(tester, assistant: true);
+    const path = '/api/v1/periods/2026/12/month-end-review';
+    fb.fixtures[path] = {'aiExplanation': 'Food led your spending.'};
+    bool asked() => fb.requests.any((r) => r.url.path == path);
+    expect(asked(), isFalse);
+    fb.offline = true;
+    await tester.tap(find.text("Assistant's insight"));
+    await answer(tester);
+    expect(find.text('Could not load.'), findsOneWidget);
+    fb.offline = false;
+    await tester.tap(find.text('Try again'));
+    await answer(tester);
+    expect(asked(), isTrue);
+    expect(find.text('Food led your spending.'), findsOneWidget);
   });
 
   testWidgets('the year lists its months, and a month opens from its bars', (tester) async {
@@ -164,6 +195,8 @@ void main() {
     expect(stat('Money in'), findsOneWidget);
     expect(stat('Balance'), findsOneWidget);
     expect(find.text('Net worth'), findsNothing);
+    expect(find.text('Cashflow'), findsOneWidget);
+    expect(find.text('In minus out'), findsOneWidget);
   });
 
   testWidgets('a failed load says so and tries again', (tester) async {
@@ -215,6 +248,8 @@ void main() {
     final b = Breakdown.fromJson({'months': [{'key': '2026-12', 'year': 2026, 'month': 12}], 'years': []});
     expect(b.months.single['spent'], 0);
     expect(b.months.single.comparison, isNull);
+    expect(b.months.single.repeating, isEmpty);
+    expect(b.months.single.suggestedEveryday, isNull);
     expect(() => Breakdown.fromJson({'months': 'x', 'years': []}), throwsFormatException);
   });
 }

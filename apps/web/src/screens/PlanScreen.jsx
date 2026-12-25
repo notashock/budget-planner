@@ -39,7 +39,6 @@ export function PlanScreen({
   isReviewMode = false,
   onOpenMigration = null,
   onOpenUnifiedEntry,
-  onOpenReview,
   onOpenSalarySafeline,
   onTogglePaid = null,
   onPayTransaction = null,
@@ -51,14 +50,12 @@ export function PlanScreen({
   monthMenu = null
 }) {
   const containerRef = useRef(null);
-  const [selectedDay, setSelectedDay] = useState(null);
   const [localAccountId, setLocalAccountId] = useState('all');
   // App controls it so the sidebar's account list and these pills agree
   const selectedAccountId = controlledAccountId ?? localAccountId;
   const setSelectedAccountId = onSelectAccount ?? setLocalAccountId;
   const [detailsOpen, setDetailsOpen] = useState(false);
   const openDetails = () => setDetailsOpen(true);
-  // The chart in Details keeps its own day, so looking there does not filter the timeline behind it
   const [timeframe, setTimeframe] = useState('trailing12m'); // 'trailing12m' | 'ytd' | 'quarterly'
   const [viewSubmode, setViewSubmode] = useState('monthly'); // 'monthly' | 'irregular'
 
@@ -831,11 +828,6 @@ export function PlanScreen({
       </ErrorBoundary>
       </div>
 
-      <button type="button" className="plan-details-toggle" onClick={openDetails} aria-haspopup="dialog">
-        Details
-        <span aria-hidden="true">›</span>
-      </button>
-
       <BreakdownSheet
         isOpen={detailsOpen}
         onClose={() => setDetailsOpen(false)}
@@ -850,7 +842,7 @@ export function PlanScreen({
           safetyFloor: activeSafetyFloor,
           endBalance: activeDailyBalances[activeDailyBalances.length - 1]?.balance ?? activeTodayBalance
         }}
-        onOpenReview={isReviewMode && onOpenReview ? () => onOpenReview(selectedAccountId) : null}
+        canExplain={settings?.aiAssistantEnabled === true}
         allowance={(
           <ErrorBoundary title="Allowance pace unavailable">
             <AllowancePaceMeter
@@ -873,8 +865,6 @@ export function PlanScreen({
             transactions={transactions}
             safetyFloor={activeSafetyFloor}
             currencySymbol={month.currencySymbol}
-            selectedDay={selectedDay}
-            onSelectDay={setSelectedDay}
             currentDay={currentDay}
             month={month}
             selectedAccountId={selectedAccountId}
@@ -887,7 +877,7 @@ export function PlanScreen({
             onPayTransaction={onPayTransaction}
             onEditTransaction={onEditTransaction}
             onCancelTransaction={isReviewMode ? null : onCancelTransaction}
-            todayFirst={isCurrentCalendarMonth && !isReviewMode}
+            todayOnly={isCurrentCalendarMonth && !isReviewMode}
           />
         </ErrorBoundary>
       </div>

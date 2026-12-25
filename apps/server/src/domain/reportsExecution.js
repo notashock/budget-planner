@@ -1,4 +1,4 @@
-import { eq, ne, and, or, asc, gte, lte, sql } from 'drizzle-orm';
+import { eq, ne, and, or, asc, gte, lte, sql, inArray, isNotNull } from 'drizzle-orm';
 import { db } from '../db/index.js';
 import * as s from '../db/schema.js';
 import { buildBreakdown, calculateIrregularMetrics, formatDate, getDaysInMonth, getNetWorth, listMonthEntries } from '@budget/engine';
@@ -50,12 +50,31 @@ function settledByCategory(userId, accountId) {
     destinationAccountId: t.destinationAccountId,
     goalId: t.goalId,
     isBill: sql`${isBill}`.as('is_bill'),
+    count: sql`count(*)`.mapWith(Number),
     amount: sql`sum(case when ${t.origin} in ('held_in', 'held_return', 'lent_out', 'lent_repaid') then abs(${t.amount}) else ${t.amount} end)`.mapWith(Number)
   })
     .from(t)
     .where(and(...conditions))
     .groupBy(t.date, t.monthId, t.category, t.origin, t.isIncome, t.accountId, t.destinationAccountId, t.goalId, sql`is_bill`)
     .orderBy(asc(t.date));
+}
+
+/** Bills that come every month, paid or still planned, as buildBreakdown lists them. */
+async function repeatingBills(userId, accountId) {
+  const t = s.transactions;
+  // Bills planned before entries carried a recurrence point at a monthly item
+  const monthlyItems = db.select({ id: s.items.id }).from(s.items).where(and(eq(s.items.userId, userId), eq(s.items.type, 'recurring')));
+  const rows = await db.query.transactions.findMany({
+    columns: { name: true, date: true, monthId: true, amount: true, plannedAmount: true, status: true, isFixed: true },
+    where: and(
+      eq(t.userId, userId),
+      eq(t.isIncome, false),
+      ne(t.status, 'cancelled'),
+      or(isNotNull(t.recurrence), inArray(t.plannedItemId, monthlyItems)),
+      accountId ? eq(t.accountId, accountId) : undefined
+    )
+  });
+  return rows.map((r) => ({ ...r, amount: r.status === 'planned' ? r.plannedAmount ?? r.amount : r.amount }));
 }
 
 /**
@@ -265,12 +284,13 @@ export const ReportsExecution = {
     if (accountId && !account) throw new NotFoundError('Account not found');
 
     const today = getTodayIso();
-    const [periods, entries, funds, debtOn] = await Promise.all([
+    const [periods, entries, repeating, funds, debtOn] = await Promise.all([
       db.query.months.findMany({
         columns: { id: true, year: true, month: true, startDate: true, endDate: true, safetyFloor: true },
         where: eq(s.months.userId, userId)
       }),
       settledByCategory(userId, accountId),
+      repeatingBills(userId, accountId),
       accountId ? null : PersonFundService.listFunds(userId),
       accountId ? null : CardService.loadDebtByDate(userId)
     ]);
@@ -283,7 +303,7 @@ export const ReportsExecution = {
     const minimums = accountId ? 0 : await accountMinimums(userId);
     const months = periods.map(({ safetyFloor, ...p }) => ({ ...p, minimumBalance: safetyFloor || minimums }));
 
-    return buildBreakdown({ entries, periods: months, today, balanceNow, unbilledOn, accountId });
+    return buildBreakdown({ entries, periods: months, today, balanceNow, unbilledOn, repeating, accountId });
   },
 
   /** The entries behind one month of the breakdown, each on the day it is counted. */

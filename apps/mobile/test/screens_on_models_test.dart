@@ -251,7 +251,7 @@ void main() {
   });
 
   group('Plan', () {
-    testWidgets('Timeline like web: title, filter tabs with counts, day headers; Income shows only money in',
+    testWidgets('Timeline like web: title and day headers, with no filters',
         (tester) async {
       // Dated in the past, so the timeline lists every day (the current month lists only today).
       final budget = (await tester.runAsync(() => FixtureBudget().load(edit: (f) {
@@ -262,19 +262,13 @@ void main() {
       await pump(tester, budget, const PlanScreen(), wide: true);
 
       expect(find.text('Timeline'), findsOneWidget);
-      for (final id in ['all', 'incomes', 'planned', 'actuals', 'breaches']) {
-        expect(find.byKey(Key('timeline-filter-$id')), findsOneWidget);
-      }
+      expect(find.text('Below minimum'), findsNothing);
       expect(find.textContaining(RegExp(r'^\d+ (entry|entries)$')), findsWidgets);
       expect(find.textContaining(RegExp(r'^−.\d')), findsWidgets);
-
-      await tester.tap(find.byKey(const Key('timeline-filter-incomes')));
-      await tester.pump();
-      expect(find.textContaining(RegExp(r'^−.\d')), findsNothing, reason: 'no money-out rows under Income');
       expect(find.textContaining(RegExp(r'^\+.\d')), findsWidgets);
     });
 
-    testWidgets('web order: hero, cash split, Due soon, then Details opens the review with the chart and tiles', (tester) async {
+    testWidgets('web order: hero, cash split, Due soon, and the hero opens Details', (tester) async {
       final fb = FixtureBudget();
       // The fixture month is Nov 2026; keep its cycle current whatever today's date is
       final budget = (await tester.runAsync(() => fb.load(edit: (f) {
@@ -290,27 +284,13 @@ void main() {
       expect(hero.top, lessThan(tester.getRect(find.text("After today's bills")).top));
       expect(tester.getRect(find.text("After today's bills")).top, lessThan(tester.getRect(find.text('Due soon')).top));
 
-      // Details sits at the right of the timeline's heading ("Today" in the current month) and opens the breakdown,
-      // which holds the calendar; the month review is one step further.
-      final details = tester.getRect(find.byKey(const Key('plan-details-toggle')));
-      final timeline = tester.getRect(find.text('Today').first);
-      expect(details.left, greaterThan(timeline.right));
-      expect(details.top, lessThan(timeline.bottom));
-      await tester.tap(find.byKey(const Key('plan-details-toggle')));
+      await tester.tap(find.byKey(const Key('plan-hero')));
       await tester.pump();
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Day'));
       await tester.pumpAndSettle();
       expect(find.text('Spending calendar'), findsOneWidget);
-      await tester.tap(find.text('Month'));
-      await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(find.byKey(const ValueKey('open-month-review')), 300);
-      await tester.tap(find.byKey(const ValueKey('open-month-review')));
-      for (var i = 0; i < 5; i++) {
-        await tester.pump(const Duration(milliseconds: 200));
-      }
-      expect(find.text('Month Review'), findsOneWidget);
     });
 
     testWidgets("an account view uses that account's simulation and says so", (tester) async {

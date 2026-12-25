@@ -314,12 +314,16 @@ export function CategoryRows({ categories, against, currencySymbol }) {
   if (max <= 0) return null;
   const compared = categories.some((c) => c.previous !== null);
   const share = (v) => `${(Math.max(0, v) / max) * 100}%`;
+  const total = categories.reduce((s, c) => s + Math.max(0, c.amount), 0);
   return (
     <ChartCard title="Categories" meta={compared && <span className="bd-key"><span className="bd-mark-key" aria-hidden="true" />{against}</span>}>
       <ul className="bd-rows">
         {categories.map((c) => (
           <li key={c.name} className="bd-row">
-            <span className="bd-row-name">{c.name}</span>
+            <span className="bd-row-name">
+              {c.name}
+              {c.count > 0 && <small>{`${c.count} ${c.count === 1 ? 'entry' : 'entries'} · ${Math.round((Math.max(0, c.amount) / total) * 100)}%`}</small>}
+            </span>
             <span className="bd-row-value tabular-nums">{formatCurrencyWhole(c.amount, currencySymbol)}</span>
             <span className="bd-row-track" aria-hidden="true">
               <span className="bd-fill-out" style={{ width: share(c.amount) }} />
@@ -365,6 +369,32 @@ export function IncomeSplit({ period, against, currencySymbol }) {
             <span className="bd-list-share tabular-nums">{share(p)}%</span>
             <span className="bd-list-value tabular-nums">{formatCurrencyWhole(p.amount, currencySymbol)}</span>
             <span className="bd-list-delta"><Delta change={p.change} upIsGood={p.upIsGood} against={against} currencySymbol={currencySymbol} /></span>
+          </li>
+        ))}
+      </ul>
+    </ChartCard>
+  );
+}
+
+/** The bills that come every month, in date order, with what the fixed and the variable ones add up to. */
+export function RepeatingBills({ bills, currencySymbol }) {
+  if (bills.length === 0) return null;
+  const money = (v) => formatCurrencyWhole(v, currencySymbol);
+  const total = (list) => money(list.reduce((s, b) => s + b.amount, 0));
+  const fixed = bills.filter((b) => b.isFixed), variable = bills.filter((b) => !b.isFixed);
+  return (
+    <ChartCard
+      title="Repeating bills"
+      meta={<>
+        {fixed.length > 0 && <span>Fixed <strong>{total(fixed)}</strong></span>}
+        {variable.length > 0 && <span>Variable <strong>{total(variable)}</strong></span>}
+      </>}
+    >
+      <ul className="bd-bills">
+        {bills.map((b, i) => (
+          <li key={`${b.date}-${b.name}-${i}`}>
+            <span className="bd-row-name">{b.name}<small>{`${formatDisplayDate(b.date, false)} · ${b.isFixed ? 'Fixed' : 'Variable'}`}</small></span>
+            <span className="bd-row-value tabular-nums">{money(b.amount)}</span>
           </li>
         ))}
       </ul>

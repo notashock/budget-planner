@@ -67,21 +67,8 @@ void main() {
     expect(find.text('Today spend'), findsOneWidget);
     expect(find.text('Yesterday spend'), findsNothing);
     expect(find.text('Tomorrow spend'), findsNothing);
-  });
-
-  testWidgets('one tap shows the whole month, and one more goes back to today', (tester) async {
-    await pumpTimeline(tester, simAround(DateTime.now()));
     expect(find.text('Today'), findsOneWidget);
-    expect(find.byKey(const Key('timeline-filter-all')), findsNothing);
-    await tester.tap(find.text('Whole month'));
-    await tester.pumpAndSettle();
-    expect(find.text('Timeline'), findsOneWidget);
-    expect(find.text('Yesterday spend'), findsOneWidget);
-    expect(find.text('Tomorrow spend'), findsOneWidget);
-    expect(find.byKey(const Key('timeline-filter-all')), findsOneWidget);
-    await tester.tap(find.text('Today only'));
-    await tester.pumpAndSettle();
-    expect(find.text('Yesterday spend'), findsNothing);
+    expect(find.text('Whole month'), findsNothing);
   });
 
   testWidgets("an account's timeline lists only that day too", (tester) async {

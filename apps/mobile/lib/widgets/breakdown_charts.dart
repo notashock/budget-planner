@@ -583,6 +583,7 @@ class CategoryRows extends StatelessWidget {
     final p = context.palette;
     final top = categories.fold<int>(0, (m, c) => math.max(m, math.max(c.amount, c.previous ?? 0)));
     if (top <= 0) return const SizedBox.shrink();
+    final total = categories.fold<int>(0, (s, c) => s + math.max(0, c.amount));
     return BreakdownCard(
       title: 'Categories',
       meta: [
@@ -599,7 +600,20 @@ class CategoryRows extends StatelessWidget {
           MergeSemantics(
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Row(children: [
-                Expanded(child: Text(c.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: _text(13, p.text))),
+                Expanded(
+                  child: Text.rich(
+                    TextSpan(text: c.name, children: [
+                      if (c.count > 0)
+                        TextSpan(
+                          text: '  ${c.count} ${c.count == 1 ? 'entry' : 'entries'} · ${(math.max(0, c.amount) / math.max(1, total) * 100).round()}%',
+                          style: _text(12, p.textMuted),
+                        ),
+                    ]),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: _text(13, p.text),
+                  ),
+                ),
                 const SizedBox(width: 8),
                 Text(formatCurrencyWhole(c.amount, symbol: symbol), style: _text(13, p.text, FontWeight.w600)),
               ]),
@@ -657,6 +671,48 @@ class _ShareBar extends CustomPainter {
 
   @override
   bool shouldRepaint(_ShareBar old) => old.share != share || old.before != before || old.p != p;
+}
+
+/// The bills that come every month, in date order, with what the fixed and the variable ones add up to.
+class RepeatingBills extends StatelessWidget {
+  const RepeatingBills({super.key, required this.bills, required this.symbol});
+  final List<RepeatingBill> bills;
+  final String symbol;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    String money(int v) => formatCurrencyWhole(v, symbol: symbol);
+    Widget? total(String label, bool isFixed) {
+      final list = bills.where((b) => b.isFixed == isFixed);
+      if (list.isEmpty) return null;
+      return Text.rich(TextSpan(text: '$label ', style: _text(12, p.textSecondary), children: [
+        TextSpan(text: money(list.fold(0, (s, b) => s + b.amount)), style: _text(12, p.text, FontWeight.w600)),
+      ]));
+    }
+
+    return BreakdownCard(
+      title: 'Repeating bills',
+      meta: [?total('Fixed', true), ?total('Variable', false)],
+      child: Column(children: [
+        for (final (i, b) in bills.indexed) ...[
+          if (i > 0) const SizedBox(height: 12),
+          MergeSemantics(
+            child: Row(children: [
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(b.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: _text(13, p.text)),
+                  Text('${formatDisplayDate(b.date, includeWeekday: false)} · ${b.isFixed ? 'Fixed' : 'Variable'}', style: _text(12, p.textMuted)),
+                ]),
+              ),
+              const SizedBox(width: 8),
+              Text(money(b.amount), style: _text(13, p.text, FontWeight.w600)),
+            ]),
+          ),
+        ],
+      ]),
+    );
+  }
 }
 
 /// Where the period's income went, as one bar.

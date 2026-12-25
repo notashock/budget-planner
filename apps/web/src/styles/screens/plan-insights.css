@@ -10,7 +10,10 @@
   padding: 0;
 }
 
+.mh-more { position: absolute; top: 16px; right: 16px; color: var(--text-muted); }
+
 .mh-hit {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -93,29 +96,6 @@
   border-radius: var(--radius-lg);
   background: var(--surface);
 }
-
-.plan-details-toggle {
-  align-self: flex-start;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 36px;
-  padding: 0 4px;
-  background: none;
-  border: 0;
-  font: inherit;
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  color: var(--text-secondary);
-  cursor: pointer;
-}
-
-.plan-details-toggle:focus-visible {
-  outline: 2px solid var(--border-focus);
-  outline-offset: 2px;
-  border-radius: var(--radius);
-}
-
 
 /* ---- Unbilled card spending: a notice, never part of the bar ---- */
 .unbilled-head {

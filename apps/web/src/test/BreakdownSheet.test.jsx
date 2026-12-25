@@ -60,19 +60,44 @@ describe('BreakdownSheet', () => {
     expect(screen.getByText('Nov 2026')).toBeInTheDocument();
   });
 
-  it("keeps the allowance and the month review to the month open on Plan", async () => {
-    const onOpenReview = vi.fn();
-    open({ allowance: <p>allowance</p>, onOpenReview });
-    await screen.findByText('vs 1 Nov – 10 Nov');
-    fireEvent.click(screen.getByRole('button', { name: 'Month review' }));
-    expect(onOpenReview).toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('tab', { name: 'Day' }));
+  it('keeps the allowance to the month open on Plan', async () => {
+    open({ allowance: <p>allowance</p> });
+    fireEvent.click(await screen.findByRole('tab', { name: 'Day' }));
     expect(screen.getByText('allowance')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Month before' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Month before' }));
     expect(screen.queryByText('allowance')).not.toBeInTheDocument();
     expect(stat('Biggest day')).toHaveTextContent('₹10,000');
-    fireEvent.click(screen.getByRole('tab', { name: 'Month' }));
-    expect(screen.queryByRole('button', { name: 'Month review' })).not.toBeInTheDocument();
+  });
+
+  it("has the month review's bills, entry counts and suggestion under Month", async () => {
+    api.getBreakdown.mockResolvedValue(breakdown({
+      repeating: [
+        { name: 'Rent', date: '2026-11-03', amount: 900000, isFixed: true },
+        { name: 'Power', date: '2026-11-08', amount: 120000, isFixed: false },
+        { name: 'Wifi', date: '2026-12-20', amount: 90000, isFixed: true }
+      ]
+    }));
+    open();
+    const bills = async () => within(await screen.findByRole('region', { name: 'Repeating bills' }));
+    expect((await bills()).getByText('20 Dec · Fixed')).toBeInTheDocument();
+    // Dec is not over, so it suggests nothing yet
+    expect(screen.queryByText('Suggested for next month')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Month before' }));
+    expect((await bills()).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Rent3 Nov · Fixed₹9,000', 'Power8 Nov · Variable₹1,200']);
+    expect(within(screen.getByRole('region', { name: 'Categories' })).getByText('2 entries · 100%')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Suggested for next month' })).toHaveTextContent('₹16,500');
+    expect(screen.queryByRole('button', { name: "Assistant's insight" })).not.toBeInTheDocument();
+  });
+
+  it('asks the assistant about a month only on a tap', async () => {
+    const ask = vi.spyOn(api, 'getMonthEndReview').mockRejectedValueOnce(new Error('offline')).mockResolvedValue({ aiExplanation: 'Food led your spending.' });
+    open({ canExplain: true });
+    const button = await screen.findByRole('button', { name: "Assistant's insight" });
+    expect(ask).not.toHaveBeenCalled();
+    fireEvent.click(button);
+    fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('Food led your spending.')).toBeInTheDocument();
+    expect(ask).toHaveBeenLastCalledWith(2026, 12, null);
   });
 
   it('shades each day by its spending and lists the entries of the day picked', async () => {
@@ -129,6 +154,7 @@ describe('BreakdownSheet', () => {
     expect(api.getBreakdown).toHaveBeenCalledWith('a');
     expect(stat('Money in')).toHaveTextContent('₹55,000');
     expect(stat('Balance')).toHaveTextContent('₹1,20,000');
+    expect(screen.getByRole('region', { name: 'Cashflow' })).toHaveTextContent('In minus out₹43,000');
     expect(screen.queryByText('Net worth')).not.toBeInTheDocument();
   });
 

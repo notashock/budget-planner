@@ -1,12 +1,4 @@
 /* Timeline List & Filters */
-.timeline-filters-row {
-  display: flex;
-  gap: 6px;
-  overflow-x: auto;
-  padding-bottom: 8px;
-  margin-bottom: 8px;
-}
-
 .timeline-filter-btn {
   display: inline-flex;
   align-items: center;
@@ -95,12 +87,6 @@
 .timeline-event-row:hover {
   border-color: var(--border-strong);
   background: var(--surface-hover);
-}
-
-.timeline-event-row.selected {
-  border-color: var(--text);
-  box-shadow: 0 0 0 1px var(--text);
-  background: var(--surface-subtle);
 }
 
 .timeline-event-row.row-breached {

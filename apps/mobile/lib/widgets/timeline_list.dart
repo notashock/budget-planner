@@ -9,22 +9,16 @@ import 'cancel_plan_button.dart';
 import 'min_tap.dart';
 import 'web_icons.dart';
 import 'motion.dart';
-import 'segmented_pill.dart';
 import 'glass.dart';
 
 class TimelineListWidget extends StatefulWidget {
   final SimulationResult simulation;
   final int safetyFloor;
-  final int? selectedDay;
   final int? currentDay;
-  final ValueChanged<int?>? onSelectDay;
-
-  /// Sits at the right of the "Timeline" heading (the Plan tab's Details button).
-  final Widget? headerTrailing;
 
   /// The month's first and last dates (yyyy-mm-dd). While today falls between
-  /// them the timeline opens on today's entries, with "Whole month" to see the
-  /// rest; other months list every day (web's todayFirst).
+  /// them the timeline lists only today's entries; other months list every day
+  /// (web's todayOnly).
   final String? periodStart, periodEnd;
 
   /// The events to list, when not the simulation's own (an account's view).
@@ -50,10 +44,7 @@ class TimelineListWidget extends StatefulWidget {
     super.key,
     required this.simulation,
     required this.safetyFloor,
-    this.selectedDay,
     this.currentDay,
-    this.onSelectDay,
-    this.headerTrailing,
     this.periodStart,
     this.periodEnd,
     this.events,
@@ -108,76 +99,41 @@ class _Row {
 }
 
 class _TimelineListWidgetState extends State<TimelineListWidget> {
-  String _filter = 'all';
-  bool _wholeMonth = false;
-
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
     final now = DateTime.now();
     String two(int n) => n.toString().padLeft(2, '0');
     final today = '${now.year}-${two(now.month)}-${two(now.day)}';
-    // The month holding today opens on today's entries; past and future months list every day.
     // The simulation's days are sparse (only days with entries), so use the month's own dates.
     final start = widget.periodStart, end = widget.periodEnd;
-    final holdsToday = start != null && end != null && start.compareTo(today) <= 0 && today.compareTo(end) <= 0;
-    final todayOnly = holdsToday && !_wholeMonth;
+    final todayOnly = start != null && end != null && start.compareTo(today) <= 0 && today.compareTo(end) <= 0;
     final events = widget.events ?? widget.simulation.allEvents;
     final rows = [
       for (final e in events)
         if (!todayOnly || e.date == today) _Row(e, today, widget.currentDay, widget.safetyFloor),
     ];
 
-    final counts = {
-      'all': rows.length,
-      'incomes': rows.where((r) => r.e.amount > 0).length,
-      'planned': rows.where((r) => !r.isActual && r.e.amount < 0).length,
-      'overdue': rows.where((r) => r.isOverdue).length,
-      'actuals': rows.where((r) => r.isActual).length,
-      'breaches': rows.where((r) => r.isBreach).length,
-    };
-    bool keep(_Row r) {
-      if (widget.selectedDay != null && r.e.day != widget.selectedDay) return false;
-      return switch (_filter) {
-        'incomes' => r.e.amount > 0,
-        'planned' => !r.isActual && r.e.amount < 0,
-        'overdue' => r.isOverdue,
-        'actuals' => r.isActual,
-        'breaches' => r.isBreach,
-        _ => true,
-      };
-    }
-
-    final shown = rows.where(keep).toList();
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _header(p, holdsToday: holdsToday, todayOnly: todayOnly),
+        _header(p, todayOnly: todayOnly),
         const SizedBox(height: 10),
-        if (rows.isEmpty)
-          _empty(p, WebIcons.calendar, todayOnly ? 'Nothing today' : 'No Timeline Events',
-              todayOnly
-                  ? 'Open the whole month to see the other ${events.length == 1 ? 'entry' : '${events.length} entries'}.'
-                  : widget.accountName != null
-                      ? 'No timeline events recorded for ${widget.accountName} this month.'
-                      : 'No timeline events generated for this month.',
-              dayReset: widget.accountName != null && widget.selectedDay != null)
-        else ...[
-          // Filters are only worth showing over the whole month
-          if (!todayOnly) ...[_filters(p, counts), const SizedBox(height: 10)],
-          if (shown.isEmpty)
-            _empty(p, WebIcons.checkCircle, null, 'No events match the selected filter.', reset: true)
-          else
-            _list(p, shown, today, todayOnly: todayOnly),
-        ],
+        if (rows.isNotEmpty)
+          _list(p, rows, today)
+        else if (todayOnly)
+          _empty(p, 'Nothing today')
+        else
+          _empty(p, 'No Timeline Events',
+              widget.accountName != null
+                  ? 'No timeline events recorded for ${widget.accountName} this month.'
+                  : 'No timeline events generated for this month.'),
       ],
     );
   }
 
-  Widget _header(AppPalette p, {required bool holdsToday, required bool todayOnly}) {
-    final trailing = widget.headerTrailing;
-    final heading = Wrap(
+  Widget _header(AppPalette p, {required bool todayOnly}) {
+    return Wrap(
       spacing: 12,
       runSpacing: 8,
       crossAxisAlignment: WrapCrossAlignment.center,
@@ -204,95 +160,26 @@ class _TimelineListWidgetState extends State<TimelineListWidget> {
                     style: AppTypography.inter(fontSize: 11, color: p.textMuted)),
             ]),
           ),
-        if (widget.selectedDay != null)
-          Row(mainAxisSize: MainAxisSize.min, children: [
-            Text('Day ${widget.selectedDay} filtered',
-                style: AppTypography.inter(fontSize: 12, fontWeight: FontWeight.w600, color: p.textSecondary)),
-            const SizedBox(width: 6),
-            TextButton(onPressed: () => widget.onSelectDay?.call(null), child: const Text('Show all days')),
-          ]),
-      ],
-    );
-    return Row(children: [
-      Expanded(child: heading),
-      if (holdsToday)
-        TextButton(
-          key: const Key('timeline-scope'),
-          onPressed: () => setState(() {
-            _wholeMonth = !_wholeMonth;
-            _filter = 'all';
-          }),
-          child: Text(todayOnly ? 'Whole month' : 'Today only',
-              style: AppTypography.inter(fontSize: 13, fontWeight: FontWeight.w600, color: p.textSecondary)),
-        ),
-      ?trailing,
-    ]);
-  }
-
-  /// web's segmented bar: a 36 px track, 28 px tabs; each tab takes taps over 48 dp.
-  Widget _filters(AppPalette p, Map<String, int> counts) => Semantics(
-        container: true,
-        label: 'Timeline Filters',
-        child: _filterTabs(p, counts),
-      );
-
-  Widget _filterTabs(AppPalette p, Map<String, int> counts) {
-    final tabs = [
-      ('all', 'All'),
-      ('incomes', 'Income'),
-      ('planned', 'Planned'),
-      if (counts['overdue']! > 0) ('overdue', 'Overdue'),
-      ('actuals', 'Paid'),
-      ('breaches', 'Below minimum'),
-    ];
-    return SegmentedPill<String>(
-      expand: false,
-      height: 32,
-      fontSize: 12,
-      value: _filter,
-      onChanged: (id) => setState(() => _filter = id),
-      segments: [
-        for (final (id, label) in tabs)
-          PillSegment(
-            value: id,
-            key: Key('timeline-filter-$id'),
-            label: label,
-            semanticsLabel: '$label, ${counts[id]}',
-            trailing: (_) => Text('${counts[id]}',
-                style: AppTypography.inter(fontSize: 11, fontWeight: FontWeight.w600, color: p.textMuted)),
-          ),
       ],
     );
   }
 
-  Widget _empty(AppPalette p, WebIconData icon, String? title, String body, {bool reset = false, bool dayReset = false}) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
-      child: Column(children: [
-        WebIcon(icon, size: 24, color: p.textMuted),
-        if (title != null) ...[
+  Widget _empty(AppPalette p, String title, [String? body]) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
+        child: Column(children: [
+          WebIcon(WebIcons.calendar, size: 24, color: p.textMuted),
           const SizedBox(height: 8),
           Text(title, style: AppTypography.inter(fontSize: 14, fontWeight: FontWeight.w600, color: p.text)),
-        ],
-        const SizedBox(height: 4),
-        Text(body, textAlign: TextAlign.center, style: AppTypography.inter(fontSize: 13, color: p.textSecondary)),
-        if (reset)
-          TextButton(
-            onPressed: () {
-              setState(() => _filter = 'all');
-              widget.onSelectDay?.call(null);
-            },
-            child: const Text('Reset all filters'),
-          ),
-        if (dayReset)
-          TextButton(onPressed: () => widget.onSelectDay?.call(null), child: const Text('Reset day filter')),
-      ]),
-    );
-  }
+          if (body != null) ...[
+            const SizedBox(height: 4),
+            Text(body, textAlign: TextAlign.center, style: AppTypography.inter(fontSize: 13, color: p.textSecondary)),
+          ],
+        ]),
+      );
 
   /// Drawn like the Transactions list: a small caps day header over each
   /// day's own rounded group, rows with a hairline between them.
-  Widget _list(AppPalette p, List<_Row> rows, String today, {bool todayOnly = false}) {
+  Widget _list(AppPalette p, List<_Row> rows, String today) {
     final days = <String, List<_Row>>{};
     for (final r in rows) {
       (days[r.e.date] ??= []).add(r);
@@ -401,7 +288,6 @@ class _TimelineListWidgetState extends State<TimelineListWidget> {
   /// A row laid out like the Transactions list: title and tags, one muted
   /// caption line (account · balance), amount on the right.
   Widget _row(AppPalette p, _Row r) {
-    final selected = widget.selectedDay == r.e.day;
     final cancel = r.isPlanned ? widget.cancelFor?.call(r.e) : null;
     final transferAmount = (num.tryParse('${r.e.raw['transferAmount']}') ?? 0).round();
     final (amount, amountColour) = r.isTransfer && widget.accountName == null
@@ -412,14 +298,11 @@ class _TimelineListWidgetState extends State<TimelineListWidget> {
     final balance = '${r.isBreach ? 'below minimum · ' : ''}bal ${formatCurrency(r.e.runningBalance, symbol: widget.currencySymbol)}';
     final balanceColour = r.isBreach ? p.bad : (r.isNearFloor ? p.warn : p.textMuted);
     final time = formatEntryTime(r.e.date, DateTime.tryParse('${r.e.raw['loggedAt'] ?? ''}'));
-    final rowBg = selected ? p.surfaceHover : (r.isBreach ? p.badSubtle : null);
 
     return Material(
-      color: rowBg ?? Colors.transparent,
+      color: r.isBreach ? p.badSubtle : Colors.transparent,
       child: InkWell(
-        onTap: cancel != null && widget.onOpen != null
-            ? () => widget.onOpen!(r.e)
-            : () => widget.onSelectDay?.call(selected ? null : r.e.day),
+        onTap: cancel != null && widget.onOpen != null ? () => widget.onOpen!(r.e) : null,
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 58),
           child: Row(children: [

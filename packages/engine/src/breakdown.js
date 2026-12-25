@@ -30,7 +30,7 @@ export function getChange(current, previous) {
 /** What one settled entry did, for the whole user or for one account. */
 function readEntry(t, accountId) {
   const amount = Number(t.amount) || 0;
-  const none = { income: 0, spent: 0, invested: 0, bill: 0, moneyIn: 0, moneyOut: 0, effect: 0 };
+  const none = { income: 0, spent: 0, invested: 0, bill: 0, moneyIn: 0, moneyOut: 0, transferIn: 0, transferOut: 0, effect: 0 };
   if (isPassThrough(t)) {
     const effect = accountId ? passThroughCashSign(t.origin) * Math.abs(amount) : 0;
     return { ...none, effect, moneyIn: Math.max(0, effect), moneyOut: Math.max(0, -effect) };
@@ -38,8 +38,8 @@ function readEntry(t, accountId) {
   if (t.origin === 'transfer' || t.destinationAccountId) {
     if (!accountId || t.accountId === t.destinationAccountId) return none;
     return t.destinationAccountId === accountId
-      ? { ...none, effect: amount, moneyIn: amount }
-      : { ...none, effect: -amount, moneyOut: amount };
+      ? { ...none, effect: amount, moneyIn: amount, transferIn: amount }
+      : { ...none, effect: -amount, moneyOut: amount, transferOut: amount };
   }
   // An entry without an account is income or spending, but no balance holds it
   const effect = t.accountId ? (t.isIncome ? amount : -amount) : 0;
@@ -80,7 +80,7 @@ function layOutPeriods(periods, entries, today) {
     const cal = calendarPeriod(p.year, p.month);
     const start = p.startDate || cal.start;
     if (start > today) return;
-    const row = add({ ...cal, start, end: p.endDate || cal.end, minimumBalance: p.minimumBalance || 0 });
+    const row = add({ ...cal, id: p.id, start, end: p.endDate || cal.end, minimumBalance: p.minimumBalance || 0 });
     if (p.id) byId.set(p.id, row);
   });
   const own = [...byKey.values()];
@@ -108,7 +108,7 @@ function layOutPeriods(periods, entries, today) {
 /** Adds up a period's entries, from its first recorded day and for its first `dayCount` days. */
 function addUp(period, dayCount) {
   const days = Array.from({ length: dayCount }, () => ({ everyday: 0, bills: 0 }));
-  const out = { income: 0, spent: 0, invested: 0, bills: 0, moneyIn: 0, moneyOut: 0, categories: new Map() };
+  const out = { income: 0, spent: 0, invested: 0, bills: 0, moneyIn: 0, moneyOut: 0, transferIn: 0, transferOut: 0, categories: new Map(), counts: new Map() };
   period.entries.forEach(({ t, r, day }) => {
     if (day >= dayCount) return;
     out.income += r.income;
@@ -117,9 +117,12 @@ function addUp(period, dayCount) {
     out.bills += r.bill;
     out.moneyIn += r.moneyIn;
     out.moneyOut += r.moneyOut;
+    out.transferIn += r.transferIn;
+    out.transferOut += r.transferOut;
     if (r.spent !== 0) {
       const name = t.category || 'Other';
       out.categories.set(name, (out.categories.get(name) || 0) + r.spent);
+      out.counts.set(name, (out.counts.get(name) || 0) + (t.count ?? 1));
       days[day].bills += r.bill;
       days[day].everyday += r.spent - r.bill;
     }
@@ -144,10 +147,10 @@ function changesFrom(now, before) {
 }
 
 /** Largest first, each with what it was before (null when there is nothing to compare with). */
-function listCategories(now, before) {
+function listCategories(now, before, counts) {
   const names = new Set([...now.keys(), ...(before ? before.keys() : [])]);
   const rows = [...names]
-    .map((name) => ({ name, amount: now.get(name) || 0, previous: before ? before.get(name) || 0 : null }))
+    .map((name) => ({ name, amount: now.get(name) || 0, count: counts.get(name) || 0, previous: before ? before.get(name) || 0 : null }))
     .filter((c) => c.amount > 0 || c.previous > 0)
     .sort((a, b) => b.amount - a.amount || (b.previous || 0) - (a.previous || 0));
   if (rows.length <= MAX_CATEGORIES) return rows;
@@ -155,9 +158,21 @@ function listCategories(now, before) {
   return [...rows.slice(0, MAX_CATEGORIES - 1), {
     name: 'Everything else',
     amount: sum(rest.map((c) => c.amount)),
+    count: sum(rest.map((c) => c.count)),
     previous: before ? sum(rest.map((c) => c.previous)) : null
   }];
 }
+
+const isPartial = (p) => p.firstDay > 0 && p.lengthDays - p.firstDay < p.lengthDays * ENOUGH_RECORDED;
+
+/** Everyday spending to plan for after a month like this one: a tenth more, in steps of 50 rupees. */
+const suggestEveryday = (everyday) => (everyday > 0 ? Math.ceil((everyday * 11) / 50000) * 5000 : null);
+
+/** A period's monthly bills in date order. */
+const listRepeating = (bills, p) => bills
+  .filter((b) => (b.monthId ? b.monthId === p.id : b.date >= p.start && b.date <= p.end))
+  .map(({ name, date, amount, isFixed }) => ({ name, date, amount, isFixed: Boolean(isFixed) }))
+  .sort((a, b) => a.date.localeCompare(b.date));
 
 const rateOf = (t) => (t.income > 0 ? Math.round((t.saved / t.income) * 100) : null);
 /** With minimum balances in use, a period's savings are its minimum balance, not all it has not spent yet. */
@@ -172,7 +187,9 @@ const figures = (t) => ({
   saved: t.saved,
   savingsRate: rateOf(t),
   moneyIn: t.moneyIn,
-  moneyOut: t.moneyOut
+  moneyOut: t.moneyOut,
+  transferIn: t.transferIn,
+  transferOut: t.transferOut
 });
 
 /** Average everyday spending on each weekday, Monday first; null for a weekday not reached yet. */
@@ -186,7 +203,7 @@ function weekdayAverages(period, totals) {
   return buckets.map((b) => (b.length > 0 ? Math.round(sum(b) / b.length) : null));
 }
 
-function mergeCategories(list) {
+function mergeMaps(list) {
   const out = new Map();
   list.forEach((m) => m.forEach((v, k) => out.set(k, (out.get(k) || 0) + v)));
   return out;
@@ -194,19 +211,20 @@ function mergeCategories(list) {
 
 function addTotals(list) {
   const total = (k) => sum(list.map((t) => t[k]));
-  const out = Object.fromEntries(['income', 'spent', 'invested', 'bills', 'everyday', 'saved', 'moneyIn', 'moneyOut'].map((k) => [k, total(k)]));
-  return { ...out, categories: mergeCategories(list.map((t) => t.categories)) };
+  const out = Object.fromEntries(['income', 'spent', 'invested', 'bills', 'everyday', 'saved', 'moneyIn', 'moneyOut', 'transferIn', 'transferOut'].map((k) => [k, total(k)]));
+  return { ...out, categories: mergeMaps(list.map((t) => t.categories)), counts: mergeMaps(list.map((t) => t.counts)) };
 }
 
 /**
  * @param {object} params
  * @param {Array} params.entries - settled entries (rows may be pre-added by day): date, monthId, amount,
- *   isIncome, origin, category, goalId, isBill, accountId, destinationAccountId
+ *   isIncome, origin, category, goalId, isBill, accountId, destinationAccountId, count (entries in the row)
  * @param {Array} params.periods - the user's months: id, year, month, startDate, endDate, minimumBalance
  * @param {string} params.today - 'YYYY-MM-DD'
  * @param {number} params.balanceNow - net worth now, or the account's balance when accountId is set
  * @param {(date: string) => number} [params.unbilledOn] - card spending not billed yet on a date; net worth
  *   leaves it out until its bill comes
+ * @param {Array} [params.repeating] - monthly bills, paid or not: date, monthId, name, amount, isFixed
  * @param {string|null} [params.accountId] - one account: transfers and held money then move its cash
  *
  * A period still running is compared with the same number of days of the one before.
@@ -214,7 +232,7 @@ function addTotals(list) {
  * `saved` is the period's minimum balance (ADR 0084), or income less spending for a user without one.
  * A year's averageSaved and bestMonth are always what months left over: income less spending.
  */
-export function buildBreakdown({ entries = [], periods = [], today, balanceNow = 0, unbilledOn = () => 0, accountId = null }) {
+export function buildBreakdown({ entries = [], periods = [], today, balanceNow = 0, unbilledOn = () => 0, repeating = [], accountId = null }) {
   const settled = entries.filter(isSettled);
   const laidOut = layOutPeriods(periods, settled, today);
   const firstDate = settled.reduce((min, t) => (!min || t.date < min ? t.date : min), null);
@@ -255,16 +273,18 @@ export function buildBreakdown({ entries = [], periods = [], today, balanceNow =
       start: p.start,
       end: p.end,
       isRunning: p.isRunning,
-      isPartial: p.firstDay > 0 && p.lengthDays - p.firstDay < p.lengthDays * ENOUGH_RECORDED,
+      isPartial: isPartial(p),
       lengthDays: p.lengthDays,
       elapsedDays: p.elapsedDays,
       ...figures(p.totals),
       ...(hasSavings && asSavings(p.minimumBalance)),
       perDay: p.totals.perDay,
       noSpendDays: p.totals.noSpendDays,
+      suggestedEveryday: p.isRunning || isPartial(p) ? null : suggestEveryday(p.totals.everyday),
+      repeating: listRepeating(repeating, p),
       biggestDay: biggest && { date: addDays(p.start, biggest.day), amount: biggest.amount },
       endBalance: p.endBalance,
-      categories: listCategories(p.totals.categories, before?.categories),
+      categories: listCategories(p.totals.categories, before?.categories, p.totals.counts),
       weekdays: weekdayAverages(p, p.totals),
       everydayByDay: p.totals.days.map((d) => d.everyday),
       billsByDay: p.totals.days.map((d) => d.bills),
@@ -308,7 +328,7 @@ export function buildBreakdown({ entries = [], periods = [], today, balanceNow =
       wholeMonths: whole.length,
       bestMonth: pick((a, b) => leftOver(a) > leftOver(b)),
       costliestMonth: pick((a, b) => a.spent > b.spent),
-      categories: listCategories(totals.categories, past?.categories),
+      categories: listCategories(totals.categories, past?.categories, totals.counts),
       months: own.map((p) => ({
         key: p.key,
         year: p.year,

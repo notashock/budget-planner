@@ -6,7 +6,7 @@ import { Button } from '../ui/Button.jsx';
 import { IconButton } from '../ui/IconButton.jsx';
 import { ChevronLeftIcon, ChevronRightIcon } from '../Icons.jsx';
 import {
-  BalanceLine, CategoryRows, DayBars, FactList, IncomeSplit, MonthBars, PaceLines, StatCard, WeekdayBars, monthName
+  BalanceLine, CategoryRows, ChartCard, DayBars, FactList, IncomeSplit, MonthBars, PaceLines, RepeatingBills, StatCard, WeekdayBars, monthName
 } from './BreakdownCharts.jsx';
 import { SpendingCalendar } from './SpendingCalendar.jsx';
 
@@ -23,7 +23,7 @@ const CHART_MONTHS = 12;
  *
  * plan: what is still to come this month, from the Plan page's simulation.
  * allowance: the Plan page's own meter, shown under Day for that month.
- * onOpenReview: opens that month's review, for a month that can have one.
+ * canExplain: the assistant is on, so it can be asked about a month.
  */
 export function BreakdownSheet({ isOpen, onClose, ...content }) {
   return (
@@ -33,7 +33,7 @@ export function BreakdownSheet({ isOpen, onClose, ...content }) {
   );
 }
 
-function Breakdown({ accountId = null, accountName = null, monthKey, currencySymbol = '₹', plan = null, allowance = null, onOpenReview = null }) {
+function Breakdown({ accountId = null, accountName = null, monthKey, currencySymbol = '₹', plan = null, allowance = null, canExplain = false }) {
   const [data, setData] = useState(null);
   const [failed, setFailed] = useState(false);
   const [view, setView] = useState('month');
@@ -89,7 +89,7 @@ function Breakdown({ accountId = null, accountName = null, monthKey, currencySym
       {data && !month && <div className="card bd-notice">No entries yet</div>}
 
       {month && view === 'month' && <MonthView month={month} months={months} onSelect={setPickedMonth} plan={isPlanMonth ? plan : null} {...shared} />}
-      {view === 'month' && isPlanMonth && onOpenReview && <Button className="bd-review" onClick={onOpenReview}>Month review</Button>}
+      {month && view === 'month' && canExplain && <Insight key={`${month.key}|${accountId}`} month={month} accountId={accountId} />}
       {month && view === 'day' && <DayView month={month} recent={data.recent} accountId={accountId} {...shared} />}
       {year && isYear && <YearView year={year} years={years} months={months} onSelect={(key) => { setPickedMonth(key); setView('month'); }} {...shared} />}
 
@@ -165,6 +165,18 @@ function MonthView({ month, months, onSelect, plan, currencySymbol, isAccount })
         <CategoryRows categories={month.categories} against={against} currencySymbol={currencySymbol} />
         <div className="bd-stack-col">
           <IncomeSplit period={month} against={against} currencySymbol={currencySymbol} />
+          <RepeatingBills bills={month.repeating || []} currencySymbol={currencySymbol} />
+          {isAccount && (
+            <FactList
+              title="Cashflow"
+              facts={[
+                { label: 'In minus out', value: money(month.moneyIn - month.moneyOut), isBad: month.moneyIn < month.moneyOut },
+                { label: 'Transfers in', value: money(month.transferIn || 0) },
+                { label: 'Transfers out', value: money(month.transferOut || 0) }
+              ]}
+            />
+          )}
+          <FactList title="Suggested for next month" facts={[month.suggestedEveryday && { label: 'Everyday spending', value: money(month.suggestedEveryday) }]} />
           {plan && (
             <FactList
               title="Rest of this month"
@@ -178,6 +190,25 @@ function MonthView({ month, months, onSelect, plan, currencySymbol, isAccount })
         </div>
       </div>
     </>
+  );
+}
+
+/** The assistant's words on a month, asked for with a tap: each answer is a call to it. */
+function Insight({ month, accountId }) {
+  const [state, setState] = useState('idle');
+  const [text, setText] = useState('');
+  const ask = () => {
+    setState('loading');
+    api.getMonthEndReview(month.year, month.month, accountId)
+      .then((r) => { setText(r?.aiExplanation || 'No insight'); setState('done'); })
+      .catch(() => setState('failed'));
+  };
+  if (state === 'done') return <ChartCard title="Assistant's insight"><p className="bd-insight">{text}</p></ChartCard>;
+  return (
+    <div className="bd-ask">
+      <Button onClick={ask} disabled={state === 'loading'}>{state === 'failed' ? 'Try again' : "Assistant's insight"}</Button>
+      {state === 'failed' && <span role="alert">Could not load.</span>}
+    </div>
   );
 }
 

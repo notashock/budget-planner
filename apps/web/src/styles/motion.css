@@ -50,8 +50,7 @@
   .acct-row,
   .hl-row,
   .ui-row,
-  .goal-card,
-  .month-review-bento-row
+  .goal-card
 ) {
   animation: motion-fade-up var(--dur-slow) var(--ease-spring) backwards;
 }

@@ -43,7 +43,10 @@ class Comparison {
   Change? operator [](String figure) => _changes[figure];
 }
 
-typedef CategoryAmount = ({String name, int amount, int? previous});
+typedef CategoryAmount = ({String name, int amount, int? previous, int count});
+
+/// A bill that comes every month, on its day in this one.
+typedef RepeatingBill = ({String name, String date, int amount, bool isFixed});
 
 List<int> _ints(JsonReader r, String key) => r.list(key, (v) => (v as num).round());
 
@@ -56,7 +59,11 @@ class BreakdownPeriod {
         comparison = Comparison.fromJson(_r.json['comparison']),
         categories = _r.list('categories', (c) {
           final r = JsonReader('CategoryAmount', c);
-          return (name: r.string('name'), amount: r.money('amount'), previous: r.optMoney('previous'));
+          return (name: r.string('name'), amount: r.money('amount'), previous: r.optMoney('previous'), count: r.optInt('count') ?? 0);
+        }),
+        repeating = _r.list('repeating', (b) {
+          final r = JsonReader('RepeatingBill', b);
+          return (name: r.string('name'), date: r.date('date'), amount: r.money('amount'), isFixed: r.flag('isFixed'));
         }),
         months = _r.list('months', (m) => BreakdownPeriod.fromJson(m)),
         everydayByDay = _ints(_r, 'everydayByDay'),
@@ -70,6 +77,7 @@ class BreakdownPeriod {
   final int year, month;
   final Comparison? comparison;
   final List<CategoryAmount> categories;
+  final List<RepeatingBill> repeating;
 
   /// A year's months, with their headline figures only.
   final List<BreakdownPeriod> months;
@@ -85,6 +93,9 @@ class BreakdownPeriod {
   bool get isRunning => _r.flag('isRunning');
   int get lengthDays => _r.optInt('lengthDays') ?? everydayByDay.length;
   int? get savingsRate => _r.optInt('savingsRate');
+
+  /// Everyday spending to plan for next month; null until the month is over.
+  int? get suggestedEveryday => _r.optMoney('suggestedEveryday');
   int get wholeMonths => _r.optInt('wholeMonths') ?? 0;
   String? get bestMonth => _r.optString('bestMonth');
   String? get costliestMonth => _r.optString('costliestMonth');

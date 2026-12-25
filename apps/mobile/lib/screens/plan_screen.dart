@@ -6,7 +6,6 @@ import '../models/account.dart';
 import '../models/transaction.dart';
 import '../widgets/timeline_list.dart';
 import '../modals/transfer_calculations_modal.dart';
-import '../modals/month_review_modal.dart';
 import 'breakdown_screen.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_palette.dart';
@@ -104,15 +103,6 @@ class _PlanScreenState extends State<PlanScreen> {
           )
         : null;
 
-    void openReview(BuildContext context) => showMonthReviewModal(
-          context,
-          month: month,
-          simulation: activeSimulation,
-          safetyFloor: activeSafetyFloor,
-          currencySymbol: currencySymbol,
-          accountId: isFilteringAccount ? selectedAccount!.id : null,
-        );
-
     void openDetails() => Navigator.of(context).push(MaterialPageRoute(
           builder: (context) => BreakdownScreen(
             monthKey: '$monthYear-${monthNum.toString().padLeft(2, '0')}',
@@ -138,7 +128,6 @@ class _PlanScreenState extends State<PlanScreen> {
                   (activeSimulation.days.isNotEmpty ? activeSimulation.days.length : 30),
               currencySymbol: currencySymbol,
             ),
-            onOpenReview: () => openReview(context),
           ),
         ));
 
@@ -172,7 +161,7 @@ class _PlanScreenState extends State<PlanScreen> {
               ],
 
               // 3. At a glance (web's .plan-glance): one number, where today's
-              // money is promised, and what's due. The rest is behind Details.
+              // money is promised, and what's due. Tapping the number opens Details.
               MonthHealthHero(
                 rate: activeSimulation.safeVelocity.safeDailyAmount,
                 daysLeft: activeSimulation.safeVelocity.remainingDays,
@@ -218,7 +207,6 @@ class _PlanScreenState extends State<PlanScreen> {
                 safetyFloor: activeSafetyFloor,
                 currentDay: currentDay,
                 currencySymbol: currencySymbol,
-                headerTrailing: _DetailsButton(onTap: openDetails),
                 periodStart: periodStart,
                 periodEnd: periodEnd,
                 events: activeEvents,
@@ -514,38 +502,5 @@ class _PlanScreenState extends State<PlanScreen> {
       if (a.id == selectedAccountId) return a;
     }
     return null;
-  }
-}
-
-/// "Details ›" at the right of the Timeline heading: opens the full breakdown.
-class _DetailsButton extends StatelessWidget {
-  const _DetailsButton({required this.onTap});
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final muted = context.palette.textSecondary;
-    return Semantics(
-      button: true,
-      excludeSemantics: true,
-      label: 'Details',
-      onTap: onTap,
-      child: InkWell(
-        key: const Key('plan-details-toggle'),
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(8),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Text('Details', style: AppTypography.inter(fontSize: 13, fontWeight: FontWeight.w600, color: muted)),
-              const SizedBox(width: 4),
-              Text('›', style: AppTypography.inter(fontSize: 15, fontWeight: FontWeight.w600, color: muted)),
-            ]),
-          ),
-        ),
-      ),
-    );
   }
 }

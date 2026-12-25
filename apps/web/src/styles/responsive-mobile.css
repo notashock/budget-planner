@@ -274,11 +274,11 @@ main,
 @media (max-width: 767px) {
   .screen-header { align-items: center; min-height: 40px; }
 
-  :is(.month-picker-btn, .upcoming-pay, .plan-details-toggle,
+  :is(.month-picker-btn, .upcoming-pay,
     .apple-segmented-tab, .account-filter-pill, .tx-mark-paid, .tx-btn-settle, .tx-btn-action, .acct-back, .accounts-btn) {
     position: relative;
   }
-  :is(.month-picker-btn, .upcoming-pay, .plan-details-toggle,
+  :is(.month-picker-btn, .upcoming-pay,
     .apple-segmented-tab, .account-filter-pill, .tx-mark-paid, .tx-btn-settle, .tx-btn-action, .acct-back, .accounts-btn)::before {
     content: '';
     position: absolute;
