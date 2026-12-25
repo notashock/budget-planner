@@ -112,7 +112,8 @@ class AppTheme {
         shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(14))),
         backgroundColor: isDark ? p.surfaceHover : p.text,
         contentTextStyle: AppTypography.inter(fontSize: 14, color: isDark ? p.text : p.bg),
-        actionTextColor: accent ?? (isDark ? p.goodInk : const Color(0xFF6EE7B7)),
+        // The light theme's bar is dark, where its own (dark) accent can't be read
+        actionTextColor: isDark ? accent ?? p.goodInk : const Color(0xFF6EE7B7),
       ),
       // Web's buttons (base.css): 8px radius, .btn-primary brand fill at 600,
       // plain buttons on the surface with a 1px border at 500. No elevation.

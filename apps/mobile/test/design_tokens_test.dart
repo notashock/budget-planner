@@ -86,6 +86,9 @@ void main() {
 
     final tinted = AppTheme.build(Brightness.light, accent: const Color(0xFF1E88E5));
     expect(tinted.colorScheme.primary, const Color(0xFF1E88E5));
+    // The light theme's message bar is dark: its action (Undo) must stand out from it
+    final bar = tinted.snackBarTheme;
+    expect(bar.actionTextColor!.computeLuminance() - bar.backgroundColor!.computeLuminance(), greaterThan(0.4));
     final p = tinted.extension<AppPalette>()!;
     expect((p.good, p.bad, p.warn, p.bg), (AppPalette.light.good, AppPalette.light.bad, AppPalette.light.warn, AppPalette.light.bg));
   });

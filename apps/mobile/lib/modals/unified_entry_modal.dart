@@ -2023,7 +2023,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
             ),
           )
         else if (isPlan)
-          Flexible(
+          Expanded(
             child: Semantics(
               toggled: _isPaid,
               label: _isPaid ? 'Payment done' : 'Payment pending',
@@ -2054,7 +2054,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
           )
         else
           const Spacer(),
-        if (isPlan || _canAddAnother) const Spacer(),
+        if ((isPlan && !_isEditing) || _canAddAnother) const Spacer(),
         FilledButton(
           key: const ValueKey('entry-primary'),
           style: FilledButton.styleFrom(
