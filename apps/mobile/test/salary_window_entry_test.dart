@@ -45,7 +45,8 @@ class FakeBudget extends BudgetProvider {
   @override
   List<dynamic> get transactions => [
         {'_id': 'rent', 'name': 'Rent', 'status': 'planned', 'origin': 'planned', 'amount': 2500000, 'date': '2026-11-28', 'isFixed': true, 'recurrence': 'monthly'},
-        {'_id': 'dinner', 'name': 'Dinner', 'status': 'planned', 'origin': 'planned', 'amount': 200000, 'date': '2026-11-29', 'isFixed': false},
+        {'_id': 'dinner', 'name': 'Dinner', 'status': 'planned', 'origin': 'planned', 'amount': 200000, 'date': '2026-11-29', 'isFixed': false, 'recurrence': 'monthly'},
+        {'_id': 'gift', 'name': 'Gift', 'status': 'planned', 'origin': 'planned', 'amount': 100000, 'date': '2026-11-29', 'isFixed': false},
       ];
 
   @override
@@ -110,11 +111,11 @@ void main() {
       expect(SalaryWindow.fromJson(after('2026-12-05')).canEditLast, isTrue);
       expect(SalaryWindow.fromJson(after('2026-12-06')).canEditLast, isFalse);
     });
-    test('carryPreview: unpaid Fixed moves, unpaid Variable drops, monthly plans repeat', () {
+    test('carryPreview: unpaid one-time and Fixed move, unpaid Variable drops, monthly plans repeat', () {
       final c = carryPreview(FakeBudget(_window('open')).transactions.map(Transaction.fromJson).toList());
-      expect(c.moved, ['Rent']);
+      expect(c.moved, ['Rent', 'Gift']);
       expect(c.dropped, ['Dinner']);
-      expect(c.repeated, ['Rent']);
+      expect(c.repeated, ['Rent', 'Dinner']);
     });
   });
 
@@ -123,7 +124,7 @@ void main() {
     final budget = await open(tester, {..._window('open'), 'lastCreditedDate': _day(-29), 'opensOn': _day(-3), 'closesOn': _day(7), 'today': _day(0)});
     expect(find.text('Salary'), findsOneWidget);
     expect(find.byKey(const ValueKey('entry-salary-window')), findsOneWidget);
-    expect(find.text('Moves in, still owed (Fixed): Rent'), findsOneWidget);
+    expect(find.text('Moves in, still owed: Rent, Gift'), findsOneWidget);
     expect(find.text('Dropped (Variable, unpaid): Dinner'), findsOneWidget);
     expect(find.byKey(const ValueKey('entry-income-note')), findsNothing);
     // No autofill: the user types the amount

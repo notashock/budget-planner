@@ -41,7 +41,8 @@ const seriesKey = (t) => t.seriesId || `${t.name}|${t.accountId || ''}|${t.recur
 
 /**
  * What a new cycle gets from the one that closed:
- * - an unpaid Fixed plan moves in (still owed, so it shows as overdue); an unpaid Variable one is dropped;
+ * - an unpaid one-time or Fixed plan moves in (still owed, so it shows as overdue); an unpaid Variable
+ *   monthly one is dropped (ADR 0085);
  * - every monthly plan gets its next occurrence on the same calendar day, if that day falls in the cycle
  *   (Fixed at its planned amount, Variable at the last amount, as an estimate);
  * - a held first occurrence moves in once the cycle holds its date.
@@ -57,7 +58,7 @@ export async function carryPlansIntoCycle(userId, closedMonth, nextMonth) {
     where: and(eq(s.transactions.userId, userId), eq(s.transactions.monthId, closedMonth.id), eq(s.transactions.status, 'planned'))
   });
   for (const t of unpaid) {
-    if (t.isFixed) moved.push(t);
+    if (t.isFixed || !t.recurrence) moved.push(t);
     else dropped.push(t);
   }
   if (moved.length) {

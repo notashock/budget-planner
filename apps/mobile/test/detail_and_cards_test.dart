@@ -100,7 +100,7 @@ void main() {
       expect(find.byKey(const ValueKey('detail-remove')), findsNothing);
     });
 
-    testWidgets('a planned bill can be marked paid, and cancelling asks first', (tester) async {
+    testWidgets('a planned bill can be marked paid, or cancelled in one tap', (tester) async {
       final fb = FixtureBudget();
       final budget = (await tester.runAsync(fb.load))!;
       final rent = named(budget, 'Rent');
@@ -108,8 +108,6 @@ void main() {
 
       expect(find.byKey(const ValueKey('detail-mark-paid')), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('detail-remove')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Cancel commitment'));
       await settle(tester);
       expect(fb.writes, ['POST /api/v1/transactions/${rent.id}/cancel']);
     });

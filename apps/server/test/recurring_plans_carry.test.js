@@ -53,22 +53,23 @@ describe('plans when a new cycle starts', () => {
     expect(power.body.data).toMatchObject({ date: '2026-12-20', status: 'scheduled' });
 
     expect((await plan({ name: 'Insurance', amount: 400000, date: '2026-11-29', isFixed: true })).status).toBe(201);
-    expect((await plan({ name: 'Dinner', amount: 200000, date: '2026-11-29', isFixed: false })).status).toBe(201);
+    expect((await plan({ name: 'Dinner', amount: 200000, date: '2026-11-29', isFixed: false })).body.data.isFixed).toBe(true);
 
     const nov = (await request(app).get('/api/v1/periods/2026/11/transactions').set(auth)).body.data;
     expect(nov.map((t) => t.name)).not.toContain('Electricity');
   });
 
-  it('Fixed moves in, Variable drops, monthly plans repeat on their date', async () => {
+  it('one-time and Fixed move in, Variable drops, monthly plans repeat on their date', async () => {
     vi.setSystemTime(new Date('2026-11-30T06:00:00Z'));
     const res = await request(app).post('/api/v1/periods/2026/11/credit-salary').set(auth).send({ date: '2026-11-30' });
     expect(res.status).toBe(200);
-    expect(res.body.data.carried.dropped.map((t) => t.name).sort()).toEqual(['Dinner', 'Gym']);
+    expect(res.body.data.carried.dropped.map((t) => t.name).sort()).toEqual(['Gym']);
 
     const dec = (await request(app).get('/api/v1/periods/2026/12/transactions').set(auth)).body.data
       .filter((t) => t.origin !== 'salary')
       .map((t) => `${t.name} ${t.date} ${t.status} ${t.amount}`).sort();
     expect(dec).toEqual([
+      'Dinner 2026-11-29 planned 200000',
       'Electricity 2026-12-20 planned 300000',
       'Gym 2026-12-27 planned 100000',
       'Insurance 2026-11-29 planned 400000',
@@ -77,6 +78,6 @@ describe('plans when a new cycle starts', () => {
     ]);
 
     const nov = (await request(app).get('/api/v1/periods/2026/11/transactions').set(auth)).body.data;
-    expect(nov.filter((t) => t.status === 'cancelled').map((t) => t.name).sort()).toEqual(['Dinner', 'Gym']);
+    expect(nov.filter((t) => t.status === 'cancelled').map((t) => t.name).sort()).toEqual(['Gym']);
   });
 });

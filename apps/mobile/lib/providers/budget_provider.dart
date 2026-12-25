@@ -894,6 +894,11 @@ class BudgetProvider with ChangeNotifier {
       await _api.cancelTransaction(id, goalAction: goalAction);
   });
 
+  /// Takes back [cancelTransaction].
+  Future<void> undoCancel(String id) => _write(() async {
+      await _api.undoCancel(id);
+  });
+
   Future<void> deleteTransaction(String id) => _write(() async {
       await _api.deleteTransaction(id);
   });

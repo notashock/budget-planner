@@ -11,7 +11,7 @@ describe('POST /api/v1/transactions/:id/pay/undo', () => {
   const users = {};
   const as = (token) => {
     const call = (method) => (path, body) => request(app)[method](path).set('Authorization', `Bearer ${token}`).send(body);
-    return { get: call('get'), post: call('post'), delete: call('delete') };
+    return { get: call('get'), post: call('post'), patch: call('patch'), delete: call('delete') };
   };
   const signUp = async (name) => {
     const res = await request(app).post('/api/auth/register')
@@ -90,5 +90,49 @@ describe('POST /api/v1/transactions/:id/pay/undo', () => {
     const res = await users.a.post(`/api/v1/transactions/${tx.id}/pay/undo`, {});
     expect(res.status).toBe(400);
     expect(res.body.error.message).toContain('refund');
+  });
+
+  describe('POST /api/v1/transactions/:id/cancel/undo', () => {
+    const cancel = (id, body = {}) => users.a.post(`/api/v1/transactions/${id}/cancel`, body);
+    const undo = (id, user = users.a) => user.post(`/api/v1/transactions/${id}/cancel/undo`, {});
+
+    it('brings a cancelled plan back as it was', async () => {
+      const tx = await plan({ name: 'Internet' });
+      expect((await cancel(tx.id)).body.data.status).toBe('cancelled');
+      const res = await undo(tx.id);
+      expect(res.status).toBe(200);
+      expect(res.body.data).toMatchObject({ name: 'Internet', status: 'planned', amount: 20000, date: '2026-11-25', accountId: bank });
+    });
+
+    it('schedules the goal again, unless it was planned again since', async () => {
+      const goal = (await users.a.post('/api/months/2026/11/goals', { name: 'Chair', targetAmount: 5000, fundingAccountId: bank })).body.data;
+      const schedule = async () => (await users.a.post(`/api/goals/${goal.id}/schedule`, { date: '2026-11-28', accountId: bank })).body.data.transaction;
+      const status = async () => (await users.a.get('/api/months/2026/11/goals')).body.data.find((g) => g.id === goal.id).status;
+      const first = await schedule();
+      await cancel(first.id, { goalAction: 'return_to_logged' });
+      expect(await status()).toBe('logged');
+      expect((await undo(first.id)).status).toBe(200);
+      expect(await status()).toBe('scheduled');
+
+      await cancel(first.id, { goalAction: 'return_to_logged' });
+      await schedule();
+      expect((await undo(first.id)).status).toBe(400);
+    });
+
+    it('refuses plans that were not cancelled, and other users', async () => {
+      const tx = await plan({ name: 'Phone' });
+      expect((await undo(tx.id)).status).toBe(400);
+      await cancel(tx.id);
+      expect((await undo(tx.id, users.b)).status).toBe(404);
+    });
+  });
+
+  it('Fixed or Variable is kept for monthly plans only', async () => {
+    const once = await plan({ name: 'Gift', isFixed: false });
+    expect(once.isFixed).toBe(true);
+    const monthly = await plan({ name: 'Gym', type: 'recurring', dayOfMonth: 26, isFixed: false });
+    expect(monthly.isFixed).toBe(false);
+    const edited = await users.a.patch(`/api/v1/transactions/${monthly.id}`, { type: 'one-time', isFixed: false });
+    expect(edited.body.data.isFixed).toBe(true);
   });
 });

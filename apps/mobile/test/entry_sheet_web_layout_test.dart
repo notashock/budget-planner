@@ -128,19 +128,23 @@ void main() {
     expect(find.text('INTO'), findsOneWidget);
   });
 
-  testWidgets('a new plan: Variable info, a day stepper when recurring, and Already paid? switches to spend', (tester) async {
+  testWidgets('a new plan: Rollover and a day stepper when recurring, and Already paid? switches to spend', (tester) async {
     await pumpSheet(tester, const UnifiedEntryModal(initialType: EntryType.item));
     expect(find.text('New plan'), findsOneWidget);
 
-    // Rollover starts on Variable; a tap cycles it to Fixed
-    expect(find.textContaining('drops automatically on rollover'), findsOneWidget);
-    await tester.tap(find.text('Variable'));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('Carries into next month'), findsOneWidget);
+    // Fixed or Variable is no choice for a one-time plan
+    expect(find.text('Rollover'), findsNothing);
+    expect(find.textContaining('rollover'), findsNothing);
 
     await tester.tap(find.text('One-Time'));
     await tester.pumpAndSettle();
     expect(find.text('New recurring bill'), findsOneWidget);
+    // Rollover starts on Variable; a tap cycles it to Fixed
+    expect(find.textContaining('drops automatically on rollover'), findsOneWidget);
+    await tester.ensureVisible(find.text('Variable'));
+    await tester.tap(find.text('Variable'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Carries into next month'), findsOneWidget);
     final day = tester.widget<Text>(find.byKey(const ValueKey('entry-day'))).data!;
     await tapKey(tester, 'entry-day-plus');
     expect(tester.widget<Text>(find.byKey(const ValueKey('entry-day'))).data, isNot(day));

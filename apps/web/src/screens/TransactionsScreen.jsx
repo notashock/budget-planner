@@ -4,7 +4,6 @@ import { XIcon, SearchIcon, EyeIcon, CheckIcon } from '../components/Icons.jsx';
 import { SortMenu } from '../components/SortMenu.jsx';
 import { ScreenHeader } from '../components/ScreenHeader.jsx';
 import { AnimatedModal } from '../components/AnimatedModal.jsx';
-import { useConfirm } from '../components/ui/ConfirmDialog.jsx';
 import { ReclassifyHeldLentModal } from '../components/ReclassifyHeldLentModal.jsx';
 import { SettleSheet, needsPayDetails } from '../components/SettleSheet.jsx';
 import { ActionMenu } from '../components/ActionMenu.jsx';
@@ -83,7 +82,6 @@ export function TransactionsScreen({
   // Given while older entries are still on the server: loads the next part
   onLoadEarlier
 }) {
-  const confirm = useConfirm();
   // Main view segment: 'transactions' (successful) vs 'planned' (commitments)
   const [activeSegment, setActiveSegment] = useState('transactions'); // 'transactions' | 'planned'
   
@@ -102,7 +100,6 @@ export function TransactionsScreen({
 
   // Modals for Actions
   const [payingTx, setPayingTx] = useState(null);
-  const [cancellingGoalTx, setCancellingGoalTx] = useState(null);
 
   const now = new Date();
   const todayStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
@@ -112,12 +109,11 @@ export function TransactionsScreen({
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') {
         if (payingTx) setPayingTx(null);
-        if (cancellingGoalTx) setCancellingGoalTx(null);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [payingTx, cancellingGoalTx]);
+  }, [payingTx]);
 
   // Combined accounts list
   const allAccounts = useMemo(() => {
@@ -288,23 +284,6 @@ export function TransactionsScreen({
     return list.sort((a, b) => compareTransactions(a, b, sortBy, true));
   }, [plannedTransactions, originFilter, selectedAccountFilter, plannedFilter, searchTokens, accountLookupMap, sortBy]);
 
-  // Cancellation prompt
-  const handlePromptCancel = async (tx) => {
-    if (tx.origin === 'goal' || tx.goalId) {
-      setCancellingGoalTx(tx);
-    } else {
-      if (await confirm({ title: `Cancel "${tx.name}"?`, message: 'It will be removed from your forecast.', confirmLabel: 'Remove', cancelLabel: 'Keep', danger: true })) {
-        onCancelTransaction?.(tx.id || tx._id);
-      }
-    }
-  };
-
-  const handleConfirmCancelGoal = async (action) => {
-    if (!cancellingGoalTx) return;
-    await onCancelTransaction?.(cancellingGoalTx.id || cancellingGoalTx._id, { goalAction: action });
-    setCancellingGoalTx(null);
-  };
-
   const hasUrgentCommitments = overdueCount > 0 || dueCount > 0;
 
   // Only the open tab is drawn, and a long one in steps
@@ -445,6 +424,7 @@ export function TransactionsScreen({
     const plannedAmt = tx.plannedAmount !== undefined && tx.plannedAmount !== null ? tx.plannedAmount : Math.abs(tx.amount || 0);
     const date = tx.plannedDate || tx.date;
     const title = tx.name || tx.category;
+    const isSalary = tx.origin === 'salary';
     const accountText = accountName(tx.accountId) || 'Default Account';
     const categoryText = tx.isIncome ? 'Income' : (tx.category || 'Uncategorised');
     const caption = [accountText, categoryText, (!isGrouped || isOverdue) && formatDisplayDate(date, true)]
@@ -475,17 +455,25 @@ export function TransactionsScreen({
         <span className="tx-col tx-col-account">{accountText}</span>
         <span className="tx-col tx-col-date tabular-nums">{formatDisplayDate(date, true)}</span>
         <span className="tx-amount-display tabular-nums">
-          {tx.origin === 'salary' && plannedAmt === 0 ? '—' : formatCurrency(plannedAmt, currencySymbol)}
+          {isSalary && plannedAmt === 0 ? '—' : formatCurrency(plannedAmt, currencySymbol)}
         </span>
         <div className="tx-row-actions">
           {!isReviewMode && (
-            <ActionMenu
-              label={`Actions for ${title}`}
-              items={[
-                { label: 'Mark paid with details', ariaLabel: 'Mark paid with details', onClick: () => setPayingTx(tx) },
-                { label: 'Cancel', ariaLabel: 'Cancel commitment', danger: true, onClick: () => handlePromptCancel(tx) }
-              ]}
-            />
+            <>
+              {/* The planned salary is not a payment to call off by a slip of the finger: it stays in the menu */}
+              {!isSalary && (
+                <button type="button" className="tx-cancel" onClick={() => onCancelTransaction?.(tx)} title="Cancel" aria-label={`Cancel ${title}`}>
+                  <XIcon size={13} />
+                </button>
+              )}
+              <ActionMenu
+                label={`Actions for ${title}`}
+                items={[
+                  { label: 'Mark paid with details', ariaLabel: 'Mark paid with details', onClick: () => setPayingTx(tx) },
+                  isSalary && { label: 'Cancel', ariaLabel: `Cancel ${title}`, danger: true, onClick: () => onCancelTransaction?.(tx) }
+                ].filter(Boolean)}
+              />
+            </>
           )}
         </div>
       </div>
@@ -651,30 +639,6 @@ export function TransactionsScreen({
         currencySymbol={currencySymbol}
         simulation={simulation}
       />
-
-      {/* Goal Cancellation Destination Prompt Modal */}
-      <AnimatedModal
-        isOpen={Boolean(cancellingGoalTx)}
-        onClose={() => setCancellingGoalTx(null)}
-        maxWidth="440px"
-        title="Cancel scheduled goal"
-      >
-        {cancellingGoalTx && (
-          <div className="form-stack">
-            <p className="field-hint">
-              This planned transaction is linked to your goal <strong>{cancellingGoalTx.name}</strong>. What should happen to the goal?
-            </p>
-            <div className="sheet-actions">
-              <button type="button" className="btn-primary" onClick={() => handleConfirmCancelGoal('return_to_logged')}>
-                Keep the goal, plan it later
-              </button>
-              <button type="button" className="link-btn danger" onClick={() => handleConfirmCancelGoal('dropped')}>
-                Drop the goal
-              </button>
-            </div>
-          </div>
-        )}
-      </AnimatedModal>
 
       {/* Held & Lent entries can't be edited in place: delete and log again */}
       <AnimatedModal isOpen={Boolean(relogTx)} onClose={() => setRelogTx(null)} maxWidth="440px" dataTestId="relog-held-lent" title="Change this entry">

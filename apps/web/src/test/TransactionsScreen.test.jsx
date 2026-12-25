@@ -160,41 +160,25 @@ describe('TransactionsScreen', () => {
       expect(quickPay).not.toHaveBeenCalled();
     });
 
-  it('prompts user with return-to-logged vs mark-dropped when cancelling a goal transaction', async () => {
-    const handleCancel = vi.fn().mockResolvedValue({});
-
+  it('cancels a planned payment from its row, without a question', () => {
+    const handleCancel = vi.fn();
     render(
-      <TransactionsScreen
-        transactions={mockTransactions}
-        currencySymbol="₹"
-        bankAccounts={mockBankAccounts}
-        wallets={mockWallets}
-        onOpenUnifiedEntry={vi.fn()}
-        onEditTransaction={vi.fn()}
-        onPayTransaction={vi.fn()}
-        onCancelTransaction={handleCancel}
-        onDeleteTransaction={vi.fn()}
-      />
+      <TransactionsScreen transactions={mockTransactions} currencySymbol="₹" bankAccounts={mockBankAccounts} wallets={mockWallets} onCancelTransaction={handleCancel} />
     );
-
-    // Open Filter & Sort dropdown and switch to planned
     fireEvent.click(screen.getByTestId('tab-planned'));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel Sony Headphones Goal' }));
+    expect(handleCancel).toHaveBeenCalledWith(expect.objectContaining({ _id: 'tx-4' }));
+  });
 
-    openActions('Sony Headphones Goal');
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Cancel commitment' }));
-
-    // Goal cancellation prompt opens
-    expect(screen.getByText('Cancel scheduled goal')).toBeInTheDocument();
-    expect(screen.getByText(/Keep the goal/i)).toBeInTheDocument();
-    expect(screen.getByText(/Drop the goal/i)).toBeInTheDocument();
-
-    // Confirm cancel with default "return_to_logged" action
-    const returnToLoggedBtn = screen.getByRole('button', { name: /Keep the goal/i });
-    fireEvent.click(returnToLoggedBtn);
-
-    await waitFor(() => {
-      expect(handleCancel).toHaveBeenCalledWith('tx-4', { goalAction: 'return_to_logged' });
-    });
+  it('keeps cancelling the planned salary in the menu', () => {
+    const salary = { id: 's1', name: 'Salary', status: 'planned', derivedStatus: 'planned', origin: 'salary', isIncome: true, amount: 100, plannedDate: '2026-11-30' };
+    const handleCancel = vi.fn();
+    render(<TransactionsScreen transactions={[salary]} currencySymbol="₹" onCancelTransaction={handleCancel} />);
+    fireEvent.click(screen.getByTestId('tab-planned'));
+    expect(screen.queryByRole('button', { name: 'Cancel Salary' })).not.toBeInTheDocument();
+    openActions('Salary');
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Cancel Salary' }));
+    expect(handleCancel).toHaveBeenCalled();
   });
 
   it('switches view mode via Filter & Sort dropdown menu', () => {
@@ -384,7 +368,7 @@ describe('TransactionsScreen', () => {
     // Actions present on planned card: Mark Paid and Cancel (Edit is hidden until paid)
     expect(screen.getAllByRole('button', { name: /Mark Paid/i }).length).toBeGreaterThanOrEqual(1);
     openActions('Broadband Bill');
-    expect(screen.getByRole('menuitem', { name: 'Cancel commitment' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Cancel Broadband Bill' })).toBeInTheDocument();
     expect(screen.queryByRole('menuitem', { name: /Edit/i })).not.toBeInTheDocument();
   });
   it('renders the Transactions large title', () => {

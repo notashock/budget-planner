@@ -114,7 +114,7 @@ export function SearchableItemPicker({
                   {formatDisplayDate(selectedItem.date, false)}
                 </span>
               )}
-              {selectedItem.isFixed && (
+              {selectedItem.type === 'recurring' && selectedItem.isFixed && (
                 <span
                   style={{
                     fontSize: 'var(--fs-2xs)',
@@ -227,7 +227,7 @@ export function SearchableItemPicker({
                       Recurring
                     </span>
                   )}
-                  {item.isFixed && (
+                  {item.type === 'recurring' && item.isFixed && (
                     <span
                       style={{
                         fontSize: 'var(--fs-2xs)',

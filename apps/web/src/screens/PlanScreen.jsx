@@ -44,6 +44,7 @@ export function PlanScreen({
   onTogglePaid = null,
   onPayTransaction = null,
   onEditTransaction = null,
+  onCancelTransaction = null,
   onVerdictChange = null,
   selectedAccountId: controlledAccountId,
   onSelectAccount,
@@ -885,6 +886,7 @@ export function PlanScreen({
             onTogglePaid={onTogglePaid}
             onPayTransaction={onPayTransaction}
             onEditTransaction={onEditTransaction}
+            onCancelTransaction={isReviewMode ? null : onCancelTransaction}
             todayFirst={isCurrentCalendarMonth && !isReviewMode}
           />
         </ErrorBoundary>

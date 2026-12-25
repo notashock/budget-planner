@@ -7,6 +7,7 @@ import {
   BuildingLibraryIcon,
   WalletIcon,
   EditIcon,
+  XIcon,
   CheckIcon
 } from './Icons.jsx';
 import { useGrowingList } from '../hooks/useGrowingList.jsx';
@@ -31,6 +32,7 @@ export function TimelineList({
   onTogglePaid = null,
   onPayTransaction = null,
   onEditTransaction = null,
+  onCancelTransaction = null,
   todayFirst = false
 }) {
   const [filterType, setFilterType] = useState('all');
@@ -397,6 +399,9 @@ export function TimelineList({
               (evt.date && todayStr ? evt.date === todayStr : Number(evt.day) === Number(targetDay))
             );
             const isUpcoming = isPlanned && !isOverdue && !isDue;
+            const cancelTarget = onCancelTransaction && isPlanned && !isSalary ? resolveTargetItem(evt) : null;
+            // An event with no saved entry behind it has nothing to cancel
+            const canCancel = Boolean(cancelTarget && cancelTarget !== evt);
 
             // Account attribution & icon
             const bId = evt.bankAccountId ? String(evt.bankAccountId._id || evt.bankAccountId.id || evt.bankAccountId) : '';
@@ -590,9 +595,20 @@ export function TimelineList({
                       </span>
                     </div>
 
-                    {onEditTransaction && (
+                    {(onEditTransaction || canCancel) && (
                       <div className="tx-card-actions" onClick={(e) => e.stopPropagation()}>
-                          <button
+                          {canCancel && (
+                            <button
+                              type="button"
+                              className="apple-tx-btn-action tx-btn-action delete"
+                              onClick={() => onCancelTransaction(cancelTarget)}
+                              title="Cancel"
+                              aria-label={`Cancel ${evt.label}`}
+                            >
+                              <XIcon size={13} />
+                            </button>
+                          )}
+                          {onEditTransaction && <button
                             type="button"
                             className="apple-tx-btn-action tx-btn-action"
                             onClick={() => onEditTransaction(resolveTargetItem(evt))}
@@ -600,7 +616,7 @@ export function TimelineList({
                             aria-label="Edit entry"
                           >
                             <EditIcon size={13} />
-                          </button>
+                          </button>}
                       </div>
                     )}
                   </div>

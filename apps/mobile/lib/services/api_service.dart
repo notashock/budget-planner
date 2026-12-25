@@ -497,6 +497,11 @@ class ApiService {
     return Map<String, dynamic>.from(data);
   }
 
+  /// Takes back a cancellation: the entry is a plan again.
+  Future<void> undoCancel(String id) async {
+    await _request('POST', '$_v1/transactions/$id/cancel/undo', body: const {});
+  }
+
   Future<void> deleteTransaction(String id) async {
     await _request('DELETE', '$_v1/transactions/$id');
   }

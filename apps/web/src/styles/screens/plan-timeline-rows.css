@@ -88,3 +88,8 @@
 
 .timeline-scope-btn { font-size: var(--fs-sm); }
 .timeline-quiet-day { margin: 4px 0 0; font-size: var(--fs-sm); color: var(--text-muted); }
+
+/* Room for the name on a phone: the empty circle already says it is planned */
+@media (max-width: 767px) {
+  .timeline-grouped .tag-upcoming { display: none; }
+}
