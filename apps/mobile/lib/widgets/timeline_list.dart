@@ -30,6 +30,9 @@ class TimelineListWidget extends StatefulWidget {
   /// Account id → name, for the account line under each entry.
   final Map<String, String> accountNames;
 
+  /// Credit card id → what is owed on it but not billed yet.
+  final Map<String, int> cardUnbilled;
+
   /// The account the page is filtered to, if any (shown above the list).
   final String? accountName;
   final bool accountIsWallet;
@@ -51,6 +54,7 @@ class TimelineListWidget extends StatefulWidget {
     this.events,
     this.currencySymbol = kDefaultCurrencySymbol,
     this.accountNames = const {},
+    this.cardUnbilled = const {},
     this.accountName,
     this.accountIsWallet = false,
     this.onPay,
@@ -205,6 +209,8 @@ class _TimelineListWidgetState extends State<TimelineListWidget> {
                 ? TransactionDetails(
                     timelineEvent: e,
                     currencySymbol: widget.currencySymbol,
+                    balanceLabel: widget.accountName == null ? 'Total after' : 'Balance after',
+                    belowMinimum: r.isBreach,
                     // Today's list is for viewing; its planned rows can still be paid or cancelled
                     viewOnly: !canEdit && !r.isPlanned,
                   )
@@ -260,40 +266,27 @@ class _TimelineListWidgetState extends State<TimelineListWidget> {
       return '${n(raw['sourceBankAccountId'] ?? raw['sourceWalletId'])} → '
           '${n(raw['destinationBankAccountId'] ?? raw['destinationWalletId'])}';
     }
-    return r.isPending && raw['dueDate'] != null ? '$name · due ${formatDisplayDate('${raw['dueDate']}')}' : name;
+    return name;
   }
 
-  Widget _tag(String text, Color fg, Color bg, Color border, {WebIconData? icon, FontWeight weight = FontWeight.w600}) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(4)),
-      child: Text(text,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: AppTypography.inter(fontSize: 11, fontWeight: weight, height: 1.3, color: fg)),
-    );
+  /// What the entry's own account holds after it. On credit card spending, what
+  /// is unbilled on the card now. A transfer names both accounts, so no single
+  /// balance fits it.
+  String? _balance(_Row r) {
+    final raw = r.e.raw;
+    String money(num v) => formatCurrency(v.round(), symbol: widget.currencySymbol);
+    if (raw['isCardSpend'] == true) {
+      final owed = widget.cardUnbilled['${raw['cardAccountId']}'];
+      return owed == null ? null : '${money(owed)} unbilled';
+    }
+    if (widget.accountName != null) return money(r.e.runningBalance);
+    if (r.isTransfer) return null;
+    return money(raw['accountBalanceAfter'] as num? ?? r.e.runningBalance);
   }
 
-  List<Widget> _tags(AppPalette p, _Row r) {
-    const red = Color(0xFFEF4444), amber = Color(0xFFD97706);
-    final originalDay = r.e.raw['originalDay'];
-    return [
-      if (r.isTransfer)
-        _tag('Transfer', p.accent, p.accent.withValues(alpha: 0.12), p.accent.withValues(alpha: 0.25), icon: WebIcons.arrowRightLeft),
-      if (r.isGoal) _tag('Goal', const Color(0xFF8B5CF6), const Color(0x1A8B5CF6), const Color(0x408B5CF6), icon: WebIcons.target),
-      if (r.isPaid && originalDay != null && originalDay != r.e.day && !r.isPending)
-        _tag('Was day $originalDay', p.textMuted, p.surfaceSubtle, p.border),
-      if (r.isPlanned && r.isOverdue)
-        _tag('Overdue', red, const Color(0x1FEF4444), const Color(0x47EF4444), icon: WebIcons.alertTriangle, weight: FontWeight.w700),
-      if (r.isPlanned && r.isDue) _tag('Due', amber, const Color(0x1FF59E0B), const Color(0x47F59E0B), icon: WebIcons.calendar),
-      if (r.isPlanned && !r.isOverdue && !r.isDue) _tag('Planned', p.textMuted, p.surfaceSubtle, p.border, weight: FontWeight.w500),
-      if (!r.isPlanned && !r.isTransfer && (r.isActual || r.isPaid || r.e.status == 'successful'))
-        _tag(r.e.amount > 0 ? 'Received' : 'Paid', p.textMuted, p.surfaceSubtle, p.border),
-    ].map((t) => Padding(padding: const EdgeInsets.only(left: 6), child: t)).toList();
-  }
-
-  /// A row laid out like the Transactions list: title and tags, one muted
-  /// caption line (account · balance), amount on the right.
+  /// A row laid out like the Transactions list: title, one muted caption
+  /// line (account · balance), amount on the right. Status, dates and the rest
+  /// are inside the card.
   Widget _row(AppPalette p, _Row r, {required bool canEdit}) {
     final open = r.id == _open;
     final cancel = r.isPlanned ? widget.cancelFor?.call(r.e) : null;
@@ -303,8 +296,10 @@ class _TimelineListWidgetState extends State<TimelineListWidget> {
         : r.e.amount > 0
             ? ('+${formatCurrency(r.e.amount, symbol: widget.currencySymbol)}', p.goodInk)
             : (formatCurrency(r.e.amount, symbol: widget.currencySymbol), p.text);
-    final balance = '${r.isBreach ? 'below minimum · ' : ''}bal ${formatCurrency(r.e.runningBalance, symbol: widget.currencySymbol)}';
-    final balanceColour = r.isBreach ? p.bad : (r.isNearFloor ? p.warn : p.textMuted);
+    final balance = _balance(r);
+    final own = widget.accountName != null || r.e.raw['accountBalanceAfter'] == null; // the balance the minimum is about
+    final balanceColour = own && r.isBreach ? p.bad : (own && r.isNearFloor ? p.warn : p.textMuted);
+    final caption = AppTypography.inter(fontSize: 12, color: p.textMuted);
 
     return Material(
       color: r.isBreach ? p.badSubtle : Colors.transparent,
@@ -342,25 +337,22 @@ class _TimelineListWidgetState extends State<TimelineListWidget> {
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 10),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(r.label,
+                      maxLines: open ? 4 : 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.inter(fontSize: 15, fontWeight: FontWeight.w500, color: p.text)),
+                  const SizedBox(height: 2),
                   Row(children: [
                     Flexible(
-                      child: Text(r.label,
-                          maxLines: open ? 4 : 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTypography.inter(fontSize: 15, fontWeight: FontWeight.w500, color: p.text)),
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(maxWidth: balance == null ? double.infinity : 110),
+                        child: Text(_accountLine(r), maxLines: 1, overflow: TextOverflow.ellipsis, style: caption),
+                      ),
                     ),
-                    ..._tags(p, r),
+                    if (balance != null)
+                      Text(' · $balance',
+                          maxLines: 1, style: caption.copyWith(color: balanceColour, fontWeight: own && r.isBreach ? FontWeight.w600 : null)),
                   ]),
-                  const SizedBox(height: 2),
-                  Text.rich(
-                    TextSpan(children: [
-                      TextSpan(text: '${_accountLine(r)} · '),
-                      TextSpan(text: balance, style: TextStyle(color: balanceColour, fontWeight: r.isBreach ? FontWeight.w600 : null)),
-                    ]),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTypography.inter(fontSize: 12, color: p.textMuted),
-                  ),
                 ]),
               ),
             ),

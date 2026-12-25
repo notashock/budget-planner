@@ -130,6 +130,38 @@ void main() {
     expect(kind, findsNothing);
   });
 
+  testWidgets('a closed row says only its account and what that holds, or the unbilled amount of its card', (tester) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    TimelineEvent e(String name, Map<String, dynamic> raw) => TimelineEvent.fromJson({
+          'transactionId': name, 'date': '2026-11-01', 'day': 1, 'amount': -500, 'balanceAfter': 900000, 'name': name, 'label': name, ...raw,
+        });
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: TimelineListWidget(
+          simulation: SimulationResult.fromJson(const {'days': [], 'allEvents': []}),
+          safetyFloor: 0,
+          accountNames: const {'b': 'HDFC Bank Salary Savings Account', 'w': 'Paytm', 'c': 'Millennia'},
+          cardUnbilled: const {'c': 240000},
+          events: [
+            e('Rent', {'itemType': 'planned-transaction', 'isPending': true, 'dueDate': '2026-10-28', 'bankAccountId': 'b', 'accountBalanceAfter': 70000}),
+            e('Shoes', {'itemType': 'actual', 'isActual': true, 'isCardSpend': true, 'cardAccountId': 'c'}),
+            e('Top up', {'itemType': 'transfer', 'transferAmount': 100, 'sourceBankAccountId': 'b', 'destinationWalletId': 'w'}),
+          ],
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text(' · ₹700.00'), findsOneWidget);
+    expect(tester.getSize(find.text('HDFC Bank Salary Savings Account')).width, lessThanOrEqualTo(110));
+    expect(find.text(' · ₹2,400.00 unbilled'), findsOneWidget);
+    expect(find.text('HDFC Bank Salary Savings Account → Paytm'), findsOneWidget);
+    for (final gone in ['Overdue', 'Paid', 'Transfer', 'due ', '9,000']) {
+      expect(find.textContaining(gone), findsNothing, reason: gone);
+    }
+  });
+
   testWidgets("today's entries can't be edited from the current month's timeline", (tester) async {
     final now = DateTime.now();
     await tester.pumpWidget(MaterialApp(

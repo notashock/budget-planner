@@ -307,7 +307,6 @@ export function TimelineList({
             const isDue = isPlanned && !isOverdue && (
               (evt.date && todayStr ? evt.date === todayStr : Number(evt.day) === Number(targetDay))
             );
-            const isUpcoming = isPlanned && !isOverdue && !isDue;
             const cancelTarget = onCancelTransaction && isPlanned && !isSalary ? resolveTargetItem(evt) : null;
             // An event with no saved entry behind it has nothing to cancel
             const canCancel = Boolean(cancelTarget && cancelTarget !== evt);
@@ -373,6 +372,14 @@ export function TimelineList({
                       : isPlanned
                         ? 'row-planned'
                         : 'row-settled';
+
+            // What the entry's own account holds after it. On credit card spending, what is unbilled on
+            // the card now. A transfer names both accounts, so no single balance fits it.
+            const card = evt.isCardSpend ? (creditCards || []).find((c) => String(c.id || c._id) === String(evt.cardAccountId)) : null;
+            const ownBalance = !isFilteringAccount && !isTransfer && evt.accountBalanceAfter != null;
+            const shownBalance = evt.isCardSpend
+              ? card && (card.unbilled ?? card.unbilledSoFar)
+              : isTransfer && !isFilteringAccount ? null : ownBalance ? evt.accountBalanceAfter : evt.displayBalance;
 
             const isOpen = openId === rowIds[idx];
             const target = isOpen ? resolveTargetItem(evt) : null;
@@ -441,62 +448,19 @@ export function TimelineList({
                         {evt.label}
                       </button>
 
-                      {/* Status / Type Tags */}
-                      {isTransfer && <span className="apple-tx-tag tx-tag tag-transfer">Transfer</span>}
-                      {evt.origin === 'goal' && <span className="apple-tx-tag tx-tag tag-goal">Goal</span>}
-                      {evt.isPaid && evt.originalDay && evt.originalDay !== evt.day && !evt.isPending && (
-                        <span className="apple-tx-tag tx-tag tag-settled" title={`Paid on day ${evt.day}, planned for day ${evt.originalDay}`}>
-                          Was day {evt.originalDay}
-                        </span>
-                      )}
-                      {/* One status word per row: Overdue, Due, Planned or Paid */}
-                      {isOverdue && (
-                        <span
-                          className="apple-tx-tag tx-tag tag-overdue"
-                          title={evt.isPending ? `Planned for day ${evt.originalDay} and not paid yet; the money is still in today's balance.` : undefined}
-                        >
-                          Overdue
-                        </span>
-                      )}
-                      {isDue && <span className="apple-tx-tag tx-tag tag-due">Due</span>}
-                      {isUpcoming && <span className="apple-tx-tag tx-tag tag-upcoming">Planned</span>}
-                      {!isPlanned && !isTransfer && (evt.isActual || evt.isPaid || evt.status === 'successful') && (
-                        <span className="apple-tx-tag tx-tag tag-settled">{evt.displayAmount > 0 ? 'Received' : 'Paid'}</span>
-                      )}
                     </div>
 
-                    {/* Metadata Row: Only account and date */}
+                    {/* Only the account and what it holds; status, dates and the rest are inside the card */}
                     <div className="tx-card-account">
-                      <span className="tx-account-name">
-                        <span className="timeline-event-type">
-                          {isTransfer ? String(evt.transferDetail || 'Transfer').replace(/^transfer • /, '') : accountName}
-                        </span>
-                      </span>
-                      {/* An overdue payment sits on the day the forecast expects it: say when it was due */}
-                      {evt.isPending && evt.dueDate && (
-                        <span className="tabular-nums">• due {formatDisplayDate(evt.dueDate, false)}</span>
-                      )}
-                      <span className="tx-date-inline tabular-nums">
-                        <span className="tx-meta-dot">•</span>
-                        {formatDisplayDate(evt.date, true)}
+                      <span className="tx-account-name timeline-event-type">
+                        {isTransfer ? String(evt.transferDetail || 'Transfer').replace(/^transfer • /, '') : accountName}
                       </span>
                     </div>
-                    {/* Running balance: compact status-colored chip as a trailing third line (left zone) */}
-                    {evt.displayBalance !== undefined && evt.displayBalance !== null && (
-                      <div
-                        className={`tx-balance-chip timeline-event-balance ${healthClass} tabular-nums`}
-                      >
-                        {isBreached && 'below minimum · '}
-                        bal {formatCurrency(evt.displayBalance, currencySymbol)}
+                    {shownBalance != null && (
+                      <div className={`tx-balance-chip timeline-event-balance ${ownBalance ? 'balance-healthy' : healthClass} tabular-nums`}>
+                        {formatCurrency(shownBalance, currencySymbol)}{card && ' unbilled'}
                       </div>
                     )}
-                  </div>
-
-                  {/* Center Zone: Date Badge */}
-                  <div className="tx-card-center timeline-event-date">
-                    <span className={`tx-date-badge event-date-text tabular-nums ${isOverdue ? 'date-overdue' : (isDue ? 'date-due' : '')}`}>
-                      {formatDisplayDate(evt.date, true)}
-                    </span>
                   </div>
 
                   {/* Right Zone: Amounts & Settle/Edit Action */}
@@ -536,13 +500,14 @@ export function TimelineList({
                     <TransactionDetails
                       rows={[
                         ['Type', isTransfer ? 'Transfer' : isCredit ? 'Income' : 'Spend'],
-                        ['Date', [formatDisplayDate(evt.date, true), entryTime].filter(Boolean).join(', ')],
+                        // An overdue payment sits on the day the forecast expects it: say when it was due
+                        ['Date', [formatDisplayDate((evt.isPending && evt.dueDate) || evt.date, true), entryTime].filter(Boolean).join(', ')],
                         !isTransfer && ['Category', evt.category || target?.category],
                         ['Account', isTransfer ? String(evt.transferDetail || '').replace(/^transfer • /, '') : accountName],
                         ['Place', target?.location],
                         ['Note', target?.note !== evt.label && target?.note],
                         ['Status', isOverdue ? 'Planned · Overdue' : isDue ? 'Planned · Due soon' : isPlanned ? 'Planned' : 'Paid', isPlanned ? 'warn' : 'good'],
-                        evt.displayBalance != null && ['Balance after', formatCurrency(evt.displayBalance, currencySymbol)]
+                        evt.displayBalance != null && [isFilteringAccount ? 'Balance after' : 'Total after', `${formatCurrency(evt.displayBalance, currencySymbol)}${isBreached ? ' · below minimum' : ''}`, isBreached && 'bad']
                       ]}
                       // Today's list is for viewing; its planned rows can still be paid or cancelled
                       actions={[

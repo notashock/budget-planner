@@ -87,7 +87,7 @@ describe('transaction cards', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Tea' }));
     expect(screen.getByText('Office')).toBeInTheDocument();
-    expect(screen.getByText('Balance after')).toBeInTheDocument();
+    expect(screen.getByText('Total after')).toBeInTheDocument();
     expect(document.querySelector('.tx-details-actions')).toBeNull();
   });
 });
