@@ -38,11 +38,11 @@ export function dayLabel(dateStr, todayStr) {
   const d = new Date(`${dateStr}T00:00:00`);
   if (Number.isNaN(d.getTime())) return 'No date';
   const diff = Math.round((d - new Date(`${todayStr}T00:00:00`)) / 86400000);
+  if (Math.abs(diff) > 1) return formatDisplayDate(dateStr, true);
   const short = `${d.toLocaleDateString('en-US', { weekday: 'short' })} ${d.getDate()}`;
   if (diff === 0) return `Today · ${short}`;
   if (diff === -1) return `Yesterday · ${short}`;
-  if (diff === 1) return `Tomorrow · ${short}`;
-  return formatDisplayDate(dateStr, true);
+  return `Tomorrow · ${short}`;
 }
 
 /** Groups an already-sorted list by day, keeping its order. pinOverdue puts overdue items first under "Overdue". */

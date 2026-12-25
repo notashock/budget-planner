@@ -74,9 +74,9 @@ abstract final class WebIcons {
   static const banknote = WebIconData('Banknote', '<rect x="2" y="6" width="20" height="12" rx="2" /> <circle cx="12" cy="12" r="2.5" /> <path d="M6 12h.01M18 12h.01" />');
   static const search = WebIconData('Search', '<circle cx="11" cy="11" r="8" /> <line x1="21" y1="21" x2="16.65" y2="16.65" />');
   static const clock = WebIconData('Clock', '<circle cx="12" cy="12" r="10" /> <polyline points="12 6 12 12 16 14" />');
-  static const inbox = WebIconData('Inbox', '<polyline points="22 12 16 12 14 15 10 15 8 12 2 12" /> <path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" />');
+  static const messageRupee = WebIconData('MessageRupee', '<path d="M20 2H4a2 2 0 0 0-2 2v18l4-4h14a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2z" /> <path d="M8 6h8M8 9.2h8M8 6h1.8a3.2 3.2 0 0 1 0 6.4H8l4.4 2.8" stroke-width="1.6" />');
   static const send = WebIconData('Send', '<line x1="22" y1="2" x2="11" y2="13" /> <polygon points="22 2 15 22 11 13 2 9 22 2" />');
   static const eye = WebIconData('Eye', '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" /> <circle cx="12" cy="12" r="3" />');
 
-  static const all = [plus, zap, layoutDashboard, sortFilter, listOrdered, target, sparkles, refresh, alertTriangle, checkCircle, mapPin, sun, moon, trash, calendar, arrowRight, fuel, tag, logOut, buildingLibrary, wallet, creditCard, arrowRightLeft, edit, shieldAlert, trendingUp, lock, user, monitor, x, chevronDown, chevronUp, check, chevronLeft, chevronRight, trendingDown, banknote, search, clock, inbox, send, eye];
+  static const all = [plus, zap, layoutDashboard, sortFilter, listOrdered, target, sparkles, refresh, alertTriangle, checkCircle, mapPin, sun, moon, trash, calendar, arrowRight, fuel, tag, logOut, buildingLibrary, wallet, creditCard, arrowRightLeft, edit, shieldAlert, trendingUp, lock, user, monitor, x, chevronDown, chevronUp, check, chevronLeft, chevronRight, trendingDown, banknote, search, clock, messageRupee, send, eye];
 }
