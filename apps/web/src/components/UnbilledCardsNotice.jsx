@@ -6,7 +6,7 @@ import { AlertTriangleIcon, CheckCircleIcon } from './Icons.jsx';
  * Card spending that is not on a bill yet (ADR 0083). It is the next bill, so it is
  * never taken out of today's money; this only says whether today's balance could
  * clear it and what that would cost. The engine works out the figures and wording.
- * Sits inside the Due soon card, under a line.
+ * Sits inside the Due soon card.
  */
 export function UnbilledCardsNotice({ unbilled = null, currencySymbol = '₹' }) {
   if (!unbilled || !(unbilled.amount > 0)) return null;

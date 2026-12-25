@@ -14,7 +14,7 @@ void main() {
     expect(find.text('₹1,35,001'), findsNothing);
   });
 
-  testWidgets('unbilled card spending shares the Due soon card, under a line, with the engine\'s words', (tester) async {
+  testWidgets('unbilled card spending shares the Due soon card, with the engine\'s words', (tester) async {
     const message = 'Can be paid now using ₹4,000 of goal savings';
     final unbilled = UnbilledCards.fromJson({'amount': 1600000, 'status': 'savings', 'dueDate': '2026-12-08', 'message': message})!;
     await tester.pumpWidget(MaterialApp(
@@ -24,9 +24,28 @@ void main() {
     expect(find.text('Due 8 Dec'), findsOneWidget);
     expect(find.text(message), findsOneWidget);
     expect(find.byType(PlanCard), findsOneWidget);
-    final line = tester.getTopLeft(find.byKey(const ValueKey('due-unbilled-line'))).dy;
-    expect(tester.getTopLeft(find.text('Due soon')).dy, lessThan(line));
-    expect(tester.getTopLeft(find.text('Unbilled on cards')).dy, greaterThan(line));
+    expect(find.byType(Divider), findsNothing);
+    expect(tester.getTopLeft(find.text('Due soon')).dy, lessThan(tester.getTopLeft(find.text('Unbilled on cards')).dy));
+  });
+
+  testWidgets('due payments are one group of rows, each with its own mark-paid button', (tester) async {
+    TimelineEvent e(String name, String date) => TimelineEvent.fromJson(
+        {'id': name, 'transactionId': name, 'name': name, 'label': name, 'date': date, 'amount': -50000, 'itemType': 'planned-transaction', 'status': 'planned'});
+    final paid = <String>[];
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: DueSoonCard(
+          events: [e('Rent', '2026-11-23'), e('Gym', '2026-11-25')],
+          today: '2026-11-23',
+          currencySymbol: '₹',
+          onPay: (e) => paid.add(e.name),
+        ),
+      ),
+    ));
+    expect(find.text('Rent'), findsOneWidget);
+    // The edge of the 48 dp area, outside the drawn circle
+    await tester.tapAt(tester.getTopLeft(find.bySemanticsLabel('Mark Gym as paid')) + const Offset(4, 24));
+    expect(paid, ['Gym']);
   });
 
   test('no notice from an older server or with nothing unbilled', () {

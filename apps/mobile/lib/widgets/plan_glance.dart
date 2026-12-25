@@ -6,6 +6,7 @@ import '../engine/engine.dart';
 import '../engine/plan_insights.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_typography.dart';
+import 'min_tap.dart';
 import 'web_icons.dart';
 import 'glass.dart';
 
@@ -264,7 +265,7 @@ class CashAllocationBar extends StatelessWidget {
 
 /// web's UnbilledCardsNotice: card spending not on a bill yet (ADR 0083). Never
 /// part of today's money; it says whether today's balance could clear it. Sits
-/// inside [DueSoonCard], under a line.
+/// inside [DueSoonCard].
 class UnbilledCardsNotice extends StatelessWidget {
   const UnbilledCardsNotice({super.key, required this.unbilled, required this.currencySymbol});
   final UnbilledCards unbilled;
@@ -306,7 +307,7 @@ class UnbilledCardsNotice extends StatelessWidget {
 }
 
 /// web's UpcomingOutflows with title "Due soon" and three rows, then unbilled
-/// card spending under a line. Without [today] only the second part shows.
+/// card spending. Without [today] only the second part shows.
 class DueSoonCard extends StatelessWidget {
   const DueSoonCard({super.key, required this.events, required this.today, required this.currencySymbol, this.onPay, this.maxRows = 3, this.unbilled});
   final List<TimelineEvent> events;
@@ -354,7 +355,7 @@ class DueSoonCard extends StatelessWidget {
           else
             Container(
               clipBehavior: Clip.antiAlias,
-              decoration: BoxDecoration(border: Border.all(color: p.border), borderRadius: BorderRadius.circular(10)),
+              decoration: BoxDecoration(color: p.surfaceSubtle, borderRadius: BorderRadius.circular(14)),
               child: Column(children: [
                 for (final (i, item) in shown.indexed) _row(context, p, item, i > 0, money),
               ]),
@@ -364,10 +365,7 @@ class DueSoonCard extends StatelessWidget {
             Text('+${n - shown.length} more in details.', style: AppTypography.inter(fontSize: 12, color: p.textMuted)),
           ],
           if (notice != null) ...[
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              child: Divider(key: const ValueKey('due-unbilled-line'), height: 1, thickness: 1, color: p.border),
-            ),
+            const SizedBox(height: 20),
             notice,
           ],
         ],
@@ -375,6 +373,7 @@ class DueSoonCard extends StatelessWidget {
     );
   }
 
+  /// A row laid out like the Transactions list's planned rows.
   Widget _row(BuildContext context, AppPalette p, UpcomingItem item, bool divider, String Function(int) money) {
     final e = item.event;
     final when = item.isOverdue
@@ -382,34 +381,53 @@ class DueSoonCard extends StatelessWidget {
         : item.isDueToday
             ? 'Due today'
             : formatDisplayDate(e.date);
-    final bg = item.isOverdue ? p.badSubtle : (item.isDueToday ? p.warnSubtle : null);
+    final alert = item.isOverdue ? p.badInk : (item.isDueToday ? p.warnInk : null);
     final name = e.name.isEmpty ? 'Planned payment' : e.name;
     final canPay = onPay != null && (e.transactionId ?? (e.id.isEmpty ? null : e.id)) != null;
-    return Container(
-      decoration: BoxDecoration(color: bg, border: divider ? Border(top: BorderSide(color: p.border)) : null),
-      padding: const EdgeInsets.fromLTRB(12, 9, 10, 9),
-      child: Row(children: [
-        WebIcon(item.isOverdue ? WebIcons.alertTriangle : WebIcons.calendar,
-            size: 13, color: item.isOverdue ? p.bad : p.textMuted),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: _inter(13, FontWeight.w600, p.text)),
-            Text(when, style: AppTypography.inter(fontSize: 12, color: item.isOverdue ? p.badInk : p.textMuted)),
-          ]),
-        ),
-        const SizedBox(width: 10),
-        Text(money(item.outflow), style: _inter(13, FontWeight.w700, p.text)),
-        if (canPay) ...[
-          const SizedBox(width: 4),
-          IconButton(
-            tooltip: 'Mark $name as paid',
-            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-            onPressed: () => onPay!(e),
-            icon: WebIcon(WebIcons.checkCircle, size: 14, color: p.textSecondary),
+    return Material(
+      color: Colors.transparent,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 58),
+        decoration: BoxDecoration(border: divider ? Border(top: BorderSide(color: p.border)) : null),
+        child: Row(children: [
+          if (canPay)
+            Semantics(
+              button: true,
+              label: 'Mark $name as paid',
+              excludeSemantics: true,
+              onTap: () => onPay!(e),
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: () => onPay!(e),
+                child: MinTap(
+                  child: Container(
+                    width: 22,
+                    height: 22,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(color: item.isOverdue ? p.bad : (item.isDueToday ? p.warn : p.borderStrong), width: 1.5),
+                    ),
+                  ),
+                ),
+              ),
+            )
+          else
+            const SizedBox(width: 14),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: _inter(15, FontWeight.w500, p.text)),
+                const SizedBox(height: 2),
+                Text(when, style: _inter(12, alert == null ? FontWeight.w400 : FontWeight.w600, alert ?? p.textMuted)),
+              ]),
+            ),
           ),
-        ],
-      ]),
+          const SizedBox(width: 10),
+          Text(money(item.outflow), style: _inter(14, FontWeight.w600, p.text)),
+          const SizedBox(width: 14),
+        ]),
+      ),
     );
   }
 }

@@ -1,13 +1,13 @@
 import React from 'react';
 import { formatCurrencyWhole, formatDisplayDate, getUpcomingOutflows } from '@budget/engine';
-import { AlertTriangleIcon, CalendarIcon, CheckCircleIcon } from './Icons.jsx';
+import { CheckCircleIcon, CheckIcon } from './Icons.jsx';
 import { UnbilledCardsNotice } from './UnbilledCardsNotice.jsx';
 
 /**
  * The next week's planned outflows, overdue items pinned first, with a total
  * and how many days until the next salary. The most actionable list on the
  * page, lifted out of the full-month timeline. Card spending not billed yet
- * shares the card, below a line.
+ * shares the card.
  */
 export function UpcomingOutflows({
   events = [],
@@ -64,25 +64,23 @@ export function UpcomingOutflows({
                 key={`${targetId || item.label}-${item.date}-${idx}`}
                 className={`upcoming-row ${item.isOverdue ? 'is-overdue' : item.isDueToday ? 'is-today' : ''}`}
               >
-                <span className="upcoming-icon" aria-hidden="true">
-                  {item.isOverdue ? <AlertTriangleIcon size={13} /> : <CalendarIcon size={13} />}
-                </span>
+                {/* Same round button as the Planned list on Transactions */}
+                {!isReviewMode && onPay && targetId && (
+                  <button
+                    type="button"
+                    className={`tx-mark-paid timeline-mark-paid ${item.isOverdue ? 'overdue' : ''}`}
+                    onClick={() => onPay(item)}
+                    aria-label={`Mark ${item.label || 'payment'} as paid`}
+                    title="Mark as paid"
+                  >
+                    <CheckIcon size={12} />
+                  </button>
+                )}
                 <span className="upcoming-main">
                   <span className="upcoming-name">{item.label || item.name || 'Planned payment'}</span>
                   <span className="upcoming-when">{when}</span>
                 </span>
                 <span className="upcoming-amount tabular-nums">{formatCurrencyWhole(item.outflow, currencySymbol)}</span>
-                {!isReviewMode && onPay && targetId && (
-                  <button
-                    type="button"
-                    className="upcoming-pay"
-                    onClick={() => onPay(item)}
-                    aria-label={`Mark ${item.label || 'payment'} as paid`}
-                    title="Mark as paid"
-                  >
-                    <CheckCircleIcon size={14} />
-                  </button>
-                )}
               </li>
             );
           })}
