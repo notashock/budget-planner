@@ -7,7 +7,15 @@
 
 /* ---- Month Health hero: one number, one caption, a sparkline ---- */
 .month-health-hero {
+  gap: 0;
   padding: 0;
+}
+
+/* The split of today's money: the lower part of the same card, under a line */
+.month-health-hero .alloc {
+  margin: 0 18px;
+  padding: 14px 0;
+  border-top: 1px solid var(--border);
 }
 
 .mh-more { position: absolute; top: 16px; right: 16px; color: var(--text-muted); }
@@ -79,21 +87,6 @@
   grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
   gap: 12px;
   align-items: start;
-}
-
-/* Hero, then the cash allocation bar directly under its graph */
-.plan-glance-main {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-width: 0;
-}
-
-.plan-glance-main .alloc {
-  padding: 14px 16px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
 }
 
 /* ---- Unbilled card spending: the lower part of the Due soon card ---- */
@@ -929,7 +922,6 @@
 
 /* ---- Mobile reading order: verdict → KPIs → what's next → chart → detail ---- */
 @media (max-width: 1023px) {
-  .alloc { order: 1; }
   .dashboard-chart-panel { order: 4; }
   .plan-pace-card { order: 5; }
   .dashboard-bottom-timeline { order: 7; }
@@ -939,6 +931,8 @@
   .mh-hit {
     padding: 14px 14px 12px;
   }
+
+  .month-health-hero .alloc { margin: 0 14px; }
 
   .alloc-legend {
     grid-template-columns: 1fr;

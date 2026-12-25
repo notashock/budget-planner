@@ -4,6 +4,7 @@ import 'package:budget_mobile/providers/budget_provider.dart';
 import 'package:budget_mobile/screens/accounts_screen.dart';
 import 'package:budget_mobile/screens/goals_screen.dart';
 import 'package:budget_mobile/screens/plan_screen.dart';
+import 'package:budget_mobile/widgets/plan_glance.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -283,6 +284,9 @@ void main() {
       final hero = tester.getRect(find.byKey(const Key('plan-hero')));
       expect(hero.top, lessThan(tester.getRect(find.text("After today's bills")).top));
       expect(tester.getRect(find.text("After today's bills")).top, lessThan(tester.getRect(find.text('Due soon')).top));
+
+      // Both sit in one card
+      expect(find.descendant(of: find.byType(MonthHealthHero), matching: find.byType(CashAllocationBar)), findsOneWidget);
 
       await tester.tap(find.byKey(const Key('plan-hero')));
       await tester.pump();

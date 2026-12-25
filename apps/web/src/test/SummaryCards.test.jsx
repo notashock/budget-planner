@@ -69,7 +69,17 @@ describe('SummaryCards components', () => {
     });
   });
 
-  describe('CashAllocationBar (in the Plan details)', () => {
+  describe('CashAllocationBar (in the safe to spend card)', () => {
+    it('shares the hero card, outside the button that opens Details', () => {
+      const onToggleDetails = vi.fn();
+      const { container } = render(
+        <MonthHealthHero onToggleDetails={onToggleDetails}><CashAllocationBar todayBalance={2040000} /></MonthHealthHero>
+      );
+      expect(container.querySelector('.month-health-hero > .alloc')).not.toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: /safe to spend today/ }));
+      expect(onToggleDetails).toHaveBeenCalledOnce();
+    });
+
     it("shows where today's balance goes with legend amounts that add up", () => {
       render(
         <CashAllocationBar todayBalance={2040000} committedUpcomingItems={500000} safetyFloor={1000000}

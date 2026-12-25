@@ -715,7 +715,6 @@ export function PlanScreen({
 
       {/* At a glance: one number, then what's due. Everything else is one tap deeper. */}
       <div className="plan-glance">
-        <div className="plan-glance-main">
         <MonthHealthHero
           safeVelocity={activeSafeVelocity}
           daysLeft={daysLeft}
@@ -728,18 +727,18 @@ export function PlanScreen({
           currentDay={currentDay}
           detailsOpen={detailsOpen}
           onToggleDetails={openDetails}
-        />
-        <CashAllocationBar
-          todayBalance={activeTodayBalance}
-          committedUpcomingItems={activeSafeVelocity?.committedUpcomingItems ?? activeSafeVelocity?.committedBills ?? 0}
-          safetyFloor={activeSafetyFloor}
-          goalReserve={activeSafeVelocity?.goalReserve ?? 0}
-          heldReserve={activeSafeVelocity?.heldReserve ?? 0}
-          cardReserve={activeSafeVelocity?.cardReserve ?? 0}
-          freeSurplus={activeSafeVelocity?.freeSurplus}
-          currencySymbol={month.currencySymbol}
-        />
-        </div>
+        >
+          <CashAllocationBar
+            todayBalance={activeTodayBalance}
+            committedUpcomingItems={activeSafeVelocity?.committedUpcomingItems ?? activeSafeVelocity?.committedBills ?? 0}
+            safetyFloor={activeSafetyFloor}
+            goalReserve={activeSafeVelocity?.goalReserve ?? 0}
+            heldReserve={activeSafeVelocity?.heldReserve ?? 0}
+            cardReserve={activeSafeVelocity?.cardReserve ?? 0}
+            freeSurplus={activeSafeVelocity?.freeSurplus}
+            currencySymbol={month.currencySymbol}
+          />
+        </MonthHealthHero>
 
       <ErrorBoundary title="Upcoming payments unavailable">
         <UpcomingOutflows

@@ -55,6 +55,7 @@ class MonthHealthHero extends StatelessWidget {
     required this.currencySymbol,
     required this.detailsOpen,
     required this.onToggleDetails,
+    this.split,
   });
 
   final int rate;
@@ -66,69 +67,73 @@ class MonthHealthHero extends StatelessWidget {
   final bool detailsOpen;
   final VoidCallback onToggleDetails;
 
+  /// The [CashAllocationBar], below in the same card.
+  final Widget? split;
+
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
     String whole(int v) => formatCurrencyWhole((v < 0 ? 0 : v) ~/ 100 * 100, symbol: currencySymbol);
     final amount = whole(rate);
     final days = '$daysLeft ${daysLeft == 1 ? 'day' : 'days'} left';
-    return Semantics(
+    final hero = Semantics(
       button: true,
       expanded: detailsOpen,
       label: '$amount safe to spend today, ${verdict.label}, $days. ${detailsOpen ? 'Hide' : 'Show'} details',
       excludeSemantics: true,
       onTap: onToggleDetails,
-      child: Material(
-        color: p.glassFill,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: p.glassEdge)),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          key: const Key('plan-hero'),
-          onTap: onToggleDetails,
-          child: Stack(children: [
-            PositionedDirectional(top: 14, end: 12, child: WebIcon(WebIcons.chevronRight, size: 16, color: p.textMuted)),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
-              child: SizedBox(
-                width: double.infinity,
-                child: Column(
-                  children: [
-                    RollingAmount(
-                        value: rate,
-                        format: whole,
-                        style: _inter(32, FontWeight.w700, p.text, letterSpacing: -0.96).copyWith(height: 1.05)),
-                    const SizedBox(height: 4),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Container(
-                          key: Key('verdict-${verdict.key}'),
-                          width: 8,
-                          height: 8,
-                          decoration: BoxDecoration(color: verdictColor(p, verdict), shape: BoxShape.circle),
-                        ),
-                        const SizedBox(width: 6),
-                        Flexible(
-                          child: Text('safe to spend today · $days',
-                              style: AppTypography.inter(fontSize: 13, color: p.textSecondary)),
-                        ),
-                      ],
-                    ),
-                    if (balances.length >= 2) ...[
-                      const SizedBox(height: 4 + 8),
-                      SizedBox(
-                        height: 48,
-                        width: double.infinity,
-                        child: CustomPaint(painter: BalanceSparkline(balances, currentDay, p.borderStrong, p.text)),
+      child: InkWell(
+        key: const Key('plan-hero'),
+        onTap: onToggleDetails,
+        child: Stack(children: [
+          PositionedDirectional(top: 14, end: 12, child: WebIcon(WebIcons.chevronRight, size: 16, color: p.textMuted)),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
+            child: SizedBox(
+              width: double.infinity,
+              child: Column(
+                children: [
+                  RollingAmount(
+                      value: rate,
+                      format: whole,
+                      style: _inter(32, FontWeight.w700, p.text, letterSpacing: -0.96).copyWith(height: 1.05)),
+                  const SizedBox(height: 4),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Container(
+                        key: Key('verdict-${verdict.key}'),
+                        width: 8,
+                        height: 8,
+                        decoration: BoxDecoration(color: verdictColor(p, verdict), shape: BoxShape.circle),
+                      ),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text('safe to spend today · $days',
+                            style: AppTypography.inter(fontSize: 13, color: p.textSecondary)),
                       ),
                     ],
+                  ),
+                  if (balances.length >= 2) ...[
+                    const SizedBox(height: 4 + 8),
+                    SizedBox(
+                      height: 48,
+                      width: double.infinity,
+                      child: CustomPaint(painter: BalanceSparkline(balances, currentDay, p.borderStrong, p.text)),
+                    ),
                   ],
-                ),
+                ],
               ),
             ),
-          ]),
-        ),
+          ),
+        ]),
       ),
+    );
+    return Material(
+      color: p.glassFill,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: p.glassEdge)),
+      clipBehavior: Clip.antiAlias,
+      child: split == null ? hero : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [hero, split!]),
     );
   }
 }
@@ -181,6 +186,7 @@ const _segmentLabels = {
   'shortfall': 'Shortfall',
 };
 
+/// The lower part of [MonthHealthHero]'s card, with the line above it.
 class CashAllocationBar extends StatelessWidget {
   const CashAllocationBar({super.key, required this.todayBalance, required this.allocation, required this.currencySymbol});
   final int todayBalance;
@@ -218,7 +224,10 @@ class CashAllocationBar extends StatelessWidget {
     final summary = allocation.segments
         .map((s) => '${_segmentLabels[s.key]} ${money(s.amount)} (${(s.amount / allocation.total * 100).round()}%)')
         .join(', ');
-    return PlanCard(
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 14),
+      padding: const EdgeInsets.symmetric(vertical: 14),
+      decoration: BoxDecoration(border: Border(top: BorderSide(color: p.border))),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

@@ -27,7 +27,7 @@ export function Sparkline({ dailyBalances = [], currentDay = null }) {
 
 /**
  * The top of the Plan page: one number (safe to spend today), one caption line and a sparkline.
- * Tapping it opens Details.
+ * Tapping it opens Details. `children` (the split of today's money) sit below, in the same card.
  */
 export function MonthHealthHero({
   safeVelocity = null,
@@ -40,7 +40,8 @@ export function MonthHealthHero({
   dailyBalances = [],
   currentDay = null,
   detailsOpen = false,
-  onToggleDetails = null
+  onToggleDetails = null,
+  children = null
 }) {
   const rate = safeVelocity?.safeVelocityPerDay ?? safeVelocity?.rate ?? safeToSpendPerDay ?? 0;
   const remainingDays = safeVelocity?.daysLeft || daysLeft || 1;
@@ -75,6 +76,7 @@ export function MonthHealthHero({
           <span className="mh-more" aria-hidden="true"><ChevronRightIcon size={18} /></span>
         </button>
       ) : <div className="mh-hit">{body}</div>}
+      {children}
     </section>
   );
 }

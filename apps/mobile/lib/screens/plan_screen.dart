@@ -173,24 +173,23 @@ class _PlanScreenState extends State<PlanScreen> {
                 currencySymbol: currencySymbol,
                 detailsOpen: false,
                 onToggleDetails: openDetails,
-              )),
-              const SizedBox(height: 12),
-              FadeSlideIn(key: const ValueKey('in-split'), index: 1, child: CashAllocationBar(
-                todayBalance: activeSimulation.todaysBalance,
-                allocation: buildCashAllocation(
+                split: CashAllocationBar(
                   todayBalance: activeSimulation.todaysBalance,
-                  committedUpcomingItems: sv.committedUpcomingItems,
-                  safetyFloor: activeSafetyFloor,
-                  goalReserve: sv.goalReserve,
-                  heldReserve: sv.heldReserve,
-                  cardReserve: sv.cardReserve,
-                  freeSurplus: sv.freeSurplus,
+                  allocation: buildCashAllocation(
+                    todayBalance: activeSimulation.todaysBalance,
+                    committedUpcomingItems: sv.committedUpcomingItems,
+                    safetyFloor: activeSafetyFloor,
+                    goalReserve: sv.goalReserve,
+                    heldReserve: sv.heldReserve,
+                    cardReserve: sv.cardReserve,
+                    freeSurplus: sv.freeSurplus,
+                  ),
+                  currencySymbol: currencySymbol,
                 ),
-                currencySymbol: currencySymbol,
               )),
               if (upcomingToday != null || unbilled != null) ...[
                 const SizedBox(height: 12),
-                FadeSlideIn(key: const ValueKey('in-due'), index: 2, child: DueSoonCard(
+                FadeSlideIn(key: const ValueKey('in-due'), index: 1, child: DueSoonCard(
                   events: activeSimulation.allEvents,
                   today: upcomingToday,
                   currencySymbol: currencySymbol,
