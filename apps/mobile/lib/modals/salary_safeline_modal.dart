@@ -33,6 +33,7 @@ class _SalarySafelineModalState extends State<SalarySafelineModal> {
   bool _isSalaryCredited = false;
   bool _dateDirty = false;
   bool _creditedDirty = false;
+  bool _floorDirty = false;
   bool _loading = false;
   String? _error;
 
@@ -62,11 +63,27 @@ class _SalarySafelineModalState extends State<SalarySafelineModal> {
     // The payday window (last salary + about a month, ± 5 days) decides the lock;
     // the old calendar rule only applies before the first salary is credited.
     budget.getSalaryWindow().then((w) {
-      if (mounted && w != null) setState(() => _window = w);
+      if (!mounted || w == null) return;
+      setState(() => _window = w);
+      _suggestFloor();
     }).catchError((Object _) {});
   }
 
   SalaryWindow? _window;
+
+  /// Logging the salary raises the minimum balance (ADR 0084): show what to, unless the user typed one.
+  void _suggestFloor() {
+    if (_floorDirty) return;
+    final m = context.read<BudgetProvider>().monthInfo;
+    final w = _window;
+    final isThisMonth = w != null && w.year == m?.year && w.month == m?.month;
+    // Moving the date of the salary already in logs nothing new
+    final isLogging = isThisMonth &&
+        _creditedDirty &&
+        _isSalaryCredited &&
+        (m?.isSalaryCredited != true || (_dateDirty && _creditedDate.compareTo(w.opensOn) >= 0));
+    _floorCtrl.text = _major((isLogging ? w.minimumBalance : null) ?? m?.safetyFloor ?? 0);
+  }
 
   @override
   void dispose() {
@@ -89,6 +106,7 @@ class _SalarySafelineModalState extends State<SalarySafelineModal> {
       _isSalaryCredited = true;
       _creditedDirty = true;
     });
+    _suggestFloor();
   }
 
   Future<void> _submit(bool locked) async {
@@ -109,6 +127,7 @@ class _SalarySafelineModalState extends State<SalarySafelineModal> {
           bankAccountId: _bankId,
           salaryCreditedDate: _dateDirty ? _creditedDate : null,
           isSalaryCredited: _creditedDirty ? _isSalaryCredited : null,
+          isFloorChosen: _creditedDirty && _floorDirty,
         );
       }
       if (mounted) Navigator.pop(context);
@@ -238,10 +257,13 @@ class _SalarySafelineModalState extends State<SalarySafelineModal> {
               value: _isSalaryCredited,
               onChanged: locked
                   ? null
-                  : (v) => setState(() {
+                  : (v) {
+                      setState(() {
                         _isSalaryCredited = v;
                         _creditedDirty = true;
-                      }),
+                      });
+                      _suggestFloor();
+                    },
             ),
           ),
         ],
@@ -256,6 +278,7 @@ class _SalarySafelineModalState extends State<SalarySafelineModal> {
             child: RowInput(
               key: const ValueKey('safeline-floor-input'),
               controller: _floorCtrl,
+              onChanged: (_) => _floorDirty = true,
               hint: '0',
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
             ),

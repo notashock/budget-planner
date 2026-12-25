@@ -172,9 +172,18 @@ describe('paying off unbilled spending today (ADR 0083)', () => {
     expect(p.message).toBe('Can be paid now using ₹4,000 of goal savings');
   });
 
-  it('never goes past the spare money', () => {
+  it('then the minimum balance', () => {
+    const p = payoff(2600000, { minimumBalance: 1000000 });
+    expect(p).toMatchObject({ status: 'savings', fromFree: 1200000, fromSavings: 800000, fromMinimum: 600000, minimumAfter: 400000, shortfall: 0 });
+    expect(p.message).toBe('Can be paid now using ₹8,000 of goal savings and ₹6,000 of your minimum balance');
+    expect(payoff(1500000, { goalSavings: 0, spare: 1200000, minimumBalance: 1000000 }).message).toBe('Can be paid now using ₹3,000 of your minimum balance');
+    // 4,000 under the minimum already: only the other 6,000 is there
+    expect(payoff(900000, { spare: -400000, minimumBalance: 1000000 })).toMatchObject({ status: 'partial', fromMinimum: 600000, shortfall: 300000 });
+  });
+
+  it('never goes past the money there is', () => {
     expect(payoff(2600000)).toMatchObject({ status: 'partial', shortfall: 600000 });
-    expect(payoff(2600000).message).toBe('₹6,000 short to pay now, even with goal savings');
+    expect(payoff(2600000).message).toBe('₹6,000 short to pay now, even with savings');
     expect(payoff(100000, { spare: -500000 })).toMatchObject({ status: 'none', fromFree: 0, fromSavings: 0, shortfall: 100000 });
     expect(payoff(0)).toBeNull();
   });

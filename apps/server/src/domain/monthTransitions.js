@@ -10,6 +10,7 @@ import { pad, attachAccountOpeningsToMonth, salaryTxCondition, isNextCycleCredit
 import { validateUserAccount } from '../services/accountValidation.js';
 import { getSalaryWindow, assertInWindow, expectedPayday, addDays } from './salaryWindow.js';
 import { carryPlansIntoCycle, moveUnpaidPlans, repeatMonthlyPlans } from './recurringPlans.js';
+import { grownMinimumBalance, inheritedMinimumBalance } from './minimumBalance.js';
 import { localNow } from '../utils/clock.js';
 
 /**
@@ -22,7 +23,7 @@ export const MonthTransitions = {
    * creating that month when it does not exist yet, closing the previous cycle,
    * and carrying over balances, recurring plans, and deferred goals.
    */
-  async bookNextCycleSalary(userId, month, { date, amount, accountId }) {
+  async bookNextCycleSalary(userId, month, { date, amount, accountId, safetyFloor }) {
     const nextYear = month.month === 12 ? month.year + 1 : month.year;
     const nextMonthNum = month.month === 12 ? 1 : month.month + 1;
     const findNext = () => db.query.months.findFirst({
@@ -39,6 +40,7 @@ export const MonthTransitions = {
     // Snapshot ending balances from the previous cycle for carryover (keep prior month open
     // if it is still within its calendar period so edits/backdated entries remain allowed).
     const carriedOver = await openingsAfter(userId, month);
+    const minimumBalance = safetyFloor ?? await grownMinimumBalance(userId, month);
 
     const prevDay = addDays(date, -1);
     const prevEndDate = (!month.startDate || prevDay >= month.startDate) ? prevDay : (month.endDate || date);
@@ -55,7 +57,7 @@ export const MonthTransitions = {
         month: nextMonthNum,
         incomeAmount: amount,
         incomeCreditDate: date,
-        safetyFloor: userSettings?.defaultSafetyFloor ?? 0,
+        safetyFloor: minimumBalance,
         unplannedAllowance: month.unplannedAllowance,
         currencySymbol: month.currencySymbol,
         salaryAccountId: accountId,
@@ -108,6 +110,8 @@ export const MonthTransitions = {
         incomeCreditDate: date,
         salaryCreditedDate: date,
         isSalaryCredited: true,
+        // Correcting a salary already logged keeps what the user has set since
+        safetyFloor: safetyFloor ?? (next.isSalaryCredited ? next.safetyFloor : minimumBalance),
         salaryAccountId: salaryAccountId || null,
         updatedAt: new Date()
       })
@@ -137,6 +141,9 @@ export const MonthTransitions = {
     if (rawMonth.isClosed) {
       throw new ValidationError('Cannot credit salary in a closed review period. Review periods are strictly read-only.');
     }
+
+    // The minimum balance the user chose with this salary; without one it grows by what is left over
+    const chosenFloor = typeof options.safetyFloor === 'number' ? Math.round(options.safetyFloor) : undefined;
 
     // The next salary goes in its window: payday ± 5 days after the last one (a late one is confirmed).
     // The first salary, logged at setup, has no window.
@@ -191,9 +198,17 @@ export const MonthTransitions = {
       const next = await this.bookNextCycleSalary(userId, rawMonth, {
         date: creditDate,
         amount: salaryAmt,
-        accountId: targetBank && targetBank.type !== 'credit_card' ? targetBank.id : null
+        accountId: targetBank && targetBank.type !== 'credit_card' ? targetBank.id : null,
+        safetyFloor: chosenFloor
       });
       return { ...(await this.getMonthDetails(userId, year, monthNum)), success: true, advancedMonth: serialize(next) };
+    }
+
+    // Before the salary is in, and before crediting can close the month: the next one inherits it
+    if (chosenFloor !== undefined || !rawMonth.isSalaryCredited) {
+      await db.update(s.months)
+        .set({ safetyFloor: chosenFloor ?? await grownMinimumBalance(userId, rawMonth) })
+        .where(eq(s.months.id, month.id));
     }
 
     let salaryTx = await db.query.transactions.findFirst({
@@ -340,6 +355,10 @@ export const MonthTransitions = {
     if (!account) throw new ValidationError('Choose one of your own accounts for the salary');
     if (account.type === 'credit_card') throw new ValidationError('Salary cannot be paid into a credit card');
 
+    const minimumBalance = typeof options.safetyFloor === 'number'
+      ? Math.round(options.safetyFloor)
+      : await grownMinimumBalance(userId, month);
+
     // Close this cycle the day before and open the next one on the salary date
     const advance = await SalaryTemplateService.onSalaryCredited(
       userId, { monthId: month.id, amount: month.incomeAmount }, date, { advance: true }
@@ -362,7 +381,7 @@ export const MonthTransitions = {
     }).returning();
 
     const [credited] = await db.update(s.months)
-      .set({ isSalaryCredited: true, salaryCreditedDate: date, incomeAmount: amount, salaryAccountId: accountId, updatedAt: new Date() })
+      .set({ isSalaryCredited: true, salaryCreditedDate: date, incomeAmount: amount, salaryAccountId: accountId, safetyFloor: minimumBalance, updatedAt: new Date() })
       .where(eq(s.months.id, next.id))
       .returning();
 
@@ -442,7 +461,7 @@ export const MonthTransitions = {
       const userSettings = await db.query.settings.findFirst({ where: eq(s.settings.userId, userId) });
       const nextFloor = typeof options.safetyFloor === 'number'
         ? Math.round(options.safetyFloor)
-        : (userSettings?.defaultSafetyFloor ?? 0);
+        : inheritedMinimumBalance(currentMonth, userSettings);
       const [createdMonth] = await db.insert(s.months).values({
         userId,
         year: nextYear,

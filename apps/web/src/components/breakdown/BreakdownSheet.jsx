@@ -235,8 +235,8 @@ function YearView({ year, years, months, onSelect, currencySymbol, isAccount }) 
             title="Typical month"
             facts={year.wholeMonths > 0 ? [
               { label: 'Spent', value: money(year.averageSpent) },
-              !isAccount && { label: 'Saved', value: money(year.averageSaved) },
-              !isAccount && year.bestMonth && { label: 'Saved the most', value: nameOf(year.bestMonth) },
+              !isAccount && { label: 'Left over', value: money(year.averageSaved) },
+              !isAccount && year.bestMonth && { label: 'Most left over', value: nameOf(year.bestMonth) },
               year.costliestMonth && { label: 'Spent the most', value: nameOf(year.costliestMonth) }
             ] : []}
           />

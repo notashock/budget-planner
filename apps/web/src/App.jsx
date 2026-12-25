@@ -1230,7 +1230,7 @@ export default function App() {
     }
   };
 
-  const handleSaveSalarySafeline = async ({ salaryBankAccountId, incomeAmount, salaryCreditedDate, isSalaryCredited, safetyFloor }) => {
+  const handleSaveSalarySafeline = async ({ salaryBankAccountId, incomeAmount, salaryCreditedDate, isSalaryCredited, safetyFloor, isSafetyFloorChosen }) => {
     if (!currentMonth) return;
     try {
       const updates = {
@@ -1243,6 +1243,7 @@ export default function App() {
       if (safetyFloor !== undefined) {
         updates.safetyFloor = safetyFloor;
       }
+      if (isSafetyFloorChosen) updates.isSafetyFloorChosen = true;
       const updated = await api.updateMonth(currentMonth.year, currentMonth.month, updates);
 
       // Reload months to see if a cycle advancement provisioned a new period
@@ -1702,6 +1703,7 @@ export default function App() {
           bankAccounts={bankAccounts}
           currencySymbol={currentMonth?.currencySymbol || settings?.currencySymbol || '₹'}
           onSave={handleSaveSalarySafeline}
+          loadSalaryWindow={api.getSalaryWindow}
         />
       </OnceOpened>
 

@@ -18,6 +18,9 @@ class SalaryWindow {
   final int amount;
   final String? accountId;
 
+  /// What logging it now sets the minimum balance to (ADR 0084); null when it can't be logged.
+  final int? minimumBalance;
+
   /// The open period the salary is credited to.
   final int? year;
   final int? month;
@@ -31,6 +34,7 @@ class SalaryWindow {
     required this.today,
     this.amount = 0,
     this.accountId,
+    this.minimumBalance,
     this.year,
     this.month,
   });
@@ -47,6 +51,7 @@ class SalaryWindow {
       today: r.date('today'),
       amount: r.optMoney('amount') ?? 0,
       accountId: r.optString('accountId'),
+      minimumBalance: r.optMoney('minimumBalance'),
       year: num.tryParse('${period['year']}')?.toInt(),
       month: num.tryParse('${period['month']}')?.toInt(),
     );

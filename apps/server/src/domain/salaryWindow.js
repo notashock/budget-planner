@@ -4,6 +4,7 @@ import * as s from '../db/schema.js';
 import { localNow } from '../utils/clock.js';
 import { ValidationError } from '../utils/errors.js';
 import { dayInMonth } from './recurringPlans.js';
+import { grownMinimumBalance } from './minimumBalance.js';
 import { SalaryTemplateService } from '../services/salaryTemplateService.js';
 
 /** Payouts land up to this many days either side of the payday. */
@@ -51,6 +52,7 @@ export function todayIso() {
 /**
  * The user's next salary window, from their last credited salary. Null when no salary has
  * been credited yet (the first one is logged at setup and has no window).
+ * `minimumBalance` is what logging it now sets (ADR 0084); null while it can't be logged.
  */
 export async function getSalaryWindow(userId) {
   // A salary row in a month not yet marked credited is the one being confirmed, not the last one
@@ -77,9 +79,11 @@ export async function getSalaryWindow(userId) {
     where: and(eq(s.months.userId, userId), eq(s.months.isClosed, false)),
     orderBy: [desc(s.months.year), desc(s.months.month)]
   });
+  const window = windowFor(expectedPayday(last, creditDay), today);
   return {
     lastCreditedDate: last,
-    ...windowFor(expectedPayday(last, creditDay), today),
+    ...window,
+    minimumBalance: open && window.state !== 'before' ? await grownMinimumBalance(userId, open) : null,
     today,
     amount: template?.amount || open?.incomeAmount || 0,
     accountId: template?.receivingAccountId || open?.salaryAccountId || null,
