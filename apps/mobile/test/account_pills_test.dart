@@ -32,7 +32,7 @@ double _shift(WidgetTester tester, String id) => tester
     .x;
 
 void main() {
-  testWidgets('a held pill pushes its neighbours away, and they spring back past rest', (tester) async {
+  testWidgets('a held pill pushes its neighbours away, and they ease back without a bounce', (tester) async {
     await tester.pumpWidget(_app());
     final widths = [for (final p in _pills) tester.getSize(_pill(p.id))];
     final g = await tester.startGesture(tester.getCenter(_pill('a')));
@@ -47,12 +47,12 @@ void main() {
       await tester.pump(const Duration(milliseconds: 8));
       lowest = lowest < _shift(tester, 'b') ? lowest : _shift(tester, 'b');
     }
-    expect(lowest, lessThan(-0.2), reason: 'the spring overshoots');
+    expect(lowest, greaterThan(-0.1));
     await tester.pumpAndSettle();
     expect(_shift(tester, 'b'), 0);
   });
 
-  testWidgets('a quick tap selects and still bounces', (tester) async {
+  testWidgets('a quick tap selects and still gives a little', (tester) async {
     await tester.pumpWidget(_app());
     final handle = tester.ensureSemantics();
     await tester.tap(_pill('b'));

@@ -48,10 +48,10 @@ class AccountPills extends StatefulWidget {
 class _AccountPillsState extends State<AccountPills> with TickerProviderStateMixin {
   static const _gap = 6.0;
 
-  // Quick with a clear bounce for movement; no overshoot for colour.
-  static final _spatial = SpringDescription.withDampingRatio(mass: 1, stiffness: 800, ratio: 0.5);
+  // As on web (pillSprings.js): soft and without a bounce for movement; quick for colour.
+  static final _spatial = SpringDescription.withDampingRatio(mass: 1, stiffness: 500, ratio: 0.9);
   static final _effects = SpringDescription.withDampingRatio(mass: 1, stiffness: 1600, ratio: 1);
-  static const _tapKick = 14.0; // so a tap too short to swell the pill still bounces
+  static const _tapKick = 10.0; // so a tap too short to swell the pill still gives a little
 
   final _motions = <String, _PillMotion>{};
   final _scroll = ScrollController();

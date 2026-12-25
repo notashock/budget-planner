@@ -1,14 +1,14 @@
 /**
- * Android's Material 3 Expressive springs (its default "expressive" motion
- * scheme), the same as Android's widgets/springs.dart. CSS has no springs, so
- * each is written out as a linear() easing: motion.css holds them as --spring
+ * The app's springs, the same as Android's widgets/springs.dart: damped just
+ * short of critical, so things set off softly, slow into place and do not
+ * bounce. CSS has no springs, so each is written out as a linear() easing: motion.css holds them as --spring
  * and --spring-fast (a test keeps the two in step).
  */
 export const SPRINGS = {
-  // Cards, folds and rows: a slight overshoot
-  spatial: { stiffness: 380, ratio: 0.8, ms: 400 },
-  // Small things under the finger: a clear bounce
-  spatialFast: { stiffness: 800, ratio: 0.6, ms: 350 }
+  // Cards, folds and rows
+  spatial: { stiffness: 300, ratio: 0.9, ms: 450 },
+  // Small things under the finger
+  spatialFast: { stiffness: 700, ratio: 0.9, ms: 300 }
 };
 
 /** How far an under-damped spring from 0 to 1 has come after t seconds. */

@@ -390,16 +390,12 @@ export function TransactionsScreen({
     const accountText = isTransfer
       ? `${accountName(tx.accountId) || 'Source'} → ${accountName(tx.destinationAccountId) || 'Destination'}`
       : (accountName(tx.accountId) || 'Default Account');
-    const categoryText = isTransfer ? 'Transfer'
-      : isPassThrough ? PASS_THROUGH_TAG[tx.origin]
-        : isIncome ? 'Income' : (tx.category || 'Uncategorised');
     const refundOriginal = isRefund && tx.refundTargetTransactionId
       ? transactions.find((o) => String(o.id || o._id) === String(tx.refundTargetTransactionId))
       : undefined;
     const time = formatEntryTime(tx);
-    // First in the line, so a narrow row never cuts it off
-    const when = [!isGrouped && formatDisplayDate(tx.date, true), time].filter(Boolean).join(', ');
-    const caption = [when, accountText, categoryText, tx.location && `📍 ${tx.location}`, tx.note && tx.note !== tx.name && tx.note]
+    // Time, category and place are inside the card
+    const caption = [!isGrouped && formatDisplayDate(tx.date, true), accountText, tx.note && tx.note !== tx.name && tx.note]
       .filter(Boolean).join(' · ');
 
     const actions = isReviewMode ? [] : [
@@ -430,12 +426,8 @@ export function TransactionsScreen({
           </div>
           <div className="tx-row-caption">{caption}</div>
         </div>
-        <span className="tx-col tx-col-category">{categoryText}</span>
         <span className="tx-col tx-col-account">{accountText}</span>
-        <span className="tx-col tx-col-date tabular-nums">
-          {formatDisplayDate(tx.date, true)}
-          {time && <span className="tx-col-time">{time}</span>}
-        </span>
+        <span className="tx-col tx-col-date tabular-nums">{formatDisplayDate(tx.date, true)}</span>
         <span className={`tx-amount-display tabular-nums ${amountClass}`}>{formattedAmount}</span>
         <div className="tx-row-actions">
           {actions.length > 0 && <ActionMenu label={`Actions for ${title}`} items={actions} />}
@@ -466,8 +458,7 @@ export function TransactionsScreen({
     const title = tx.name || tx.category;
     const isSalary = tx.origin === 'salary';
     const accountText = accountName(tx.accountId) || 'Default Account';
-    const categoryText = tx.isIncome ? 'Income' : (tx.category || 'Uncategorised');
-    const caption = [accountText, categoryText, (!isGrouped || isOverdue) && formatDisplayDate(date, true)]
+    const caption = [accountText, (!isGrouped || isOverdue) && formatDisplayDate(date, true)]
       .filter(Boolean).join(' · ');
 
     return (
@@ -491,7 +482,6 @@ export function TransactionsScreen({
           </div>
           <div className="tx-row-caption">{caption}</div>
         </div>
-        <span className="tx-col tx-col-category">{categoryText}</span>
         <span className="tx-col tx-col-account">{accountText}</span>
         <span className="tx-col tx-col-date tabular-nums">{formatDisplayDate(date, true)}</span>
         <span className="tx-amount-display tabular-nums">
@@ -546,7 +536,7 @@ export function TransactionsScreen({
     <div className={`tx-list${planned ? ' planned' : ''}`}>
       <div className="tx-col-head" aria-hidden="true">
         {planned && <span />}
-        <span>Name</span><span>Category</span><span>Account</span><span>Date</span>
+        <span>Name</span><span>Account</span><span>Date</span>
         <span className="tx-col-amount">Amount</span><span />
       </div>
       {groupsFor(list, getDate, planned).map((group) => (

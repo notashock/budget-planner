@@ -4,7 +4,7 @@ import { XIcon } from './Icons.jsx';
 import { haptics } from '../utils/haptics.js';
 import { isStill } from './motion/springs.js';
 
-const LEAVE_MS = 160;
+const LEAVE_MS = 220;
 
 /**
  * Short confirmation after saving, with an optional Undo and Details. Disappears after

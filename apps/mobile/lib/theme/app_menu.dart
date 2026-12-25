@@ -273,7 +273,7 @@ class _MenuRoute extends PopupRoute<AppMenuItem> {
   Duration get transitionDuration => still ? Duration.zero : AppTokens.durSlow;
 
   @override
-  Duration get reverseTransitionDuration => still ? Duration.zero : AppTokens.durInstant;
+  Duration get reverseTransitionDuration => still ? Duration.zero : AppTokens.durFast;
 
   /// The trigger's box now; null once it is gone.
   Rect? triggerBox() {
@@ -406,7 +406,7 @@ class _MenuFlow extends FlowDelegate {
     final t = closing
         ? AppTokens.easeInOut.transform(animation.value)
         : AppTokens.easeOut.transform((animation.value * 2).clamp(0.0, 1.0));
-    final scale = closing ? 0.96 + 0.04 * t : 0.88 + 0.12 * AppMotion.bounce.transform(animation.value);
+    final scale = closing ? 0.96 + 0.04 * t : 0.94 + 0.06 * AppMotion.spring.transform(animation.value);
     final from = Offset((anchor.center.dx - left).clamp(0.0, size.width), up ? size.height : 0);
     context.paintChild(
       0,
@@ -547,8 +547,8 @@ class _Group extends StatelessWidget {
               child: AnimatedAlign(
                 alignment: Alignment.topCenter,
                 heightFactor: open ? 1 : 0,
-                duration: AppMotion.of(context, open ? AppTokens.durSlow : AppTokens.durFast),
-                curve: open ? AppMotion.spring : AppTokens.easeOut,
+                duration: AppMotion.of(context, AppTokens.durSlow),
+                curve: AppMotion.spring,
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   for (final i in group.items) _Row(i, inset: 12, onTap: () => onPick(i)),
                 ]),

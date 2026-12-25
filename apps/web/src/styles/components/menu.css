@@ -52,12 +52,12 @@
 }
 
 [data-state='closing'] > .app-dropdown-menu {
-  animation: app-menu-out var(--dur-instant) var(--ease-in-out) forwards;
+  animation: app-menu-out var(--dur-fast) var(--ease-in-out) forwards;
 }
 
 @keyframes app-menu-in {
   from {
-    transform: scale(0.88);
+    transform: scale(0.94);
   }
 }
 
@@ -289,13 +289,12 @@
   display: grid;
   grid-template-rows: 0fr;
   opacity: 0;
-  transition: grid-template-rows var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
+  transition: grid-template-rows var(--dur-spring) var(--spring), opacity var(--dur-fast) var(--ease-out);
 }
 
 [aria-expanded='true'] + .app-dropdown-fold {
   grid-template-rows: 1fr;
   opacity: 1;
-  transition: grid-template-rows var(--dur-spring) var(--spring), opacity var(--dur-fast) var(--ease-out);
 }
 
 .app-dropdown-fold > * {

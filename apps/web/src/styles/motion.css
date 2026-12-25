@@ -1,10 +1,11 @@
 /* ==========================================================================
    Motion layer: one quiet set of animations for the whole app.
    Everything uses the motion tokens (--dur-*, --ease-*), moves at most a
-   few pixels, and finishes in 100–400ms. With prefers-reduced-motion it
+   few pixels, and finishes in 100–450ms. With prefers-reduced-motion it
    all turns off (end of file).
 
-   - Things that move or grow ride Android's springs (--spring, --spring-fast)
+   - Things that move or grow ride springs (--spring, --spring-fast) that set off
+     softly and slow into place without a bounce
    - Screens slide in a little from the side of the tab you tapped
    - Rows glide, come in and fade away as their list changes
      (components/motion/MotionList.jsx); cards open in place (Fold.jsx)
@@ -15,18 +16,18 @@
    - Menus grow from their trigger (menu.css); sheets slide (ui-kit.css)
    ========================================================================== */
 
-/* ---- Springs: Android's, written out by components/motion/springs.js ---- */
+/* ---- Springs: written out by components/motion/springs.js ---- */
 :root {
-  --dur-spring: 400ms;
-  --dur-spring-fast: 350ms;
+  --dur-spring: 450ms;
+  --dur-spring-fast: 300ms;
   --spring: var(--ease-spring);
   --spring-fast: var(--ease-spring);
 }
 
 @supports (transition-timing-function: linear(0, 1)) {
   :root {
-    --spring: linear(0, 0.044, 0.149, 0.28, 0.417, 0.546, 0.66, 0.755, 0.832, 0.891, 0.935, 0.967, 0.988, 1.002, 1.01, 1.014, 1.015, 1.015, 1.013, 1.011, 1.009, 1.007, 1.005, 1.004, 1);
-    --spring-fast: linear(0, 0.072, 0.238, 0.44, 0.638, 0.806, 0.934, 1.021, 1.071, 1.092, 1.093, 1.081, 1.063, 1.044, 1.026, 1.012, 1.002, 0.995, 0.992, 0.991, 0.992, 0.993, 0.995, 0.997, 1);
+    --spring: linear(0, 0.043, 0.143, 0.267, 0.394, 0.512, 0.617, 0.706, 0.779, 0.837, 0.882, 0.917, 0.942, 0.961, 0.975, 0.985, 0.991, 0.996, 0.998, 1, 1.001, 1.001, 1.002, 1.001, 1);
+    --spring-fast: linear(0, 0.045, 0.148, 0.274, 0.403, 0.523, 0.628, 0.716, 0.788, 0.845, 0.889, 0.922, 0.947, 0.965, 0.978, 0.987, 0.993, 0.997, 0.999, 1, 1.001, 1.001, 1.002, 1.001, 1);
   }
 }
 
@@ -47,9 +48,7 @@
 }
 
 @keyframes motion-pop {
-  0% { transform: scale(0.92); }
-  60% { transform: scale(1.04); }
-  100% { transform: scale(1); }
+  from { transform: scale(0.97); }
 }
 
 /* ---- Screens: a short slide from the side of the tapped tab (--tab-dir: 1 right, -1 left) ---- */
@@ -65,7 +64,7 @@
 }
 
 .app-box-3 > :where(:not(.modal-overlay)) {
-  animation: motion-tab-in var(--dur-base) var(--ease-out) backwards;
+  animation: motion-tab-in var(--dur-spring-fast) var(--spring-fast) backwards;
 }
 
 /* ---- Cards and rows: fade up as they appear, slightly staggered ---- */
@@ -143,9 +142,9 @@
   transform: scale(0.97);
 }
 
-/* A choice that just became selected gives a small pop */
+/* A choice that just became selected rises a touch */
 :where(.entry-choice-pill.is-selected, .filter-pill.active, .ui-cycle .ui-cycle-dots .is-on) {
-  animation: motion-pop var(--dur-base) var(--ease-out);
+  animation: motion-pop var(--dur-spring-fast) var(--spring-fast);
 }
 
 /* Tap-to-cycle: the label slides in when it changes */
@@ -173,12 +172,11 @@
   display: grid;
   grid-template-rows: 0fr;
   opacity: 0;
-  transition: grid-template-rows var(--dur-base) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
+  transition: grid-template-rows var(--dur-spring) var(--spring), opacity var(--dur-base) var(--ease-out);
 }
 .fold.is-open {
   grid-template-rows: 1fr;
   opacity: 1;
-  transition: grid-template-rows var(--dur-spring) var(--spring), opacity var(--dur-base) var(--ease-out);
 }
 .fold > * {
   min-width: 0;
@@ -205,18 +203,18 @@
 }
 .seg-thumb[data-to='left'] { transition-duration: var(--dur-spring), var(--behind); }
 
-/* ---- The saved message rises in and drops away; filter chips pop in ---- */
+/* ---- The saved message rises in and drops away; filter chips come in ---- */
 @keyframes motion-toast-in {
-  from { opacity: 0; translate: 0 28px; scale: 0.94; }
+  from { opacity: 0; translate: 0 20px; scale: 0.97; }
 }
 @keyframes motion-toast-out {
   to { opacity: 0; translate: 0 16px; }
 }
 @keyframes motion-chip-in {
-  from { opacity: 0; transform: scale(0.8); }
+  from { opacity: 0; transform: scale(0.92); }
 }
 .app-toast { animation: motion-toast-in var(--dur-spring) var(--spring); }
-.app-toast.is-leaving { animation: motion-toast-out var(--dur-fast) var(--ease-out) forwards; pointer-events: none; }
+.app-toast.is-leaving { animation: motion-toast-out var(--dur-base) var(--ease-in-out) forwards; pointer-events: none; }
 .tx-active-filter { animation: motion-chip-in var(--dur-spring-fast) var(--spring-fast); }
 
 /* ---- Small things that appear: hints, notices, banners, toasts ---- */
@@ -226,7 +224,7 @@
 
 /* Progress bars fill in */
 :where(.progress-fill, .goal-progress-fill, .bar-fill) {
-  transition: width var(--dur-slow) var(--ease-out);
+  transition: width var(--dur-spring) var(--spring);
 }
 
 /* ---- Reduced motion: nothing moves ---- */

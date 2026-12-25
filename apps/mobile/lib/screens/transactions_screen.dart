@@ -292,7 +292,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                           SpringBuilder(
                             key: ValueKey(label),
                             value: 1,
-                            from: 0.8,
+                            from: 0.92,
                             spring: AppSprings.spatialFast,
                             builder: (context, s, child) => Transform.scale(scale: s, child: child),
                             child: _filterChip(p, kind, label, clear),
@@ -383,7 +383,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
           Padding(
             padding: const EdgeInsets.only(left: 14, right: 10),
             child: SpringBuilder(
-              value: focused ? 1.18 : 1,
+              value: focused ? 1.1 : 1,
               spring: AppSprings.spatialFast,
               builder: (context, s, child) => Transform.scale(scale: s, child: child),
               child: WebIcon(WebIcons.search, size: 14, color: focused ? p.accent : p.textMuted),
@@ -412,7 +412,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
           if (_search.text.isNotEmpty)
             SpringBuilder(
               value: 1,
-              from: 0.6,
+              from: 0.92,
               spring: AppSprings.spatialFast,
               builder: (context, s, child) => Transform.scale(scale: s, child: child),
               child: InkWell(
@@ -629,17 +629,10 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     final accountText = isTransfer
         ? '${names[tx.accountId] ?? 'Source'} → ${names[tx.destinationAccountId] ?? 'Destination'}'
         : (names[tx.accountId] ?? 'Default Account');
-    final categoryText = isTransfer
-        ? 'Transfer'
-        : passTag ?? (tx.isIncome ? 'Income' : (tx.category.isEmpty ? 'Uncategorised' : tx.category));
-    // First in the line, so a narrow row never cuts it off
-    final time = formatEntryTime(tx.date, tx.loggedAt);
-    final when = [if (!grouped) formatDisplayDate(tx.date), if (time.isNotEmpty) time].join(', ');
+    // Time, category and place are inside the card
     final caption = [
-      if (when.isNotEmpty) when,
+      if (!grouped) formatDisplayDate(tx.date),
       accountText,
-      categoryText,
-      if (tx.location != null) '📍 ${tx.location}',
       if (tx.note.isNotEmpty && tx.note != tx.name) tx.note,
     ].join(' · ');
     Transaction? original;
@@ -688,7 +681,6 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     final title = tx.name.isEmpty ? tx.category : tx.name;
     final caption = [
       names[tx.accountId] ?? 'Default Account',
-      tx.isIncome ? 'Income' : (tx.category.isEmpty ? 'Uncategorised' : tx.category),
       if (!grouped || isOverdue) formatDisplayDate(tx.dueDate),
     ].join(' · ');
     final amount = tx.origin == TxOrigin.salary && tx.displayAmount == 0 ? '—' : formatCurrency(tx.displayAmount, symbol: currency);

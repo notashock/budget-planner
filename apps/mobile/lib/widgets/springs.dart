@@ -4,15 +4,14 @@ import 'package:flutter/physics.dart';
 import '../theme/app_palette.dart';
 import 'motion.dart';
 
-/// Android's Material 3 Expressive springs (its default "expressive" motion
-/// scheme), so things move here as they do in the system. Spatial springs move
-/// and resize, and pass their target a little; [settle] never does, for things
-/// that go away or count.
+/// The app's springs, as on web (components/motion/springs.js): damped just
+/// short of critical, so things set off softly, slow into place and do not
+/// bounce. [settle] never passes its target at all, for things that go away.
 abstract final class AppSprings {
-  static final spatialFast = SpringDescription.withDampingRatio(mass: 1, stiffness: 800, ratio: 0.6);
-  static final spatial = SpringDescription.withDampingRatio(mass: 1, stiffness: 380, ratio: 0.8);
-  static final spatialSlow = SpringDescription.withDampingRatio(mass: 1, stiffness: 200, ratio: 0.8);
-  static final settle = SpringDescription.withDampingRatio(mass: 1, stiffness: 700, ratio: 1);
+  static final spatialFast = SpringDescription.withDampingRatio(mass: 1, stiffness: 700, ratio: 0.9);
+  static final spatial = SpringDescription.withDampingRatio(mass: 1, stiffness: 300, ratio: 0.9);
+  static final spatialSlow = SpringDescription.withDampingRatio(mass: 1, stiffness: 160, ratio: 0.9);
+  static final settle = SpringDescription.withDampingRatio(mass: 1, stiffness: 400, ratio: 1);
 
   /// Still enough to stop, for values that run between 0 and 1.
   static const _still = Tolerance(distance: 0.002, velocity: 0.02);

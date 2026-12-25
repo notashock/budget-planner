@@ -30,7 +30,7 @@
 }
 .tx-panel-search { display: flex; align-items: center; gap: 10px; min-height: var(--touch-target); padding: 0 6px 0 14px; color: var(--text-muted); cursor: text; }
 .tx-panel-search > svg { flex: none; transition: transform var(--dur-spring-fast) var(--spring-fast), color var(--dur-fast) var(--ease-out); }
-.tx-panel-search:focus-within > svg { color: var(--brand); transform: scale(1.18); }
+.tx-panel-search:focus-within > svg { color: var(--brand); transform: scale(1.1); }
 .tx-panel-search input {
   flex: 1;
   align-self: stretch;
@@ -135,7 +135,7 @@
   gap: 3px;
   height: 18px;
   transform-origin: bottom;
-  transition: transform var(--dur-base) var(--ease-out), opacity var(--dur-base) var(--ease-out);
+  transition: transform var(--dur-spring) var(--spring), opacity var(--dur-base) var(--ease-out);
 }
 .spend-card-minis span { width: 6px; border-radius: 2px; background: var(--indigo); opacity: 0.75; }
 .spend-card.is-open .spend-card-minis { opacity: 0; transform: scaleY(0); }
@@ -152,7 +152,7 @@
 .spend-card .cat-row { opacity: 0; transition: opacity var(--dur-fast) var(--ease-out); }
 .spend-card .cat-track { transform: scaleX(0); transform-origin: left; transition: transform var(--dur-base) var(--ease-out); }
 .spend-card.is-open .cat-row { opacity: 1; transition: opacity var(--dur-base) var(--ease-out) calc(var(--i) * 30ms); }
-.spend-card.is-open .cat-track { transform: none; transition: transform var(--dur-slow) var(--ease-out) calc(var(--i) * 30ms); }
+.spend-card.is-open .cat-track { transform: none; transition: transform var(--dur-spring) var(--spring) calc(var(--i) * 30ms); }
 
 @media (max-width: 359px) {
   .spend-card-minis { display: none; }
@@ -316,9 +316,9 @@
     color: var(--text-muted);
   }
   .tx-col-head,
-  .tx-row { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) 140px 110px 32px; }
+  .tx-row { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) 140px 110px 32px; }
   .tx-list.planned .tx-col-head,
-  .tx-list.planned .tx-row { grid-template-columns: 26px minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) 140px 110px 64px; }
+  .tx-list.planned .tx-row { grid-template-columns: 26px minmax(0, 2fr) minmax(0, 1fr) 140px 110px 64px; }
   .tx-col-amount { text-align: right; }
   .tx-col {
     display: block;
@@ -328,6 +328,5 @@
     font-size: var(--fs-caption);
     color: var(--text-secondary, var(--text-muted));
   }
-  .tx-col-time { display: block; color: var(--text-muted); }
   .tx-row-caption { display: none; }
 }

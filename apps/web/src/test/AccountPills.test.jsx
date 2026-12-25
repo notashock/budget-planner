@@ -15,7 +15,7 @@ describe('AccountPills', () => {
   beforeEach(() => { vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'] }); });
   afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
-  it('a held pill pushes its neighbours aside; letting go springs past rest and settles', () => {
+  it('a held pill pushes its neighbours aside; letting go eases them back without a bounce', () => {
     render(<AccountPills pills={pills} selectedId="all" onSelect={() => {}} />);
     fireEvent.pointerDown(pill('HDFC'), { button: 0 });
     vi.advanceTimersByTime(1000);
@@ -30,12 +30,13 @@ describe('AccountPills', () => {
       vi.advanceTimersByTime(16);
       lowest = Math.min(lowest, edge('Paytm', 'l'));
     }
-    expect(lowest).toBeLessThan(-0.4);
+    expect(edge('Paytm', 'l')).toBeCloseTo(0, 1);
+    expect(lowest).toBeGreaterThan(-0.1);
     vi.advanceTimersByTime(1000);
     expect(pill('Paytm').getAttribute('style') || '').not.toContain('--edge');
   });
 
-  it('a click selects and bounces', () => {
+  it('a click selects and gives a little', () => {
     const onSelect = vi.fn();
     render(<AccountPills pills={pills} selectedId="all" onSelect={onSelect} />);
     fireEvent.click(pill('Paytm'));
