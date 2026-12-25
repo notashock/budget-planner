@@ -46,6 +46,7 @@ class CaptureSendWorker(context: Context, params: WorkerParameters) : Worker(con
         if (token == null || owner.isEmpty() || config.baseUrl.isEmpty() || config.tokenRejected) return Result.success()
         val store = CaptureStore.get(applicationContext)
         store.prune(owner)
+        store.releaseStuck()
         return try {
             sendDetections(store, config, owner, token)
             sendAnswers(store, config, owner, token)
@@ -148,6 +149,7 @@ class CaptureSendWorker(context: Context, params: WorkerParameters) : Worker(con
     companion object {
         private const val BATCH = 50
         private const val SEND = "capture_send"
+        private const val BACKSTOP = "capture_send_backstop"
         private const val SCAN = "capture_catch_up"
 
         fun enqueue(context: Context) {
@@ -157,6 +159,20 @@ class CaptureSendWorker(context: Context, params: WorkerParameters) : Worker(con
                 .build()
             // APPEND_OR_REPLACE: an item queued while a send is running gets its own run after it.
             WorkManager.getInstance(context).enqueueUniqueWork(SEND, ExistingWorkPolicy.APPEND_OR_REPLACE, request)
+        }
+
+        /** A send in case the search for a place never finishes; see [CapturePipeline.locate]. */
+        fun enqueueBackstop(context: Context) {
+            val request = OneTimeWorkRequestBuilder<CaptureSendWorker>()
+                .setInitialDelay(45, TimeUnit.SECONDS)
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
+                .build()
+            WorkManager.getInstance(context).enqueueUniqueWork(BACKSTOP, ExistingWorkPolicy.REPLACE, request)
+        }
+
+        fun cancelBackstop(context: Context) {
+            WorkManager.getInstance(context).cancelUniqueWork(BACKSTOP)
         }
 
         /** Catch-up scan every 6 hours, only when the battery isn't low (plan rule 7). */
@@ -169,6 +185,7 @@ class CaptureSendWorker(context: Context, params: WorkerParameters) : Worker(con
 
         fun cancelAll(context: Context) {
             WorkManager.getInstance(context).cancelUniqueWork(SEND)
+            WorkManager.getInstance(context).cancelUniqueWork(BACKSTOP)
             WorkManager.getInstance(context).cancelUniqueWork(SCAN)
         }
     }

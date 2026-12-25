@@ -1,11 +1,17 @@
 package com.budgetplanner.budget_mobile
 
 import android.Manifest
+import android.annotation.SuppressLint
+import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
+import android.provider.Settings
 import android.view.WindowManager
 import androidx.activity.result.contract.ActivityResultContracts
+import com.budgetplanner.budget_mobile.capture.AlertLocation
 import com.budgetplanner.budget_mobile.capture.CaptureChannel
 import com.budgetplanner.budget_mobile.capture.CaptureNotifier
 import com.budgetplanner.budget_mobile.capture.SmsSource
@@ -24,6 +30,58 @@ class MainActivity : FlutterFragmentActivity() {
         permissionCallback = null
         // Notifications are optional (the inbox still works); SMS ones are not.
         callback?.invoke(SmsSource.permissions.all { granted[it] == true || checkSelfPermissionCompat(it) })
+    }
+
+    private var locationCallback: ((Boolean) -> Unit)? = null
+    private var locationAskedAt = 0L
+
+    private val backgroundRequest = registerForActivityResult(ActivityResultContracts.RequestPermission()) { locationAnswered() }
+
+    // Precise location first; Android only offers "Allow all the time" once that is given.
+    private val locationRequest = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        if (AlertLocation.hasPrecise(this) && !AlertLocation.hasAlways(this)) {
+            locationAskedAt = SystemClock.elapsedRealtime()
+            backgroundRequest.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+        } else {
+            locationAnswered()
+        }
+    }
+
+    private fun locationAnswered() {
+        val granted = AlertLocation.hasPrecise(this) && AlertLocation.hasAlways(this)
+        // Answered faster than anyone can tap: Android no longer asks after repeated refusals, so open its settings page.
+        if (!granted && SystemClock.elapsedRealtime() - locationAskedAt < 400) {
+            open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+        }
+        val callback = locationCallback
+        locationCallback = null
+        callback?.invoke(granted)
+    }
+
+    private fun askLocationAlways(callback: (Boolean) -> Unit) {
+        locationCallback?.invoke(false)
+        locationCallback = callback
+        locationAskedAt = SystemClock.elapsedRealtime()
+        if (AlertLocation.hasPrecise(this)) {
+            if (AlertLocation.hasAlways(this)) locationAnswered() else backgroundRequest.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+        } else {
+            locationRequest.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+        }
+    }
+
+    /** "Let the app run in the background?": without it a battery saver can hold back the SMS or the send. */
+    @SuppressLint("BatteryLife") // side-loaded `sms` build only; the permission is not in `nosms`
+    private fun askBatteryUnrestricted() {
+        if (!open(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.fromParts("package", packageName, null)))) {
+            open(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+        }
+    }
+
+    private fun open(intent: Intent): Boolean = try {
+        startActivity(intent)
+        true
+    } catch (_: ActivityNotFoundException) {
+        false
     }
 
     private fun checkSelfPermissionCompat(permission: String): Boolean =
@@ -76,6 +134,8 @@ class MainActivity : FlutterFragmentActivity() {
                 CaptureChannel(
                     applicationContext,
                     requestPermissions = { callback -> askCapturePermissions(callback) },
+                    requestLocation = { callback -> askLocationAlways(callback) },
+                    requestBattery = { askBatteryUnrestricted() },
                     takeLaunchTarget = { launchTarget.also { launchTarget = null } },
                 ),
             )
