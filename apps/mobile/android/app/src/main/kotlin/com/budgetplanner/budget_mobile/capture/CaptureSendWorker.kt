@@ -52,6 +52,8 @@ class CaptureSendWorker(context: Context, params: WorkerParameters) : Worker(con
             sendAnswers(store, config, owner, token)
             Result.success()
         } catch (_: AuthRejected) {
+            // The app may have put a new token in place while this was sending
+            if (config.token != token) return Result.retry()
             config.tokenRejected = true
             Result.success()
         } catch (_: IOException) {

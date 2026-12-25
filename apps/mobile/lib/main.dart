@@ -47,6 +47,10 @@ void main() async {
   final appLock = AppLockProvider();
   final updates = UpdateProvider();
   final notifications = NotificationProvider();
+  // One user's data never stays on screen for the next (user_scope.dart).
+  // Bound before the saved login is checked, so a rejected one is noticed too.
+  final budgetProvider = BudgetProvider();
+  bindUserScope(authProvider, budgetProvider);
   await Future.wait([
     orientation,
     themeProvider.init(),
@@ -56,9 +60,6 @@ void main() async {
     notifications.init(),
   ]);
 
-  // One user's data never stays on screen for the next (user_scope.dart).
-  final budgetProvider = BudgetProvider();
-  bindUserScope(authProvider, budgetProvider);
   // Morning summary and bill reminders follow each new plan load.
   notifications.attach(budgetProvider);
 

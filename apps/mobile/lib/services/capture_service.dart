@@ -115,6 +115,7 @@ class CaptureService {
 
   static const _channel = MethodChannel('budget_planner/capture');
   static const _tokenIdKey = 'bp.capture.tokenId';
+  static const _renewKey = 'bp.capture.renew';
   static const _templatesAtKey = 'bp.capture.templatesAt';
 
   ApiService? _apiOverride;
@@ -167,6 +168,7 @@ class CaptureService {
       'quickCategories': quickCategories,
       'knownCategories': knownCategories,
     });
+    await prefs.remove(_renewKey);
     unawaited(refreshTemplates(force: true));
   }
 
@@ -176,7 +178,6 @@ class CaptureService {
   /// Turns capture off: revokes the token on the server and wipes the phone's queue (C-27).
   Future<void> disable() async {
     if (!isSupported) return;
-    final prefs = await SharedPreferences.getInstance();
     final id = await tokenId();
     if (id != null && id.isNotEmpty) {
       try {
@@ -184,14 +185,24 @@ class CaptureService {
       } catch (_) {
         // Offline or already revoked: the phone forgets the token either way.
       }
-      await prefs.remove(_tokenIdKey);
     }
     await wipe();
+  }
+
+  /// The login ended without a sign-out (it expired, or the password was changed
+  /// elsewhere). Capture and what is waiting stay for the same user, whose next
+  /// sign-in gets a new token: the server may have cancelled this one.
+  Future<void> loginEnded() async {
+    if (!isSupported || await tokenId() == null) return;
+    await (await SharedPreferences.getInstance()).setBool(_renewKey, true);
   }
 
   /// Forgets everything on the phone (sign-out, another user signs in: C-29).
   Future<void> wipe() async {
     if (!isSupported) return;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_tokenIdKey);
+    await prefs.remove(_renewKey);
     try {
       await _channel.invokeMethod('wipe');
     } on MissingPluginException {
@@ -214,8 +225,9 @@ class CaptureService {
     final s = await status();
     if (!s.smsAvailable || !s.enabled) return;
     if (s.owner != userId) {
-      // Someone else's capture on this phone: never show or send it (C-29).
-      await disable();
+      // Someone else's capture on this phone: never show or send it (C-29). Its
+      // token is theirs, so this login could not cancel it on the server.
+      await wipe();
       return;
     }
     await _channel.invokeMethod('configure', {
@@ -223,7 +235,8 @@ class CaptureService {
       'quickCategories': quickCategories,
       'knownCategories': knownCategories,
     });
-    if (s.tokenRejected || !s.hasToken) {
+    final renew = (await SharedPreferences.getInstance()).getBool(_renewKey) ?? false;
+    if (renew || s.tokenRejected || !s.hasToken) {
       try {
         await enable(userId: userId, quickCategories: quickCategories, knownCategories: knownCategories);
       } catch (_) {
@@ -291,9 +304,11 @@ class CaptureService {
     return {'bank': out['bank'], 'parsed': out['parsed']};
   }
 
-  /// Items still on the phone (not sent yet, or answered and waiting to send).
-  Future<List<Map<String, dynamic>>> localQueue() async {
-    if (!isSupported) return const [];
+  /// Items of [userId] still on the phone (not sent yet, or answered and waiting to send).
+  Future<List<Map<String, dynamic>>> localQueue(String? userId) async {
+    if (!isSupported || userId == null) return const [];
+    // Another user's stay here until [syncOnOpen] wipes them
+    if ((await status()).owner != userId) return const [];
     try {
       final raw = await _channel.invokeMethod<String>('queue');
       final list = raw == null ? const [] : jsonDecode(raw) as List;
