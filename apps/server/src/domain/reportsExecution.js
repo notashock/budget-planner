@@ -7,6 +7,7 @@ import { config } from '../config.js';
 import { serialize } from '../utils/serializer.js';
 import { NotFoundError } from '../utils/errors.js';
 import { getTodayIso } from './monthHelpers.js';
+import { CardService } from './cardService.js';
 import { PersonFundService } from './personFundService.js';
 
 /**
@@ -262,19 +263,23 @@ export const ReportsExecution = {
     const account = accountId ? accounts.find((a) => a.id === accountId) : null;
     if (accountId && !account) throw new NotFoundError('Account not found');
 
-    const [periods, entries, funds] = await Promise.all([
+    const today = getTodayIso();
+    const [periods, entries, funds, debtOn] = await Promise.all([
       db.query.months.findMany({
         columns: { id: true, year: true, month: true, startDate: true, endDate: true },
         where: eq(s.months.userId, userId)
       }),
       settledByCategory(userId, accountId),
-      accountId ? null : PersonFundService.listFunds(userId)
+      accountId ? null : PersonFundService.listFunds(userId),
+      accountId ? null : CardService.loadDebtByDate(userId)
     ]);
     const balanceNow = account
       ? account.currentBalance
-      : getNetWorth({ accounts, cards: accounts.filter((a) => a.type === 'credit_card'), personFunds: funds.totals }).total;
+      : getNetWorth({ accounts, cards: debtOn(today), personFunds: funds.totals }).total;
 
-    return buildBreakdown({ entries, periods, today: getTodayIso(), balanceNow, accountId });
+    const unbilledOn = debtOn ? (date) => debtOn(date).reduce((sum, c) => sum + c.unbilled, 0) : undefined;
+
+    return buildBreakdown({ entries, periods, today, balanceNow, unbilledOn, accountId });
   },
 
   /** The entries behind one month of the breakdown, each on the day it is counted. */

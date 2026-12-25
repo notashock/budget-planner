@@ -5,7 +5,7 @@ import { db, runMigrations } from '../src/db/index.js';
 import * as s from '../src/db/schema.js';
 import { and, eq } from 'drizzle-orm';
 import { MonthLifecycle } from '../src/domain/monthLifecycle.js';
-import { toSummary } from '../src/domain/monthViews.js';
+import { cardDebtDate } from '../src/domain/monthViews.js';
 
 // Roadmap phase 3: the Plan page's summary and chart timeline, cut from the month detail.
 describe('Month summary and timeline', () => {
@@ -92,26 +92,11 @@ describe('Month summary and timeline', () => {
     expect(missing.status).toBe(404);
   });
 
-  it('excludes credit cards without a generated bill from netWorth in preview cycles', () => {
-    const previewDetail = {
-      month: { year: 2026, month: 11, startDate: '2026-10-31', endDate: '2026-11-30', isClosed: true, currencySymbol: '₹' },
-      bankAccounts: [{ id: 'b1', name: 'Bank', type: 'bank', currentBalance: 50000, openingBalance: 50000, minimumBalance: 0 }],
-      wallets: [],
-      transactions: [],
-      accountSimulations: { b1: { todayBalance: 50000 } },
-      simulation: {
-        safeToSpendPerDay: 0,
-        daysLeft: 0,
-        todayBalance: 50000,
-        lowestBalance: 50000,
-        safetyFloor: 0,
-        cards: [
-          { id: 'c_unbilled', name: 'Unbilled Card', endingOutstanding: 15000, statements: [], openBill: null },
-          { id: 'c_billed', name: 'Billed Card', endingOutstanding: 8000, statements: [{ cycleEnd: '2026-11-15' }], openBill: null }
-        ]
-      }
-    };
-    const sum = toSummary(previewDetail, '2026-11-30', { personFunds: { lent: 0, held: 0 } });
-    expect(sum.netWorth).toEqual({ total: 42000, cash: 50000, lent: 0, cardsOwed: 8000, held: 0 });
+  it('reads card debt on the last day of a past month, and today for the others', () => {
+    const month = { year: 2026, month: 11, startDate: '2026-10-31', endDate: '2026-11-29' };
+    expect(cardDebtDate(month, '2026-12-25')).toBe('2026-11-29');
+    expect(cardDebtDate(month, '2026-11-10')).toBe('2026-11-10');
+    expect(cardDebtDate({ year: 2026, month: 2 }, '2026-12-25')).toBe('2026-02-28');
+    expect(cardDebtDate({ year: 2027, month: 2 }, '2026-12-25')).toBe('2026-12-25');
   });
 });

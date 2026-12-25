@@ -166,6 +166,11 @@ describe('Credit cards API', () => {
     expect(typeof card.payability.score).toBe('number');
     expect(card.payability.statement).toMatch(/bill/);
     expect(after.cardPayability).toBeTruthy();
+    // Net worth counts the 210000 bill, not the swipe, the same on Accounts and in Details
+    const { netWorth } = (await request(app).get(`/api/v1/periods/${year}/${month}/summary`).set(auth)).body.data;
+    expect(netWorth).toMatchObject({ cardsOwed: 210000, total: netWorth.cash - 210000 });
+    const { months } = (await request(app).get('/api/v1/reports/breakdown').set(auth)).body.data;
+    expect(months[months.length - 1].endBalance).toBe(netWorth.total);
     expect(res.body.data).toBeTruthy();
     const detail = await request(app).get(`/api/v1/periods/${year}/${month}`).set(auth);
     expect(detail.body.data.creditCards.map((c) => c.id)).toContain(cardId);

@@ -2,9 +2,9 @@ import express from 'express';
 import { requireAuth } from '../middleware/auth.js';
 import { MonthLifecycle } from '../domain/monthLifecycle.js';
 import { route, yearMonth } from './routeHelpers.js';
-import { toSummary, toTimeline } from '../domain/monthViews.js';
+import { cardDebtDate, toSummary, toTimeline } from '../domain/monthViews.js';
 import { getTodayIso } from '../domain/monthHelpers.js';
-import { AccountService } from '../domain/accountService.js';
+import { CardService } from '../domain/cardService.js';
 import { PersonFundService } from '../domain/personFundService.js';
 
 export const monthsRouter = express.Router();
@@ -25,12 +25,13 @@ export const monthHandlers = {
   // The Plan page's first numbers, then its chart on demand (?accountId= for one account)
   summary: route(async (req, res) => {
     const [year, monthNum] = yearMonth(req);
-    const [detail, cards, funds] = await Promise.all([
+    const [detail, funds] = await Promise.all([
       MonthLifecycle.getMonthDetails(req.userId, year, monthNum),
-      AccountService.listAccounts(req.userId, { type: 'credit_card' }),
       PersonFundService.listFunds(req.userId, { year, month: monthNum })
     ]);
-    res.success(toSummary(detail, getTodayIso(), { cards, personFunds: funds.totals }), 200, {}, { aliases: false });
+    const today = getTodayIso();
+    const cards = (await CardService.loadDebtByDate(req.userId))(cardDebtDate(detail.month, today));
+    res.success(toSummary(detail, today, { cards, personFunds: funds.totals }), 200, {}, { aliases: false });
   }),
   timeline: route(async (req, res) => res.success(
     toTimeline(await MonthLifecycle.getMonthDetails(req.userId, ...yearMonth(req)), req.query.accountId || null), 200, {}, { aliases: false }
