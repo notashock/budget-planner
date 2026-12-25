@@ -86,46 +86,6 @@
   }
 }
 
-/* Quick 1-Tap Payment Toggle Switch for Recurring Items */
-.recurring-toggle-switch {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  cursor: pointer;
-  user-select: none;
-}
-
-.recurring-toggle-track {
-  width: 32px;
-  height: 18px;
-  background: var(--surface-subtle);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-md);
-  position: relative;
-  transition: background-color 0.18s ease, border-color 0.18s ease;
-}
-
-.recurring-toggle-track.active {
-  background: var(--text);
-  border-color: var(--text);
-}
-
-.recurring-toggle-thumb {
-  width: 12px;
-  height: 12px;
-  background: var(--text-secondary);
-  border-radius: 50%;
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  transition: transform 0.18s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.18s ease;
-}
-
-.recurring-toggle-track.active .recurring-toggle-thumb {
-  transform: translateX(14px);
-  background: var(--bg);
-}
-
 .beta-badge {
   display: inline-block;
   font-size: var(--fs-2xs);
@@ -443,16 +403,6 @@ select.input-field {
 .choice-card-sub {
   font-size: var(--fs-xs);
   color: var(--text-secondary);
-}
-
-.recurring-toggle-label {
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  color: var(--text-secondary);
-}
-
-.recurring-toggle-label.is-on {
-  color: var(--text);
 }
 
 /* Vertical form layout and its action row (modals without the entry sheet's sticky footer) */

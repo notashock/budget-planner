@@ -200,10 +200,6 @@ _Avoid_: End-of-month deferred date picker, static day scheduler.
 The tracking of payment disbursement (`isPaid: true/false`) isolated strictly to a specific budget month, ensuring recurring monthly expenses automatically reset to pending upon the start of each month until explicitly confirmed.
 _Avoid_: Global recurring paid flag, permanent payment toggle.
 
-**Unified Payment Toggle Switch**:
-A standardized, animated sliding pill switch component (`.recurring-toggle-switch`) used consistently across all card types (recurring, one-time, debt) and modal entry forms (unified entry modal, item modal) to toggle payment disbursement status (`isPaid: true/false`), replacing disparate checkboxes, ad-hoc buttons, and redundant "in account" labels with a unified tactile interface.
-_Avoid_: Native checkbox, ad-hoc button toggle, "in account" label, disparate per-card controls.
-
 **Swiss-Linear Monochrome Aesthetic**:
 The visual design architecture of the application, defined by deep obsidian `#09090b` and pure white `#ffffff`, hairline 1px zinc borders (`#27272a` / `#e4e4e7`), Geist/Inter typography with tabular figures (`tnum`), and strictly zero chromatic saturation.
 _Avoid_: Rainbow UI, pastel tags, saturation accents, muddy gray-on-gray borders.

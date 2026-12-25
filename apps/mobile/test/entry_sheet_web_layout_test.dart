@@ -252,15 +252,13 @@ void main() {
     expect(find.widgetWithText(OutlinedButton, 'Income').hitTestable(), findsOneWidget);
   });
 
-  testWidgets('editing a plan: the Payment pending switch marks it paid', (tester) async {
+  testWidgets('editing a plan has no paid switch, and saving leaves it planned', (tester) async {
     final budget = await pumpSheet(tester, UnifiedEntryModal(initialType: EntryType.item, initialTransaction: rentPlan()));
     expect(find.text('Edit plan'), findsOneWidget);
     expect(find.text('Editing planned payment'), findsOneWidget);
-    expect(find.text('Payment pending'), findsOneWidget);
-    await tapKey(tester, 'entry-paid-toggle');
-    expect(find.text('Payment done'), findsOneWidget);
-    expect(find.textContaining('Status Planned → Paid'), findsOneWidget);
+    expect(find.textContaining('Payment '), findsNothing);
+    expect(find.byType(Switch), findsNothing);
     await tapKey(tester, 'entry-primary');
-    expect(budget.updated['p1']!['isPaid'], isTrue);
+    expect(budget.updated['p1']!.containsKey('isPaid'), isFalse);
   });
 }
