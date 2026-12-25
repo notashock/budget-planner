@@ -35,7 +35,7 @@ describe('BreakdownSheet', () => {
     expect(within(stat('Spent')).getByText('vs ₹10,000')).toBeInTheDocument();
     expect(within(stat('Income')).getByLabelText('10% more than Nov')).toHaveClass('is-good');
     // 43,000 more than at November's close, and 12,000 of everyday spending in the last 30 days (17,000 with 25 Nov)
-    expect(stat('Saved')).toHaveTextContent('Saved▲56%₹43,000Nov close₹77,000Projected₹31,100');
+    expect(stat('Saved')).toHaveTextContent('Saved▲56%₹43,000Projected₹31,100');
   });
 
   it('steps to an earlier month and stops at the first one', async () => {

@@ -126,7 +126,7 @@ function Headline({ period, history, against, currencySymbol, isAccount }) {
   const trend = (key) => history.map((p) => p[key]);
   const shared = { against, currencySymbol };
   const from = period.savedFrom?.key;
-  const closeName = from ? `${period.month ? nameOf(from) : from.slice(0, 4)} close` : 'Opening';
+  const closeName = from && `${period.month ? nameOf(from) : from.slice(0, 4)} close`;
   return (
     <div className="bd-stats">
       {isAccount ? (
@@ -143,10 +143,7 @@ function Headline({ period, history, against, currencySymbol, isAccount }) {
             label="Saved"
             value={money(period.saved)}
             change={savedChange(period)}
-            facts={[
-              { label: closeName, value: money(period.savedFrom.balance) },
-              period.projectedSaved != null && { label: 'Projected', value: money(period.projectedSaved) }
-            ].filter(Boolean)}
+            facts={period.projectedSaved != null ? [{ label: 'Projected', value: money(period.projectedSaved) }] : []}
             trend={trend('saved')}
             {...shared}
             against={closeName}
