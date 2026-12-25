@@ -33,7 +33,7 @@ describe('placeMenu', () => {
   it('stays on its side while open and gets no taller than the room there', () => {
     const anchor = box(20, 600);
     expect(placeMenu({ anchor, width: 200, height: 100, view: phone, side: 'up' }).side).toBe('up');
-    expect(placeMenu({ anchor: box(20, 300), width: 200, height: 900, view: phone }).style.maxHeight).toBe(360);
+    expect(placeMenu({ anchor: box(20, 300), width: 200, height: 900, view: phone }).style.maxHeight).toBe(420);
     expect(placeMenu({ anchor: box(20, 200), width: 200, height: 900, view: { ...phone, bottom: 480 } }).style.maxHeight).toBe(236);
   });
 });

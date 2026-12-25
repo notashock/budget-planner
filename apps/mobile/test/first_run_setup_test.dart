@@ -49,7 +49,7 @@ void main() {
     expect(budget.needsSetup, isTrue);
     await pumpShell(tester, budget);
     expect(find.byType(OnboardingScreen), findsOneWidget);
-    expect(find.text('Welcome to Budget Planner'), findsOneWidget);
+    expect(find.text('Welcome'), findsOneWidget);
   });
 
   testWidgets('an earlier month without accounts is not first-run setup', (tester) async {
@@ -66,7 +66,7 @@ void main() {
     await pumpShell(tester, budget);
 
     await tapKey(tester, 'ob-get-started');
-    expect(find.text('Add your main account'), findsOneWidget);
+    expect(find.text('Your main account'), findsOneWidget);
     await tapKey(tester, 'ob-continue');
     expect(find.text('Please provide an account name.'), findsOneWidget);
     expect(fb.writes, isEmpty);

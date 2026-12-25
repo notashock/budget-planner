@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
-import { SparklesIcon } from './Icons.jsx';
+import legal from '../legal.json';
+import { AppIcon } from './AppIcon.jsx';
+import { LegalLinks } from './LegalPage.jsx';
 
 /**
  * Sign in / create account, in the same grouped style as first-run setup.
@@ -29,12 +31,11 @@ export function AuthScreen({ onLogin, onRegister, notice = '' }) {
   return (
     <div className="ob-screen">
       <div className="ob-card">
+        <div className="ob-topbar" />
         <form className="ob-page ob-auth" onSubmit={handleSubmit}>
-          <div className="ob-appmark ob-auth-mark" aria-hidden="true"><SparklesIcon size={30} /></div>
+          <AppIcon className="ob-appmark" />
           <h1 className="ob-title">{isRegister ? 'Create your account' : 'Budget Planner'}</h1>
-          <p className="ob-subtitle">
-            {isRegister ? 'Plan your month and always know what’s safe to spend.' : 'Sign in to your planner.'}
-          </p>
+          <p className="ob-subtitle">See where your money goes.</p>
 
           <div className="ob-segmented" role="radiogroup" aria-label="Sign in or create account">
             {[['Sign in', false], ['Create account', true]].map(([label, reg]) => (
@@ -61,12 +62,14 @@ export function AuthScreen({ onLogin, onRegister, notice = '' }) {
             </label>
           </div>
 
-          {error && <p className="ob-error" role="alert" style={{ marginTop: 12 }}>{error}</p>}
+          {error && <p className="ob-error" role="alert">{error}</p>}
 
           <div className="ob-footer">
             <button type="submit" className="ob-primary" disabled={loading}>
               {loading ? 'Please wait…' : isRegister ? 'Create account' : 'Sign in'}
             </button>
+            {isRegister ? <LegalLinks prefix="Signing up accepts the" joiner="and" /> : <LegalLinks />}
+            <p className="ob-notice">{legal.notice}</p>
           </div>
         </form>
       </div>

@@ -173,6 +173,8 @@ void main() {
     expect(lock.lockAfter, LockAfter.fiveMinutes);
 
     auth.succeed = false;
+    await tester.ensureVisible(find.byKey(const ValueKey('app-lock-switch')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('app-lock-switch')));
     await tester.pumpAndSettle();
     expect(lock.isEnabled, isTrue, reason: 'turning it off asks too');

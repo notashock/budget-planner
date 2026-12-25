@@ -216,7 +216,7 @@ export function AssistantScreen({
           <span className="card-title">Timeline analysis & suggestions</span>
         </div>
         <p style={{ fontSize: 'var(--fs-xs)', color: 'var(--text-secondary)', marginBottom: '10px' }}>
-          Analyzes the deterministic engine output and provides actionable suggestions if your safety floor is breached.
+          Suggestions only. Not financial advice.
         </p>
 
         <button
