@@ -190,7 +190,8 @@ export function UnifiedEntryModal({
   const [dayOfMonth, setDayOfMonth] = useState(now.getDate() || 1);
   const [priority, setPriority] = useState(0);
   const [isFixed, setIsFixed] = useState(true);
-  const [isPaid, setIsPaid] = useState(false);
+  // Paying is done from the list or the details, never by editing the plan
+  const isPaid = Boolean(initialItem?.isPaid);
   const [matchedItemId, setMatchedItemId] = useState('');
   // Refund: the spent transaction it gives money back for
   const [refundTargetId, setRefundTargetId] = useState('');
@@ -386,7 +387,6 @@ export function UnifiedEntryModal({
     setDayOfMonth(d.dayOfMonth);
     setPriority(d.priority);
     setIsFixed(d.isFixed);
-    setIsPaid(d.isPaid);
   };
 
   // Initialize or reset state on open / initialItem change
@@ -484,7 +484,6 @@ export function UnifiedEntryModal({
           setTag(initialItem.category || initialItem.tag || 'Other');
           setPriority(initialItem.priority ?? 0);
           setIsFixed(Boolean(initialItem.isFixed));
-          setIsPaid(Boolean(initialItem.isPaid));
 
           const year = month?.year || now.getFullYear();
           const monthNum = month?.month || (now.getMonth() + 1);
@@ -606,7 +605,6 @@ export function UnifiedEntryModal({
         setItemType(favouriteChoice('repeat', ['one-time', 'recurring'], 'one-time'));
         setPriority(0);
         setIsFixed(favouriteChoice('rollover', [true, false], true));
-        setIsPaid(false);
         setDayOfMonth(now.getDate() || 1);
         setShowVariableInfo(false);
         restoreDraft();
@@ -633,7 +631,7 @@ export function UnifiedEntryModal({
     setEditSnapshot({
       amount: String(amount || ''), date, accountId: String(accountId || ''), destAccountId: String(destAccountId || ''),
       description, tag, incomeTag, itemType, dayOfMonth: Number(dayOfMonth) || 1, priority: Number(priority) || 0,
-      isFixed, isPaid, isRefund, place: place.name.trim()
+      isFixed, isRefund, place: place.name.trim()
     });
     setSnapshotPending(false);
     restoreDraft();
@@ -653,7 +651,7 @@ export function UnifiedEntryModal({
     rememberEntryDraft(draftKey, {
       mode, moveTarget, amount, description, date, place, accountType, accountId, destAccountType, destAccountId, cardId,
       tag, incomeTag, otherOpen, customCategory, categoryTouched, isRefund, refundTargetId, matchedItemId,
-      itemType, dayOfMonth, priority, isFixed, isPaid
+      itemType, dayOfMonth, priority, isFixed
     });
   });
 
@@ -1078,7 +1076,6 @@ export function UnifiedEntryModal({
     if (mode === 'plan') {
       push('Repeat', editSnapshot.itemType === 'recurring' ? 'Monthly' : 'Once', itemType === 'recurring' ? 'Monthly' : 'Once');
       if (itemType === 'recurring') push('Rollover', editSnapshot.isFixed ? 'Fixed' : 'Variable', isFixed ? 'Fixed' : 'Variable');
-      push('Status', editSnapshot.isPaid ? 'Paid' : 'Planned', isPaid ? 'Paid' : 'Planned');
     }
     return out;
   })();
@@ -1395,7 +1392,6 @@ export function UnifiedEntryModal({
       type: itemType,
       name: description.trim(),
       priority: Number(priority) || 0,
-      isPaid,
       // Fixed or Variable is a choice for monthly plans only
       isFixed: itemType === 'recurring' ? isFixed : true,
       accountType,
@@ -2517,27 +2513,6 @@ export function UnifiedEntryModal({
                   <button type="button" className="link-btn" onClick={() => handleSwitchMode('log')}>
                     Already paid? Log it as spend
                   </button>
-                ) : mode === 'plan' ? (
-                  <div
-                    className="recurring-toggle-switch"
-                    onClick={() => setIsPaid((prev) => !prev)}
-                    title={isPaid ? 'Payment done - click to toggle pending' : 'Payment pending - click to mark done'}
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        setIsPaid((prev) => !prev);
-                      }
-                    }}
-                  >
-                    <div className={`recurring-toggle-track ${isPaid ? 'active' : ''}`}>
-                      <div className="recurring-toggle-thumb" />
-                    </div>
-                    <span className={`recurring-toggle-label ${isPaid ? 'is-on' : ''}`}>
-                      {isPaid ? 'Payment done' : 'Payment pending'}
-                    </span>
-                  </div>
                 ) : canAddAnother ? (
                   <button
                     type="button"

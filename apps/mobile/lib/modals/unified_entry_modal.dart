@@ -170,7 +170,6 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
 
   // Editing: the plan's paid switch, the inline delete / change-type menus,
   // and the values the "Changing: …" line compares against
-  bool _isPaid = false;
   bool _confirmDelete = false;
   bool _showConvert = false;
   bool _deleting = false;
@@ -486,7 +485,6 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
       _itemType = t.recurrence != null ? 'recurring' : 'one-time';
       if (_itemType == 'recurring') _dayCtrl.text = '${t.recurrenceDay ?? parsed?.day ?? 1}';
       _isFixed = t.isFixed;
-      _isPaid = !t.isPlanned;
     }
     final accType = _accountTypeOf(budget, t.accountId);
     if (t.accountId != null) {
@@ -1646,7 +1644,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
   /// the calendar, which then shows the picked date.
   Widget _dateRail(String label) {
     final t = _today;
-    final logged = _isPaid || (_activeType != EntryType.item && _activeType != EntryType.goal);
+    final logged = _activeType != EntryType.item && _activeType != EntryType.goal;
     final presets = logged
         ? [t, DateTime(t.year, t.month, t.day - 1), DateTime(t.year, t.month, t.day - 2)]
         : [t, DateTime(t.year, t.month, t.day + 1)];
@@ -1752,7 +1750,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
   /// Spends, income and moves can't be dated after today; a one-time plan can't be before it.
   Future<DateTime?> _pickEntryDate() {
     final logged = _activeType == EntryType.transaction || _activeType == EntryType.income || _activeType == EntryType.transfer;
-    final plan = _activeType == EntryType.item && !_isPaid;
+    final plan = _activeType == EntryType.item;
     return showAppDatePicker(context, _selectedDate,
         firstDate: plan ? _today : null, lastDate: logged ? _today : null);
   }
@@ -1771,7 +1769,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
     if ((_activeType == EntryType.transaction || _activeType == EntryType.income) && day.isAfter(_today)) {
       return "A spend or income can't be dated in the future.";
     }
-    if (_activeType == EntryType.item && !isRecurring && !_isPaid && day.isBefore(_today)) {
+    if (_activeType == EntryType.item && !isRecurring && day.isBefore(_today)) {
       return "A planned payment can't be dated in the past.";
     }
     return null;
@@ -1850,7 +1848,6 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
       if (_activeType == EntryType.item) ...{
         'Repeat': recurring ? 'Monthly' : 'One-time',
         if (recurring) 'Rollover': _isFixed ? 'Fixed' : 'Variable',
-        'Status': _isPaid ? 'Paid' : 'Planned',
       },
       if (_activeType == EntryType.goal) 'Priority': const ['High', 'Medium', 'Low'][_goalPriority.clamp(0, 2)],
     };
@@ -2020,28 +2017,6 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
               key: const ValueKey('entry-already-paid'),
               onPressed: () => setState(() => _activeType = EntryType.transaction),
               child: const Text('Already paid?', overflow: TextOverflow.ellipsis),
-            ),
-          )
-        else if (isPlan)
-          Expanded(
-            child: Semantics(
-              toggled: _isPaid,
-              label: _isPaid ? 'Payment done' : 'Payment pending',
-              child: InkWell(
-                key: const ValueKey('entry-paid-toggle'),
-                onTap: () => setState(() => _isPaid = !_isPaid),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  ExcludeSemantics(
-                    child: Switch(value: _isPaid, onChanged: (v) => setState(() => _isPaid = v)),
-                  ),
-                  const SizedBox(width: 4),
-                  Flexible(
-                    child: Text(_isPaid ? 'Payment done' : 'Payment pending',
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTypography.inter(fontSize: 13, fontWeight: FontWeight.w600, color: _isPaid ? p.goodInk : p.textSecondary)),
-                  ),
-                ]),
-              ),
             ),
           )
         else if (_canAddAnother)
@@ -2417,7 +2392,6 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
           'type': _itemType,
           'category': cat.isNotEmpty ? cat : 'Other',
           'isFixed': isRecurring ? _isFixed : true,
-          if (_isEditing) 'isPaid': _isPaid,
           if (_selectedAccountId != null) ...{
             'accountType': isWallet ? 'wallet' : 'bank',
             if (!isWallet) 'bankAccountId': _selectedAccountId,

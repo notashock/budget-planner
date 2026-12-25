@@ -573,8 +573,7 @@
 .entry-btn-3,
 .entry-segment-btn,
 .entry-toggle,
-.modal-footer-row button,
-.recurring-toggle-label {
+.modal-footer-row button {
   white-space: nowrap;
 }
 

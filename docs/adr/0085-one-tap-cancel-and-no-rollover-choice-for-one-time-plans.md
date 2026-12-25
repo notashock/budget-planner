@@ -10,6 +10,7 @@ Status: proposed (asked for by Ashok, 25 Dec 2026).
 - Cancelling one occurrence of a monthly plan leaves the later ones.
 - Undo is refused in a closed month, and for a card bill that has been paid.
 - Fixed or Variable is asked for monthly plans only. A one-time plan is always stored as Fixed, whatever an older app sends.
+- The plan form has no paid toggle. A plan is marked paid from its row or its details, and editing it never changes whether it is paid.
 
 ## Consequences
 
