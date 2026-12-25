@@ -68,8 +68,9 @@ void main() {
     expect(inStat('Income', '▲ 10%'), findsOneWidget);
     expect(inStat('Saved', '₹43,000'), findsOneWidget);
     expect(inStat('Saved', '▲ 56%'), findsOneWidget);
-    expect(inStat('Saved', 'Nov close'), findsOneWidget);
-    expect(inStat('Saved', '₹77,000'), findsOneWidget);
+    // The close it is measured from is not shown
+    expect(inStat('Saved', '₹77,000'), findsNothing);
+    expect(inStat('Saved', 'vs ₹77,000'), findsNothing);
     expect(inStat('Saved', 'Projected'), findsOneWidget);
     expect(inStat('Saved', '₹31,100'), findsOneWidget);
     expect(find.text('Rest of this month'), findsOneWidget);
