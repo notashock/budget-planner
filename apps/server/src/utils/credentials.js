@@ -1,0 +1,70 @@
+import bcrypt from 'bcryptjs';
+import { config } from '../config.js';
+import { db, withTransaction } from '../db/index.js';
+import * as s from '../db/schema.js';
+import { setAuthCookie } from './authCookie.js';
+import { signToken } from './jwt.js';
+
+const MIN_PASSWORD_LENGTH = 8;
+// bcrypt reads no further, so anything after this would silently not count
+const MAX_PASSWORD_BYTES = 72;
+
+export const normalizeEmail = (email) => (typeof email === 'string' ? email.trim().toLowerCase() : '');
+
+/** A plain address with no spaces or markup characters, one @, and a dotted domain. */
+export function isValidEmail(email) {
+  return email.length <= 254 && /^[^\s@<>()",;:]+@[^\s@<>()",;:']+\.[^\s@<>()",;:']{2,}$/.test(email);
+}
+
+/** Why a new password can't be used, or null. */
+export function passwordProblem(password) {
+  if (typeof password !== 'string' || password.length < MIN_PASSWORD_LENGTH) {
+    return `Password must be at least ${MIN_PASSWORD_LENGTH} characters`;
+  }
+  if (Buffer.byteLength(password, 'utf8') > MAX_PASSWORD_BYTES) {
+    return `Password can be at most ${MAX_PASSWORD_BYTES} characters`;
+  }
+  return null;
+}
+
+export const hashPassword = (password) => bcrypt.hash(password, 10);
+
+/** The user as both apps see it. */
+export const publicUser = (user) => ({
+  id: user.id, _id: user.id, email: user.email, emailVerified: Boolean(user.emailVerifiedAt)
+});
+
+/** A new user with default settings. Throws 23505 when the email is taken. */
+export async function createUser(email, passwordHash, { emailVerifiedAt = null } = {}) {
+  return withTransaction(async () => {
+    const [user] = await db.insert(s.users).values({ email, passwordHash, emailVerifiedAt }).returning();
+    await db.insert(s.settings).values({
+      userId: user.id,
+      defaultIncomeAmount: 0,
+      defaultIncomeCreditDay: 1,
+      defaultSafetyFloor: 0,
+      defaultUnplannedAllowance: 0,
+      currencySymbol: '₹',
+      aiAssistantEnabled: false,
+      theme: 'system'
+    });
+    return user;
+  });
+}
+
+export const isDuplicate = (err) => (err.code ?? err.cause?.code) === '23505';
+
+/**
+ * Signs `user` in and gives the answer's body. The web app (which sends X-Requested-With)
+ * gets its login only as the httpOnly cookie, so page scripts never see it; the mobile
+ * app keeps the token itself.
+ */
+export function startLogin(req, res, user) {
+  const token = signToken(
+    { userId: user.id, email: user.email, sessionVersion: user.sessionVersion },
+    config.jwtSecret,
+    config.sessionMaxAgeDays
+  );
+  setAuthCookie(res, token);
+  return { user: publicUser(user), ...(req.get('X-Requested-With') ? {} : { token }) };
+}

@@ -4,6 +4,7 @@ import { isCronAuthorized } from '../utils/cronAuth.js';
 import { pool } from '../db/index.js';
 import { dropExpiredKeys } from '../middleware/idempotency.js';
 import { dropEndedWindows } from '../middleware/rateLimitStore.js';
+import { dropExpiredCodes } from '../services/emailCodes.js';
 
 /**
  * Scheduled jobs, called by Vercel Cron (vercel.json). app.js mounts this before
@@ -18,7 +19,7 @@ cronRouter.get('/salary-cycle', async (req, res) => {
     return res.status(401).json({ status: 'error', message: 'Unauthorized cron request' });
   }
   await SalaryCycleJob.runJob(); // logs its own failures, user by user
-  for (const cleanUp of [dropExpiredKeys, dropEndedWindows]) {
+  for (const cleanUp of [dropExpiredKeys, dropEndedWindows, dropExpiredCodes]) {
     await cleanUp(pool).catch((err) => console.warn('[Cron] Clean-up failed:', err.message));
   }
   return res.json({ status: 'success', timestamp: new Date().toISOString() });

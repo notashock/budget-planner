@@ -11,28 +11,20 @@ import { resolveAuthUser, requireAuth, isValidUuid } from '../middleware/auth.js
 import { serialize } from '../utils/serializer.js';
 import { sharedRateLimitStore } from '../middleware/rateLimitStore.js';
 import { safeError } from '../utils/safeError.js';
+import {
+  createUser, hashPassword, isDuplicate, isValidEmail, normalizeEmail, passwordProblem, publicUser, startLogin
+} from '../utils/credentials.js';
+import { mailer } from '../services/mailer.js';
+import { authEmailRouter, codeSendLimits, sendSignupCode } from './authEmail.js';
 
 export const authRouter = express.Router();
+authRouter.use(authEmailRouter);
 
-const MIN_PASSWORD_LENGTH = 8;
-// bcrypt reads no further, so anything after this would silently not count
-const MAX_PASSWORD_BYTES = 72;
 const DAY_SEC = 24 * 60 * 60;
 
 // Checked when the email has no account, so that answer takes as long as a wrong
 // password does and the timing doesn't tell which emails are registered.
 const NO_ACCOUNT_HASH = bcrypt.hashSync('no account has this password', 10);
-
-/**
- * The sign-in answer. The web app (which sends X-Requested-With) gets its login only as
- * the httpOnly cookie, so page scripts never see it; the mobile app keeps the token itself.
- */
-function signedIn(req, user, token) {
-  return {
-    user: { id: user.id, _id: user.id, email: user.email },
-    ...(req.get('X-Requested-With') ? {} : { token })
-  };
-}
 
 /**
  * A fresh token for a login past half its life, so someone who uses the app every
@@ -92,70 +84,38 @@ const registerLimiter = rateLimit({
   legacyHeaders: false,
   store: sharedRateLimitStore('register-ip'),
   passOnStoreError: true,
-  skip: () => process.env.NODE_ENV === 'test',
+  // With email codes on, the limits on sending codes apply instead
+  skip: () => process.env.NODE_ENV === 'test' || mailer.enabled(),
   message: { error: 'Too many registrations from this IP. Please try again later.' }
 });
 
-// Register new user
-authRouter.post('/register', registerLimiter, async (req, res) => {
+const signupCodeLimits = codeSendLimits.map((limit) => (req, res, next) => (mailer.enabled() ? limit(req, res, next) : next()));
+
+// Register new user. When this server can send email, this only sends a code and
+// /register/confirm creates the account (ADR 0092).
+authRouter.post('/register', registerLimiter, signupCodeLimits, async (req, res) => {
   try {
-    const { email, password } = req.body;
-    if (!email || !password || typeof email !== 'string' || typeof password !== 'string') {
+    const { password } = req.body;
+    const email = normalizeEmail(req.body.email);
+    if (!email || !password || typeof password !== 'string') {
       return res.status(400).json({ error: 'Valid email and password required' });
     }
+    if (!isValidEmail(email)) return res.status(400).json({ error: 'Enter a valid email address' });
+    const problem = passwordProblem(password);
+    if (problem) return res.status(400).json({ error: problem });
 
-    // Real validation instead of pattern blocking: a plain address with no spaces
-    // or markup characters, one @, and a dotted domain.
-    const trimmedEmail = email.trim();
-    if (trimmedEmail.length > 254 || !/^[^\s@<>()",;:]+@[^\s@<>()",;:']+\.[^\s@<>()",;:']{2,}$/.test(trimmedEmail)) {
-      return res.status(400).json({ error: 'Enter a valid email address' });
+    if (mailer.enabled()) {
+      // Apps from before email codes have nowhere to type one
+      if (req.body.emailCode !== true) {
+        return res.status(400).json({ error: 'Update the app, or refresh this page, to create an account' });
+      }
+      return await sendSignupCode(res, email);
     }
 
-    if (password.length < MIN_PASSWORD_LENGTH) {
-      return res.status(400).json({ error: `Password must be at least ${MIN_PASSWORD_LENGTH} characters` });
-    }
-
-    if (Buffer.byteLength(password, 'utf8') > MAX_PASSWORD_BYTES) {
-      return res.status(400).json({ error: `Password can be at most ${MAX_PASSWORD_BYTES} characters` });
-    }
-
-    const normalizedEmail = email.trim().toLowerCase();
-    const existing = await db.query.users.findFirst({
-      where: eq(s.users.email, normalizedEmail)
-    });
-    if (existing) {
-      return res.status(409).json({ error: 'Email already registered' });
-    }
-
-    const passwordHash = await bcrypt.hash(password, 10);
-    const [user] = await db.insert(s.users).values({
-      email: normalizedEmail,
-      passwordHash
-    }).returning();
-
-    // Create default settings for user
-    await db.insert(s.settings).values({
-      userId: user.id,
-      defaultIncomeAmount: 0,
-      defaultIncomeCreditDay: 1,
-      defaultSafetyFloor: 0,
-      defaultUnplannedAllowance: 0,
-      currencySymbol: '₹',
-      aiAssistantEnabled: false,
-      theme: 'system'
-    });
-
-    const token = signToken(
-      { userId: user.id, email: user.email, sessionVersion: user.sessionVersion },
-      config.jwtSecret,
-      config.sessionMaxAgeDays
-    );
-
-    setAuthCookie(res, token);
-    return res.status(201).json(signedIn(req, user, token));
+    const user = await createUser(email, await hashPassword(password));
+    return res.status(201).json(startLogin(req, res, user));
   } catch (err) {
-    // Two sign-ups with one email at the same moment: the second is refused by the database
-    if ((err.code ?? err.cause?.code) === '23505') return res.status(409).json({ error: 'Email already registered' });
+    if (isDuplicate(err)) return res.status(409).json({ error: 'Email already registered' });
     console.error('Registration error:', safeError(err));
     return res.status(500).json({ error: 'Failed to register user' });
   }
@@ -178,14 +138,7 @@ authRouter.post('/login', loginLimiter, loginEmailLimiter, async (req, res) => {
       return res.status(401).json({ error: 'Invalid credentials' });
     }
 
-    const token = signToken(
-      { userId: user.id, email: user.email, sessionVersion: user.sessionVersion },
-      config.jwtSecret,
-      config.sessionMaxAgeDays
-    );
-
-    setAuthCookie(res, token);
-    return res.json(signedIn(req, user, token));
+    return res.json(startLogin(req, res, user));
   } catch (err) {
     console.error('Login error:', safeError(err));
     return res.status(500).json({ error: 'Login failed' });
@@ -249,7 +202,7 @@ authRouter.get('/me', async (req, res) => {
     }
 
     return res.json({
-      user: { id: user.id, _id: user.id, email: user.email },
+      user: publicUser(user),
       settings: serialize(userSettings),
       // Only the mobile app keeps its own token; page scripts never see the cookie's
       ...(viaBearer && renewed ? { token: renewed } : {})

@@ -112,6 +112,15 @@ export const config = {
   sessionRenewalLimitDays: Number(process.env.SESSION_RENEWAL_LIMIT_DAYS) || 90,
   corsOrigin: resolveCorsOrigin(process.env.CORS_ORIGIN, { isProduction: isProd }),
   isProduction: isProd,
-  geminiApiKey: process.env.GEMINI_API_KEY || ''
+  geminiApiKey: process.env.GEMINI_API_KEY || '',
+  // Sends the email codes (services/mailer.js). Off until the user and password are set.
+  mail: {
+    host: process.env.SMTP_HOST || 'smtp.gmail.com',
+    port: Number(process.env.SMTP_PORT) || 465,
+    user: (process.env.SMTP_USER || '').trim(),
+    // Google shows an app password in groups of four; the spaces aren't part of it
+    pass: (process.env.SMTP_PASS || '').replace(/\s+/g, ''),
+    from: (process.env.MAIL_FROM || process.env.SMTP_USER || '').trim()
+  }
 };
 

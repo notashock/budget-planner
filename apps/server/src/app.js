@@ -6,6 +6,7 @@ import { fileURLToPath } from 'url';
 import { config } from './config.js';
 import { defenseFirewall } from './middleware/defense.js';
 import { rejectCancelledLogins } from './middleware/auth.js';
+import { userRequestLimit } from './middleware/userLimit.js';
 import { responseEnvelope } from './middleware/envelope.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { inputRules } from './middleware/inputRules.js';
@@ -104,6 +105,7 @@ export function createApp(options = {}) {
 
   // Before the idempotency replay below, which answers without reaching a route
   if (config.databaseUrl) app.use('/api', rejectCancelledLogins);
+  app.use('/api', userRequestLimit(options.userRequestsPerMinute));
 
   // Writes that carry an Idempotency-Key replay their first response on retry
   // (the mobile app sends one on every write). Tests can pass their own store.
