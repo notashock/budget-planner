@@ -19,7 +19,7 @@ import '../widgets/plan_glance.dart';
 import '../widgets/irregular_dashboard.dart';
 import '../engine/income_engine.dart';
 import '../widgets/web_icons.dart';
-import '../widgets/glass.dart';
+import '../widgets/account_pills.dart';
 
 class PlanScreen extends StatefulWidget {
   const PlanScreen({super.key});
@@ -327,90 +327,23 @@ class _PlanScreenState extends State<PlanScreen> {
     // web's "All" pill is the sum of the account pills.
     final all = accounts.fold<int>(0, (sum, x) => sum + (todayOf(x.$1) ?? 0));
 
-    return SizedBox(
-      height: 38,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        children: [
-          _buildFilterPill(id: 'all', label: 'All', amount: all, currencySymbol: currencySymbol),
-          for (final (a, icon, fallback) in accounts) ...[
-            const SizedBox(width: 6),
-            Builder(builder: (_) {
-              final bal = todayOf(a);
-              return _buildFilterPill(
-                id: a.id,
-                label: a.name.isEmpty ? fallback : a.name,
-                amount: bal,
-                icon: icon,
-                hasBreach: bal != null && bal < a.minimumBalance,
-                headroom: a.minimumBalance > 0 && bal != null ? getHeadroom(bal, a.minimumBalance) : null,
-                currencySymbol: currencySymbol,
-              );
-            }),
-          ],
-        ],
-      ),
-    );
-  }
-
-  /// web's `.account-filter-pill`: surface pill, the selected one inverted
-  /// (text colour background), with a 2 px headroom bar along the bottom.
-  Widget _buildFilterPill({
-    required String id,
-    required String label,
-    int? amount,
-    WebIconData? icon,
-    bool hasBreach = false,
-    Headroom? headroom,
-    String currencySymbol = kDefaultCurrencySymbol,
-  }) {
-    final p = context.palette;
-    final isSelected = _selectedAccountId == id;
-    final fg = isSelected ? p.bg : p.textSecondary;
-    final headroomColour = switch (headroom?.status) { 'breached' => p.bad, 'warning' => p.warn, _ => p.good };
-    return Semantics(
-      selected: isSelected,
-      button: true,
-      child: Material(
-        color: isSelected ? p.text : p.glassFill,
-        shape: StadiumBorder(side: BorderSide(color: isSelected ? p.text : (hasBreach ? p.bad : p.border))),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () => setState(() => _selectedAccountId = id),
-          child: Stack(children: [
-            Container(
-              constraints: const BoxConstraints(minHeight: 34),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                if (icon != null) ...[WebIcon(icon, size: 12, color: fg), const SizedBox(width: 6)],
-                Text(label,
-                    style: AppTypography.inter(
-                        fontSize: 12, fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500, color: fg)),
-                if (amount != null) ...[
-                  const SizedBox(width: 6),
-                  Opacity(
-                    opacity: isSelected ? 1 : 0.8,
-                    child: Text(formatCurrencyWhole(amount, symbol: currencySymbol),
-                        style: AppTypography.inter(fontSize: 12, fontWeight: FontWeight.w700, color: fg)),
-                  ),
-                ],
-                if (hasBreach) ...[const SizedBox(width: 6), WebIcon(WebIcons.alertTriangle, size: 10, color: p.bad)],
-              ]),
+    String money(int v) => formatCurrencyWhole(v, symbol: currencySymbol);
+    return AccountPills(
+      selectedId: _selectedAccountId,
+      onSelected: (id) => setState(() => _selectedAccountId = id),
+      pills: [
+        AccountPill(id: 'all', label: 'All', amount: money(all)),
+        for (final (a, icon, fallback) in accounts)
+          if (todayOf(a) case final bal)
+            AccountPill(
+              id: a.id,
+              label: a.name.isEmpty ? fallback : a.name,
+              amount: bal == null ? null : money(bal),
+              icon: icon,
+              hasBreach: bal != null && bal < a.minimumBalance,
+              headroom: a.minimumBalance > 0 && bal != null ? getHeadroom(bal, a.minimumBalance) : null,
             ),
-            if (headroom != null)
-              Positioned(
-                left: 0,
-                bottom: 0,
-                right: 0,
-                child: FractionallySizedBox(
-                  alignment: Alignment.centerLeft,
-                  widthFactor: headroom.ratio < 0.06 ? 0.06 : headroom.ratio,
-                  child: Container(height: 2, color: headroomColour),
-                ),
-              ),
-          ]),
-        ),
-      ),
+      ],
     );
   }
 
