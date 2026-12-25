@@ -191,7 +191,9 @@
 
 /* ---- Lists: the picture of a removed row, fading where it stood ---- */
 .motion-list { position: relative; }
-.motion-ghost { position: absolute; margin: 0; pointer-events: none; }
+.motion-ghost { position: absolute; z-index: -1; margin: 0; pointer-events: none; }
+/* Behind the rows that close up over it, but not behind the page */
+.motion-list:has(> .motion-ghost) { isolation: isolate; }
 
 /* ---- The raised part of a segmented control ---- */
 .seg-thumb {

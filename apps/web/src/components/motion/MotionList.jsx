@@ -76,9 +76,11 @@ export class MotionList extends React.Component {
     });
     parent.append(copy);
     this.root.current.append(parent);
-    parent.animate(
-      [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(0.96)' }],
-      { duration: SPRINGS.spatial.ms / 2, easing: 'ease-out', fill: 'forwards' }
+    // Closes at the pace the rows below move up, so an open card never lies over them
+    animateSpring(
+      parent,
+      [{ opacity: 1, clipPath: 'inset(0 0 0 0)' }, { opacity: 0, clipPath: 'inset(0 0 100% 0)' }],
+      SPRINGS.spatial, { fill: 'forwards' }
     ).finished.catch(() => {}).then(() => parent.remove());
   }
 

@@ -31,6 +31,7 @@ import {
   writeCachedSimulation,
   writeCachedAccountSimulations
 } from './utils/userScope.js';
+import { haptics } from './utils/haptics.js';
 import { localTodayIso } from './utils/localDate.js';
 
 // Code that the first screen does not need loads in its own chunk: the entry
@@ -797,6 +798,7 @@ export default function App() {
       setTransactions((prev) => prev.filter((t) => (t.id || t._id) !== id && t.plannedItemId !== id && t.legacyItemId !== id));
       setItems((prev) => prev.filter((i) => (i.id || i._id) !== id));
       await api.deleteTransaction(id);
+      haptics.confirm();
       if (currentMonth) {
         await Promise.all([
           loadMonthDetails(currentMonth.year, currentMonth.month),
@@ -806,6 +808,7 @@ export default function App() {
         await Promise.all([loadHistory(), loadAccounts()]);
       }
     } catch (err) {
+      haptics.reject();
       alert(err.message || 'Failed to delete transaction');
       if (currentMonth) {
         await loadMonthDetails(currentMonth.year, currentMonth.month);
@@ -954,6 +957,7 @@ export default function App() {
       setItems((prev) => prev.filter((i) => (i.id || i._id) !== id));
       setTransactions((prev) => prev.filter((t) => (t.id || t._id) !== id && t.plannedItemId !== id && t.legacyItemId !== id));
       await api.deleteItem(id);
+      haptics.confirm();
       if (currentMonth) {
         await Promise.all([
           loadMonthDetails(currentMonth.year, currentMonth.month),
@@ -961,6 +965,7 @@ export default function App() {
         ]);
       }
     } catch (err) {
+      haptics.reject();
       alert(err.message || 'Failed to delete item');
       if (currentMonth) {
         await loadMonthDetails(currentMonth.year, currentMonth.month);
@@ -1206,9 +1211,11 @@ export default function App() {
     if (!(await confirm({ title: 'Delete this transfer?', confirmLabel: 'Delete', danger: true }))) return;
     try {
       await api.deleteTransfer(id);
+      haptics.confirm();
       await loadAccounts();
       await loadMonthDetails(currentMonth.year, currentMonth.month);
     } catch (err) {
+      haptics.reject();
       alert(err.message || 'Failed to delete transfer');
     }
   };

@@ -32,10 +32,10 @@ export function isStill() {
 }
 
 /** element.animate on a spring; an older browser without linear() eases out instead. */
-export function animateSpring(el, frames, spring = SPRINGS.spatial) {
+export function animateSpring(el, frames, spring = SPRINGS.spatial, options = {}) {
   try {
-    return el.animate(frames, { duration: spring.ms, easing: springEasing(spring) });
+    return el.animate(frames, { duration: spring.ms, easing: springEasing(spring), ...options });
   } catch {
-    return el.animate(frames, { duration: 220, easing: 'ease-out' });
+    return el.animate(frames, { duration: 220, easing: 'ease-out', ...options });
   }
 }
