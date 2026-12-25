@@ -13,12 +13,13 @@ import '../engine/net_position.dart';
 import '../engine/plan_insights.dart';
 import '../modals/pay_with_undo.dart';
 import '../modals/cancel_with_undo.dart';
-import '../modals/transaction_detail_modal.dart';
 import '../widgets/plan_glance.dart';
 import '../widgets/irregular_dashboard.dart';
 import '../engine/income_engine.dart';
 import '../widgets/web_icons.dart';
 import '../widgets/account_pills.dart';
+import '../widgets/transaction_details.dart';
+import '../widgets/motion.dart';
 
 class PlanScreen extends StatefulWidget {
   const PlanScreen({super.key});
@@ -163,7 +164,7 @@ class _PlanScreenState extends State<PlanScreen> {
 
               // 3. At a glance (web's .plan-glance): one number, where today's
               // money is promised, and what's due. Tapping the number opens Details.
-              MonthHealthHero(
+              FadeSlideIn(key: const ValueKey('in-hero'), index: 0, child: MonthHealthHero(
                 rate: activeSimulation.safeVelocity.safeDailyAmount,
                 daysLeft: activeSimulation.safeVelocity.remainingDays,
                 verdict: verdict,
@@ -172,9 +173,9 @@ class _PlanScreenState extends State<PlanScreen> {
                 currencySymbol: currencySymbol,
                 detailsOpen: false,
                 onToggleDetails: openDetails,
-              ),
+              )),
               const SizedBox(height: 12),
-              CashAllocationBar(
+              FadeSlideIn(key: const ValueKey('in-split'), index: 1, child: CashAllocationBar(
                 todayBalance: activeSimulation.todaysBalance,
                 allocation: buildCashAllocation(
                   todayBalance: activeSimulation.todaysBalance,
@@ -186,16 +187,16 @@ class _PlanScreenState extends State<PlanScreen> {
                   freeSurplus: sv.freeSurplus,
                 ),
                 currencySymbol: currencySymbol,
-              ),
+              )),
               if (upcomingToday != null || unbilled != null) ...[
                 const SizedBox(height: 12),
-                DueSoonCard(
+                FadeSlideIn(key: const ValueKey('in-due'), index: 2, child: DueSoonCard(
                   events: activeSimulation.allEvents,
                   today: upcomingToday,
                   currencySymbol: currencySymbol,
                   onPay: (e) => _payUpcoming(context, e, realToday, selectedAccount?.id),
                   unbilled: unbilled,
-                ),
+                )),
               ],
               const SizedBox(height: 12),
 
@@ -230,7 +231,6 @@ class _PlanScreenState extends State<PlanScreen> {
                   }
                   return null;
                 },
-                onOpen: (e) => TransactionDetailModal.show(context, timelineEvent: e, currencySymbol: currencySymbol),
               ),
             ],
           ),

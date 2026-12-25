@@ -4,6 +4,7 @@ import '../theme/app_palette.dart';
 import '../theme/app_typography.dart';
 import 'web_icons.dart';
 import 'glass.dart';
+import 'springs.dart';
 
 /// Web's Accounts building blocks (accounts-list.css): an uppercase section
 /// title over a rounded inset list, rows with an icon tile, and a footnote.
@@ -65,11 +66,17 @@ class AcctInset extends StatelessWidget {
       color: p.glassFill,
       borderRadius: BorderRadius.circular(14),
       clipBehavior: Clip.antiAlias,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        for (final (i, c) in children.indexed) ...[
-          if (i > 0) Divider(height: 1, thickness: 1, color: p.border),
-          c,
-        ],
+      child: MotionList(children: [
+        for (final (i, c) in children.indexed)
+          Column(
+            key: c.key == null ? ValueKey(i) : ValueKey<Key>(c.key!),
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (i > 0) Divider(height: 1, thickness: 1, color: p.border),
+              c,
+            ],
+          ),
       ]),
     );
   }
@@ -207,9 +214,10 @@ class AcctRow extends StatelessWidget {
           const SizedBox(width: 12),
           SizedBox(
             width: 12,
-            child: AnimatedRotation(
-              turns: open ? 0.25 : 0,
-              duration: const Duration(milliseconds: 150),
+            child: SpringBuilder(
+              value: open ? 0.25 : 0,
+              spring: AppSprings.spatialFast,
+              builder: (context, turns, child) => RotationTransition(turns: AlwaysStoppedAnimation(turns), child: child),
               child: Text('›', style: TextStyle(fontSize: 18, height: 1, color: p.textMuted)),
             ),
           ),
@@ -219,7 +227,7 @@ class AcctRow extends StatelessWidget {
     if (body == null) return row;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       row,
-      if (open) Padding(padding: const EdgeInsets.fromLTRB(14, 0, 14, 14), child: body),
+      FoldOpen(reveal: true, child: open ? Padding(padding: const EdgeInsets.fromLTRB(14, 0, 14, 14), child: body) : null),
     ]);
   }
 }

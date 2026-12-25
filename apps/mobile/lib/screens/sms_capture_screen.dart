@@ -12,6 +12,7 @@ import '../theme/app_typography.dart';
 import '../widgets/form_rows.dart';
 import 'detections_screen.dart';
 import '../widgets/screen_header.dart';
+import '../widgets/tab_states.dart';
 
 /// Settings > Bank SMS: the disclosure, the on switch, permissions, bank discovery
 /// (plan section 3c) and a box to try the parser on any message.
@@ -171,7 +172,7 @@ class _SmsCaptureScreenState extends State<SmsCaptureScreen> with WidgetsBinding
     return SubPage(
       title: 'Bank SMS',
       child: !_loaded
-          ? const Center(child: CircularProgressIndicator())
+          ? const Padding(padding: EdgeInsets.all(16), child: SkeletonLines())
           : ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
               children: [

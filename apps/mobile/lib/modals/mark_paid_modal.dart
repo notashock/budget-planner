@@ -10,6 +10,7 @@ import '../theme/app_palette.dart';
 import '../widgets/floor_breach_notice.dart';
 import '../widgets/app_date_picker.dart';
 import '../widgets/account_selector.dart';
+import '../widgets/haptics.dart';
 
 class MarkPaidModal extends StatefulWidget {
   final Transaction transaction;
@@ -122,6 +123,7 @@ class _MarkPaidModalState extends State<MarkPaidModal> {
         remainder: _remainder(dateStr),
       );
       if (mounted) {
+        Haptics.confirm();
         Navigator.of(context).pop(true);
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(result.keptNote('The payment') ?? 'Transaction successfully marked as paid'),
@@ -129,6 +131,7 @@ class _MarkPaidModalState extends State<MarkPaidModal> {
       }
     } catch (e) {
       if (mounted) {
+        Haptics.reject();
         setState(() {
           _submitting = false;
           _error = 'Couldn\u2019t mark this paid: $e';

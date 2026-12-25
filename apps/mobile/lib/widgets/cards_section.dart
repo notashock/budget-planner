@@ -9,6 +9,7 @@ import '../theme/app_typography.dart';
 import '../modals/card_modals.dart';
 import 'acct_inset.dart';
 import 'web_icons.dart';
+import 'springs.dart';
 
 String _shortDate(String? iso) {
   final s = iso ?? '';
@@ -175,11 +176,15 @@ class _CardsSectionState extends State<CardsSection> {
           const SizedBox(height: 12),
           ClipRRect(
             borderRadius: BorderRadius.circular(999),
-            child: LinearProgressIndicator(
+            child: SpringBuilder(
               value: util,
-              minHeight: 6,
-              backgroundColor: p.surfaceSubtle,
-              color: util > 0.8 ? p.bad : (util > 0.5 ? p.warn : p.text),
+              from: 0,
+              builder: (context, filled, _) => LinearProgressIndicator(
+                value: filled.clamp(0.0, 1.0),
+                minHeight: 6,
+                backgroundColor: p.surfaceSubtle,
+                color: util > 0.8 ? p.bad : (util > 0.5 ? p.warn : p.text),
+              ),
             ),
           ),
         ],

@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.provider.Settings
+import android.view.HapticFeedbackConstants
 import android.view.WindowManager
 import androidx.activity.result.contract.ActivityResultContracts
 import com.budgetplanner.budget_mobile.capture.AlertLocation
@@ -123,6 +124,20 @@ class MainActivity : FlutterFragmentActivity() {
                     }
                     else -> result.notImplemented()
                 }
+            }
+
+        // Android's own feel for each moment (lib/widgets/haptics.dart). False: not on this version.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "budget_planner/haptics")
+            .setMethodCallHandler { call, result ->
+                val feel = when {
+                    call.arguments == "confirm" && Build.VERSION.SDK_INT >= 30 -> HapticFeedbackConstants.CONFIRM
+                    call.arguments == "reject" && Build.VERSION.SDK_INT >= 30 -> HapticFeedbackConstants.REJECT
+                    call.arguments == "threshold" && Build.VERSION.SDK_INT >= 34 ->
+                        HapticFeedbackConstants.GESTURE_THRESHOLD_ACTIVATE
+                    else -> null
+                }
+                if (feel != null) window.decorView.performHapticFeedback(feel)
+                result.success(feel != null)
             }
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "budget_planner/app_update")
