@@ -649,7 +649,6 @@ export default function App() {
     setServerSimulation(null);
     setServerAccountSimulations({});
     setPlanAccountId('all');
-    setReviewAccountId('all');
     setMigrationEligible(false);
     setMigrationStats(null);
     setMigrationModalOpen(false);
