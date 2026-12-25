@@ -32,6 +32,10 @@ class TransactionDetails extends StatelessWidget {
   /// Cancels a plan in place of the plain cancel, for a list that hides the row at once.
   final VoidCallback? onCancelPlan;
 
+  /// What the balance after a [timelineEvent] is of, and whether it is too low.
+  final String balanceLabel;
+  final bool belowMinimum;
+
   const TransactionDetails({
     super.key,
     this.transaction,
@@ -39,6 +43,8 @@ class TransactionDetails extends StatelessWidget {
     this.currencySymbol = kDefaultCurrencySymbol,
     this.viewOnly = false,
     this.onCancelPlan,
+    this.balanceLabel = 'Balance after',
+    this.belowMinimum = false,
   });
 
   static String _accountLabel(Account? a) {
@@ -132,7 +138,8 @@ class TransactionDetails extends StatelessWidget {
         if (v.note != null) _row(p, 'Note', v.note!),
         _row(p, 'Status', v.statusLabel, ink: v.isPlanned ? p.warnInk : p.goodInk),
         if (runningBalance != null && runningBalance != 0)
-          _row(p, 'Balance after', formatCurrency(runningBalance, symbol: currencySymbol)),
+          _row(p, balanceLabel, '${formatCurrency(runningBalance, symbol: currencySymbol)}${belowMinimum ? ' · below minimum' : ''}',
+              ink: belowMinimum ? p.badInk : null),
         if (actions.isNotEmpty && !viewOnly) ...[
           const SizedBox(height: 6),
           Row(children: [

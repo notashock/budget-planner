@@ -1,6 +1,6 @@
 /* Plan timeline rows, drawn like the Transactions list: a small caps day line
-   over each day's own rounded group, then title and tag, one caption line
-   (account, time, balance), and the amount on the right. */
+   over each day's own rounded group, then title, one caption line
+   (account, balance), and the amount on the right. */
 .apple-tx-group.timeline-grouped {
   background: transparent;
   border: none;
@@ -49,19 +49,20 @@
 .timeline-grouped .timeline-event-row.tx-card:hover { transform: none; }
 .timeline-grouped .tx-row-fold { flex: 0 0 100%; }
 
-/* Title and tag on the first line; account, time and balance share the second */
+/* The title on the first line; the account (cut short, so the balance always fits) and balance on the second */
 .timeline-grouped .timeline-event-info {
   display: grid;
   flex: 1 1 0;
   min-width: 0;
-  grid-template-columns: fit-content(58%) minmax(0, 1fr);
-  align-items: baseline;
+  grid-template-columns: fit-content(110px) minmax(0, 1fr);
+  align-items: center;
   gap: 2px 5px;
 }
 .timeline-grouped .tx-card-headline { display: flex; flex-wrap: nowrap; grid-area: auto; grid-column: 1 / -1; align-items: center; gap: 6px; min-width: 0; }
 .timeline-grouped .timeline-event-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-body); font-weight: 500; }
-.timeline-grouped .tx-tag { flex-shrink: 0; }
 .timeline-grouped .tx-card-account { display: block; grid-area: auto; min-width: 0; margin: 0; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; font-size: var(--fs-caption); color: var(--text-muted); }
+.timeline-grouped .tx-card-account:last-child { grid-column: 1 / -1; }
+.timeline-grouped .tx-card-account .tx-account-name { display: block; overflow: hidden; text-overflow: ellipsis; font-weight: 400; }
 .timeline-grouped .tx-balance-chip {
   display: block;
   grid-area: auto;
@@ -75,6 +76,7 @@
   font-family: inherit;
   font-size: var(--fs-caption);
   font-weight: 400;
+  line-height: inherit;
   letter-spacing: 0;
   color: var(--text-muted);
 }
@@ -94,8 +96,3 @@
 .timeline-mark-paid::after { content: ''; position: absolute; inset: -11px; }
 
 .timeline-quiet-day { margin: 4px 0 0; font-size: var(--fs-sm); color: var(--text-muted); }
-
-/* Room for the name on a phone: the empty circle already says it is planned */
-@media (max-width: 767px) {
-  .timeline-grouped .tag-upcoming { display: none; }
-}
