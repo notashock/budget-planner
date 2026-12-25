@@ -14,6 +14,7 @@ import { AppToast } from './components/AppToast.jsx';
 import { SettleSheet, needsPayDetails } from './components/SettleSheet.jsx';
 import { CancelGoalSheet } from './components/CancelGoalSheet.jsx';
 import { AuthScreen } from './components/AuthScreen.jsx';
+import { AccountSecuritySheet } from './components/AccountSecuritySheet.jsx';
 import { ErrorBoundary } from './components/ErrorBoundary.jsx';
 import { LoadErrorScreen, LoadErrorBanner } from './components/LoadError.jsx';
 import { DashboardSkeleton } from './components/DashboardSkeleton.jsx';
@@ -182,6 +183,7 @@ export default function App() {
   const cancellingIdsRef = useRef(new Set());
   const [autoOpenAddBank, setAutoOpenAddBank] = useState(false);
   const [isSalarySafelineOpen, setIsSalarySafelineOpen] = useState(false);
+  const [accountSheet, setAccountSheet] = useState(null); // 'password' | 'email' | 'confirm'
   const [migrationModalOpen, setMigrationModalOpen] = useState(false);
   const [rolloverModalOpen, setRolloverModalOpen] = useState(false);
 
@@ -608,22 +610,38 @@ export default function App() {
     setUnifiedEntryPreset(null);
   };
 
-  const handleLogin = async (email, password) => {
+  const enterAccount = async (res) => {
     setSessionNotice('');
-    const res = await api.login(email, password);
     reopenEntryFor(res.user?.id);
     setUser(res.user);
     const s = await api.getSettings();
     setSettings(s);
   };
 
+  const handleLogin = async (email, password) => {
+    setSessionNotice('');
+    await enterAccount(await api.login(email, password));
+  };
+
   const handleRegister = async (email, password) => {
     setSessionNotice('');
     const res = await api.register(email, password);
-    reopenEntryFor(res.user?.id);
-    setUser(res.user);
-    const s = await api.getSettings();
-    setSettings(s);
+    if (!res.codeSent) await enterAccount(res);
+    return res;
+  };
+
+  const handleConfirmRegister = async (details) => enterAccount(await api.confirmRegister(details));
+  const handleResetPassword = async (details) => enterAccount(await api.resetPassword(details));
+
+  const handleChangePassword = async (currentPassword, newPassword) => {
+    await api.changePassword(currentPassword, newPassword);
+    setToast({ id: Date.now(), message: 'Password changed' });
+  };
+
+  const handleConfirmEmail = async (code) => {
+    const { user: changed } = await api.confirmEmailChange(code);
+    setUser((u) => ({ ...u, ...changed }));
+    setToast({ id: Date.now(), message: 'Email confirmed' });
   };
 
   // Clears everything loaded for the signed-in user (sign-out, or another user signing in)
@@ -1361,7 +1379,16 @@ export default function App() {
   }
 
   if (!user) {
-    return <AuthScreen onLogin={handleLogin} onRegister={handleRegister} notice={sessionNotice} />;
+    return (
+      <AuthScreen
+        onLogin={handleLogin}
+        onRegister={handleRegister}
+        onConfirmRegister={handleConfirmRegister}
+        onForgotPassword={api.forgotPassword}
+        onResetPassword={handleResetPassword}
+        notice={sessionNotice}
+      />
+    );
   }
 
   if (showOnboarding) {
@@ -1426,6 +1453,7 @@ export default function App() {
       onOpenSalarySafeline={() => setIsSalarySafelineOpen(true)}
       onLogout={handleLogout}
       onLogoutEverywhere={handleLogoutEverywhere}
+      onOpenAccount={setAccountSheet}
       themeMode={themeMode}
       onCycleTheme={cycleTheme}
       accentMode={accentMode}
@@ -1716,6 +1744,15 @@ export default function App() {
       <AppToast toast={toast} onDismiss={() => setToast(null)} />
 
       {/* Salary & Safeline Linking Modal */}
+      <AccountSecuritySheet
+        kind={accountSheet}
+        user={user}
+        onClose={() => setAccountSheet(null)}
+        onChangePassword={handleChangePassword}
+        onRequestEmail={api.requestEmailChange}
+        onConfirmEmail={handleConfirmEmail}
+      />
+
       <OnceOpened open={isSalarySafelineOpen}>
         <SalarySafelineModal
           isOpen={isSalarySafelineOpen}

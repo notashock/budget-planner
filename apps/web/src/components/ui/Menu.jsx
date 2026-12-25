@@ -24,6 +24,7 @@ export function MenuPanel({
   anchorRef,
   align = 'start',
   matchWidth = false,
+  maxHeight = undefined,
   initialFocusRef = null,
   className = '',
   children,
@@ -59,7 +60,8 @@ export function MenuPanel({
         height: panel.scrollHeight,
         view: visibleArea(),
         align,
-        side: sideRef.current
+        side: sideRef.current,
+        maxHeight
       });
       sideRef.current = next.side;
       setPlaced({ ...next.style, ...(matchWidth ? { minWidth: anchor.width } : {}) });
