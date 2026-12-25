@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
 import '../engine/plan_insights.dart';
@@ -54,6 +55,9 @@ class _AccountPillsState extends State<AccountPills> with TickerProviderStateMix
 
   final _motions = <String, _PillMotion>{};
   final _scroll = ScrollController();
+  // Moves the strip itself: a scroll position's own animation ignores taps until it ends
+  late final AnimationController _slide;
+  Animatable<double> _slideTo = ConstantTween(0);
   String? _pressed;
   Offset _downAt = Offset.zero;
 
@@ -62,6 +66,7 @@ class _AccountPillsState extends State<AccountPills> with TickerProviderStateMix
   @override
   void initState() {
     super.initState();
+    _slide = AnimationController(vsync: this)..addListener(() => _scroll.jumpTo(_slideTo.evaluate(_slide)));
     _sync();
   }
 
@@ -99,6 +104,7 @@ class _AccountPillsState extends State<AccountPills> with TickerProviderStateMix
 
   void _press(String id, Offset at) {
     _release();
+    _slide.stop();
     _pressed = id;
     _downAt = at;
     _run(_motions[id]!.press, 1, _spatial);
@@ -113,15 +119,21 @@ class _AccountPillsState extends State<AccountPills> with TickerProviderStateMix
   void _tap(String id) {
     HapticFeedback.selectionClick();
     if (!_still) _run(_motions[id]!.press, 0, _spatial, kick: _tapKick);
-    if (id != widget.selectedId) widget.onSelected(id);
+    // A second tap on the chosen pill finishes the slide its touch stopped
+    id == widget.selectedId ? _reveal() : widget.onSelected(id);
   }
 
   /// Slides the chosen pill towards the middle of the strip.
   void _reveal() => WidgetsBinding.instance.addPostFrameCallback((_) {
         final box = _motions[widget.selectedId]?.key.currentContext?.findRenderObject();
         if (!mounted || box == null || !_scroll.hasClients) return;
-        _scroll.position.ensureVisible(box,
-            alignment: 0.5, duration: AppMotion.of(context, const Duration(milliseconds: 450)), curve: AppMotion.spring);
+        final p = _scroll.position;
+        final to = RenderAbstractViewport.of(box).getOffsetToReveal(box, 0.5).offset;
+        _slideTo = Tween<double>(begin: p.pixels, end: to.clamp(p.minScrollExtent, p.maxScrollExtent))
+            .chain(CurveTween(curve: AppMotion.spring));
+        _slide
+          ..duration = AppMotion.of(context, const Duration(milliseconds: 450))
+          ..forward(from: 0);
       });
 
   @override
@@ -129,6 +141,7 @@ class _AccountPillsState extends State<AccountPills> with TickerProviderStateMix
     for (final m in _motions.values) {
       m.dispose();
     }
+    _slide.dispose();
     _scroll.dispose();
     super.dispose();
   }

@@ -77,6 +77,22 @@ void main() {
     handle.dispose();
   });
 
+  testWidgets('a tap while the strip still slides picks that pill and brings it into view', (tester) async {
+    await tester.pumpWidget(_app(pills: [
+      ..._pills,
+      for (var i = 0; i < 12; i++) AccountPill(id: 'x$i', label: 'Account $i', amount: '₹1,000'),
+    ]));
+    final handle = tester.ensureSemantics();
+    await tester.tap(_pill('x1'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(_pill('b'));
+    await tester.pumpAndSettle();
+    expect(tester.getSemantics(find.text(_pills.last.label)), containsSemantics(isSelected: true));
+    expect(tester.getTopLeft(_pill('b')).dx, greaterThanOrEqualTo(0));
+    handle.dispose();
+  });
+
   testWidgets('with animations off nothing moves on a tap', (tester) async {
     await tester.pumpWidget(_app(still: true));
     await tester.tap(_pill('b'));
