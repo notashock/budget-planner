@@ -677,16 +677,9 @@
 }
 
 /* ---- Account pill headroom bar ---- */
-/* overflow:hidden (to clip the bar to the pill's radius) makes a flex item's
-   min-width 0, which let pills in the scroll row get squashed to "ount".
-   Pills must keep their content width and scroll instead. */
+/* Pills keep their content width and scroll instead of being squashed. */
 .account-filter-track > .account-filter-pill {
   flex-shrink: 0;
-}
-
-.account-filter-pill.has-headroom {
-  position: relative;
-  overflow: hidden;
 }
 
 .pill-headroom {

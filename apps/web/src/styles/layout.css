@@ -345,48 +345,74 @@ main {
   display: none;
 }
 
+/* The pill is drawn by .account-pill-bg, whose edges ride the springs in
+   pillSprings.js (--edge-l, --edge-r, --press). The button keeps its size, so
+   a bounce never moves the layout. */
 .account-filter-pill {
-  padding: 5px 12px;
+  position: relative;
+  padding: 0;
+  border: 0;
+  background: none;
   border-radius: var(--radius-pill);
   font-size: var(--fs-xs);
-  font-weight: 500;
-  background: var(--surface);
+  font-weight: 600; /* the same when selected, so the pill keeps its width */
   color: var(--text-secondary);
-  border: 1px solid var(--border);
   white-space: nowrap;
   cursor: pointer;
+  user-select: none;
+  touch-action: pan-x pan-y;
+  animation: none;
+}
+
+.account-filter-pill:active:not(:disabled) {
+  transform: none;
+}
+
+.account-pill-bg {
+  position: absolute;
+  inset: 0 calc(var(--edge-r, 0px) * -1) 0 var(--edge-l, 0px);
+  overflow: hidden;
+  box-sizing: border-box;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  /* Corners tighten while the pill is held */
+  border-radius: calc(17px - 6px * var(--press, 0));
+  transition: background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
+}
+
+.account-pill-body {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  transition: all 0.15s cubic-bezier(0.16, 1, 0.3, 1);
-  user-select: none;
+  padding: 6px 13px;
+  transform: translateX(calc((var(--edge-l, 0px) + var(--edge-r, 0px)) / 2));
 }
 
-.account-filter-pill:hover {
+.account-pill-amount {
+  font-weight: 700;
+  opacity: 0.8;
+}
+
+.account-filter-pill:hover { color: var(--text); }
+.account-filter-pill:hover .account-pill-bg {
   background: var(--surface-hover);
-  color: var(--text);
   border-color: var(--border-strong);
 }
 
-.account-filter-pill:active {
-  transform: scale(0.96);
-}
+.account-filter-pill.breached { color: var(--bad-ink); }
+.account-filter-pill.breached .account-pill-bg { border-color: var(--bad-border); }
 
-.account-filter-pill.active {
+.account-filter-pill.active { color: var(--brand-contrast); }
+.account-filter-pill.active .account-pill-amount { opacity: 1; }
+.account-filter-pill.active .account-pill-bg {
   background: var(--brand);
-  color: var(--brand-contrast);
   border-color: var(--brand);
-  font-weight: 600;
 }
 
-.account-filter-pill.breached {
-  border-color: var(--bad-border);
-  color: var(--bad-ink);
-}
-
-.account-filter-pill.active.breached {
+.account-filter-pill.active.breached { color: #ffffff; }
+.account-filter-pill.active.breached .account-pill-bg {
   background: var(--bad);
-  color: #ffffff;
   border-color: var(--bad);
 }
 
