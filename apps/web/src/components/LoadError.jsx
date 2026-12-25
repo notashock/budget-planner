@@ -1,5 +1,5 @@
 import React from 'react';
-import { AnimatedLogo } from './AnimatedLogo.jsx';
+import { AppIcon } from './AppIcon.jsx';
 import { XIcon } from './Icons.jsx';
 import { Button } from './ui/Button.jsx';
 
@@ -7,7 +7,7 @@ import { Button } from './ui/Button.jsx';
 export function LoadErrorScreen({ title, message, onRetry, onSignOut = null }) {
   return (
     <div className="app-splash-screen load-error-screen" role="alert" data-testid="load-error-screen">
-      <AnimatedLogo size={36} />
+      <AppIcon size={48} />
       <h1 className="load-error-title">{title}</h1>
       <p className="load-error-message">{message}</p>
       <div className="load-error-actions">

@@ -7,6 +7,7 @@ import '../engine/plan_insights.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_typography.dart';
 import 'min_tap.dart';
+import 'springs.dart';
 import 'web_icons.dart';
 import 'glass.dart';
 
@@ -68,7 +69,8 @@ class MonthHealthHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final amount = formatCurrencyWhole((rate < 0 ? 0 : rate) ~/ 100 * 100, symbol: currencySymbol);
+    String whole(int v) => formatCurrencyWhole((v < 0 ? 0 : v) ~/ 100 * 100, symbol: currencySymbol);
+    final amount = whole(rate);
     final days = '$daysLeft ${daysLeft == 1 ? 'day' : 'days'} left';
     return Semantics(
       button: true,
@@ -91,7 +93,9 @@ class MonthHealthHero extends StatelessWidget {
                 width: double.infinity,
                 child: Column(
                   children: [
-                    Text(amount,
+                    RollingAmount(
+                        value: rate,
+                        format: whole,
                         style: _inter(32, FontWeight.w700, p.text, letterSpacing: -0.96).copyWith(height: 1.05)),
                     const SizedBox(height: 4),
                     Row(
@@ -220,7 +224,7 @@ class CashAllocationBar extends StatelessWidget {
         children: [
           Row(children: [
             Expanded(child: Text("After today's bills", style: _inter(12, FontWeight.w600, p.textSecondary))),
-            Text(money(todayBalance < 0 ? 0 : todayBalance), style: _inter(13, FontWeight.w600, p.text)),
+            RollingAmount(value: todayBalance < 0 ? 0 : todayBalance, format: money, style: _inter(13, FontWeight.w600, p.text)),
           ]),
           const SizedBox(height: 8),
           Semantics(
@@ -338,7 +342,7 @@ class DueSoonCard extends StatelessWidget {
         children: [
           Row(children: [
             Expanded(child: Semantics(header: true, child: Text('Due soon', style: _inter(13, FontWeight.w600, p.text)))),
-            Text(money(r.total), style: _inter(15, FontWeight.w700, p.text)),
+            RollingAmount(value: r.total, format: money, style: _inter(15, FontWeight.w700, p.text)),
           ]),
           if (sub.isNotEmpty) ...[
             const SizedBox(height: 2),
@@ -359,8 +363,12 @@ class DueSoonCard extends StatelessWidget {
             Container(
               clipBehavior: Clip.antiAlias,
               decoration: BoxDecoration(color: p.surfaceSubtle, borderRadius: BorderRadius.circular(14)),
-              child: Column(children: [
-                for (final (i, item) in shown.indexed) _row(context, p, item, i > 0, money),
+              child: MotionList(children: [
+                for (final (i, item) in shown.indexed)
+                  KeyedSubtree(
+                    key: ValueKey('${item.event.transactionId ?? item.event.name}@${item.dueDate}'),
+                    child: _row(context, p, item, i > 0, money),
+                  ),
               ]),
             ),
           if (n > shown.length) ...[

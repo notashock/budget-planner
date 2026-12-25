@@ -5,7 +5,9 @@ import 'package:budget_mobile/providers/budget_provider.dart';
 import 'package:budget_mobile/engine/currency.dart';
 import 'package:budget_mobile/models/transaction.dart';
 import 'package:budget_mobile/screens/transactions_screen.dart';
+import 'package:budget_mobile/theme/app_theme.dart';
 import 'package:budget_mobile/widgets/swipe_row.dart';
+import 'package:budget_mobile/widgets/web_icons.dart';
 import 'package:budget_mobile/services/api_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -70,13 +72,13 @@ void main() {
     return budget;
   }
 
-  Future<void> pump(WidgetTester tester, BudgetProvider budget) async {
+  Future<void> pump(WidgetTester tester, BudgetProvider budget, {ThemeData? theme}) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.5;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(ChangeNotifierProvider.value(
       value: budget,
-      child: const MaterialApp(home: TransactionsScreen()),
+      child: MaterialApp(theme: theme, home: const TransactionsScreen()),
     ));
     await tester.pump();
   }
@@ -107,10 +109,29 @@ void main() {
     expect(formatEntryDate('2026-11-30', DateTime(2026, 11, 30, 8, 34)), 'Mon, 30 Nov, 8:34 AM');
   });
 
-  testWidgets('a paid row starts its caption with the time it was logged', (tester) async {
+  testWidgets('a closed row leaves the time and category to its card', (tester) async {
     final budget = await load(loggedAt: (date) => '${date}T08:34:00');
     await pump(tester, budget);
-    expect(find.textContaining(RegExp(r'^8:34 AM · ')), findsWidgets);
+    expect(find.textContaining('8:34 AM'), findsNothing);
+    expect(find.descendant(of: rowWith('Groceries'), matching: find.textContaining('Food')), findsNothing);
+    await tester.tap(find.text('Groceries'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('8:34 AM'), findsOneWidget);
+    expect(find.text('Category'), findsOneWidget);
+  });
+
+  testWidgets('the search text sits level with its icon at any text size', (tester) async {
+    final budget = (await tester.runAsync(load))!;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    for (final scale in [0.85, 1.0, 1.15, 1.3]) {
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      await pump(tester, budget, theme: AppTheme.lightTheme);
+      final field = find.byKey(const ValueKey('tx-search'));
+      final icon = find.descendant(of: find.ancestor(of: field, matching: find.byType(Row)).first, matching: find.byType(WebIcon)).first;
+      final middle = tester.getCenter(icon).dy;
+      expect(tester.getCenter(find.text('Search')).dy, closeTo(middle, 0.5), reason: 'hint at $scale');
+      expect(tester.getCenter(find.descendant(of: field, matching: find.byType(EditableText))).dy, closeTo(middle, 0.5), reason: 'typed text at $scale');
+    }
   });
 
   testWidgets('search keeps rows whose name, category or account match every word', (tester) async {
@@ -153,6 +174,23 @@ void main() {
     expect(tester.getSize(card).height, closed);
   });
 
+  testWidgets('search, Paid / Planned and the spending are one card; the spending folds away on Planned', (tester) async {
+    final budget = (await tester.runAsync(load))!;
+    await pump(tester, budget);
+    final card = find.byKey(const ValueKey('tx-panel'));
+    for (final part in ['tx-search', 'tab-paid', 'tx-spend-shelf']) {
+      expect(find.descendant(of: card, matching: find.byKey(ValueKey(part))), findsOneWidget);
+    }
+    final paid = tester.getSize(card).height;
+    await tester.tap(find.byKey(const ValueKey('tab-planned')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    final folding = tester.getSize(card).height;
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('tx-spend-shelf')), findsNothing);
+    expect(folding, allOf(lessThan(paid), greaterThan(tester.getSize(card).height)));
+  });
+
   testWidgets('rows show the right sign and badge for each kind', (tester) async {
     final budget = (await tester.runAsync(load))!;
     await pump(tester, budget);
@@ -163,16 +201,14 @@ void main() {
     expect(amountIn(tester, 'Holding for Ravi'), startsWith('+₹'));
     expect(amountIn(tester, 'Inter-Account Transfer'), startsWith('₹'), reason: 'a transfer has no sign');
 
-    // Caption: account · category; held/lent rows get their tag, a refund names what it refunds.
+    // Caption: the account; held/lent rows get their tag, a refund names what it refunds.
     String caption(String name) => tester
         .widgetList<Text>(find.descendant(of: rowWith(name), matching: find.byType(Text)))
         .map((t) => t.data ?? '')
-        .firstWhere((d) => d.contains(' · '));
+        .firstWhere((d) => d.contains(' → '));
     expect(caption('Inter-Account Transfer'), contains(' → '));
-    expect(caption('Inter-Account Transfer'), endsWith('Transfer'));
     expect(find.descendant(of: rowWith('Holding for Ravi'), matching: find.text('Held')), findsOneWidget);
     expect(find.descendant(of: rowWith('Groceries refund'), matching: find.text('Refund for Groceries')), findsOneWidget);
-    expect(caption('Freelance'), contains('Income'));
   });
 
   testWidgets('goals load from their own endpoint (month detail has none)', (tester) async {

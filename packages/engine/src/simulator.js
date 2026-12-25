@@ -1800,6 +1800,8 @@ export function simulate(
       endingOutstanding: Math.max(0, Math.round(Number((cardEndingBalances || {})[card.id]) || 0)),
       paidInCycle: Math.round(Number(card.paidInCycle) || 0),
       unbilledSoFar,
+      // Not on a bill yet, the card's part of cardUnbilled; a closed or coming month has no split of its own
+      unbilled: isCardCycleSuperseded || currentDay === 0 ? unbilledSoFar : cardDebt.find((x) => x.card === card).unbilled,
       billedUnpaid,
       utilization: limit > 0 ? Math.round((outstanding / limit) * 1000) / 1000 : null,
       availableCredit: limit > 0 ? Math.max(0, limit - outstanding) : null,

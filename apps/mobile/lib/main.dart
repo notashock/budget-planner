@@ -108,9 +108,10 @@ class _BudgetMobileAppState extends State<BudgetMobileApp>
   Widget build(BuildContext context) {
     final themeProvider = context.watch<ThemeProvider>();
     final authProvider = context.watch<AuthProvider>();
+    final accent = themeProvider.accent;
 
-    // Device colours, when the user turned them on and the phone has them
-    // (Android 12+): only the accent changes, never the money colours.
+    // The accent picked in Settings, or the phone's own colours where it has
+    // them (Android 12+): only the accent changes, never the money colours.
     return DynamicColorBuilder(
       builder: (lightDynamic, darkDynamic) => MaterialApp(
         title: 'Budget Planner',
@@ -118,11 +119,14 @@ class _BudgetMobileAppState extends State<BudgetMobileApp>
         navigatorObservers: [_DropFocusOnPop()],
         theme: AppTheme.build(
           Brightness.light,
-          accent: themeProvider.deviceColors ? lightDynamic?.primary : null,
+          accent: accent.color(Brightness.light, device: lightDynamic?.primary),
+          onAccent: accent.onColor(Brightness.light),
+          darkAccent: accent.color(Brightness.dark, device: darkDynamic?.primary),
         ),
         darkTheme: AppTheme.build(
           Brightness.dark,
-          accent: themeProvider.deviceColors ? darkDynamic?.primary : null,
+          accent: accent.color(Brightness.dark, device: darkDynamic?.primary),
+          onAccent: accent.onColor(Brightness.dark),
         ),
         themeMode: themeProvider.themeMode,
         // App lock sits above the navigator, so it also covers open sheets and

@@ -65,6 +65,7 @@ describe('card swipes', () => {
     expect(r.safeVelocity.freeSurplus).toBe(base.safeVelocity.freeSurplus);
     expect(r.safeToSpendPerDay).toBe(base.safeToSpendPerDay);
     expect(r.cardUnbilled).toBe(500000);
+    expect(r.cards[0].unbilled).toBe(500000);
     expect(r.cardLiability).toBe(500000);
     expect(r.unbilledCards).toMatchObject({ amount: 500000, status: 'free', freeAfter: 8500000, dueDate: '2026-12-08' });
     expect(base.unbilledCards).toBeNull();
@@ -133,6 +134,7 @@ describe('a confirmed bill', () => {
     const r = run([swipe('s1', 200000, '2026-11-05')], [billed]);
     expect(r.cardReserve).toBe(800000);
     expect(r.cardUnbilled).toBe(200000);
+    expect(r.cards[0].unbilled).toBe(200000);
   });
 
   it('keeps later swipes unbilled when an overdue bill is expected today', () => {

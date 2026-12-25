@@ -39,6 +39,7 @@ import '../widgets/cycle_button.dart';
 import '../theme/app_typography.dart';
 import '../screens/onboarding_screen.dart' show SetupGroup, SetupRow;
 import '../widgets/motion.dart';
+import '../widgets/haptics.dart';
 import 'edit_account_modal.dart' show showAccountForm;
 
 enum EntryType { transaction, income, item, goal, transfer }
@@ -620,7 +621,9 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
   String? _formError;
 
   void _showError(String message) {
-    if (mounted) setState(() => _formError = message);
+    if (!mounted) return;
+    Haptics.reject();
+    setState(() => _formError = message);
   }
 
   void _clearError() {
@@ -1969,6 +1972,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
       } else {
         await budget.deleteTransaction(_editId);
       }
+      Haptics.confirm();
       if (mounted) Navigator.pop(context);
     } catch (_) {
       if (!mounted) return;
@@ -2440,6 +2444,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
       }
 
 
+      Haptics.confirm();
       // Remember the account (and the category for this description) for next time
       final memory = _memory ?? await EntryMemory.load();
       if (_isEditing) {

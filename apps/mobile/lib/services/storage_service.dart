@@ -7,6 +7,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 class StorageService {
   static const String keyToken = 'budget_auth_token';
   static const String keyTheme = 'budget_theme';
+  static const String keyAccent = 'budget_accent';
+
+  /// The old on/off switch for device colours; read only until an accent is picked.
   static const String keyDeviceColors = 'budget_device_colors';
   static const String keyBaseUrl = 'budget_base_url';
   static const String keyMonthCache = 'budget_month_cache_v1';
@@ -137,15 +140,15 @@ class StorageService {
     await prefs.setString(keyTheme, mode);
   }
 
-  /// Use the phone's own accent colour (Material You) instead of the app's.
-  static Future<bool> getDeviceColors() async {
+  /// The accent the user picked, or null for the app's black and white.
+  static Future<String?> getAccent() async {
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getBool(keyDeviceColors) ?? false;
+    return prefs.getString(keyAccent) ?? ((prefs.getBool(keyDeviceColors) ?? false) ? 'device' : null);
   }
 
-  static Future<void> setDeviceColors(bool on) async {
+  static Future<void> setAccent(String accent) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(keyDeviceColors, on);
+    await prefs.setString(keyAccent, accent);
   }
 
   static Future<String> getBaseUrl() async {

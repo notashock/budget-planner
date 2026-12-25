@@ -4,6 +4,14 @@ import 'package:flutter/material.dart';
 
 /// Design tokens shared with the web app (apps/web/src/styles/tokens.css).
 abstract final class AppTokens {
+  /// The accents the user can pick; the default is black and white (`lightBrand`, `darkBrand`).
+  static const accents = <String, AccentToken>{
+    'green': AccentToken('Green', Color(0xFF047857), Color(0xFFFFFFFF), Color(0xFF34D399), Color(0xFF052E16)),
+    'blue': AccentToken('Blue', Color(0xFF1D4ED8), Color(0xFFFFFFFF), Color(0xFF60A5FA), Color(0xFF0B1736)),
+    'purple': AccentToken('Purple', Color(0xFF6D28D9), Color(0xFFFFFFFF), Color(0xFFA78BFA), Color(0xFF1A0B3B)),
+    'pink': AccentToken('Pink', Color(0xFFA3188A), Color(0xFFFFFFFF), Color(0xFFF07AD8), Color(0xFF33052A)),
+  };
+
   static const lightBg = Color(0xFFFCFCFD);
   static const lightSurface = Color(0xFFFFFFFF);
   static const lightSurfaceSubtle = Color(0xFFF4F4F6);
@@ -14,9 +22,9 @@ abstract final class AppTokens {
   static const lightText = Color(0xFF09090B);
   static const lightTextSecondary = Color(0xFF52525B);
   static const lightTextMuted = Color(0xFF67676F);
-  static const lightBrand = Color(0xFF047857);
+  static const lightBrand = Color(0xFF09090B);
   static const lightBrandContrast = Color(0xFFFFFFFF);
-  static const lightBrandSubtle = Color(0x1A047857);
+  static const lightBrandSubtle = Color(0x1209090B);
   static const lightGood = Color(0xFF10B981);
   static const lightGoodSubtle = Color(0x1410B981);
   static const lightGoodBorder = Color(0x3810B981);
@@ -56,9 +64,9 @@ abstract final class AppTokens {
   static const darkText = Color(0xFFF4F4F5);
   static const darkTextSecondary = Color(0xFFA1A1AA);
   static const darkTextMuted = Color(0xFF8A8A93);
-  static const darkBrand = Color(0xFF34D399);
-  static const darkBrandContrast = Color(0xFF052E16);
-  static const darkBrandSubtle = Color(0x2434D399);
+  static const darkBrand = Color(0xFFF4F4F5);
+  static const darkBrandContrast = Color(0xFF09090B);
+  static const darkBrandSubtle = Color(0x1FF4F4F5);
   static const darkGood = Color(0xFF34D399);
   static const darkGoodSubtle = Color(0x1A34D399);
   static const darkGoodBorder = Color(0x4034D399);
@@ -111,6 +119,13 @@ abstract final class AppTokens {
   static const durSlow = Duration(milliseconds: 320);
   static const easeOut = Cubic(0.20, 0.80, 0.20, 1.00);
   static const easeInOut = Cubic(0.40, 0.00, 0.20, 1.00);
-  static const easeSpring = Cubic(0.16, 1.00, 0.30, 1.00);
+  static const easeSpring = Cubic(0.32, 0.72, 0.00, 1.00);
   static const touchTarget = 44.0;
+}
+
+/// One accent: its colour in each theme, and the text colour that reads on it.
+class AccentToken {
+  const AccentToken(this.label, this.light, this.onLight, this.dark, this.onDark);
+  final String label;
+  final Color light, onLight, dark, onDark;
 }

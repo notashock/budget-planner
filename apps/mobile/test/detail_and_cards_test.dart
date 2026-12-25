@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:budget_mobile/modals/transaction_detail_modal.dart';
+import 'package:budget_mobile/widgets/transaction_details.dart';
 import 'package:budget_mobile/models/transaction.dart';
 import 'package:budget_mobile/providers/budget_provider.dart';
 import 'package:budget_mobile/widgets/cards_section.dart';
@@ -11,7 +11,7 @@ import 'package:provider/provider.dart';
 import 'helpers/fake_font_http.dart';
 import 'helpers/fixture_budget.dart';
 
-/// The detail sheet and the card bill flow on the recorded month (upgrade plan 1.1).
+/// What a transaction's card opens to, and the card bill flow on the recorded month (upgrade plan 1.1).
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   useFakeFontHttp();
@@ -37,14 +37,10 @@ void main() {
   }
 
   Transaction named(BudgetProvider b, String name) => b.transactionModels.firstWhere((t) => t.name == name);
-  String kindText(WidgetTester tester) => tester
-      .widgetList<Text>(find.descendant(of: find.byKey(const ValueKey('detail-kind')), matching: find.byType(Text)))
-      .single
-      .data!;
-  String amountText(WidgetTester tester) => tester.widget<Text>(find.byKey(const ValueKey('detail-amount'))).data!;
+  String kindText(WidgetTester tester) => tester.widget<Text>(find.byKey(const ValueKey('detail-kind'))).data!;
 
-  group('detail sheet', () {
-    testWidgets('labels each kind by what it is, not "EXPENSE OUTFLOW" for everything', (tester) async {
+  group('transaction details', () {
+    testWidgets('labels each kind by what it is', (tester) async {
       final fb = FixtureBudget();
       final budget = (await tester.runAsync(() => fb.load(edit: (f) {
             final txs = (f['month_detail'] as Map)['transactions'] as List;
@@ -54,28 +50,27 @@ void main() {
           })))!;
 
       final expected = {
-        'Groceries': ('EXPENSE OUTFLOW', '−'),
-        'Freelance': ('INCOME INFLOW', '+'),
-        'Groceries refund': ('REFUND', '+'),
-        'Inter-Account Transfer': ('INTER-ACCOUNT TRANSFER', '₹'),
-        'Holding for Ravi': ('HELD / LENT MONEY IN', '+'),
-        'Lent to Asha': ('HELD / LENT MONEY OUT', '−'),
+        'Groceries': 'Spend',
+        'Freelance': 'Income',
+        'Groceries refund': 'Refund',
+        'Inter-Account Transfer': 'Transfer',
+        'Holding for Ravi': 'Held or lent, money in',
+        'Lent to Asha': 'Held or lent, money out',
       };
       for (final entry in expected.entries) {
-        await pump(tester, budget, TransactionDetailModal(transaction: named(budget, entry.key)));
-        expect(kindText(tester), entry.value.$1, reason: entry.key);
-        expect(amountText(tester), startsWith(entry.value.$2), reason: entry.key);
+        await pump(tester, budget, TransactionDetails(transaction: named(budget, entry.key)));
+        expect(kindText(tester), entry.value, reason: entry.key);
       }
     });
 
     testWidgets('a card swipe names the card; a transfer names both accounts', (tester) async {
       final budget = (await tester.runAsync(FixtureBudget().load))!;
 
-      await pump(tester, budget, TransactionDetailModal(transaction: named(budget, 'Shoes')));
+      await pump(tester, budget, TransactionDetails(transaction: named(budget, 'Shoes')));
       expect(find.text('Visa (Card)'), findsOneWidget);
       expect(find.text('All Accounts / Primary'), findsNothing);
 
-      await pump(tester, budget, TransactionDetailModal(transaction: named(budget, 'Inter-Account Transfer')));
+      await pump(tester, budget, TransactionDetails(transaction: named(budget, 'Inter-Account Transfer')));
       expect(find.text('Main (Bank)'), findsOneWidget);
       expect(find.text('UPI (Wallet)'), findsOneWidget);
     });
@@ -88,14 +83,14 @@ void main() {
 
       final groceries = events.firstWhere((e) => e.name == 'Groceries');
       expect(groceries.id, isEmpty, reason: 'the recorded event really has no id');
-      await pump(tester, budget, TransactionDetailModal(timelineEvent: groceries));
+      await pump(tester, budget, TransactionDetails(timelineEvent: groceries));
       expect(find.byKey(const ValueKey('edit-transaction')), findsOneWidget);
       expect(find.byKey(const ValueKey('detail-remove')), findsOneWidget);
       expect(find.text('Balance after'), findsOneWidget);
 
       // The planned salary has no transaction behind it: shown, but read-only.
       final salary = events.firstWhere((e) => e.name == 'Salary');
-      await pump(tester, budget, TransactionDetailModal(timelineEvent: salary));
+      await pump(tester, budget, TransactionDetails(timelineEvent: salary));
       expect(find.byKey(const ValueKey('edit-transaction')), findsNothing);
       expect(find.byKey(const ValueKey('detail-remove')), findsNothing);
     });
@@ -104,7 +99,7 @@ void main() {
       final fb = FixtureBudget();
       final budget = (await tester.runAsync(fb.load))!;
       final rent = named(budget, 'Rent');
-      await pump(tester, budget, TransactionDetailModal(transaction: rent));
+      await pump(tester, budget, TransactionDetails(transaction: rent));
 
       expect(find.byKey(const ValueKey('detail-mark-paid')), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('detail-remove')));
@@ -112,18 +107,18 @@ void main() {
       expect(fb.writes, ['POST /api/v1/transactions/${rent.id}/cancel']);
     });
 
-    testWidgets('a transfer from the Accounts list deletes the transfer', (tester) async {
+    testWidgets('a transfer can be deleted, not edited', (tester) async {
       final fb = FixtureBudget();
       final budget = (await tester.runAsync(fb.load))!;
-      final transfer = budget.transferModels.single;
-      await pump(tester, budget, TransactionDetailModal(transfer: transfer));
+      final transfer = named(budget, 'Inter-Account Transfer');
+      await pump(tester, budget, TransactionDetails(transaction: transfer));
 
       expect(find.byKey(const ValueKey('edit-transaction')), findsNothing, reason: 'transfers are deleted and logged again');
       await tester.tap(find.byKey(const ValueKey('detail-remove')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Delete'));
+      await tester.tap(find.text('Delete').last); // the question's own button
       await settle(tester);
-      expect(fb.writes, ['DELETE /api/v1/transfers/${transfer.id}']);
+      expect(fb.writes, ['DELETE /api/v1/transactions/${transfer.id}']);
     });
   });
 
@@ -137,7 +132,7 @@ void main() {
       await pump(tester, budget, const CardsSection());
       await settle(tester);
       await tester.tap(find.text('Amex')); // rows expand in place, as on web
-      await tester.pump();
+      await tester.pumpAndSettle();
 
       final amex = cardId(fb, 'Amex');
       final action = find.byKey(ValueKey('card-bill-action-$amex'));
@@ -171,7 +166,7 @@ void main() {
       await pump(tester, budget, const CardsSection());
       await settle(tester);
       await tester.tap(find.text('Amex'));
-      await tester.pump();
+      await tester.pumpAndSettle();
 
       final action = find.byKey(ValueKey('card-bill-action-${cardId(fb, 'Amex')}'));
       expect(find.descendant(of: action, matching: find.text('Pay bill')), findsOneWidget);

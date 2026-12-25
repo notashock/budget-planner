@@ -1,14 +1,14 @@
 /**
  * Springs for Plan's account pills, the same as Android's account_pills.dart:
  * the pressed pill swells into its neighbours, which give way, and letting go
- * springs them back. A new target keeps the current speed, which a CSS
+ * eases them back. A new target keeps the current speed, which a CSS
  * transition cannot do.
  *
  * Each pill gets --edge-l, --edge-r (px its edges have moved) and --press.
  */
-const STIFFNESS = 800;
-const DAMPING = 2 * 0.5 * Math.sqrt(STIFFNESS); // half of critical: a clear bounce
-const TAP_KICK = 14; // so a tap too short to swell the pill still bounces
+const STIFFNESS = 500;
+const DAMPING = 2 * 0.9 * Math.sqrt(STIFFNESS); // just short of critical: no bounce
+const TAP_KICK = 10; // so a tap too short to swell the pill still gives a little
 const GROW = 7;
 const STEP = 1 / 240;
 

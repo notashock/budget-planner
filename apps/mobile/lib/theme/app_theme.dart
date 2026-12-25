@@ -15,17 +15,19 @@ class AppTheme {
   static ThemeData get lightTheme => build(Brightness.light);
   static ThemeData get darkTheme => build(Brightness.dark);
 
-  /// [accent] replaces the default green accent (buttons, focus, selection) with
-  /// the device's colour when the user turns on system/device colours. Neutrals and
-  /// the good / bad / warn colours never change: they carry meaning.
-  static ThemeData build(Brightness brightness, {Color? accent}) {
+  /// [accent] replaces the default black and white accent (buttons, focus,
+  /// selection) with the one picked in Settings, and [onAccent] is the text on it
+  /// (worked out when not given). [darkAccent] is the same accent's colour on dark,
+  /// for the light theme's dark message bar. Neutrals and the good / bad / warn
+  /// colours never change: they carry meaning.
+  static ThemeData build(Brightness brightness, {Color? accent, Color? onAccent, Color? darkAccent}) {
     final isDark = brightness == Brightness.dark;
     final base = isDark ? AppPalette.dark : AppPalette.light;
     final p = accent == null ? base : base.copyWith(accent: accent);
     // Text on the accent: white or deep ink, whichever contrasts more.
-    const ink = Color(0xFF052E16);
+    const ink = AppTokens.darkBrandContrast;
     final l = p.accent.computeLuminance();
-    final onAccent = (1.05 / (l + 0.05)) >= ((l + 0.05) / (ink.computeLuminance() + 0.05)) ? Colors.white : ink;
+    onAccent ??= (1.05 / (l + 0.05)) >= ((l + 0.05) / (ink.computeLuminance() + 0.05)) ? Colors.white : ink;
 
     return ThemeData(
       useMaterial3: true,
@@ -70,7 +72,8 @@ class AppTheme {
       ),
       // Apple-style switch: white thumb, accent track when on, no outline.
       switchTheme: SwitchThemeData(
-        thumbColor: const WidgetStatePropertyAll(Colors.white),
+        // Dark on black and white's near-white track
+        thumbColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) && p.isMono ? onAccent : Colors.white),
         trackColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? p.accent : p.surfaceHover),
         trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
         thumbIcon: const WidgetStatePropertyAll(null),
@@ -113,7 +116,7 @@ class AppTheme {
         backgroundColor: isDark ? p.surfaceHover : p.text,
         contentTextStyle: AppTypography.inter(fontSize: 14, color: isDark ? p.text : p.bg),
         // The light theme's bar is dark, where its own (dark) accent can't be read
-        actionTextColor: isDark ? accent ?? p.goodInk : const Color(0xFF6EE7B7),
+        actionTextColor: isDark ? p.accent : darkAccent ?? AppPalette.dark.accent,
       ),
       // Web's buttons (base.css): 8px radius, .btn-primary brand fill at 600,
       // plain buttons on the surface with a 1px border at 500. No elevation.

@@ -92,7 +92,7 @@ describe('Today Transactions Card Redesign (TimelineList)', () => {
     expect(screen.getByText('No Timeline Events')).toBeInTheDocument();
   });
 
-  it('renders the 3-zone transaction card architecture (tx-card)', () => {
+  it('renders the 2-zone transaction card architecture (tx-card)', () => {
     const { container } = render(
       <TimelineList
         events={sampleEvents}
@@ -107,10 +107,9 @@ describe('Today Transactions Card Redesign (TimelineList)', () => {
     const cards = container.querySelectorAll('.tx-card');
     expect(cards.length).toBe(4);
 
-    // Each card contains the 3 zones
+    // Each card contains both zones
     cards.forEach((card) => {
       expect(card.querySelector('.tx-card-left')).toBeInTheDocument();
-      expect(card.querySelector('.tx-card-center')).toBeInTheDocument();
       expect(card.querySelector('.tx-card-right')).toBeInTheDocument();
     });
   });
@@ -136,7 +135,7 @@ describe('Today Transactions Card Redesign (TimelineList)', () => {
     expect(internetCard).toContainElement(settleButtons[0]);
   });
 
-  it('renders settled items without actionable clutter (no buttons)', () => {
+  it('renders settled items without actionable clutter (only the name, which opens the card)', () => {
     render(
       <TimelineList
         events={sampleEvents}
@@ -148,14 +147,15 @@ describe('Today Transactions Card Redesign (TimelineList)', () => {
       />
     );
 
+    const actions = (card) => card.querySelectorAll('button:not(.tx-row-open)');
     // Team Lunch (settled debit) should have no action buttons inside its card
     const teamLunchCard = screen.getByText('Team Lunch').closest('.tx-card');
-    expect(teamLunchCard.querySelectorAll('button').length).toBe(0);
-    expect(teamLunchCard.querySelector('.tx-tag.tag-settled')).toBeInTheDocument();
+    expect(actions(teamLunchCard).length).toBe(0);
+    expect(teamLunchCard.querySelector('.tx-tag')).toBeNull();
 
     // Salary credit should have no action buttons
     const salaryCard = screen.getByText('Monthly Salary').closest('.tx-card');
-    expect(salaryCard.querySelectorAll('button').length).toBe(0);
+    expect(actions(salaryCard).length).toBe(0);
   });
 
   it('clicking "Mark paid" stops event propagation and calls onTogglePaid', () => {
@@ -267,23 +267,24 @@ describe('Today Transactions Card Redesign (TimelineList)', () => {
       const healthyCard = screen.getByText('Healthy Coffee').closest('.tx-card');
       const healthyChip = healthyCard.querySelector('.tx-balance-chip');
       expect(healthyChip).toHaveClass('balance-healthy');
-      expect(healthyChip.textContent).toContain('bal ₹150.00');
+      expect(healthyChip.textContent).toBe('₹150.00');
 
       // Card 2: Warning (10k <= bal <= 11.5k)
       const warningCard = screen.getByText('Near-Floor Dinner').closest('.tx-card');
       const warningChip = warningCard.querySelector('.tx-balance-chip');
       expect(warningChip).toHaveClass('balance-warning');
-      expect(warningChip.textContent).toContain('bal ₹110.00');
+      expect(warningChip.textContent).toBe('₹110.00');
 
       // Card 3: Breached (<10k)
       const breachCard = screen.getByText('Breach Flight Ticket').closest('.tx-card');
       const breachChip = breachCard.querySelector('.tx-balance-chip');
       expect(breachChip).toHaveClass('balance-breached');
-      expect(breachChip.textContent).toContain('bal ₹80.00');
-      expect(breachChip.textContent).toContain('below minimum');
+      expect(breachChip.textContent).toBe('₹80.00');
+      fireEvent.click(screen.getByRole('button', { name: 'Breach Flight Ticket' }));
+      expect(breachCard).toHaveTextContent('₹80.00 · below minimum');
     });
 
-    it('renders clean metadata row containing exclusively account and date', () => {
+    it('names only the account under the title', () => {
       render(
         <TimelineList
           events={tieredEvents}
@@ -297,8 +298,7 @@ describe('Today Transactions Card Redesign (TimelineList)', () => {
 
       const card = screen.getByText('Healthy Coffee').closest('.tx-card');
       const metaRow = card.querySelector('.tx-card-account');
-      expect(metaRow).toHaveTextContent('HDFC Salary Checking');
-      expect(metaRow).toHaveTextContent('5 Nov');
+      expect(metaRow.textContent).toBe('HDFC Salary Checking');
     });
   });
 
@@ -329,26 +329,31 @@ describe('Today Transactions Card Redesign (TimelineList)', () => {
     expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
   });
 
-  it('names the card on card spending, and shows an overdue bill with its own due date', () => {
+  it("names the card on card spending, shows each account's own balance, and opens an overdue bill on its due date", () => {
     render(
       <TimelineList
         events={[
           { sourceIndex: 1, day: 5, date: '2026-11-05', label: 'Shoes', amount: -900, balanceAfter: 100, itemType: 'unplanned-transaction', isActual: true, isCardSpend: true, cardAccountId: 'card-1' },
-          { sourceIndex: 2, day: 23, date: '2026-11-23', dueDate: '2026-11-21', label: 'Electricity bill', amount: -500, balanceAfter: 50, itemType: 'planned-transaction', isPending: true, transactionId: 't2', bankAccountId: 'bank-1' }
+          { sourceIndex: 2, day: 23, date: '2026-11-23', dueDate: '2026-11-21', label: 'Electricity bill', amount: -500, balanceAfter: 50, itemType: 'planned-transaction', isPending: true, transactionId: 't2', bankAccountId: 'bank-1', accountBalanceAfter: 70000 },
+          { sourceIndex: 3, day: 24, date: '2026-11-24', label: 'Top up', amount: 0, transferAmount: 100, balanceAfter: 50, itemType: 'transfer', sourceBankAccountId: 'bank-1', destinationWalletId: 'gone' }
         ]}
         currencySymbol="₹"
         currentDay={22}
         month={mockMonth}
         bankAccounts={[mockBank]}
-        creditCards={[{ id: 'card-1', name: 'HDFC Millennia' }]}
+        creditCards={[{ id: 'card-1', name: 'HDFC Millennia', unbilled: 240000, unbilledSoFar: 1 }]}
       />
     );
     expect(screen.getByText('HDFC Millennia')).toBeInTheDocument();
     expect(screen.queryByText('Bank Account')).toBeNull();
     const row = screen.getByText('Electricity bill').closest('.tx-card');
+    expect(screen.getByText('Shoes').closest('.tx-card')).toHaveTextContent('₹2,400.00 unbilled');
+    expect(row.querySelector('.tx-balance-chip').textContent).toBe('₹700.00'); // its account's, not the total
+    expect(row).not.toHaveTextContent(/Overdue|Nov/);
+    expect(screen.getByText('Top up').closest('.tx-card').querySelector('.tx-balance-chip')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Electricity bill' }));
     expect(row).toHaveTextContent('Overdue');
-    expect(row).not.toHaveTextContent('Pending');
-    expect(row).toHaveTextContent('due 21 Nov');
+    expect(row).toHaveTextContent('21 Nov');
   });
 
   it('survives the timeline emptying and filling up, and draws a long one in steps', () => {

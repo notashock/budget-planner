@@ -48,10 +48,10 @@ class AccountPills extends StatefulWidget {
 class _AccountPillsState extends State<AccountPills> with TickerProviderStateMixin {
   static const _gap = 6.0;
 
-  // Quick with a clear bounce for movement; no overshoot for colour.
-  static final _spatial = SpringDescription.withDampingRatio(mass: 1, stiffness: 800, ratio: 0.5);
+  // As on web (pillSprings.js): soft and without a bounce for movement; quick for colour.
+  static final _spatial = SpringDescription.withDampingRatio(mass: 1, stiffness: 500, ratio: 0.9);
   static final _effects = SpringDescription.withDampingRatio(mass: 1, stiffness: 1600, ratio: 1);
-  static const _tapKick = 14.0; // so a tap too short to swell the pill still bounces
+  static const _tapKick = 10.0; // so a tap too short to swell the pill still gives a little
 
   final _motions = <String, _PillMotion>{};
   final _scroll = ScrollController();
@@ -240,7 +240,7 @@ class _Pill extends StatelessWidget {
               edges: edges,
               select: motion.select,
               fill: p.glassFill,
-              selectedFill: p.text,
+              selectedFill: p.accent,
               border: pill.hasBreach ? p.bad : p.border,
               bar: h == null ? null : switch (h.status) { 'breached' => p.bad, 'warning' => p.warn, _ => p.good },
               barRatio: h == null ? 0 : math.max(0.06, h.ratio).clamp(0, 1).toDouble(),
@@ -250,7 +250,7 @@ class _Pill extends StatelessWidget {
               builder: (_, child) => Transform.translate(offset: Offset(edges.shift, 0), child: child),
               child: AnimatedBuilder(
                 animation: motion.select,
-                builder: (_, _) => _content(p, motion.select.value.clamp(0, 1).toDouble()),
+                builder: (_, _) => _content(p, Theme.of(context).colorScheme.onPrimary, motion.select.value.clamp(0, 1).toDouble()),
               ),
             ),
           ),
@@ -259,8 +259,8 @@ class _Pill extends StatelessWidget {
     );
   }
 
-  Widget _content(AppPalette p, double t) {
-    final fg = Color.lerp(p.textSecondary, p.bg, t)!;
+  Widget _content(AppPalette p, Color onAccent, double t) {
+    final fg = Color.lerp(p.textSecondary, onAccent, t)!;
     // One weight either way, so choosing a pill never changes its width
     TextStyle style(FontWeight w, Color c) => AppTypography.inter(fontSize: 12, fontWeight: w, color: c);
     return Container(

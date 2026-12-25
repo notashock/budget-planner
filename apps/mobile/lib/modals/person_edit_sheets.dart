@@ -6,6 +6,7 @@ import '../models/person_fund.dart';
 import '../theme/app_palette.dart';
 import '../widgets/form_rows.dart';
 import 'card_modals.dart' show AppSheet;
+import '../widgets/haptics.dart';
 
 /// Web's People-panel names for an entry's direction.
 const heldLentVerb = {
@@ -67,8 +68,10 @@ class _PersonEditSheetState extends State<PersonEditSheet> {
         'note': _note.text.trim(),
         'expectedSettleDate': _expected,
       });
+      Haptics.confirm();
       navigator.pop(true);
     } catch (e) {
+      Haptics.reject();
       if (mounted) setState(() => _error = e.toString().isEmpty ? 'Could not save.' : e.toString());
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -149,8 +152,10 @@ class _HeldLentEntryEditSheetState extends State<HeldLentEntryEditSheet> {
         'amount': (_signed < 0 ? -1 : 1) * minor,
         'date': _ymd(_date),
       });
+      Haptics.confirm();
       navigator.pop(true);
     } catch (e) {
+      Haptics.reject();
       if (mounted) setState(() => _error = e.toString().isEmpty ? 'Could not save.' : e.toString());
     } finally {
       if (mounted) setState(() => _saving = false);

@@ -25,7 +25,7 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: Center(child: PressScale(child: SizedBox(width: 80, height: 40, child: ColoredBox(color: Colors.blue))))));
     final gesture = await tester.startGesture(tester.getCenter(find.byType(PressScale)));
     await tester.pumpAndSettle();
-    expect(tester.widget<AnimatedScale>(find.byType(AnimatedScale)).scale, 0.96);
+    expect(tester.widget<AnimatedScale>(find.byType(AnimatedScale)).scale, 0.97);
     await gesture.up();
     await tester.pumpAndSettle();
     expect(tester.widget<AnimatedScale>(find.byType(AnimatedScale)).scale, 1);
@@ -66,16 +66,15 @@ void main() {
       await tester.pump(const Duration(milliseconds: 16));
       frames++;
     }
-    expect(frames, inInclusiveRange(10, 18), reason: 'a real animation, done in about 220 ms');
+    expect(frames, inInclusiveRange(10, 22), reason: 'a real animation, done in about 300 ms');
     expect(paints, 1);
   });
 
-  test('the spring curve starts at 0, overshoots a touch, and lands on 1', () {
+  test('the spring curve starts at 0, does not bounce, and lands on 1', () {
     expect(AppMotion.spring.transform(0), 0);
     expect(AppMotion.spring.transform(1), 1);
     final peak = [for (var i = 1; i < 100; i++) AppMotion.spring.transform(i / 100)].reduce((a, b) => a > b ? a : b);
-    expect(peak, greaterThan(1.0));
-    expect(peak, lessThan(1.06));
+    expect(peak, lessThanOrEqualTo(1.0));
     expect((AppMotion.spring.transform(0.99) - 1).abs(), lessThan(0.01));
   });
 }

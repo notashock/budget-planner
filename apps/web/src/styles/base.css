@@ -73,7 +73,7 @@ textarea:focus-visible,
    the focus, so the field itself draws no second ring */
 .modal-amount-input:focus-visible,
 .sheet-row-input:focus-visible,
-.apple-search-input:focus-visible,
+.tx-panel-search input:focus-visible,
 .tx-search-input:focus-visible,
 .ob-input:focus-visible {
   outline: none;
@@ -127,7 +127,7 @@ p, .card p, .form-label, .summary-label {
   text-decoration: none;
   transition-property: background-color, border-color, color, transform, box-shadow;
   transition-duration: 0.15s;
-  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  transition-timing-function: var(--ease-spring);
 }
 
 :where(button:hover) {

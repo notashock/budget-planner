@@ -20,6 +20,7 @@ import '../widgets/cards_section.dart';
 import '../widgets/min_tap.dart';
 import '../widgets/plan_glance.dart' show BalanceSparkline;
 import '../widgets/web_icons.dart';
+import '../widgets/springs.dart';
 
 /// Bumped when the header's ＋ menu saves a card or a person, so the panels reload.
 final accountPanelsReload = ValueNotifier<int>(0);
@@ -179,8 +180,10 @@ class _AccountsScreenState extends State<AccountsScreen> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               AcctLabel(nw != null ? 'Net worth' : 'Bank & wallets'),
               const SizedBox(height: 4),
-              Text(formatCurrencyWhole(nw != null ? v('total') : cash),
-                  key: const ValueKey('net-worth'),
+              RollingAmount(
+                  key: ValueKey(nw != null ? 'net-worth' : 'cash-total'), // the server's figure replaces the sum, it isn't a change
+                  value: nw != null ? v('total') : cash,
+                  format: formatCurrencyWhole,
                   style: AppTypography.inter(fontSize: 32, fontWeight: FontWeight.w700, letterSpacing: -0.64, height: 1.1, color: p.text)),
               if (parts.length > 1) ...[
                 const SizedBox(height: 4),

@@ -2,6 +2,8 @@ import 'package:budget_mobile/engine/net_position.dart';
 import 'package:budget_mobile/engine/plan_insights.dart';
 import 'package:budget_mobile/models/simulation.dart';
 import 'package:budget_mobile/widgets/timeline_list.dart';
+import 'package:budget_mobile/providers/budget_provider.dart';
+import 'package:provider/provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -98,8 +100,8 @@ void main() {
     final today = iso(DateTime.now());
     TimelineEvent e(String id, Map<String, dynamic> raw) => TimelineEvent.fromJson(
         {'id': id, 'transactionId': id, 'date': today, 'day': DateTime.now().day, 'amount': -500, 'label': id, 'name': id, ...raw});
-    final cancelled = <String>[], opened = <String>[];
-    await tester.pumpWidget(MaterialApp(
+    final cancelled = <String>[];
+    await tester.pumpWidget(ChangeNotifierProvider(create: (_) => BudgetProvider(), child: MaterialApp(
       home: Scaffold(
         body: SingleChildScrollView(
           child: TimelineListWidget(
@@ -108,18 +110,56 @@ void main() {
             events: [e('Bill', {'itemType': 'planned-transaction', 'status': 'planned'}), e('Tea', {'itemType': 'actual', 'isActual': true})],
             onEdit: (_) {},
             cancelFor: (e) => () => cancelled.add(e.name),
-            onOpen: (e) => opened.add(e.name),
           ),
+        ),
+      ),
+    )));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Edit entry'), findsOneWidget, reason: 'only the paid row');
+    await tester.tap(find.byTooltip('Cancel Bill'));
+    expect(cancelled, ['Bill']);
+    final kind = find.byKey(const ValueKey('detail-kind'));
+    expect(kind, findsNothing);
+    await tester.tap(find.text('Bill'));
+    await tester.pumpAndSettle();
+    expect(kind, findsOneWidget);
+    expect(tester.getTopLeft(kind).dy, inExclusiveRange(tester.getTopLeft(find.text('Bill')).dy, tester.getTopLeft(find.text('Tea')).dy),
+        reason: 'inside its own card');
+    await tester.tap(find.text('Bill'));
+    await tester.pumpAndSettle();
+    expect(kind, findsNothing);
+  });
+
+  testWidgets('a closed row says only its account and what that holds, or the unbilled amount of its card', (tester) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    TimelineEvent e(String name, Map<String, dynamic> raw) => TimelineEvent.fromJson({
+          'transactionId': name, 'date': '2026-11-01', 'day': 1, 'amount': -500, 'balanceAfter': 900000, 'name': name, 'label': name, ...raw,
+        });
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: TimelineListWidget(
+          simulation: SimulationResult.fromJson(const {'days': [], 'allEvents': []}),
+          safetyFloor: 0,
+          accountNames: const {'b': 'HDFC Bank Salary Savings Account', 'w': 'Paytm', 'c': 'Millennia'},
+          cardUnbilled: const {'c': 240000},
+          events: [
+            e('Rent', {'itemType': 'planned-transaction', 'isPending': true, 'dueDate': '2026-10-28', 'bankAccountId': 'b', 'accountBalanceAfter': 70000}),
+            e('Shoes', {'itemType': 'actual', 'isActual': true, 'isCardSpend': true, 'cardAccountId': 'c'}),
+            e('Top up', {'itemType': 'transfer', 'transferAmount': 100, 'sourceBankAccountId': 'b', 'destinationWalletId': 'w'}),
+          ],
         ),
       ),
     ));
     await tester.pumpAndSettle();
-    expect(find.byTooltip('Edit entry'), findsOneWidget, reason: 'only the paid row');
-    await tester.tap(find.byTooltip('Cancel Bill'));
-    await tester.tap(find.text('Bill'));
-    await tester.tap(find.text('Tea'));
-    expect(cancelled, ['Bill']);
-    expect(opened, ['Bill']);
+    expect(find.text(' · ₹700.00'), findsOneWidget);
+    expect(tester.getSize(find.text('HDFC Bank Salary Savings Account')).width, lessThanOrEqualTo(110));
+    expect(find.text(' · ₹2,400.00 unbilled'), findsOneWidget);
+    expect(find.text('HDFC Bank Salary Savings Account → Paytm'), findsOneWidget);
+    for (final gone in ['Overdue', 'Paid', 'Transfer', 'due ', '9,000']) {
+      expect(find.textContaining(gone), findsNothing, reason: gone);
+    }
   });
 
   testWidgets("today's entries can't be edited from the current month's timeline", (tester) async {

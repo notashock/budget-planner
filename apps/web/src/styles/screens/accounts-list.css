@@ -131,7 +131,6 @@
 .acct-inset .cc-card { display: block; padding: 0; border: none; border-radius: 0; background: none; }
 .acct-row-icon.credit { background: rgba(245, 158, 11, 0.14); color: var(--warn-ink, #b45309); }
 .acct-row-icon.person { background: var(--surface-subtle, rgba(127, 127, 127, 0.12)); color: var(--text-secondary, var(--text-muted)); }
-.acct-row-chev { transition: transform 0.2s ease; }
 .acct-row-chev.open { transform: rotate(90deg); }
 .acct-row-caption-text.tone-bad { color: var(--bad-ink); }
 .acct-row-caption-text.tone-warn { color: var(--warn-ink, #b45309); }

@@ -64,12 +64,12 @@ describe('TransactionsScreen', () => {
     }
   ];
 
-  it('shows when each entry was logged, the last one first within a day', () => {
+  it('lists the last one logged first within a day, and says when inside the card', () => {
     const base = { ...mockTransactions[0], date: '2026-10-15' };
     render(
       <TransactionsScreen
         transactions={[
-          { ...base, _id: 'a', name: 'Morning tea', loggedAt: new Date(2026, 9, 15, 8, 34).toISOString() },
+          { ...base, _id: 'a', name: 'Morning tea', location: 'Indiranagar', loggedAt: new Date(2026, 9, 15, 8, 34).toISOString() },
           { ...base, _id: 'b', name: 'Late entry', loggedAt: new Date(2026, 10, 23, 15, 5).toISOString() },
           { ...base, _id: 'c', name: 'No time' }
         ]}
@@ -80,10 +80,16 @@ describe('TransactionsScreen', () => {
       r.querySelector('.tx-card-title').textContent, r.querySelector('.tx-row-caption').textContent
     ]);
     expect(captions).toEqual([
-      ['Late entry', 'logged 23 Nov, 3:05 PM · HDFC Salary · Food'],
-      ['Morning tea', '8:34 AM · HDFC Salary · Food'],
-      ['No time', 'HDFC Salary · Food']
+      ['Late entry', 'HDFC Salary'],
+      ['Morning tea', 'HDFC Salary'],
+      ['No time', 'HDFC Salary']
     ]);
+    const tea = screen.getByRole('button', { name: 'Morning tea' });
+    expect(tea.closest('.tx-row').textContent).not.toMatch(/8:34|Food|Indiranagar/);
+    fireEvent.click(tea);
+    for (const inside of [/8:34 AM/, 'Food', 'Indiranagar']) {
+      expect(within(tea.closest('.tx-row')).getByText(inside)).toBeInTheDocument();
+    }
   });
 
   it('renders filter & sort controls and displays successful transactions by default', () => {
@@ -441,6 +447,17 @@ describe('TransactionsScreen', () => {
     expect(screen.queryByText('Spending by category')).toBeNull();
     fireEvent.click(shelf);
     expect(screen.queryByRole('img', { name: /% of spending/ })).toBeNull();
+  });
+
+  it('has search, Paid / Planned and the spending in one card; the spending is only on Paid', () => {
+    render(<TransactionsScreen transactions={mockTransactions} currencySymbol="₹" bankAccounts={mockBankAccounts} wallets={mockWallets} />);
+    const card = within(screen.getByRole('region', { name: 'Search and sections' }));
+    expect(card.getByLabelText('Search transactions')).toBeInTheDocument();
+    expect(card.getByRole('button', { name: /^Spending in/ })).toBeInTheDocument();
+    fireEvent.click(card.getByTestId('tab-planned'));
+    expect(card.queryByRole('button', { name: /^Spending in/ })).toBeNull();
+    fireEvent.click(card.getByTestId('tab-transactions'));
+    expect(card.getByRole('button', { name: /^Spending in/ })).toBeInTheDocument();
   });
 
   it('sorts and filters from one menu that stays open, and clears with the chips', () => {

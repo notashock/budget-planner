@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../models/transaction.dart';
 import '../providers/budget_provider.dart';
 import '../services/outbox.dart' show WriteResult;
+import '../widgets/haptics.dart';
 import 'mark_paid_modal.dart';
 
 /// Plans that open the details instead of being paid in one tap: income (a
@@ -98,11 +99,13 @@ Future<void> payWithUndo(
       action: SnackBarAction(label: 'Undo', onPressed: undo),
     ));
 
+  Haptics.confirm();
   offerUndo('Marked “$name” paid');
   try {
     final kept = (await payment).keptNote('The payment');
     if (kept != null && budget.isPaymentPending(id)) offerUndo(kept, withDetails: false);
   } catch (e) {
+    Haptics.reject();
     say('Couldn’t mark “$name” paid: $e');
   }
 }

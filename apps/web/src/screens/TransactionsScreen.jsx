@@ -9,11 +9,20 @@ import { SettleSheet, needsPayDetails } from '../components/SettleSheet.jsx';
 import { ActionMenu } from '../components/ActionMenu.jsx';
 import { useGrowingList } from '../hooks/useGrowingList.jsx';
 import { SpendingCard } from '../components/SpendingCard.jsx';
+import { TransactionDetails } from '../components/TransactionDetails.jsx';
+import { Fold } from '../components/motion/Fold.jsx';
+import { MotionList } from '../components/motion/MotionList.jsx';
+import { SlidingThumb } from '../components/motion/SlidingThumb.jsx';
 
 // Held & Lent money (ADR 0069): moves cash, never income or spending
 const PASS_THROUGH_IN = ['held_in', 'lent_repaid'];
 const PASS_THROUGH_OUT = ['held_return', 'lent_out'];
 const PASS_THROUGH_TAG = { held_in: 'Held', held_return: 'Returned', lent_out: 'Lent', lent_repaid: 'Repaid' };
+
+const STATUS_TEXT = { due: 'Planned · Due soon', overdue: 'Planned · Overdue' };
+const idOf = (tx) => String(tx.id || tx._id);
+/** What a row shows: when it changes, the entry was edited. */
+const rowValue = (tx) => [tx.name, tx.amount, tx.plannedAmount, tx.category, tx.accountId, tx.note, tx.location].join('~');
 
 function pad(n) {
   return String(n).padStart(2, '0');
@@ -102,6 +111,7 @@ export function TransactionsScreen({
   const [selectedAccountFilter, setSelectedAccountFilter] = useState('all');
   const [sortBy, setSortBy] = useState('recent'); // 'recent' | 'oldest' | 'amount-desc' | 'amount-asc'
   const [showBreakdown, setShowBreakdown] = useState(false);
+  const [openId, setOpenId] = useState(null); // the card that is open, one at a time
 
   // Modals for Actions
   const [payingTx, setPayingTx] = useState(null);
@@ -352,6 +362,19 @@ export function TransactionsScreen({
     },
   ].filter(Boolean);
 
+  /** The title opens its card; its click area is the whole row (transactions-list.css). */
+  const cardTitle = (tx, title) => (
+    <button
+      type="button"
+      className="tx-card-title tx-row-open"
+      aria-expanded={openId === idOf(tx)}
+      onClick={() => setOpenId((v) => (v === idOf(tx) ? null : idOf(tx)))}
+    >
+      {title}
+    </button>
+  );
+  const rowProps = (tx) => ({ 'data-row': idOf(tx), 'data-value': rowValue(tx) });
+
   const renderPaidRow = (tx) => {
     const isTransfer = tx.origin === 'transfer';
     const isPassThrough = PASS_THROUGH_IN.includes(tx.origin) || PASS_THROUGH_OUT.includes(tx.origin);
@@ -367,16 +390,12 @@ export function TransactionsScreen({
     const accountText = isTransfer
       ? `${accountName(tx.accountId) || 'Source'} → ${accountName(tx.destinationAccountId) || 'Destination'}`
       : (accountName(tx.accountId) || 'Default Account');
-    const categoryText = isTransfer ? 'Transfer'
-      : isPassThrough ? PASS_THROUGH_TAG[tx.origin]
-        : isIncome ? 'Income' : (tx.category || 'Uncategorised');
     const refundOriginal = isRefund && tx.refundTargetTransactionId
       ? transactions.find((o) => String(o.id || o._id) === String(tx.refundTargetTransactionId))
       : undefined;
     const time = formatEntryTime(tx);
-    // First in the line, so a narrow row never cuts it off
-    const when = [!isGrouped && formatDisplayDate(tx.date, true), time].filter(Boolean).join(', ');
-    const caption = [when, accountText, categoryText, tx.location && `📍 ${tx.location}`, tx.note && tx.note !== tx.name && tx.note]
+    // Time, category and place are inside the card
+    const caption = [!isGrouped && formatDisplayDate(tx.date, true), accountText, tx.note && tx.note !== tx.name && tx.note]
       .filter(Boolean).join(' · ');
 
     const actions = isReviewMode ? [] : [
@@ -391,10 +410,10 @@ export function TransactionsScreen({
     ].filter(Boolean);
 
     return (
-      <div key={tx.id || tx._id} className="tx-row">
+      <div key={idOf(tx)} {...rowProps(tx)} className={`tx-row${openId === idOf(tx) ? ' is-open' : ''}`}>
         <div className="tx-row-main">
           <div className="tx-row-title">
-            <span className="tx-card-title">{title}</span>
+            {cardTitle(tx, title)}
             {tx.origin === 'goal' && <span className="apple-tx-tag tag-goal tx-tag">Goal</span>}
             {isPassThrough && (
               <span className="apple-tx-tag tag-held tx-tag" title="Not income or spending">{PASS_THROUGH_TAG[tx.origin]}</span>
@@ -407,16 +426,26 @@ export function TransactionsScreen({
           </div>
           <div className="tx-row-caption">{caption}</div>
         </div>
-        <span className="tx-col tx-col-category">{categoryText}</span>
         <span className="tx-col tx-col-account">{accountText}</span>
-        <span className="tx-col tx-col-date tabular-nums">
-          {formatDisplayDate(tx.date, true)}
-          {time && <span className="tx-col-time">{time}</span>}
-        </span>
+        <span className="tx-col tx-col-date tabular-nums">{formatDisplayDate(tx.date, true)}</span>
         <span className={`tx-amount-display tabular-nums ${amountClass}`}>{formattedAmount}</span>
         <div className="tx-row-actions">
           {actions.length > 0 && <ActionMenu label={`Actions for ${title}`} items={actions} />}
         </div>
+        <Fold open={openId === idOf(tx)} reveal className="tx-row-fold">
+          <TransactionDetails
+            rows={[
+              ['Type', isTransfer ? 'Transfer' : isPassThrough ? `Held or lent, money ${isCredit ? 'in' : 'out'}` : isRefund ? 'Refund' : isIncome ? 'Income' : 'Spend'],
+              ['Date', [formatDisplayDate(tx.date, true), time].filter(Boolean).join(', ')],
+              isTransfer ? ['From', accountName(tx.accountId) || 'Source'] : ['Category', tx.category || 'Uncategorised'],
+              isTransfer ? ['To', accountName(tx.destinationAccountId) || 'Destination'] : ['Account', accountText],
+              ['Place', tx.location],
+              ['Note', tx.note !== tx.name && tx.note],
+              ['Status', 'Paid', 'good']
+            ]}
+            actions={actions.filter((a) => a.label !== 'Move to Held & Lent').map((a) => ({ ...a, tone: a.danger && 'bad' }))}
+          />
+        </Fold>
       </div>
     );
   };
@@ -429,12 +458,11 @@ export function TransactionsScreen({
     const title = tx.name || tx.category;
     const isSalary = tx.origin === 'salary';
     const accountText = accountName(tx.accountId) || 'Default Account';
-    const categoryText = tx.isIncome ? 'Income' : (tx.category || 'Uncategorised');
-    const caption = [accountText, categoryText, (!isGrouped || isOverdue) && formatDisplayDate(date, true)]
+    const caption = [accountText, (!isGrouped || isOverdue) && formatDisplayDate(date, true)]
       .filter(Boolean).join(' · ');
 
     return (
-      <div key={tx.id || tx._id} className={`tx-row planned${isOverdue ? ' overdue' : ''}${isDue ? ' due' : ''}`}>
+      <div key={idOf(tx)} {...rowProps(tx)} className={`tx-row planned${isOverdue ? ' overdue' : ''}${isDue ? ' due' : ''}${openId === idOf(tx) ? ' is-open' : ''}`}>
         {isReviewMode ? <span className="tx-mark-paid-spacer" aria-hidden="true" /> : (
           <button
             type="button"
@@ -448,13 +476,12 @@ export function TransactionsScreen({
         )}
         <div className="tx-row-main">
           <div className="tx-row-title">
-            <span className="tx-card-title">{title}</span>
+            {cardTitle(tx, title)}
             {isDue && <span className="apple-tx-tag tag-due tx-tag">Due</span>}
             {tx.origin === 'goal' && <span className="apple-tx-tag tag-goal tx-tag">Goal</span>}
           </div>
           <div className="tx-row-caption">{caption}</div>
         </div>
-        <span className="tx-col tx-col-category">{categoryText}</span>
         <span className="tx-col tx-col-account">{accountText}</span>
         <span className="tx-col tx-col-date tabular-nums">{formatDisplayDate(date, true)}</span>
         <span className="tx-amount-display tabular-nums">
@@ -479,24 +506,47 @@ export function TransactionsScreen({
             </>
           )}
         </div>
+        <Fold open={openId === idOf(tx)} reveal className="tx-row-fold">
+          <TransactionDetails
+            rows={[
+              ['Type', tx.isIncome ? 'Income' : 'Spend'],
+              ['Date', formatDisplayDate(date, true)],
+              ['Category', tx.category || 'Uncategorised'],
+              ['Account', accountText],
+              ['Place', tx.location],
+              ['Note', tx.note !== tx.name && tx.note],
+              ['Status', STATUS_TEXT[tx.derivedStatus] || 'Planned', 'warn']
+            ]}
+            actions={isReviewMode ? [] : [
+              { label: 'Edit', onClick: () => onEditTransaction?.(tx) },
+              { label: 'Mark as paid', tone: 'good', onClick: () => setPayingTx(tx) },
+              { label: 'Cancel payment', tone: 'bad', onClick: () => onCancelTransaction?.(tx) }
+            ]}
+          />
+        </Fold>
       </div>
     );
   };
 
   const renderList = (list, getDate, renderRow, planned) => (
+    <MotionList
+      version={list.map((tx) => `${idOf(tx)}:${getDate(tx)}:${rowValue(tx)}`).join('|')}
+      still={`${listKey}|${month?.year}-${month?.month}`}
+    >
     <div className={`tx-list${planned ? ' planned' : ''}`}>
       <div className="tx-col-head" aria-hidden="true">
         {planned && <span />}
-        <span>Name</span><span>Category</span><span>Account</span><span>Date</span>
+        <span>Name</span><span>Account</span><span>Date</span>
         <span className="tx-col-amount">Amount</span><span />
       </div>
       {groupsFor(list, getDate, planned).map((group) => (
         <section key={group.key} className="tx-day" aria-label={group.label || 'Transactions'}>
-          {group.label && <h3 className={`tx-day-header${group.overdue ? ' overdue' : ''}`}>{group.label}</h3>}
+          {group.label && <h3 data-row={`day-${group.key}`} className={`tx-day-header${group.overdue ? ' overdue' : ''}`}>{group.label}</h3>}
           {group.items.map(renderRow)}
         </section>
       ))}
     </div>
+    </MotionList>
   );
 
   return (
@@ -508,37 +558,33 @@ export function TransactionsScreen({
           actions={<SortFilterMenu label="Sort and filter" groups={listGroups} />}
         />
 
-        <div className="apple-tx-row1-actions">
-          {/* No legacy `tx-search-*` classes here: their rules re-add a border and padding to the input */}
-          <div className="apple-search-sort-capsule">
-            <span className="apple-search-icon">
-              <SearchIcon size={14} />
-            </span>
-            <input autoComplete="off"
-              type="text"
-              className="apple-search-input"
-              placeholder="Search"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              aria-label="Search transactions"
-            />
-            {searchQuery && (
-              <button type="button" className="apple-search-clear" onClick={() => setSearchQuery('')} title="Clear search">
-                <XIcon size={12} />
-              </button>
-            )}
-          </div>
-
-          {isReviewMode && (
-            <span className="review-badge-tag desktop-only" style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '6px 12px' }}>
-              <EyeIcon size={13} /> Preview
-            </span>
-          )}
-        </div>
+        {isReviewMode && (
+          <span className="review-badge-tag desktop-only" style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '6px 12px' }}>
+            <EyeIcon size={13} /> Preview
+          </span>
+        )}
       </div>
 
-      <div className="tx-segment-row">
-        <div className="apple-segmented-bar tx-section-tabs-bar" role="tablist" aria-label="Transaction Sections">
+      {/* One card, a line between its parts: search, Paid / Planned, the month's spending */}
+      <section className="tx-panel" aria-label="Search and sections">
+        <label className="tx-panel-search">
+          <SearchIcon size={14} />
+          <input autoComplete="off"
+            type="text"
+            placeholder="Search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            aria-label="Search transactions"
+          />
+          {searchQuery && (
+            <button type="button" className="tx-panel-clear" onClick={() => setSearchQuery('')} title="Clear search">
+              <XIcon size={12} />
+            </button>
+          )}
+        </label>
+
+        <div className="tx-panel-tabs" role="tablist" aria-label="Transaction Sections">
+          <SlidingThumb />
           <button
             type="button"
             role="tab"
@@ -546,11 +592,11 @@ export function TransactionsScreen({
             data-testid="tab-transactions"
             aria-selected={activeSegment === 'transactions'}
             aria-controls="panel-transactions"
-            className={`apple-segmented-tab tx-section-tab ${activeSegment === 'transactions' ? 'active' : ''}`}
+            className={`tx-panel-tab${activeSegment === 'transactions' ? ' active' : ''}`}
             onClick={() => setActiveSegment('transactions')}
           >
-            <span className="tx-section-tab-label">Paid</span>
-            <span className="apple-segmented-count tx-section-tab-count">{displayedSuccessful.length}</span>
+            <span>Paid</span>
+            <span className="tx-panel-count">{displayedSuccessful.length}</span>
           </button>
           <button
             type="button"
@@ -559,38 +605,43 @@ export function TransactionsScreen({
             data-testid="tab-planned"
             aria-selected={activeSegment === 'planned'}
             aria-controls="panel-planned"
-            className={`apple-segmented-tab tx-section-tab ${activeSegment === 'planned' ? 'active' : ''}`}
+            className={`tx-panel-tab${activeSegment === 'planned' ? ' active' : ''}`}
             onClick={() => setActiveSegment('planned')}
           >
-            <span className="tx-section-tab-label">Planned</span>
+            <span>Planned</span>
             {hasUrgentCommitments ? (
               <span className="tx-tab-urgent-pill">
                 {overdueCount > 0 ? `${overdueCount} Overdue` : `${dueCount} Due`}
               </span>
             ) : (
-              <span className="apple-segmented-count tx-section-tab-count">{displayedPlanned.length}</span>
+              <span className="tx-panel-count">{displayedPlanned.length}</span>
             )}
           </button>
         </div>
 
-        {activeFilterChips.map((chip) => (
-          <button key={chip.key} type="button" className="tx-active-filter" onClick={chip.clear} aria-label={`Remove ${chip.key === 'sort' ? 'sort' : 'filter'} ${chip.label}`}>
-            <span>{chip.label}</span>
-            <XIcon size={11} />
-          </button>
-        ))}
-      </div>
+        <SpendingCard
+          title={`Spending in ${monthName}`}
+          events={spendEvents}
+          currencySymbol={currencySymbol}
+          shown={activeSegment === 'transactions'}
+          open={showBreakdown}
+          onToggle={() => setShowBreakdown((v) => !v)}
+        />
+      </section>
+
+      {activeFilterChips.length > 0 && (
+        <div className="tx-active-filters">
+          {activeFilterChips.map((chip) => (
+            <button key={chip.key} type="button" className="tx-active-filter" onClick={chip.clear} aria-label={`Remove ${chip.key === 'sort' ? 'sort' : 'filter'} ${chip.label}`}>
+              <span>{chip.label}</span>
+              <XIcon size={11} />
+            </button>
+          ))}
+        </div>
+      )}
 
       {activeSegment === 'transactions' ? (
         <div id="panel-transactions" role="tabpanel" aria-labelledby="tab-transactions">
-          <SpendingCard
-            title={`Spending in ${monthName}`}
-            events={spendEvents}
-            currencySymbol={currencySymbol}
-            open={showBreakdown}
-            onToggle={() => setShowBreakdown((v) => !v)}
-          />
-
           {displayedSuccessful.length === 0 ? (
             <div className="apple-tx-empty-state tx-empty-state">
               <div className="apple-tx-empty-title tx-empty-text">Nothing here yet</div>

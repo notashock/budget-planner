@@ -97,6 +97,13 @@ class AppPalette extends ThemeExtension<AppPalette> {
     goal: AppTokens.darkGoal,
   );
 
+  /// Whether the accent is a grey: the default black and white, or a phone whose
+  /// own colour is one. Marks told apart by hue then need lightness instead.
+  bool get isMono {
+    final c = [accent.r, accent.g, accent.b]..sort();
+    return c.last - c.first < 0.05;
+  }
+
   /// The palette of the nearest theme; the light one if a test pumps a bare
   /// MaterialApp without the app's theme.
   static AppPalette of(BuildContext context) => Theme.of(context).extension<AppPalette>() ?? light;

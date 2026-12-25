@@ -287,7 +287,17 @@ void main() {
     expect(toneColor(p, Tone.bill), Color.lerp(p.surface, blue, 0.45));
     expect(toneColor(p, Tone.moneyIn), p.text);
     // A device accent in dark mode is nearly white, so money in is grey there
-    expect(toneColor(AppPalette.dark, Tone.moneyIn), AppPalette.dark.textMuted);
+    final dark = AppPalette.dark.copyWith(accent: const Color(0xFFA8C7FA));
+    expect(toneColor(dark, Tone.moneyIn), dark.textMuted);
+  });
+
+  test('in black and white, spending, bills, money in and the period before are four apart shades', () {
+    for (final p in [AppPalette.light, AppPalette.dark]) {
+      final shades = [for (final t in [Tone.out, Tone.moneyIn, Tone.bill, Tone.before]) toneColor(p, t).computeLuminance()]..sort();
+      for (var i = 1; i < shades.length; i++) {
+        expect((shades[i] + 0.05) / (shades[i - 1] + 0.05), greaterThan(1.3));
+      }
+    }
   });
 
   test('axis steps are round and cover both ends', () {

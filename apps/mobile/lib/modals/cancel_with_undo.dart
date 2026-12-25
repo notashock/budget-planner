@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../models/transaction.dart';
 import '../providers/budget_provider.dart';
 import '../theme/app_palette.dart';
+import '../widgets/haptics.dart';
 
 /// Plans with a one-tap cancel in their row. The planned salary is not one of
 /// them: a slip of the finger there would empty the forecast.
@@ -36,9 +37,11 @@ Future<bool> cancelWithUndo(BuildContext context, Transaction tx) async {
   try {
     await budget.cancelTransaction(tx.id, goalAction: goalAction);
   } catch (e) {
+    Haptics.reject();
     say('Couldn’t cancel “$name”: $e');
     return false;
   }
+  Haptics.confirm();
   say('Cancelled “$name”', action: SnackBarAction(label: 'Undo', onPressed: undo));
   return true;
 }

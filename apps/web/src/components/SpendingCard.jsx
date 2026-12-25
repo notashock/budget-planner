@@ -1,24 +1,26 @@
 import React, { useId } from 'react';
 import { formatCurrency, formatCurrencyWhole, groupSpendByCategory } from '@budget/engine';
+import { Fold } from './motion/Fold.jsx';
 import { MenuChevron } from './ui/Menu.jsx';
 
 /**
- * A month's spending as one card. Closed, it is a line with the total and a
- * small bar per category; open, the same card grows and those bars give way to
+ * A month's spending, the last part of Transactions' top card. Closed, it is a
+ * line with the total and a small bar per category; open, the card grows and those bars give way to
  * the categories, largest first (top 5 + Other).
  *
- * Each bar is one hue split into paid (solid) and still-planned (lighter step
+ * It folds in and out as `shown` changes. Each bar is one hue split into paid (solid) and still-planned (lighter step
  * of the same hue) with a 2px surface gap; amounts sit at the bar end.
  */
-export function SpendingCard({ title, events = [], currencySymbol = '₹', topN = 5, open, onToggle }) {
+export function SpendingCard({ title, events = [], currencySymbol = '₹', topN = 5, shown = true, open, onToggle }) {
   const id = useId();
   const { categories, total, max } = groupSpendByCategory(events, { topN });
-  if (categories.length === 0 || total <= 0) return null;
+  if (categories.length === 0 || total <= 0) return <Fold open={false} />;
 
   const hasPlanned = categories.some((c) => c.planned > 0);
   const hasPaid = categories.some((c) => c.paid > 0);
 
   return (
+    <Fold open={shown}>
     <section className={`spend-card${open ? ' is-open' : ''}`}>
       <button type="button" className="spend-card-head" aria-expanded={open} aria-controls={id} onClick={onToggle}>
         <span className="spend-card-title">{title}</span>
@@ -71,5 +73,6 @@ export function SpendingCard({ title, events = [], currencySymbol = '₹', topN 
         </div>
       </div>
     </section>
+    </Fold>
   );
 }

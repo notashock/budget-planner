@@ -8,6 +8,8 @@ import { DatePicker } from './DatePicker.jsx';
 import { ActionMenu } from './ActionMenu.jsx';
 import { Button } from './ui/Button.jsx';
 import { UserIcon } from './Icons.jsx';
+import { Fold } from './motion/Fold.jsx';
+import { MotionList } from './motion/MotionList.jsx';
 
 const VERB = {
   held_in: 'Received to hold',
@@ -241,6 +243,7 @@ export function PeoplePanel({
           )}
         </div>
       ) : (
+        <MotionList version={visible.map((f) => `${f.id}:${f.personName}~${f.outstanding}`).join('|')}>
         <ul className="acct-inset hl-list">
           {visible.map((f) => {
             const isHeld = f.direction === 'held';
@@ -258,7 +261,7 @@ export function PeoplePanel({
             const caption = [baseCaption, carryNote, cycleNote].filter(Boolean).join(' · ');
             const list = (entries[f.id] || []).filter((t) => t.status !== 'cancelled');
             return (
-              <li key={f.id} className={`hl-person ${isSettled ? 'settled' : ''}`}>
+              <li key={f.id} data-row={f.id} data-value={`${f.personName}~${f.outstanding}`} className={`hl-person ${isSettled ? 'settled' : ''}`}>
                 <button type="button" className="acct-row" onClick={() => toggle(f)} aria-expanded={isOpen}>
                   <span className="acct-row-icon person" aria-hidden="true"><UserIcon size={16} /></span>
                   <span className="acct-row-main">
@@ -268,7 +271,7 @@ export function PeoplePanel({
                   <span className={`acct-row-balance tabular-nums hl-person-amount ${isHeld ? 'held' : 'lent'}`}>{money(Math.max(0, cycleAmt))}</span>
                   <span className={`acct-row-chev${isOpen ? ' open' : ''}`} aria-hidden="true">›</span>
                 </button>
-                {isOpen && (
+                <Fold open={isOpen} reveal>
                   <div className="acct-row-body">
                     {!isReviewMode && (
                       <div className="acct-row-actions">
@@ -320,11 +323,12 @@ export function PeoplePanel({
                       {entries[f.id] && list.length === 0 && <li className="hl-entry hl-entry-loading">No entries yet.</li>}
                     </ul>
                   </div>
-                )}
+                </Fold>
               </li>
             );
           })}
         </ul>
+        </MotionList>
       )}
 
       {totals && <p className="acct-section-foot">{totals.charAt(0).toUpperCase() + totals.slice(1)}. Never counted as income or spending.</p>}

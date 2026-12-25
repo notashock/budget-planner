@@ -1,20 +1,19 @@
 import 'package:flutter/material.dart';
 import '../services/storage_service.dart';
+import '../theme/app_accent.dart';
 
 class ThemeProvider with ChangeNotifier {
   ThemeMode _themeMode = ThemeMode.system;
-  bool _deviceColors = false;
+  AppAccent _accent = AppAccent.mono;
 
   ThemeMode get themeMode => _themeMode;
 
-  /// Opt-in (upgrade plan 3.1): the accent follows the phone's wallpaper
-  /// colours on Android 12+. Off by default; the app's look is monochrome.
-  bool get deviceColors => _deviceColors;
+  AppAccent get accent => _accent;
 
-  Future<void> setDeviceColors(bool on) async {
-    _deviceColors = on;
-    await StorageService.setDeviceColors(on);
+  Future<void> setAccent(AppAccent accent) async {
+    _accent = accent;
     notifyListeners();
+    await StorageService.setAccent(accent.name);
   }
 
   String get themeModeName {
@@ -41,7 +40,7 @@ class ThemeProvider with ChangeNotifier {
         _themeMode = ThemeMode.system;
         break;
     }
-    _deviceColors = await StorageService.getDeviceColors();
+    _accent = AppAccent.named(await StorageService.getAccent());
     notifyListeners();
   }
 

@@ -1,26 +1,47 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { XIcon } from './Icons.jsx';
+import { haptics } from '../utils/haptics.js';
+import { isStill } from './motion/springs.js';
+
+const LEAVE_MS = 220;
 
 /**
  * Short confirmation after saving, with an optional Undo and Details. Disappears after
  * `duration` ms; hovering or focusing it keeps it open.
  *
- * toast: { id, message, onUndo?, undoLabel?, onDetails? } | null
+ * toast: { id, message, onUndo?, undoLabel?, onDetails?, failed? } | null
+ * It is felt too, on a phone: one tap when it says something is done, two when it `failed`.
  */
-export function AppToast({ toast, onDismiss, duration = 5000 }) {
+export function AppToast({ toast: current, onDismiss, duration = 5000 }) {
   const [paused, setPaused] = useState(false);
   const [undoing, setUndoing] = useState(false);
 
-  useEffect(() => {
-    setUndoing(false);
-  }, [toast?.id]);
+  // The last message stays drawn while it slides away
+  const [leaving, setLeaving] = useState(null);
+  const [previous, setPrevious] = useState(current);
+  if (previous !== current) {
+    setPrevious(current);
+    setLeaving(current || isStill() ? null : previous);
+  }
+  const toast = current || leaving;
 
   useEffect(() => {
-    if (!toast || paused) return undefined;
+    if (!leaving) return undefined;
+    const t = setTimeout(() => setLeaving(null), LEAVE_MS);
+    return () => clearTimeout(t);
+  }, [leaving]);
+
+  useEffect(() => {
+    setUndoing(false);
+    if (current) haptics[current.failed ? 'reject' : 'confirm']();
+  }, [current?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!current || paused) return undefined;
     const t = setTimeout(() => onDismiss?.(), duration);
     return () => clearTimeout(t);
-  }, [toast, paused, duration, onDismiss]);
+  }, [current, paused, duration, onDismiss]);
 
   if (!toast || typeof document === 'undefined') return null;
 
@@ -36,7 +57,8 @@ export function AppToast({ toast, onDismiss, duration = 5000 }) {
 
   return createPortal(
     <div
-      className="app-toast"
+      key={toast.id}
+      className={`app-toast${leaving ? ' is-leaving' : ''}`}
       role="status"
       aria-live="polite"
       data-testid="app-toast"

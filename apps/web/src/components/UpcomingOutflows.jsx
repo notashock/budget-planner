@@ -2,6 +2,8 @@ import React from 'react';
 import { formatCurrencyWhole, formatDisplayDate, getUpcomingOutflows } from '@budget/engine';
 import { CheckCircleIcon, CheckIcon } from './Icons.jsx';
 import { UnbilledCardsNotice } from './UnbilledCardsNotice.jsx';
+import { MotionList } from './motion/MotionList.jsx';
+import { RollingAmount } from './motion/RollingAmount.jsx';
 
 /**
  * The next week's planned outflows, overdue items pinned first, with a total
@@ -27,6 +29,7 @@ export function UpcomingOutflows({
   const { items, total, overdueCount, daysToSalary } = getUpcomingOutflows(events, todayStr, windowDays);
 
   const shown = items.slice(0, maxRows);
+  const rowId = (item) => `${item.transactionId || item.itemId || item._id || item.id || item.label}-${item.date}`;
   const hidden = items.length - shown.length;
   const subtitle = [
     items.length > 0 && `${items.length} payment${items.length === 1 ? '' : 's'}`,
@@ -38,7 +41,7 @@ export function UpcomingOutflows({
     <section className="summary-card plan-insight-card plan-upcoming-card" aria-labelledby="upcoming-title">
       <div className="pic-head">
         <h3 id="upcoming-title" className="pic-title">{title || `Next ${windowDays} days`}</h3>
-        <span className="pic-total tabular-nums">{formatCurrencyWhole(total, currencySymbol)}</span>
+        <span className="pic-total tabular-nums"><RollingAmount value={total} format={(v) => formatCurrencyWhole(v, currencySymbol)} /></span>
       </div>
 
       {subtitle && <p className="pic-sub">{subtitle}</p>}
@@ -49,6 +52,7 @@ export function UpcomingOutflows({
           <span>Nothing to pay this week.</span>
         </div>
       ) : (
+        <MotionList version={shown.map(rowId).join('|')}>
         <ul className="upcoming-list">
           {shown.map((item, idx) => {
             const targetId = item.transactionId || item.itemId || item._id || item.id;
@@ -59,7 +63,8 @@ export function UpcomingOutflows({
                 : formatDisplayDate(item.date, true);
             return (
               <li
-                key={`${targetId || item.label}-${item.date}-${idx}`}
+                key={`${rowId(item)}-${idx}`}
+                data-row={rowId(item)}
                 className={`upcoming-row ${item.isOverdue ? 'is-overdue' : item.isDueToday ? 'is-today' : ''}`}
               >
                 {/* Same round button as the Planned list on Transactions */}
@@ -83,6 +88,7 @@ export function UpcomingOutflows({
             );
           })}
         </ul>
+        </MotionList>
       )}
 
       {hidden > 0 && (

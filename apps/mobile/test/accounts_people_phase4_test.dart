@@ -202,7 +202,7 @@ void main() {
     await pump(tester, budget, const CardsSection());
     await settle(tester);
     await tester.tap(find.text('Amex'));
-    await tester.pump();
+    await tester.pumpAndSettle(); // the row unfolds
     final amexId = ((fb.fixtures['cards'] as List).firstWhere((c) => c['name'] == 'Amex') as Map)['id'];
     await tester.tap(find.byKey(ValueKey('card-bill-action-$amexId')));
     await tester.pumpAndSettle();

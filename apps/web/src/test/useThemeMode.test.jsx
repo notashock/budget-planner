@@ -25,19 +25,25 @@ describe('useThemeMode', () => {
     expect(result.current.themeMode).toBe('system');
   });
 
-  it('toggles default (green) <-> system accent and applies data-accent', () => {
+  it('is black and white by default, and applies and remembers a picked accent', () => {
     const { result } = renderHook(() => useThemeMode());
-    expect(result.current.accentMode).toBe('default');
+    expect(result.current.accentMode).toBe('mono');
     expect(document.documentElement.getAttribute('data-accent')).toBeNull();
 
-    act(() => result.current.cycleAccent());
-    expect(result.current.accentMode).toBe('system');
-    expect(document.documentElement.getAttribute('data-accent')).toBe('system');
-    expect(localStorage.getItem('budget_accent')).toBe('system');
+    for (const accent of ['blue', 'system']) {
+      act(() => result.current.setAccentMode(accent));
+      expect(document.documentElement.getAttribute('data-accent')).toBe(accent);
+      expect(localStorage.getItem('budget_accent')).toBe(accent);
+    }
 
-    act(() => result.current.cycleAccent());
-    expect(result.current.accentMode).toBe('default');
+    act(() => result.current.setAccentMode('mono'));
     expect(document.documentElement.getAttribute('data-accent')).toBeNull();
+  });
+
+  it.each(['default', 'nonsense'])('reads a saved "%s" as black and white', (saved) => {
+    localStorage.setItem('budget_accent', saved);
+    const { result } = renderHook(() => useThemeMode());
+    expect(result.current.accentMode).toBe('mono');
   });
 
   it('starts from the saved preference', () => {

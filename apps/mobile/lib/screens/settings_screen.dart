@@ -9,7 +9,9 @@ import '../providers/notification_provider.dart';
 import '../providers/theme_provider.dart';
 import '../providers/update_provider.dart';
 import '../services/capture_service.dart';
+import '../theme/app_accent.dart';
 import '../theme/app_palette.dart';
+import '../theme/app_tokens.dart';
 import '../theme/app_typography.dart';
 import '../widgets/acct_inset.dart';
 import '../widgets/app_update_sheet.dart';
@@ -171,13 +173,7 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
                   onChanged: theme.setTheme,
                 ),
               ),
-              _SwitchRow(
-                switchKey: const ValueKey('settings-deviceColors'),
-                icon: Icons.palette_outlined,
-                label: 'Device colours',
-                value: theme.deviceColors,
-                onChanged: theme.setDeviceColors,
-              ),
+              _AccentRow(value: theme.accent, onChanged: theme.setAccent),
             ]),
           ),
           AcctSection(
@@ -452,4 +448,73 @@ class _SwitchRow extends StatelessWidget {
           trailing: Switch(key: switchKey, value: value, onChanged: onChanged),
         ),
       );
+}
+
+/// The accent's name, and under it a dot for each one to pick.
+class _AccentRow extends StatelessWidget {
+  const _AccentRow({required this.value, required this.onChanged});
+
+  final AppAccent value;
+  final ValueChanged<AppAccent> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Column(children: [
+      _Row(icon: Icons.palette_outlined, label: 'Accent', value: value.label),
+      Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Row(children: [
+          for (final a in AppAccent.values)
+            Expanded(
+              child: Semantics(
+                button: true,
+                inMutuallyExclusiveGroup: true,
+                checked: a == value,
+                label: a.label,
+                child: InkResponse(
+                  key: ValueKey('accent-${a.name}'),
+                  onTap: () => onChanged(a),
+                  child: SizedBox(
+                    height: 48,
+                    child: Center(
+                      child: Container(
+                        width: 34,
+                        height: 34,
+                        padding: const EdgeInsets.all(4),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(color: a == value ? p.text : Colors.transparent, width: 2),
+                        ),
+                        child: _dot(context, a),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ]),
+      ),
+    ]);
+  }
+
+  Widget _dot(BuildContext context, AppAccent a) {
+    final p = context.palette;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: a == AppAccent.device ? p.surfaceSubtle : a.color(Theme.of(context).brightness),
+        gradient: a == AppAccent.mono
+            ? const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [AppTokens.lightBrand, AppTokens.lightBrand, Colors.white, Colors.white],
+                stops: [0, 0.5, 0.5, 1],
+              )
+            : null,
+        border: a == AppAccent.mono || a == AppAccent.device ? Border.all(color: p.borderStrong) : null,
+      ),
+      child: a == AppAccent.device ? Icon(Icons.smartphone, size: 13, color: p.textSecondary) : null,
+    );
+  }
 }
