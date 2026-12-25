@@ -666,6 +666,11 @@ select.input-field {
   transform: translateX(18px);
 }
 
+/* Black and white: the dark theme's track is nearly white, so its thumb is dark */
+:root:not([data-accent]) .ui-switch.is-on .ui-switch-thumb {
+  background: var(--brand-contrast);
+}
+
 .ui-switch:focus-visible {
   outline: 2px solid var(--brand);
   outline-offset: 2px;

@@ -26,9 +26,11 @@ enum Tone { accent, moneyIn, out, bill, before }
 
 Color toneColor(AppPalette p, Tone t) => switch (t) {
       // Grey in dark, where a device accent can be nearly as light as white
+      // and in black and white, where the accent is the ink itself
+      Tone.moneyIn when p.isMono => p.surface.computeLuminance() < 0.2 ? p.textSecondary : p.textMuted,
       Tone.moneyIn => p.surface.computeLuminance() < 0.2 ? p.textMuted : p.text,
       Tone.accent || Tone.out => p.accent,
-      Tone.bill => Color.lerp(p.surface, p.accent, 0.45)!,
+      Tone.bill => Color.lerp(p.surface, p.accent, p.isMono ? 0.32 : 0.45)!,
       Tone.before => p.borderStrong,
     };
 

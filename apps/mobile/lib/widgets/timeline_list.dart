@@ -264,7 +264,7 @@ class _TimelineListWidgetState extends State<TimelineListWidget> {
     final originalDay = r.e.raw['originalDay'];
     return [
       if (r.isTransfer)
-        _tag('Transfer', p.accent, const Color(0x1F6366F1), const Color(0x406366F1), icon: WebIcons.arrowRightLeft),
+        _tag('Transfer', p.accent, p.accent.withValues(alpha: 0.12), p.accent.withValues(alpha: 0.25), icon: WebIcons.arrowRightLeft),
       if (r.isGoal) _tag('Goal', const Color(0xFF8B5CF6), const Color(0x1A8B5CF6), const Color(0x408B5CF6), icon: WebIcons.target),
       if (r.isPaid && originalDay != null && originalDay != r.e.day && !r.isPending)
         _tag('Was day $originalDay', p.textMuted, p.surfaceSubtle, p.border),

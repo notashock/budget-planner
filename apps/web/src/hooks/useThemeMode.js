@@ -1,13 +1,14 @@
 import { useState, useEffect } from 'react';
+import { knownAccent } from '../utils/accents.js';
 
 /**
  * Theme preference: 'system' | 'light' | 'dark', remembered in localStorage.
- * Accent preference: 'default' (green) | 'system' (OS AccentColor), remembered in localStorage.
+ * Accent preference: one of ACCENTS, 'mono' (black and white) by default, remembered in localStorage.
  * Applies data-theme and data-accent on <html> and follows OS changes live.
  */
 export function useThemeMode() {
   const [themeMode, setThemeMode] = useState(() => localStorage.getItem('budget_theme') || 'system');
-  const [accentMode, setAccentMode] = useState(() => localStorage.getItem('budget_accent') || 'default');
+  const [accentMode, setAccentMode] = useState(() => knownAccent(localStorage.getItem('budget_accent')));
 
   useEffect(() => {
     localStorage.setItem('budget_theme', themeMode);
@@ -38,10 +39,10 @@ export function useThemeMode() {
 
   useEffect(() => {
     localStorage.setItem('budget_accent', accentMode);
-    if (accentMode === 'system') {
-      document.documentElement.setAttribute('data-accent', 'system');
-    } else {
+    if (accentMode === 'mono') {
       document.documentElement.removeAttribute('data-accent');
+    } else {
+      document.documentElement.setAttribute('data-accent', accentMode);
     }
   }, [accentMode]);
 
@@ -53,9 +54,5 @@ export function useThemeMode() {
     });
   };
 
-  const cycleAccent = () => {
-    setAccentMode((prev) => (prev === 'system' ? 'default' : 'system'));
-  };
-
-  return { themeMode, setThemeMode, cycleTheme, accentMode, setAccentMode, cycleAccent };
+  return { themeMode, setThemeMode, cycleTheme, accentMode, setAccentMode };
 }

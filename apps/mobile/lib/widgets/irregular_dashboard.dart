@@ -228,11 +228,11 @@ class _CashflowAnalysisCardState extends State<CashflowAnalysisCard> {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           decoration: BoxDecoration(
-            color: active ? p.text : p.surfaceSubtle,
+            color: active ? p.accent : p.surfaceSubtle,
             borderRadius: BorderRadius.circular(999),
-            border: Border.all(color: active ? p.text : p.border),
+            border: Border.all(color: active ? p.accent : p.border),
           ),
-          child: Text(label, style: _inter(12, FontWeight.w600, active ? p.surface : p.textSecondary)),
+          child: Text(label, style: _inter(12, FontWeight.w600, active ? Theme.of(context).colorScheme.onPrimary : p.textSecondary)),
         ),
       ),
     );

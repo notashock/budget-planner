@@ -1,11 +1,11 @@
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useBackLayer } from '../../hooks/useBackLayer.js';
-import { CheckIcon, ChevronDownIcon } from '../Icons.jsx';
+import { CheckIcon, ChevronDownIcon, MonitorIcon } from '../Icons.jsx';
 import { placeMenu, visibleArea } from './menuPlacement.js';
 
 const stop = (e) => e.stopPropagation();
-const ROWS = '[role="menuitem"]:not(:disabled), [role="option"]:not(:disabled)';
+const ROWS = '[role="menuitem"]:not(:disabled), [role="menuitemradio"]:not(:disabled), [role="option"]:not(:disabled)';
 
 /**
  * The one floating panel behind every dropdown (menus, selects, the calendar).
@@ -236,6 +236,44 @@ export function MenuGroup({ label, value, options, onChange, open, onToggle }) {
             <MenuItem key={o.value} checked={o.value === chosen.value} onClick={() => pick(o.value)}>{o.label}</MenuItem>
           ))}
         </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * A row of colours to pick from, with the chosen one named at the right edge.
+ * A pick shows at once and leaves the menu open. Left and Right move along it.
+ */
+export function MenuSwatches({ label, value, options, onChange }) {
+  const chosen = options.find((o) => o.value === value) || options[0];
+  const onKeyDown = (e) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
+    (e.key === 'ArrowRight' ? e.target.nextElementSibling : e.target.previousElementSibling)?.focus();
+  };
+  return (
+    <div role="group" aria-label={label}>
+      <div className="app-dropdown-swatches-head">
+        <span className="app-dropdown-icon"><span className="app-dropdown-dot" /></span>
+        <span className="app-dropdown-label">{label}</span>
+        <span className="app-dropdown-detail">{chosen.label}</span>
+      </div>
+      <div className="app-dropdown-swatches" role="none" onKeyDown={onKeyDown}>
+        {options.map((o) => (
+          <button
+            key={o.value}
+            type="button"
+            role="menuitemradio"
+            aria-checked={o.value === chosen.value}
+            aria-label={o.label}
+            title={o.label}
+            className="app-dropdown-swatch"
+            onClick={() => onChange(o.value)}
+          >
+            <span data-swatch={o.value}>{o.value === 'system' && <MonitorIcon size={12} />}</span>
+          </button>
+        ))}
       </div>
     </div>
   );

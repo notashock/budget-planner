@@ -40,6 +40,7 @@ export function buildCss(t) {
   lines.push('');
   lines.push(':root {');
   lines.push(colorLines(t.color.light, '  '));
+  for (const [name, a] of Object.entries(t.accent)) if (!name.startsWith('$')) lines.push(`  --accent-${name}: ${a.light.brand};`);
   lines.push('  --border-focus: var(--brand);');
   lines.push('  --focus-ring: 0 0 0 2px var(--brand);');
   lines.push('');
@@ -94,6 +95,7 @@ export function buildCss(t) {
   lines.push('/* Dark: one set of values, applied by the theme switch or by the system setting */');
   lines.push('[data-theme="dark"] {');
   lines.push(colorLines(t.color.dark, '  '));
+  for (const [name, a] of Object.entries(t.accent)) if (!name.startsWith('$')) lines.push(`  --accent-${name}: ${a.dark.brand};`);
   lines.push('}');
   lines.push('');
   lines.push('@media (prefers-color-scheme: dark) {');
@@ -101,6 +103,17 @@ export function buildCss(t) {
   lines.push(colorLines(t.color.dark, '    '));
   lines.push('  }');
   lines.push('}');
+  lines.push('');
+  lines.push('/* Accents the user can pick; with none set, --brand is the black and white above */');
+  for (const [name, a] of Object.entries(t.accent)) {
+    if (name.startsWith('$')) continue;
+    lines.push(`:root[data-accent="${name}"] {`);
+    lines.push(colorLines(a.light, '  '));
+    lines.push('}');
+    lines.push(`[data-theme="dark"][data-accent="${name}"] {`);
+    lines.push(colorLines(a.dark, '  '));
+    lines.push('}');
+  }
   lines.push('');
   lines.push('/* System Colors accent mode: adopts the OS/browser AccentColor across every interactive control */');
   lines.push('@supports (color: AccentColor) {');
@@ -137,6 +150,15 @@ export function buildDart(t) {
   out.push('');
   out.push('/// Design tokens shared with the web app (apps/web/src/styles/tokens.css).');
   out.push('abstract final class AppTokens {');
+  out.push('  /// The accents the user can pick; the default is black and white (`lightBrand`, `darkBrand`).');
+  out.push('  static const accents = <String, AccentToken>{');
+  for (const [name, a] of Object.entries(t.accent)) {
+    if (name.startsWith('$')) continue;
+    const c = (mode, k) => `Color(${toArgb(a[mode][k])})`;
+    out.push(`    '${name}': AccentToken('${a.label}', ${c('light', 'brand')}, ${c('light', 'brand-contrast')}, ${c('dark', 'brand')}, ${c('dark', 'brand-contrast')}),`);
+  }
+  out.push('  };');
+  out.push('');
   for (const mode of ['light', 'dark']) {
     for (const [k, v] of Object.entries(t.color[mode])) {
       const argb = toArgb(v);
@@ -156,6 +178,13 @@ export function buildDart(t) {
   for (const [k, v] of Object.entries(t.motion.duration)) out.push(`  static const dur${cap(k)} = Duration(milliseconds: ${v});`);
   for (const [k, v] of Object.entries(t.motion.ease)) out.push(`  static const ease${cap(camel(k))} = Cubic(${v.map((n) => Number(n).toFixed(2)).join(', ')});`);
   out.push(`  static const touchTarget = ${Number(t.control.touch).toFixed(1)};`);
+  out.push('}');
+  out.push('');
+  out.push('/// One accent: its colour in each theme, and the text colour that reads on it.');
+  out.push('class AccentToken {');
+  out.push('  const AccentToken(this.label, this.light, this.onLight, this.dark, this.onDark);');
+  out.push('  final String label;');
+  out.push('  final Color light, onLight, dark, onDark;');
   out.push('}');
   out.push('');
   return out.join('\n');
