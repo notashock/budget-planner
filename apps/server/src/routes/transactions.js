@@ -28,6 +28,8 @@ export const transactionHandlers = {
   undoPay: route(async (req, res) => res.success(await BudgetExecution.undoPayment(req.userId, req.params.id, req.body))),
   // Cancel a planned transaction (with goal prompt action)
   cancel: route(async (req, res) => res.success(await BudgetExecution.cancelTransaction(req.userId, req.params.id, req.body))),
+  // Takes back a cancellation (the Undo message)
+  undoCancel: route(async (req, res) => res.success(await BudgetExecution.undoCancel(req.userId, req.params.id))),
   update: route(async (req, res) => res.success(await BudgetExecution.updateTransaction(req.userId, req.params.id, req.body))),
   remove: route(async (req, res) => res.success(await BudgetExecution.deleteTransaction(req.userId, req.params.id))),
 

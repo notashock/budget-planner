@@ -44,7 +44,7 @@ export function SearchableItemPicker({
     formatCurrency(item.amount, currencySymbol),
     showDate && item.date ? formatDisplayDate(item.date, false) : null
   ].filter(Boolean).join(' · ');
-  const tagOf = (item) => (item.isFixed ? 'Fixed' : item.type === 'recurring' ? 'Recurring' : null);
+  const tagOf = (item) => (item.type !== 'recurring' ? null : item.isFixed ? 'Fixed' : 'Recurring');
 
   return (
     <div className="searchable-item-picker-container">

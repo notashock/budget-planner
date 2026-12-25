@@ -914,7 +914,8 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
         else if (_activeType != EntryType.transfer)
           _buildRows(budget, isRecurring),
 
-        if (_activeType == EntryType.item) ...[
+        // Fixed or Variable is a choice for monthly plans only
+        if (_activeType == EntryType.item && isRecurring) ...[
           const SizedBox(height: 12),
           Row(children: [
             Expanded(child: Text('Rollover', style: AppTypography.inter(fontSize: 13, fontWeight: FontWeight.w600, color: context.palette.textSecondary))),
@@ -1411,7 +1412,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
         ),
       ),
       if (c != null) ...[
-        line('carry-moved', 'Moves in, still owed (Fixed)', c.moved),
+        line('carry-moved', 'Moves in, still owed', c.moved),
         line('carry-dropped', 'Dropped (Variable, unpaid)', c.dropped),
         line('carry-repeated', 'Repeats on the same date', c.repeated),
       ],
@@ -1848,7 +1849,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
       if (_activeType == EntryType.transaction) 'Type': _txType == 'income' ? 'Refund' : 'Spend',
       if (_activeType == EntryType.item) ...{
         'Repeat': recurring ? 'Monthly' : 'One-time',
-        'Rollover': _isFixed ? 'Fixed' : 'Variable',
+        if (recurring) 'Rollover': _isFixed ? 'Fixed' : 'Variable',
         'Status': _isPaid ? 'Paid' : 'Planned',
       },
       if (_activeType == EntryType.goal) 'Priority': const ['High', 'Medium', 'Low'][_goalPriority.clamp(0, 2)],
@@ -2415,7 +2416,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
           'date': isRecurring ? null : dateStr,
           'type': _itemType,
           'category': cat.isNotEmpty ? cat : 'Other',
-          'isFixed': _isFixed,
+          'isFixed': isRecurring ? _isFixed : true,
           if (_isEditing) 'isPaid': _isPaid,
           if (_selectedAccountId != null) ...{
             'accountType': isWallet ? 'wallet' : 'bank',
@@ -2482,7 +2483,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
       if (_activeType == EntryType.transaction || _activeType == EntryType.item) await memory.rememberCategoryUse(cat);
       if (_activeType == EntryType.item) {
         await memory.rememberChoice('repeat', _itemType);
-        await memory.rememberChoice('fixed', '$_isFixed');
+        if (_itemType == 'recurring') await memory.rememberChoice('fixed', '$_isFixed');
       }
       if (_activeType == EntryType.transfer) await memory.rememberChoice('move', _moveTarget);
 

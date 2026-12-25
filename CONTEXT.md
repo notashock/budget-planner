@@ -97,7 +97,7 @@ The transition of a planned transaction from `planned` to `successful`, recordin
 _Avoid_: Item payment, settling planned item, copying item to transaction.
 
 **Transaction Cancellation**:
-The transition of a planned transaction from `planned` to `cancelled`. Dead plans are excluded from the Planned view. Cannot be undone in v1.
+The transition of a planned transaction from `planned` to `cancelled`. Dead plans are excluded from the Planned view. One tap on a planned row cancels it, and the message that follows has Undo, which makes it a plan again (ADR 0085). For a monthly plan it calls off that occurrence only.
 _Avoid_: Item deletion, dropping item.
 
 **Credit / Refund Mapping**:

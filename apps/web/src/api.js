@@ -337,6 +337,7 @@ export const api = {
   payTransaction: (id, payload = {}) => request(`${V1}/transactions/${id}/pay`, { method: 'POST', body: JSON.stringify(payload) }),
   undoPayment: (id, payload = {}) => request(`${V1}/transactions/${id}/pay/undo`, { method: 'POST', body: JSON.stringify(payload) }),
   cancelTransaction: (id, payload = {}) => request(`${V1}/transactions/${id}/cancel`, { method: 'POST', body: JSON.stringify(payload) }),
+  undoCancel: (id) => request(`${V1}/transactions/${id}/cancel/undo`, { method: 'POST', body: JSON.stringify({}) }),
   deleteTransaction: (id) => request(`${V1}/transactions/${id}`, { method: 'DELETE' }),
   getMonthEndReview: (year, month, accountId) => request(`${V1}/periods/${year}/${month}/month-end-review${accountId && accountId !== 'all' ? `?accountId=${encodeURIComponent(accountId)}` : ''}`),
   getIrregularReports: (query = {}) => {

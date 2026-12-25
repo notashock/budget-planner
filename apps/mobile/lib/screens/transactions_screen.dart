@@ -8,12 +8,14 @@ import '../theme/app_menu.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_typography.dart';
 import '../theme/app_tokens.dart';
+import '../modals/cancel_with_undo.dart';
 import '../modals/mark_paid_modal.dart';
 import '../modals/pay_with_undo.dart';
 import '../modals/reclassify_held_lent_sheet.dart';
 import '../modals/transaction_detail_modal.dart';
 import '../models/transaction.dart';
 import '../models/transaction_lists.dart';
+import '../widgets/cancel_plan_button.dart';
 import '../widgets/confirm_dialog.dart';
 import '../widgets/min_tap.dart';
 import '../widgets/segmented_pill.dart';
@@ -118,7 +120,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   late final TxFilters _filters = widget.filters ?? TxFilters();
 
   // Just marked paid and being sent: already hidden from Planned.
-  final Set<String> _paying = {};
+  final Set<String> _leaving = {};
 
   final _search = TextEditingController();
   final _searchFocus = FocusNode();
@@ -143,58 +145,14 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     super.dispose();
   }
 
-  Future<void> _handleCancelPlanned(BuildContext context, Transaction tx) async {
-    final budget = context.read<BudgetProvider>();
-    final messenger = ScaffoldMessenger.of(context);
-    String? goalAction;
-    if (tx.isFromGoal) {
-      // Goal cancellation prompt: Return to Logged vs Mark as Dropped
-      final action = await showDialog<String>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('Cancel this planned goal?'),
-          content: Text.rich(TextSpan(children: [
-            const TextSpan(text: 'This planned transaction is linked to your goal '),
-            TextSpan(text: tx.name, style: const TextStyle(fontWeight: FontWeight.bold)),
-            const TextSpan(text: '. What should happen to the goal?'),
-          ])),
-          // The server reads these two values (BudgetExecution.cancelTransaction).
-          actions: [
-            FilledButton(
-              key: const ValueKey('goal-cancel-return'),
-              onPressed: () => Navigator.pop(ctx, 'return_to_logged'),
-              child: const Text('Keep the goal, plan it later', textAlign: TextAlign.center),
-            ),
-            TextButton(
-              key: const ValueKey('goal-cancel-drop'),
-              onPressed: () => Navigator.pop(ctx, 'dropped'),
-              child: Text('Drop the goal', style: TextStyle(color: context.palette.badInk)),
-            ),
-          ],
-        ),
-      );
-      if (action == null) return;
-      goalAction = action;
-    } else {
-      final ok = await confirmDestructive(
-        context,
-        title: 'Cancel scheduled transaction',
-        message: 'Cancel scheduled transaction "${tx.name}"? It will be removed from your forecast.',
-        confirmLabel: 'Cancel it',
-      );
-      if (!ok) return;
-    }
+  /// The ✕ of a planned row: gone from the list at once, back if it couldn't be cancelled.
+  Future<void> _cancelPlanned(BuildContext context, Transaction tx) async {
+    // A goal's plan stays until its question is answered
+    if (!tx.isFromGoal) setState(() => _leaving.add(tx.id));
     try {
-      await budget.cancelTransaction(tx.id, goalAction: goalAction);
-      messenger.showSnackBar(SnackBar(
-        content: Text(switch (goalAction) {
-          'return_to_logged' => 'Payment cancelled. The goal is kept.',
-          'dropped' => 'Payment cancelled and goal dropped.',
-          _ => 'Payment cancelled',
-        }),
-      ));
-    } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text('Failed to cancel: $e')));
+      await cancelWithUndo(context, tx);
+    } finally {
+      if (mounted) setState(() => _leaving.remove(tx.id));
     }
   }
 
@@ -213,7 +171,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
 
   /// Swipe right on a planned row, or its tick: paid in full from its usual account today.
   Future<void> _quickPay(BuildContext context, Transaction tx) async {
-    setState(() => _paying.add(tx.id));
+    setState(() => _leaving.add(tx.id));
     try {
       await payWithUndo(
         context,
@@ -224,7 +182,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
         accountId: defaultPayFrom(context.read<BudgetProvider>(), tx)?.id,
       );
     } finally {
-      if (mounted) setState(() => _paying.remove(tx.id));
+      if (mounted) setState(() => _leaving.remove(tx.id));
     }
   }
 
@@ -285,7 +243,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     // A payment waiting on this phone for a connection is no longer "to pay"
     final waiting = context.select<BudgetProvider, String>(
         (b) => [for (final t in lists.planned) if (b.isPaymentPending(t.id)) t.id].join(','));
-    final plannedAll = lists.planned.where((t) => !_paying.contains(t.id) && !waiting.contains(t.id)).toList();
+    final plannedAll = lists.planned.where((t) => !_leaving.contains(t.id) && !waiting.contains(t.id)).toList();
     final status = _filters.status;
     final shownPlanned = _filter(plannedAll, names).where((t) => status == null || t.schedule == status).toList();
     _sortList(shownPlanned, planned: true);
@@ -704,7 +662,9 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
       id: tx.id,
       onMarkPaid: () => _quickPay(context, tx),
       onEdit: canEditTransaction(tx) ? () => openEditTransaction(context, tx) : null,
-      child: _rowBody(
+      child: InkWell(
+        onTap: () => TransactionDetailModal.show(context, transaction: tx, currencySymbol: currency),
+        child: _rowBody(
         p,
         leading: InkWell(
           key: ValueKey('mark-paid-${tx.id}'),
@@ -735,10 +695,13 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
         caption: caption,
         amount: Text(amount,
             style: AppTypography.inter(fontSize: 14, fontWeight: FontWeight.w600, color: isOverdue ? p.bad : p.text)),
-        menu: _rowMenu(p, title, [
-          ('Mark paid with details', false, () => _openMarkPaidModal(context, tx)),
-          ('Cancel', true, () => _handleCancelPlanned(context, tx)),
-        ]),
+        menu: canCancelInOneTap(tx)
+            ? CancelPlanButton(name: title, onPressed: () => _cancelPlanned(context, tx))
+            : _rowMenu(p, title, [
+                ('Mark paid with details', false, () => _openMarkPaidModal(context, tx)),
+                ('Cancel', true, () => _cancelPlanned(context, tx)),
+              ]),
+      ),
       ),
     );
   }

@@ -523,6 +523,13 @@ export const CardService = {
     };
   },
 
+  /** Whether nothing is left to pay on a bill. */
+  async isStatementPaid(userId, statementId) {
+    const { stmt, card } = await this.loadOwnedStatement(userId, statementId);
+    const current = (await this.describeCard(card)).statements.find((st) => st.id === stmt.id);
+    return !current || current.remaining <= 0;
+  },
+
   /**
    * Pays a bill: a transfer from a bank account or wallet into the card.
    * body: { amount?, fromAccountId?, date? } (amount defaults to what is left)

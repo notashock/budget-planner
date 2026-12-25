@@ -100,6 +100,9 @@ export function placePayload(place) {
  * Unified Entry Modal with Universal 6-Slot Form Geometry
  * and Zero-Loss Shared State Continuity.
  */
+// Saved plans carry `recurrence`; only the old items had type 'recurring'
+const isMonthlyPlan = (item) => item?.type === 'recurring' || Boolean(item?.recurrence);
+
 export function UnifiedEntryModal({
   isOpen,
   onClose,
@@ -475,7 +478,7 @@ export function UnifiedEntryModal({
           setRefundTargetId(initialItem.refundTargetTransactionId || '');
         } else {
           // Plan mode
-          setItemType(initialItem.type === 'recurring' ? 'recurring' : 'one-time');
+          setItemType(isMonthlyPlan(initialItem) ? 'recurring' : 'one-time');
           setDescription(initialItem.name || initialItem.title || '');
           // Load the stored category; otherwise saving an edit overwrites it with stale state
           setTag(initialItem.category || initialItem.tag || 'Other');
@@ -486,9 +489,9 @@ export function UnifiedEntryModal({
           const year = month?.year || now.getFullYear();
           const monthNum = month?.month || (now.getMonth() + 1);
 
-          if (initialItem.type === 'recurring') {
+          if (isMonthlyPlan(initialItem)) {
             setAmount(initialItem.amount ? (Math.abs(initialItem.amount) / 100).toString() : '');
-            setDayOfMonth(initialItem.dayOfMonth || 1);
+            setDayOfMonth(initialItem.dayOfMonth || initialItem.recurrenceDay || 1);
           } else {
             setAmount(initialItem.amount ? (Math.abs(initialItem.amount) / 100).toString() : '');
             if (typeof initialItem.day === 'number' && initialItem.day < 0) {
@@ -1028,7 +1031,7 @@ export function UnifiedEntryModal({
     }
     if (entryMode === 'plan') {
       rememberChoice('repeat', itemType);
-      rememberChoice('rollover', isFixed);
+      if (itemType === 'recurring') rememberChoice('rollover', isFixed);
     }
   };
 
@@ -1074,7 +1077,7 @@ export function UnifiedEntryModal({
     if (mode === 'log') push('Type', editSnapshot.isRefund ? 'Refund' : 'Spend', isRefund ? 'Refund' : 'Spend');
     if (mode === 'plan') {
       push('Repeat', editSnapshot.itemType === 'recurring' ? 'Monthly' : 'Once', itemType === 'recurring' ? 'Monthly' : 'Once');
-      push('Rollover', editSnapshot.isFixed ? 'Fixed' : 'Variable', isFixed ? 'Fixed' : 'Variable');
+      if (itemType === 'recurring') push('Rollover', editSnapshot.isFixed ? 'Fixed' : 'Variable', isFixed ? 'Fixed' : 'Variable');
       push('Status', editSnapshot.isPaid ? 'Paid' : 'Planned', isPaid ? 'Paid' : 'Planned');
     }
     return out;
@@ -1393,7 +1396,8 @@ export function UnifiedEntryModal({
       name: description.trim(),
       priority: Number(priority) || 0,
       isPaid,
-      isFixed,
+      // Fixed or Variable is a choice for monthly plans only
+      isFixed: itemType === 'recurring' ? isFixed : true,
       accountType,
       accountId,
       bankAccountId: accountType === 'bank' ? accountId : null,
@@ -1596,7 +1600,7 @@ export function UnifiedEntryModal({
                   <span>
                     {mode === 'log' && (isRefund ? 'Editing refund' : 'Editing spend')}
                     {mode === 'income' && (initialItem.origin === 'salary' ? 'Editing salary' : 'Editing income')}
-                    {mode === 'plan' && (initialItem.type === 'recurring' ? 'Editing repeating plan' : 'Editing planned payment')}
+                    {mode === 'plan' && (isMonthlyPlan(initialItem) ? 'Editing repeating plan' : 'Editing planned payment')}
                     {mode === 'transfer' && 'Editing transfer'}
                   </span>
                   <span className="entry-note"
@@ -2161,8 +2165,8 @@ export function UnifiedEntryModal({
                   </>
                 )}
 
-                {/* 6. PLAN: FIXED vs VARIABLE PILL (NO PRIORITY, NO INFO POPOVER) */}
-                {mode === 'plan' && (
+                {/* 6. MONTHLY PLAN: FIXED vs VARIABLE PILL (NO PRIORITY, NO INFO POPOVER) */}
+                {mode === 'plan' && itemType === 'recurring' && (
                   <div className="form-group entry-box-3">
                     <div className="entry-row-3">
                       <span className="form-label entry-box-3">Rollover</span>
@@ -2267,7 +2271,7 @@ export function UnifiedEntryModal({
                 )}
 
                 {/* Recurrence Scope Selector for Recurring Planned Item Edit */}
-                {initialItem && mode === 'plan' && (initialItem.type === 'recurring' || itemType === 'recurring') && editChanges.length > 0 && (
+                {initialItem && mode === 'plan' && (isMonthlyPlan(initialItem) || itemType === 'recurring') && editChanges.length > 0 && (
                   <div className="entry-box-7">
                     <label className="form-label entry-label-2">Recurrence Update Scope</label>
                     <div className="entry-grid">

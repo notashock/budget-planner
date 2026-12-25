@@ -14,7 +14,8 @@ import '../theme/app_typography.dart';
 import '../engine/net_position.dart';
 import '../engine/plan_insights.dart';
 import '../modals/pay_with_undo.dart';
-import '../modals/transaction_detail_modal.dart' show canEditTransaction, openEditTransaction;
+import '../modals/cancel_with_undo.dart';
+import '../modals/transaction_detail_modal.dart';
 import '../widgets/plan_glance.dart';
 import '../widgets/irregular_dashboard.dart';
 import '../engine/income_engine.dart';
@@ -236,6 +237,14 @@ class _PlanScreenState extends State<PlanScreen> {
                     }
                   }
                 },
+                cancelFor: (e) {
+                  if (month.isClosed) return null;
+                  for (final t in budget.transactionModels) {
+                    if (t.id == e.transactionId && canCancelInOneTap(t)) return () => cancelWithUndo(context, t);
+                  }
+                  return null;
+                },
+                onOpen: (e) => TransactionDetailModal.show(context, timelineEvent: e, currencySymbol: currencySymbol),
               ),
             ],
           ),

@@ -107,6 +107,34 @@ void main() {
     expect(find.text('Nothing today'), findsOneWidget);
   });
 
+  testWidgets('a planned row has ✕ in place of the pencil, and opens on a tap', (tester) async {
+    final today = iso(DateTime.now());
+    TimelineEvent e(String id, Map<String, dynamic> raw) => TimelineEvent.fromJson(
+        {'id': id, 'transactionId': id, 'date': today, 'day': DateTime.now().day, 'amount': -500, 'label': id, 'name': id, ...raw});
+    final cancelled = <String>[], opened = <String>[];
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SingleChildScrollView(
+          child: TimelineListWidget(
+            simulation: SimulationResult.fromJson(const {'days': [], 'allEvents': []}),
+            safetyFloor: 0,
+            events: [e('Bill', {'itemType': 'planned-transaction', 'status': 'planned'}), e('Tea', {'itemType': 'actual', 'isActual': true})],
+            onEdit: (_) {},
+            cancelFor: (e) => () => cancelled.add(e.name),
+            onOpen: (e) => opened.add(e.name),
+          ),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Edit entry'), findsOneWidget, reason: 'only the paid row');
+    await tester.tap(find.byTooltip('Cancel Bill'));
+    await tester.tap(find.text('Bill'));
+    await tester.tap(find.text('Tea'));
+    expect(cancelled, ['Bill']);
+    expect(opened, ['Bill']);
+  });
+
   test('a transfer, held/lent money or a card bill is not a spend', () {
     TimelineEvent e(String itemType, int amount) =>
         TimelineEvent.fromJson({'id': itemType, 'date': '2026-11-01', 'amount': amount, 'itemType': itemType});

@@ -12,7 +12,7 @@ vi.mock('../api.js', () => ({
     getMe: vi.fn(), logout: vi.fn(), getSettings: vi.fn(), updateSettings: vi.fn(),
     getMonths: vi.fn(), getMonthDetail: vi.fn(), getGoals: vi.fn(), getAllAccounts: vi.fn(),
     getBankAccounts: vi.fn(), getWallets: vi.fn(), getGlobalTransactions: vi.fn(),
-    getMigrationStatus: vi.fn(), payTransaction: vi.fn(), undoPayment: vi.fn(), saveSalaryTemplate: vi.fn(), updateMonth: vi.fn(), createItem: vi.fn()
+    getMigrationStatus: vi.fn(), payTransaction: vi.fn(), undoPayment: vi.fn(), cancelTransaction: vi.fn(), undoCancel: vi.fn(), saveSalaryTemplate: vi.fn(), updateMonth: vi.fn(), createItem: vi.fn()
   }
 }));
 vi.mock('../screens/PlanScreen.jsx', () => ({
@@ -240,6 +240,41 @@ describe('Paying from Plan', () => {
     api.payTransaction.mockRejectedValue(offline());
     await act(async () => { await calls.plan.onPayTransaction('t1', { amount: 100 }); });
     expect(screen.getByTestId('app-toast')).toHaveTextContent('Not marked as paid. Could not reach the server.');
+  });
+});
+
+describe('Cancelling a plan', () => {
+  const open = async (plan) => {
+    api.getMonthDetail.mockResolvedValue(detail(thisMonth, { transactions: [plan] }));
+    api.cancelTransaction.mockResolvedValue({ id: plan.id, status: 'cancelled' });
+    renderApp();
+    await waitFor(() => expect(screen.getByTestId('plan')).toHaveTextContent(label(thisMonth)));
+    await act(async () => { await calls.plan.onCancelTransaction(plan); });
+  };
+
+  it('cancels at once, and Undo brings the plan back', async () => {
+    await open({ id: 't1', name: 'Rent', status: 'planned', amount: 100 });
+    expect(api.cancelTransaction).toHaveBeenCalledWith('t1', {});
+    expect(screen.getByTestId('app-toast')).toHaveTextContent('Cancelled Rent');
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Undo' })); });
+    expect(api.undoCancel).toHaveBeenCalledWith('t1');
+  });
+
+  it('asks what happens to the goal it pays for', async () => {
+    await open({ id: 't4', name: 'Headphones', status: 'planned', origin: 'goal', goalId: 'g1', amount: 100 });
+    expect(api.cancelTransaction).not.toHaveBeenCalled();
+    expect(screen.getByText('Cancel scheduled goal')).toBeInTheDocument();
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Keep the goal/i })); });
+    expect(api.cancelTransaction).toHaveBeenCalledWith('t4', { goalAction: 'return_to_logged' });
+  });
+
+  it('says when it was not cancelled', async () => {
+    api.getMonthDetail.mockResolvedValue(detail(thisMonth));
+    renderApp();
+    await waitFor(() => expect(screen.getByTestId('plan')).toHaveTextContent(label(thisMonth)));
+    api.cancelTransaction.mockRejectedValue(offline());
+    await act(async () => { await calls.plan.onCancelTransaction({ id: 't1', name: 'Rent' }); });
+    expect(screen.getByTestId('app-toast')).toHaveTextContent('Not cancelled. Could not reach the server.');
   });
 });
 

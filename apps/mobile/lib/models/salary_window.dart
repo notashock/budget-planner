@@ -83,13 +83,13 @@ class SalaryWindow {
 }
 
 /// What the next cycle gets from this one's plans (the server's carry rules):
-/// unpaid Fixed plans move in, unpaid Variable ones drop, monthly ones repeat.
+/// unpaid one-time and Fixed plans move in, unpaid Variable monthly ones drop, monthly ones repeat.
 ({List<String> moved, List<String> dropped, List<String> repeated}) carryPreview(List<Transaction> txs) {
   final moved = <String>[], dropped = <String>[], repeated = <String>{};
   for (final t in txs) {
     if (t.origin == TxOrigin.salary) continue;
     final name = t.name.isEmpty ? t.category : t.name;
-    if (t.isPlanned) (t.isFixed ? moved : dropped).add(name);
+    if (t.isPlanned) (t.isFixed || t.recurrence == null ? moved : dropped).add(name);
     if (t.recurrence != null) repeated.add(name);
   }
   return (moved: moved, dropped: dropped, repeated: repeated.toList());

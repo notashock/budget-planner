@@ -458,7 +458,8 @@ export const BudgetExecution = {
       recurrence: recurring?.recurrence || null,
       recurrenceDay: recurring?.recurrenceDay || null,
       seriesId: recurring?.seriesId || null,
-      isFixed: typeof payload.isFixed === 'boolean' ? payload.isFixed : true,
+      // Fixed or Variable is a choice for monthly plans only (ADR 0085)
+      isFixed: recurring && typeof payload.isFixed === 'boolean' ? payload.isFixed : true,
       plannedItemId: null,
       refundTargetTransactionId: verifiedRefundTargetId,
       accountId: resolvedAccountId,
@@ -834,6 +835,48 @@ export const BudgetExecution = {
   },
 
   /**
+   * Takes back a cancellation: the entry is a plan again, and a goal it paid for is scheduled again.
+   */
+  async undoCancel(userId, txId) {
+    if (!txId || !isValidUuid(txId)) {
+      throw new NotFoundError('Transaction not found');
+    }
+    const tx = await db.query.transactions.findFirst({
+      where: and(eq(s.transactions.id, txId), eq(s.transactions.userId, userId))
+    });
+    if (!tx) throw new NotFoundError('Transaction not found');
+
+    const month = tx.monthId ? await db.query.months.findFirst({ where: eq(s.months.id, tx.monthId) }) : null;
+    if (month?.isClosed) {
+      throw new ValidationError('Cannot modify transactions in a closed review period. Review periods are strictly read-only.');
+    }
+    if (tx.status !== 'cancelled') {
+      throw new ValidationError('This entry is not a cancelled plan.');
+    }
+    // A card bill's plan is also cancelled when the bill is paid: that one is settled, not called off
+    const statementId = String(tx.note || '').startsWith('card_statement:') ? tx.note.slice('card_statement:'.length) : null;
+    if (statementId && isValidUuid(statementId)) {
+      if (await CardService.isStatementPaid(userId, statementId)) throw new ValidationError('This card bill is already paid.');
+    }
+    if (tx.goalId) {
+      const other = await db.query.transactions.findFirst({
+        where: and(
+          eq(s.transactions.userId, userId),
+          eq(s.transactions.goalId, tx.goalId),
+          inArray(s.transactions.status, ['planned', 'scheduled', 'successful'])
+        )
+      });
+      if (other) throw new ValidationError('This goal has been planned again since.');
+      await db.update(s.goals).set({ status: 'scheduled', updatedAt: new Date() })
+        .where(and(eq(s.goals.id, tx.goalId), eq(s.goals.userId, userId)));
+    }
+
+    const [plan] = await db.update(s.transactions).set({ status: 'planned', updatedAt: new Date() })
+      .where(eq(s.transactions.id, tx.id)).returning();
+    return serialize(plan);
+  },
+
+  /**
    * Takes back a "mark as paid": the entry is a plan again, with its planned amount and
    * date. payload.accountId puts it back on the account it was planned on.
    */
@@ -968,7 +1011,9 @@ export const BudgetExecution = {
       if (payload.recurrence !== undefined) updates.recurrence = payload.recurrence;
       if (payload.type === 'recurring' || payload.type === 'one-time') updates.recurrence = payload.type === 'recurring' ? 'monthly' : null;
       if (payload.dayOfMonth) updates.recurrenceDay = Math.min(31, Math.max(1, Number(payload.dayOfMonth) || 1));
-      if (typeof payload.isFixed === 'boolean') updates.isFixed = payload.isFixed;
+      const recurs = updates.recurrence !== undefined ? updates.recurrence : tx.recurrence;
+      if (!recurs) updates.isFixed = true; // Fixed or Variable is a choice for monthly plans only (ADR 0085)
+      else if (typeof payload.isFixed === 'boolean') updates.isFixed = payload.isFixed;
       if (payload.isPaid !== undefined) {
         updates.status = payload.isPaid ? 'successful' : 'planned';
       }
@@ -1704,6 +1749,7 @@ transactional(BudgetExecution, [
   'payWithRemainder',
   'undoPayment',
   'cancelTransaction',
+  'undoCancel',
   'updateTransaction',
   'deleteTransaction',
   'recordGlobalTransaction'
