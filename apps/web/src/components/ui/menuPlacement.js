@@ -1,6 +1,6 @@
 export const MENU_GAP = 6;
 export const MENU_MARGIN = 8;
-export const MENU_MAX_HEIGHT = 360;
+export const MENU_MAX_HEIGHT = 420;
 
 /**
  * Where a menu goes, given its trigger's box. It opens under the trigger, or

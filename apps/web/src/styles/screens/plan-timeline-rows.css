@@ -86,7 +86,6 @@
 /* 44px to tap on a phone without a bigger circle */
 .timeline-mark-paid::after { content: ''; position: absolute; inset: -11px; }
 
-.timeline-scope-btn { font-size: var(--fs-sm); }
 .timeline-quiet-day { margin: 4px 0 0; font-size: var(--fs-sm); color: var(--text-muted); }
 
 /* Room for the name on a phone: the empty circle already says it is planned */

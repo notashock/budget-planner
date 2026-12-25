@@ -159,7 +159,6 @@ describe('Today Transactions Card Redesign (TimelineList)', () => {
   });
 
   it('clicking "Mark paid" stops event propagation and calls onTogglePaid', () => {
-    const handleSelectDay = vi.fn();
     const handleTogglePaid = vi.fn();
 
     render(
@@ -170,7 +169,6 @@ describe('Today Transactions Card Redesign (TimelineList)', () => {
         bankAccounts={[mockBank]}
         wallets={[mockWallet]}
         currentDay={10}
-        onSelectDay={handleSelectDay}
         onTogglePaid={handleTogglePaid}
       />
     );
@@ -181,29 +179,6 @@ describe('Today Transactions Card Redesign (TimelineList)', () => {
     // onTogglePaid must be invoked with item ID and true
     expect(handleTogglePaid).toHaveBeenCalledWith('item-planned-1', true);
 
-    // onSelectDay must NOT be triggered due to stopPropagation
-    expect(handleSelectDay).not.toHaveBeenCalled();
-  });
-
-  it('clicking on the card body focuses the chart day', () => {
-    const handleSelectDay = vi.fn();
-
-    render(
-      <TimelineList
-        events={sampleEvents}
-        month={mockMonth}
-        currencySymbol="₹"
-        bankAccounts={[mockBank]}
-        wallets={[mockWallet]}
-        currentDay={10}
-        onSelectDay={handleSelectDay}
-      />
-    );
-
-    const teamLunchCard = screen.getByText('Team Lunch').closest('.tx-card');
-    fireEvent.click(teamLunchCard);
-
-    expect(handleSelectDay).toHaveBeenCalledWith(10);
   });
 
   describe('Transaction Card Redesign & De-duplication', () => {
@@ -327,35 +302,29 @@ describe('Today Transactions Card Redesign (TimelineList)', () => {
     });
   });
 
-  it('opens on today in the current month, and one tap shows the whole month', () => {
+  it('lists only today in the current month, and every day in another, never with filters', () => {
     const d = new Date();
     const iso = (x) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
     const before = new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1);
     const ev = (label, date, extra) => ({ label, date, day: 1, amount: -1000, balanceAfter: 5000, itemType: 'actual', isActual: true, ...extra });
-    render(
-      <TimelineList
-        todayFirst
-        month={mockMonth}
-        events={[
-          ev('Old bill', iso(before), { isActual: false, itemType: 'planned-item', status: 'planned' }),
-          ev('Tea', iso(d), { day: 2 })
-        ]}
-      />
-    );
+    const events = [
+      ev('Old bill', iso(before), { isActual: false, itemType: 'planned-item', status: 'planned' }),
+      ev('Tea', iso(d), { day: 2 })
+    ];
+    const { rerender } = render(<TimelineList todayOnly month={mockMonth} events={events} />);
     expect(screen.getByRole('heading', { name: 'Today' })).toBeInTheDocument();
     expect(screen.getByText('Tea')).toBeInTheDocument();
     expect(screen.queryByText('Old bill')).not.toBeInTheDocument();
-    expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
+    expect(screen.queryByText('Whole month')).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Whole month' }));
-    expect(screen.getByText('Old bill')).toBeInTheDocument();
-    // An unpaid bill from yesterday says Overdue once, and the filter counts it
-    fireEvent.click(screen.getByRole('tab', { name: /Overdue\s*1/ }));
-    expect(screen.getByText('Old bill')).toBeInTheDocument();
-    expect(screen.queryByText('Tea')).not.toBeInTheDocument();
+    rerender(<TimelineList todayOnly month={mockMonth} events={events.slice(0, 1)} />);
+    expect(screen.getByText('Nothing today')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Today only' }));
+    rerender(<TimelineList month={mockMonth} events={events} />);
+    expect(screen.getByRole('heading', { name: 'Timeline' })).toBeInTheDocument();
+    expect(screen.getByText('Old bill')).toBeInTheDocument();
     expect(screen.getByText('Tea')).toBeInTheDocument();
+    expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
   });
 
   it('names the card on card spending, and shows an overdue bill with its own due date', () => {

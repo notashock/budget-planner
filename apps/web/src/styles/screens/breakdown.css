@@ -116,6 +116,10 @@
 .bd-delta.is-good { color: var(--good-ink); }
 .bd-delta.is-bad { color: var(--bad-ink); }
 
+.bd-stat-facts { margin: 0; display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-xs); color: var(--text-muted); }
+.bd-stat-facts > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 6px; }
+.bd-stat-facts dd { margin: 0; font-weight: 600; color: var(--text-secondary); }
+
 .bd-trend { position: relative; height: 28px; margin-top: auto; }
 .bd-trend svg { display: block; width: 100%; height: 100%; }
 .bd-trend polyline {
@@ -273,14 +277,40 @@ button.bd-date { cursor: pointer; }
 /* Categories */
 .bd-rows,
 .bd-list { list-style: none; margin: 0; padding: 0; }
-.bd-rows { display: flex; flex-direction: column; gap: 14px; }
-.bd-row { display: grid; grid-template-columns: minmax(0, 1fr) 72px; column-gap: var(--space-3); row-gap: 5px; align-items: center; font-size: var(--fs-sm); }
-.bd-row-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
-.bd-row-value { text-align: right; font-weight: 600; color: var(--text); }
-.bd-row-track { position: relative; height: 8px; border-radius: var(--radius-xs); background: var(--surface-subtle); }
+.bd-rows { display: flex; flex-direction: column; gap: 2px; margin: -6px 0; }
+.bd-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px var(--space-3);
+  width: 100%;
+  padding: 6px 0;
+  align-items: baseline;
+  font: inherit;
+  font-size: var(--fs-sm);
+  text-align: left;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-xs);
+}
+button.bd-row { cursor: pointer; }
+.bd-row:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 2px; }
+.bd-row-name { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; min-width: 0; color: var(--text); }
+.bd-row-name > span:first-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bd-row-name small { margin-left: 8px; font-size: var(--fs-xs); color: var(--text-muted); }
+.bd-row-name > small { margin-left: 0; white-space: nowrap; }
+.bd-row-value { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--text); }
+.bd-row-chevron { display: inline-flex; width: 14px; color: var(--text-muted); transition: transform var(--dur-fast) var(--ease-out); }
+.bd-row[aria-expanded='true'] .bd-row-chevron { transform: rotate(180deg); }
+.bd-row-entries { padding: 0 0 8px; font-size: var(--fs-sm); }
+.bd-row-entries .bd-entries { max-height: none; }
+.bd-rows .bd-day-note { padding: 4px 0 10px; font-size: var(--fs-sm); }
+.bd-row-track { grid-column: 1 / -1; position: relative; height: 8px; border-radius: var(--radius-xs); background: var(--surface-subtle); }
 .bd-row-track > span { display: block; height: 100%; border-radius: var(--radius-xs); }
 .bd-row-track > i { position: absolute; top: -2px; bottom: -2px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--text); box-shadow: 0 0 0 1px var(--surface); }
-.bd-row .bd-delta { justify-self: end; }
+
+.bd-bills { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; font-size: var(--fs-sm); }
+.bd-bills li { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
 
 /* One whole in parts */
 .bd-split { display: flex; gap: 2px; height: 12px; }
@@ -307,7 +337,8 @@ button.bd-date { cursor: pointer; }
 .bd-table th:first-child { text-align: left; font-weight: 600; }
 .bd-table tbody tr:last-child > * { border-bottom: 0; }
 
-.bd-review { align-self: flex-start; }
+.bd-ask { display: flex; align-items: center; gap: var(--space-3); font-size: var(--fs-sm); color: var(--text-secondary); }
+.bd-insight { margin: 0; font-size: var(--fs-sm); line-height: 1.5; color: var(--text-secondary); }
 .bd-notice { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-4); font-size: var(--fs-sm); color: var(--text-secondary); }
 .bd-loading { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-3); }
 .bd-loading > span { height: 118px; border-radius: var(--radius-card); background: var(--surface-hover); animation: bd-pulse 1.2s ease-in-out infinite alternate; }

@@ -6,10 +6,8 @@ import '../models/account.dart';
 import '../models/transaction.dart';
 import '../widgets/timeline_list.dart';
 import '../modals/transfer_calculations_modal.dart';
-import '../modals/month_review_modal.dart';
 import 'breakdown_screen.dart';
 import '../theme/app_colors.dart';
-import '../theme/app_palette.dart';
 import '../theme/app_typography.dart';
 import '../engine/net_position.dart';
 import '../engine/plan_insights.dart';
@@ -20,7 +18,7 @@ import '../widgets/plan_glance.dart';
 import '../widgets/irregular_dashboard.dart';
 import '../engine/income_engine.dart';
 import '../widgets/web_icons.dart';
-import '../widgets/glass.dart';
+import '../widgets/account_pills.dart';
 
 class PlanScreen extends StatefulWidget {
   const PlanScreen({super.key});
@@ -104,15 +102,6 @@ class _PlanScreenState extends State<PlanScreen> {
           )
         : null;
 
-    void openReview(BuildContext context) => showMonthReviewModal(
-          context,
-          month: month,
-          simulation: activeSimulation,
-          safetyFloor: activeSafetyFloor,
-          currencySymbol: currencySymbol,
-          accountId: isFilteringAccount ? selectedAccount!.id : null,
-        );
-
     void openDetails() => Navigator.of(context).push(MaterialPageRoute(
           builder: (context) => BreakdownScreen(
             monthKey: '$monthYear-${monthNum.toString().padLeft(2, '0')}',
@@ -138,7 +127,6 @@ class _PlanScreenState extends State<PlanScreen> {
                   (activeSimulation.days.isNotEmpty ? activeSimulation.days.length : 30),
               currencySymbol: currencySymbol,
             ),
-            onOpenReview: () => openReview(context),
           ),
         ));
 
@@ -172,7 +160,7 @@ class _PlanScreenState extends State<PlanScreen> {
               ],
 
               // 3. At a glance (web's .plan-glance): one number, where today's
-              // money is promised, and what's due. The rest is behind Details.
+              // money is promised, and what's due. Tapping the number opens Details.
               MonthHealthHero(
                 rate: activeSimulation.safeVelocity.safeDailyAmount,
                 daysLeft: activeSimulation.safeVelocity.remainingDays,
@@ -218,7 +206,6 @@ class _PlanScreenState extends State<PlanScreen> {
                 safetyFloor: activeSafetyFloor,
                 currentDay: currentDay,
                 currencySymbol: currencySymbol,
-                headerTrailing: _DetailsButton(onTap: openDetails),
                 periodStart: periodStart,
                 periodEnd: periodEnd,
                 events: activeEvents,
@@ -339,90 +326,23 @@ class _PlanScreenState extends State<PlanScreen> {
     // web's "All" pill is the sum of the account pills.
     final all = accounts.fold<int>(0, (sum, x) => sum + (todayOf(x.$1) ?? 0));
 
-    return SizedBox(
-      height: 38,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        children: [
-          _buildFilterPill(id: 'all', label: 'All', amount: all, currencySymbol: currencySymbol),
-          for (final (a, icon, fallback) in accounts) ...[
-            const SizedBox(width: 6),
-            Builder(builder: (_) {
-              final bal = todayOf(a);
-              return _buildFilterPill(
-                id: a.id,
-                label: a.name.isEmpty ? fallback : a.name,
-                amount: bal,
-                icon: icon,
-                hasBreach: bal != null && bal < a.minimumBalance,
-                headroom: a.minimumBalance > 0 && bal != null ? getHeadroom(bal, a.minimumBalance) : null,
-                currencySymbol: currencySymbol,
-              );
-            }),
-          ],
-        ],
-      ),
-    );
-  }
-
-  /// web's `.account-filter-pill`: surface pill, the selected one inverted
-  /// (text colour background), with a 2 px headroom bar along the bottom.
-  Widget _buildFilterPill({
-    required String id,
-    required String label,
-    int? amount,
-    WebIconData? icon,
-    bool hasBreach = false,
-    Headroom? headroom,
-    String currencySymbol = kDefaultCurrencySymbol,
-  }) {
-    final p = context.palette;
-    final isSelected = _selectedAccountId == id;
-    final fg = isSelected ? p.bg : p.textSecondary;
-    final headroomColour = switch (headroom?.status) { 'breached' => p.bad, 'warning' => p.warn, _ => p.good };
-    return Semantics(
-      selected: isSelected,
-      button: true,
-      child: Material(
-        color: isSelected ? p.text : p.glassFill,
-        shape: StadiumBorder(side: BorderSide(color: isSelected ? p.text : (hasBreach ? p.bad : p.border))),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () => setState(() => _selectedAccountId = id),
-          child: Stack(children: [
-            Container(
-              constraints: const BoxConstraints(minHeight: 34),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                if (icon != null) ...[WebIcon(icon, size: 12, color: fg), const SizedBox(width: 6)],
-                Text(label,
-                    style: AppTypography.inter(
-                        fontSize: 12, fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500, color: fg)),
-                if (amount != null) ...[
-                  const SizedBox(width: 6),
-                  Opacity(
-                    opacity: isSelected ? 1 : 0.8,
-                    child: Text(formatCurrencyWhole(amount, symbol: currencySymbol),
-                        style: AppTypography.inter(fontSize: 12, fontWeight: FontWeight.w700, color: fg)),
-                  ),
-                ],
-                if (hasBreach) ...[const SizedBox(width: 6), WebIcon(WebIcons.alertTriangle, size: 10, color: p.bad)],
-              ]),
+    String money(int v) => formatCurrencyWhole(v, symbol: currencySymbol);
+    return AccountPills(
+      selectedId: _selectedAccountId,
+      onSelected: (id) => setState(() => _selectedAccountId = id),
+      pills: [
+        AccountPill(id: 'all', label: 'All', amount: money(all)),
+        for (final (a, icon, fallback) in accounts)
+          if (todayOf(a) case final bal)
+            AccountPill(
+              id: a.id,
+              label: a.name.isEmpty ? fallback : a.name,
+              amount: bal == null ? null : money(bal),
+              icon: icon,
+              hasBreach: bal != null && bal < a.minimumBalance,
+              headroom: a.minimumBalance > 0 && bal != null ? getHeadroom(bal, a.minimumBalance) : null,
             ),
-            if (headroom != null)
-              Positioned(
-                left: 0,
-                bottom: 0,
-                right: 0,
-                child: FractionallySizedBox(
-                  alignment: Alignment.centerLeft,
-                  widthFactor: headroom.ratio < 0.06 ? 0.06 : headroom.ratio,
-                  child: Container(height: 2, color: headroomColour),
-                ),
-              ),
-          ]),
-        ),
-      ),
+      ],
     );
   }
 
@@ -514,38 +434,5 @@ class _PlanScreenState extends State<PlanScreen> {
       if (a.id == selectedAccountId) return a;
     }
     return null;
-  }
-}
-
-/// "Details ›" at the right of the Timeline heading: opens the full breakdown.
-class _DetailsButton extends StatelessWidget {
-  const _DetailsButton({required this.onTap});
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final muted = context.palette.textSecondary;
-    return Semantics(
-      button: true,
-      excludeSemantics: true,
-      label: 'Details',
-      onTap: onTap,
-      child: InkWell(
-        key: const Key('plan-details-toggle'),
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(8),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Text('Details', style: AppTypography.inter(fontSize: 13, fontWeight: FontWeight.w600, color: muted)),
-              const SizedBox(width: 4),
-              Text('›', style: AppTypography.inter(fontSize: 15, fontWeight: FontWeight.w600, color: muted)),
-            ]),
-          ),
-        ),
-      ),
-    );
   }
 }

@@ -1,14 +1,13 @@
-import { eq, ne, and, or, asc, gte, lte, sql } from 'drizzle-orm';
+import { eq, ne, and, or, asc, gte, lte, sql, inArray, isNotNull } from 'drizzle-orm';
 import { db } from '../db/index.js';
 import * as s from '../db/schema.js';
-import { buildBreakdown, calculateIrregularMetrics, formatDate, getDaysInMonth, getNetWorth, listMonthEntries } from '@budget/engine';
+import { buildBreakdown, calculateIrregularMetrics, formatDate, getDaysInMonth, getNetWorth, listEntries } from '@budget/engine';
 import { GeminiAssistantAdapter } from '../ai/geminiAdapter.js';
 import { config } from '../config.js';
 import { serialize } from '../utils/serializer.js';
 import { NotFoundError } from '../utils/errors.js';
 import { getTodayIso } from './monthHelpers.js';
 import { CardService } from './cardService.js';
-import { accountMinimums } from './minimumBalance.js';
 import { PersonFundService } from './personFundService.js';
 
 /**
@@ -50,12 +49,48 @@ function settledByCategory(userId, accountId) {
     destinationAccountId: t.destinationAccountId,
     goalId: t.goalId,
     isBill: sql`${isBill}`.as('is_bill'),
+    count: sql`count(*)`.mapWith(Number),
     amount: sql`sum(case when ${t.origin} in ('held_in', 'held_return', 'lent_out', 'lent_repaid') then abs(${t.amount}) else ${t.amount} end)`.mapWith(Number)
   })
     .from(t)
     .where(and(...conditions))
     .groupBy(t.date, t.monthId, t.category, t.origin, t.isIncome, t.accountId, t.destinationAccountId, t.goalId, sql`is_bill`)
     .orderBy(asc(t.date));
+}
+
+/** Everything planned and not settled yet, at its planned amount. */
+async function plannedEntries(userId, accountId) {
+  const t = s.transactions;
+  const rows = await db.query.transactions.findMany({
+    columns: {
+      date: true, monthId: true, amount: true, plannedAmount: true, category: true, origin: true,
+      isIncome: true, goalId: true, accountId: true, destinationAccountId: true
+    },
+    where: and(
+      eq(t.userId, userId),
+      eq(t.status, 'planned'),
+      accountId ? or(eq(t.accountId, accountId), eq(t.destinationAccountId, accountId)) : undefined
+    )
+  });
+  return rows.map((r) => ({ ...r, amount: r.plannedAmount ?? r.amount }));
+}
+
+/** Bills that come every month, paid or still planned, as buildBreakdown lists them. */
+async function repeatingBills(userId, accountId) {
+  const t = s.transactions;
+  // Bills planned before entries carried a recurrence point at a monthly item
+  const monthlyItems = db.select({ id: s.items.id }).from(s.items).where(and(eq(s.items.userId, userId), eq(s.items.type, 'recurring')));
+  const rows = await db.query.transactions.findMany({
+    columns: { name: true, date: true, monthId: true, amount: true, plannedAmount: true, status: true, isFixed: true },
+    where: and(
+      eq(t.userId, userId),
+      eq(t.isIncome, false),
+      ne(t.status, 'cancelled'),
+      or(isNotNull(t.recurrence), inArray(t.plannedItemId, monthlyItems)),
+      accountId ? eq(t.accountId, accountId) : undefined
+    )
+  });
+  return rows.map((r) => ({ ...r, amount: r.status === 'planned' ? r.plannedAmount ?? r.amount : r.amount }));
 }
 
 /**
@@ -265,12 +300,14 @@ export const ReportsExecution = {
     if (accountId && !account) throw new NotFoundError('Account not found');
 
     const today = getTodayIso();
-    const [periods, entries, funds, debtOn] = await Promise.all([
+    const [periods, entries, planned, repeating, funds, debtOn] = await Promise.all([
       db.query.months.findMany({
-        columns: { id: true, year: true, month: true, startDate: true, endDate: true, safetyFloor: true },
+        columns: { id: true, year: true, month: true, startDate: true, endDate: true },
         where: eq(s.months.userId, userId)
       }),
       settledByCategory(userId, accountId),
+      plannedEntries(userId, accountId),
+      repeatingBills(userId, accountId),
       accountId ? null : PersonFundService.listFunds(userId),
       accountId ? null : CardService.loadDebtByDate(userId)
     ]);
@@ -279,14 +316,14 @@ export const ReportsExecution = {
       : getNetWorth({ accounts, cards: debtOn(today), personFunds: funds.totals }).total;
 
     const unbilledOn = debtOn ? (date) => debtOn(date).reduce((sum, c) => sum + c.unbilled, 0) : undefined;
-    // As the plan reads it: a month without its own minimum balance has its accounts' minimums
-    const minimums = accountId ? 0 : await accountMinimums(userId);
-    const months = periods.map(({ safetyFloor, ...p }) => ({ ...p, minimumBalance: safetyFloor || minimums }));
+    const toBeBilledBy = debtOn
+      ? (date) => debtOn(today).reduce((sum, c) => sum + (c.nextStatement <= date ? c.unbilled : 0), 0)
+      : undefined;
 
-    return buildBreakdown({ entries, periods: months, today, balanceNow, unbilledOn, accountId });
+    return buildBreakdown({ entries, periods, today, balanceNow, unbilledOn, planned, toBeBilledBy, repeating, accountId });
   },
 
-  /** The entries behind one month of the breakdown, each on the day it is counted. */
+  /** The entries behind one month of the breakdown, or a whole year without `month`, each on the day it is counted. */
   async getBreakdownEntries(userId, year, month, query = {}) {
     const accountId = query.accountId && query.accountId !== 'all' ? String(query.accountId) : null;
     const [periods, account] = await Promise.all([
@@ -299,9 +336,10 @@ export const ReportsExecution = {
     if (accountId && !account) throw new NotFoundError('Account not found');
 
     const t = s.transactions;
-    const own = periods.find((p) => p.year === year && p.month === month);
+    const own = periods.filter((p) => p.year === year && (month === null || p.month === month));
+    const [first, last] = month === null ? [1, 12] : [month, month];
     // Entries without a month belong by date, to the salary cycle or the calendar month
-    const dates = [formatDate(year, month, 1), formatDate(year, month, getDaysInMonth(year, month)), own?.startDate, own?.endDate].filter(Boolean).sort();
+    const dates = [formatDate(year, first, 1), formatDate(year, last, getDaysInMonth(year, last)), ...own.flatMap((p) => [p.startDate, p.endDate])].filter(Boolean).sort();
     const inDates = and(gte(t.date, dates[0]), lte(t.date, dates[dates.length - 1]));
     const entries = await db.query.transactions.findMany({
       columns: {
@@ -311,11 +349,11 @@ export const ReportsExecution = {
       where: and(
         eq(t.userId, userId),
         eq(t.status, 'successful'),
-        own ? or(eq(t.monthId, own.id), inDates) : inDates,
+        own.length > 0 ? or(inArray(t.monthId, own.map((p) => p.id)), inDates) : inDates,
         accountId ? or(eq(t.accountId, accountId), eq(t.destinationAccountId, accountId)) : undefined
       ),
       orderBy: [asc(t.date), asc(t.createdAt)]
     });
-    return listMonthEntries({ entries, periods, today: getTodayIso(), year, month, accountId });
+    return listEntries({ entries, periods, today: getTodayIso(), year, month, accountId });
   }
 };

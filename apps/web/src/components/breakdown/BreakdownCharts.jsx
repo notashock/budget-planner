@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { formatCurrencyWhole, formatDisplayDate } from '@budget/engine';
+import { formatCurrency, formatCurrencyWhole, formatDisplayDate } from '@budget/engine';
 import { formatChartTick, niceTicks } from '../chartGeometry.js';
 
 const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -16,6 +16,24 @@ export function ChartCard({ title, meta = null, className = '', children }) {
       </div>
       {children}
     </section>
+  );
+}
+
+/** Entries by name, each with a small note and what it did to your money. */
+export function EntryRows({ entries, noteOf, currencySymbol }) {
+  return (
+    <ul className="bd-entries">
+      {entries.map((t) => {
+        const note = noteOf(t);
+        const isIn = t.amount > 0 && !t.isMove;
+        return (
+          <li key={t.id}>
+            <span className="bd-entry-name">{t.name}{note && <small>{note}</small>}</span>
+            <span className={`bd-entry-amount tabular-nums ${isIn ? 'is-in' : ''}`}>{isIn ? '+' : ''}{formatCurrency(Math.abs(t.amount), currencySymbol)}</span>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -67,8 +85,11 @@ export function Trend({ values, tone = 'brand' }) {
   );
 }
 
-/** A headline figure: its change at the top right, the amount it is measured against under it. */
-export function StatCard({ label, value, note = null, trend = null, tone, ...delta }) {
+/**
+ * A headline figure: its change at the top right, the amount it is measured against under it.
+ * `facts` (label and value rows) take the place of that amount.
+ */
+export function StatCard({ label, value, note = null, facts = null, trend = null, tone, ...delta }) {
   const { change, currencySymbol, isMoney = true } = delta;
   const before = change ? `vs ${isMoney ? formatCurrencyWhole(change.previous, currencySymbol) : change.previous}` : null;
   return (
@@ -78,10 +99,16 @@ export function StatCard({ label, value, note = null, trend = null, tone, ...del
         <Delta {...delta} />
       </span>
       <span className="bd-stat-value">{value}</span>
-      <span className="bd-stat-foot">
-        {before && <span>{before}</span>}
-        {note && <span>{note}</span>}
-      </span>
+      {facts ? (
+        <dl className="bd-stat-facts">
+          {facts.map((f) => <div key={f.label}><dt>{f.label}</dt><dd className="tabular-nums">{f.value}</dd></div>)}
+        </dl>
+      ) : (
+        <span className="bd-stat-foot">
+          {before && <span>{before}</span>}
+          {note && <span>{note}</span>}
+        </span>
+      )}
       {trend && <Trend values={trend} tone={tone} />}
     </div>
   );
@@ -308,38 +335,6 @@ export function BalanceLine({ title, months, currencySymbol }) {
   );
 }
 
-/** Categories largest first. The mark on each bar is where it stood before. */
-export function CategoryRows({ categories, against, currencySymbol }) {
-  const max = Math.max(0, ...categories.flatMap((c) => [c.amount, c.previous || 0]));
-  if (max <= 0) return null;
-  const compared = categories.some((c) => c.previous !== null);
-  const share = (v) => `${(Math.max(0, v) / max) * 100}%`;
-  return (
-    <ChartCard title="Categories" meta={compared && <span className="bd-key"><span className="bd-mark-key" aria-hidden="true" />{against}</span>}>
-      <ul className="bd-rows">
-        {categories.map((c) => (
-          <li key={c.name} className="bd-row">
-            <span className="bd-row-name">{c.name}</span>
-            <span className="bd-row-value tabular-nums">{formatCurrencyWhole(c.amount, currencySymbol)}</span>
-            <span className="bd-row-track" aria-hidden="true">
-              <span className="bd-fill-out" style={{ width: share(c.amount) }} />
-              {c.previous > 0 && <i style={{ left: share(c.previous) }} />}
-            </span>
-            {c.previous !== null && (
-              <Delta
-                change={{ diff: c.amount - c.previous, pct: c.previous > 0 ? Math.round(((c.amount - c.previous) / c.previous) * 100) : null }}
-                upIsGood={false}
-                against={against}
-                currencySymbol={currencySymbol}
-              />
-            )}
-          </li>
-        ))}
-      </ul>
-    </ChartCard>
-  );
-}
-
 /** Where the period's income went, as one bar. */
 export function IncomeSplit({ period, against, currencySymbol }) {
   const left = period.income - period.spent - period.invested;
@@ -365,6 +360,32 @@ export function IncomeSplit({ period, against, currencySymbol }) {
             <span className="bd-list-share tabular-nums">{share(p)}%</span>
             <span className="bd-list-value tabular-nums">{formatCurrencyWhole(p.amount, currencySymbol)}</span>
             <span className="bd-list-delta"><Delta change={p.change} upIsGood={p.upIsGood} against={against} currencySymbol={currencySymbol} /></span>
+          </li>
+        ))}
+      </ul>
+    </ChartCard>
+  );
+}
+
+/** The bills that come every month, in date order, with what the fixed and the variable ones add up to. */
+export function RepeatingBills({ bills, currencySymbol }) {
+  if (bills.length === 0) return null;
+  const money = (v) => formatCurrencyWhole(v, currencySymbol);
+  const total = (list) => money(list.reduce((s, b) => s + b.amount, 0));
+  const fixed = bills.filter((b) => b.isFixed), variable = bills.filter((b) => !b.isFixed);
+  return (
+    <ChartCard
+      title="Repeating bills"
+      meta={<>
+        {fixed.length > 0 && <span>Fixed <strong>{total(fixed)}</strong></span>}
+        {variable.length > 0 && <span>Variable <strong>{total(variable)}</strong></span>}
+      </>}
+    >
+      <ul className="bd-bills">
+        {bills.map((b, i) => (
+          <li key={`${b.date}-${b.name}-${i}`}>
+            <span className="bd-row-name">{b.name}<small>{`${formatDisplayDate(b.date, false)} · ${b.isFixed ? 'Fixed' : 'Variable'}`}</small></span>
+            <span className="bd-row-value tabular-nums">{money(b.amount)}</span>
           </li>
         ))}
       </ul>

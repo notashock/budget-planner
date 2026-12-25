@@ -9,6 +9,7 @@ import '../providers/budget_provider.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_typography.dart';
 import '../widgets/breakdown_charts.dart';
+import '../widgets/category_rows.dart';
 import '../widgets/segmented_pill.dart';
 import '../widgets/spending_calendar.dart';
 import '../widgets/tab_states.dart';
@@ -30,7 +31,6 @@ class BreakdownScreen extends StatefulWidget {
     this.accountName,
     this.plan,
     this.allowance,
-    this.onOpenReview,
   });
 
   /// The month open on Plan, '2026-11'.
@@ -43,7 +43,6 @@ class BreakdownScreen extends StatefulWidget {
 
   /// Plan's own allowance meter for its month, shown under Day.
   final Widget? allowance;
-  final VoidCallback? onOpenReview;
 
   @override
   State<BreakdownScreen> createState() => _BreakdownScreenState();
@@ -112,7 +111,6 @@ class _BreakdownScreenState extends State<BreakdownScreen> {
         },
       // Needs no history, so it shows even when that could not load
       if (_view == _View.day && isPlanMonth) ?widget.allowance,
-      if (_view == _View.month && isPlanMonth && widget.onOpenReview != null) _reviewRow(p),
     ];
 
     return Scaffold(
@@ -183,26 +181,6 @@ class _BreakdownScreenState extends State<BreakdownScreen> {
     );
   }
 
-  Widget _reviewRow(AppPalette p) => Semantics(
-        button: true,
-        child: Material(
-          color: p.surface,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: p.border)),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            key: const ValueKey('open-month-review'),
-            onTap: widget.onOpenReview,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
-              child: Row(children: [
-                Expanded(child: Text('Month review', style: AppTypography.inter(fontSize: 14, fontWeight: FontWeight.w600, color: p.text))),
-                WebIcon(WebIcons.chevronRight, size: 14, color: p.textMuted),
-              ]),
-            ),
-          ),
-        ),
-      );
-
   /// Stat cards two by two, each pair the same height.
   Widget _stats(List<StatCard> cards) => Column(children: [
         for (var i = 0; i < cards.length; i += 2) ...[
@@ -227,7 +205,6 @@ class _BreakdownScreenState extends State<BreakdownScreen> {
           trend: [for (final h in history) h[key]],
           tone: tone,
         );
-    final rate = period.savingsRate;
     return _stats([
       if (_isAccount) ...[
         stat('Money in', 'moneyIn', tone: Tone.moneyIn),
@@ -237,10 +214,31 @@ class _BreakdownScreenState extends State<BreakdownScreen> {
       ] else ...[
         stat('Income', 'income', tone: Tone.moneyIn),
         stat('Spent', 'spent', tone: Tone.out, upIsGood: false),
-        stat('Saved', 'saved', note: rate != null && period['saved'] > 0 ? '$rate% saved' : null),
+        _saved(period, history),
         stat('Net worth', 'endBalance'),
       ],
     ]);
+  }
+
+  /// How far net worth moved from the close before, and where the month is heading.
+  StatCard _saved(BreakdownPeriod period, List<BreakdownPeriod> history) {
+    final from = period.savedFrom, saved = period['saved'];
+    final key = from?.key;
+    final close = key == null ? null : '${period.month > 0 ? monthNameOf(key) : key.substring(0, 4)} close';
+    final pct = from == null || from.balance <= 0 ? 0 : (saved / from.balance * 100).round();
+    final projected = period.projectedSaved;
+    return StatCard(
+      label: 'Saved',
+      value: _money(saved),
+      delta: from == null || key == null
+          ? null
+          // Below half a percent it shows the amount
+          : DeltaText(Change(previous: from.balance, diff: saved, pct: pct == 0 ? null : pct), symbol: _symbol, against: close),
+      facts: [
+        if (projected != null) ('Projected', _money(projected)),
+      ],
+      trend: [for (final h in history) h['saved']],
+    );
   }
 
   List<Widget> _month(BreakdownPeriod month, List<BreakdownPeriod> months, bool isPlanMonth) {
@@ -259,8 +257,17 @@ class _BreakdownScreenState extends State<BreakdownScreen> {
         symbol: _symbol,
       ),
       PaceLines(key: ValueKey('pace-${month.key}'), month: month, symbol: _symbol),
-      if (_hasCategories(month)) CategoryRows(categories: month.categories, against: against, symbol: _symbol),
+      if (_hasCategories(month)) CategoryRows(key: ValueKey('categories-${month.key}'), period: month, isYear: false, against: against, symbol: _symbol, accountId: widget.accountId),
       IncomeSplit(period: month, against: against, symbol: _symbol),
+      if (month.repeating.isNotEmpty) RepeatingBills(bills: month.repeating, symbol: _symbol),
+      if (_isAccount)
+        FactList(title: 'Cashflow', facts: [
+          (label: 'In minus out', value: _money(month['moneyIn'] - month['moneyOut']), note: null, isBad: month['moneyIn'] < month['moneyOut']),
+          (label: 'Transfers in', value: _money(month['transferIn']), note: null, isBad: false),
+          (label: 'Transfers out', value: _money(month['transferOut']), note: null, isBad: false),
+        ]),
+      if (month.suggestedEveryday case final v?)
+        FactList(title: 'Suggested for next month', facts: [(label: 'Everyday spending', value: _money(v), note: null, isBad: false)]),
       if (plan != null)
         FactList(title: 'Rest of this month', facts: [
           (label: 'Still to pay', value: _money(plan.billsLeft), note: null, isBad: false),
@@ -272,6 +279,8 @@ class _BreakdownScreenState extends State<BreakdownScreen> {
           ),
           (label: 'Month-end balance', value: _money(plan.endBalance), note: null, isBad: false),
         ]),
+      if (context.read<BudgetProvider>().userSettings['aiAssistantEnabled'] == true)
+        _Insight(key: ValueKey('insight-${month.key}'), month: month, accountId: widget.accountId),
     ];
   }
 
@@ -326,7 +335,7 @@ class _BreakdownScreenState extends State<BreakdownScreen> {
       ),
       if (year.months.length >= 2)
         BalanceLine(key: ValueKey('balance-${year.key}'), title: _isAccount ? 'Balance' : 'Net worth', months: year.months, symbol: _symbol),
-      if (_hasCategories(year)) CategoryRows(categories: year.categories, against: against, symbol: _symbol),
+      if (_hasCategories(year)) CategoryRows(key: ValueKey('categories-${year.key}'), period: year, isYear: true, against: against, symbol: _symbol, accountId: widget.accountId),
       IncomeSplit(period: year, against: against, symbol: _symbol),
       if (year.wholeMonths > 0)
         FactList(title: 'Typical month', facts: [
@@ -337,6 +346,53 @@ class _BreakdownScreenState extends State<BreakdownScreen> {
         ]),
       MonthTable(months: year.months, isAccount: _isAccount, symbol: _symbol),
     ];
+  }
+}
+
+/// The assistant's words on a month, asked for with a tap: each answer is a call to it.
+class _Insight extends StatefulWidget {
+  const _Insight({super.key, required this.month, this.accountId});
+  final BreakdownPeriod month;
+  final String? accountId;
+
+  @override
+  State<_Insight> createState() => _InsightState();
+}
+
+class _InsightState extends State<_Insight> {
+  bool _busy = false, _failed = false;
+  String? _text;
+
+  Future<void> _ask() async {
+    setState(() => _busy = true);
+    try {
+      final m = widget.month;
+      final r = await context.read<BudgetProvider>().api.getMonthEndReview(m.year, m.month, accountId: widget.accountId);
+      final text = '${r['aiExplanation'] ?? ''}';
+      if (mounted) setState(() => _text = text.isEmpty ? 'No insight' : text);
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _failed = true;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    if (_text case final text?) {
+      return BreakdownCard(
+        title: "Assistant's insight",
+        child: Text(text, style: AppTypography.inter(fontSize: 13, height: 1.5, color: p.textSecondary)),
+      );
+    }
+    return Wrap(spacing: 12, crossAxisAlignment: WrapCrossAlignment.center, children: [
+      OutlinedButton(onPressed: _busy ? null : _ask, child: Text(_failed && !_busy ? 'Try again' : "Assistant's insight")),
+      if (_failed && !_busy) Text('Could not load.', style: AppTypography.inter(fontSize: 13, color: p.textSecondary)),
+    ]);
   }
 }
 

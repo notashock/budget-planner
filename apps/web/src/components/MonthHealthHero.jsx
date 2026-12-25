@@ -1,5 +1,6 @@
 import React from 'react';
 import { formatCurrencyWhole, getMonthVerdict } from '@budget/engine';
+import { ChevronRightIcon } from './Icons.jsx';
 
 // Re-exported for existing imports; the verdict now lives in the engine.
 export { getMonthVerdict };
@@ -25,7 +26,7 @@ export function Sparkline({ dailyBalances = [], currentDay = null }) {
 
 /**
  * The top of the Plan page: one number (safe to spend today), one caption line and a sparkline.
- * Tapping it opens the details (chart, tiles, timeline). Explanations live one tap deeper.
+ * Tapping it opens Details.
  */
 export function MonthHealthHero({
   safeVelocity = null,
@@ -64,11 +65,12 @@ export function MonthHealthHero({
           type="button"
           className="mh-hit"
           onClick={onToggleDetails}
+          aria-haspopup="dialog"
           aria-expanded={detailsOpen}
-          aria-controls="plan-details"
           aria-label={`${amount} safe to spend today, ${verdict.label}, ${remainingDays} days left. ${detailsOpen ? 'Hide' : 'Show'} details`}
         >
           {body}
+          <span className="mh-more" aria-hidden="true"><ChevronRightIcon size={18} /></span>
         </button>
       ) : <div className="mh-hit">{body}</div>}
     </section>

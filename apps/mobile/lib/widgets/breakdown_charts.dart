@@ -131,10 +131,13 @@ class DeltaText extends StatelessWidget {
 
 /// A headline figure: its change at the top right, the amount it is measured against under it.
 class StatCard extends StatelessWidget {
-  const StatCard({super.key, required this.label, required this.value, this.delta, this.note, this.trend, this.tone = Tone.accent});
+  const StatCard({super.key, required this.label, required this.value, this.delta, this.note, this.facts, this.trend, this.tone = Tone.accent});
   final String label, value;
   final DeltaText? delta;
   final String? note;
+
+  /// Label and value rows in place of the amount it is measured against.
+  final List<(String, String)>? facts;
   final List<int>? trend;
   final Tone tone;
 
@@ -145,20 +148,33 @@ class StatCard extends StatelessWidget {
     return BreakdownCard(
       padding: const EdgeInsets.all(12),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(child: Text(label, style: _text(12, p.textSecondary, FontWeight.w500))),
-          if (change != null) ...[const SizedBox(width: 6), d!],
-        ]),
+        SizedBox(
+          width: double.infinity,
+          child: Wrap(alignment: WrapAlignment.spaceBetween, spacing: 6, children: [
+            Text(label, style: _text(12, p.textSecondary, FontWeight.w500)),
+            if (change != null) d!,
+          ]),
+        ),
         const SizedBox(height: 4),
         FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(value, style: _text(22, p.text, FontWeight.w700))),
         const SizedBox(height: 4),
-        SizedBox(
-          width: double.infinity,
-          child: Wrap(alignment: WrapAlignment.spaceBetween, spacing: 6, runSpacing: 2, children: [
-            if (change != null) MetaText('vs ${d!.isMoney ? formatCurrencyWhole(change.previous, symbol: d.symbol) : change.previous}'),
-            if (note != null) MetaText(note!) else if (change == null) const MetaText(''),
-          ]),
-        ),
+        if (facts != null)
+          for (final (name, amount) in facts!)
+            SizedBox(
+              width: double.infinity,
+              child: Wrap(alignment: WrapAlignment.spaceBetween, spacing: 6, children: [
+                MetaText(name),
+                Text(amount, style: _text(12, p.textSecondary, FontWeight.w600)),
+              ]),
+            )
+        else
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(alignment: WrapAlignment.spaceBetween, spacing: 6, runSpacing: 2, children: [
+              if (change != null) MetaText('vs ${d!.isMoney ? formatCurrencyWhole(change.previous, symbol: d.symbol) : change.previous}'),
+              if (note != null) MetaText(note!) else if (change == null) const MetaText(''),
+            ]),
+          ),
         if ((trend?.length ?? 0) >= 2) ...[
           const SizedBox(height: 8),
           ExcludeSemantics(
@@ -571,74 +587,42 @@ class _BalanceLineState extends State<BalanceLine> {
   }
 }
 
-/// Categories largest first. The mark on each bar is where it stood before.
-class CategoryRows extends StatelessWidget {
-  const CategoryRows({super.key, required this.categories, required this.against, required this.symbol});
-  final List<CategoryAmount> categories;
-  final String? against;
+/// One entry: its name, a small note and what it did to your money.
+class EntryRow extends StatelessWidget {
+  const EntryRow({super.key, required this.entry, required this.note, required this.symbol});
+  final BreakdownEntry entry;
+  final String? note;
   final String symbol;
 
   @override
   Widget build(BuildContext context) {
-    final p = context.palette;
-    final top = categories.fold<int>(0, (m, c) => math.max(m, math.max(c.amount, c.previous ?? 0)));
-    if (top <= 0) return const SizedBox.shrink();
-    return BreakdownCard(
-      title: 'Categories',
-      meta: [
-        if (categories.any((c) => c.previous != null))
-          Row(mainAxisSize: MainAxisSize.min, children: [
-            Container(width: 2, height: 10, color: p.text),
-            const SizedBox(width: 5),
-            MetaText(against ?? ''),
-          ]),
-      ],
-      child: Column(children: [
-        for (final (i, c) in categories.indexed) ...[
-          if (i > 0) const SizedBox(height: 14),
-          MergeSemantics(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Row(children: [
-                Expanded(child: Text(c.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: _text(13, p.text))),
-                const SizedBox(width: 8),
-                Text(formatCurrencyWhole(c.amount, symbol: symbol), style: _text(13, p.text, FontWeight.w600)),
-              ]),
-              const SizedBox(height: 5),
-              Row(children: [
-                Expanded(
-                  child: SizedBox(
-                    height: 12,
-                    child: CustomPaint(
-                      painter: _ShareBar(math.max(0, c.amount) / top, (c.previous ?? 0) > 0 ? c.previous! / top : null, p),
-                    ),
-                  ),
-                ),
-                if (c.previous != null)
-                  Container(
-                    constraints: const BoxConstraints(minWidth: 64),
-                    alignment: AlignmentDirectional.centerEnd,
-                    child: DeltaText(
-                      Change(
-                        previous: c.previous!,
-                        diff: c.amount - c.previous!,
-                        pct: c.previous! > 0 ? ((c.amount - c.previous!) / c.previous! * 100).round() : null,
-                      ),
-                      symbol: symbol,
-                      upIsGood: false,
-                      against: against,
-                    ),
-                  ),
-              ]),
+    final p = context.palette, e = entry;
+    final isIn = e.amount > 0 && !e.isMove;
+    return MergeSemantics(
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 9),
+        decoration: BoxDecoration(border: Border(top: BorderSide(color: p.borderSubtle))),
+        child: Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(e.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: _text(13, p.text)),
+              if (note != null) MetaText(note!),
             ]),
           ),
-        ],
-      ]),
+          const SizedBox(width: 12),
+          Text(
+            '${isIn ? '+' : ''}${formatCurrency(e.amount.abs(), symbol: symbol)}',
+            style: _text(13, isIn ? p.goodInk : p.text, FontWeight.w600),
+          ),
+        ]),
+      ),
     );
   }
 }
 
-class _ShareBar extends CustomPainter {
-  _ShareBar(this.share, this.before, this.p);
+/// How big a category is, with a mark where it stood before.
+class ShareBar extends CustomPainter {
+  ShareBar(this.share, this.before, this.p);
   final double share;
   final double? before;
   final AppPalette p;
@@ -656,7 +640,49 @@ class _ShareBar extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_ShareBar old) => old.share != share || old.before != before || old.p != p;
+  bool shouldRepaint(ShareBar old) => old.share != share || old.before != before || old.p != p;
+}
+
+/// The bills that come every month, in date order, with what the fixed and the variable ones add up to.
+class RepeatingBills extends StatelessWidget {
+  const RepeatingBills({super.key, required this.bills, required this.symbol});
+  final List<RepeatingBill> bills;
+  final String symbol;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    String money(int v) => formatCurrencyWhole(v, symbol: symbol);
+    Widget? total(String label, bool isFixed) {
+      final list = bills.where((b) => b.isFixed == isFixed);
+      if (list.isEmpty) return null;
+      return Text.rich(TextSpan(text: '$label ', style: _text(12, p.textSecondary), children: [
+        TextSpan(text: money(list.fold(0, (s, b) => s + b.amount)), style: _text(12, p.text, FontWeight.w600)),
+      ]));
+    }
+
+    return BreakdownCard(
+      title: 'Repeating bills',
+      meta: [?total('Fixed', true), ?total('Variable', false)],
+      child: Column(children: [
+        for (final (i, b) in bills.indexed) ...[
+          if (i > 0) const SizedBox(height: 12),
+          MergeSemantics(
+            child: Row(children: [
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(b.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: _text(13, p.text)),
+                  Text('${formatDisplayDate(b.date, includeWeekday: false)} · ${b.isFixed ? 'Fixed' : 'Variable'}', style: _text(12, p.textMuted)),
+                ]),
+              ),
+              const SizedBox(width: 8),
+              Text(money(b.amount), style: _text(13, p.text, FontWeight.w600)),
+            ]),
+          ),
+        ],
+      ]),
+    );
+  }
 }
 
 /// Where the period's income went, as one bar.

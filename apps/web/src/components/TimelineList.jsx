@@ -1,8 +1,7 @@
-import React, { useState, useMemo } from 'react';
+import React, { useMemo } from 'react';
 import { formatCurrency, formatDisplayDate, formatEntryTime } from '@budget/engine';
 import {
   MapPinIcon,
-  CheckCircleIcon,
   CalendarIcon,
   BuildingLibraryIcon,
   WalletIcon,
@@ -18,8 +17,6 @@ export function TimelineList({
   transactions = [],
   safetyFloor = 0,
   currencySymbol = '₹',
-  selectedDay = null,
-  onSelectDay = null,
   currentDay = null,
   month = null,
   selectedAccountId = 'all',
@@ -33,12 +30,8 @@ export function TimelineList({
   onPayTransaction = null,
   onEditTransaction = null,
   onCancelTransaction = null,
-  todayFirst = false
+  todayOnly = false
 }) {
-  const [filterType, setFilterType] = useState('all');
-  // In the month that holds today the list opens on today's entries; one tap shows the rest
-  const [wholeMonth, setWholeMonth] = useState(false);
-
   const resolveTargetItem = (evt) => {
     if (evt.transaction) return evt.transaction;
     if (evt.item) return evt.item;
@@ -195,31 +188,10 @@ export function TimelineList({
   const now = new Date();
   const pad = (n) => String(n).padStart(2, '0');
   const todayStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-  // A day picked on the chart can be any day of the month, so it always searches the whole month
-  const todayOnly = todayFirst && !wholeMonth && selectedDay === null;
-  // A bill whose date has passed: carried to today by the engine (isPending), or simply still unpaid
-  const isLate = (e) => Boolean(e.isPending)
-    || (e.itemType !== 'transfer' && !e.isActual && !e.isPaid && e.displayAmount < 0 && Boolean(e.date) && e.date < todayStr);
+  // The month that holds today lists only today's entries; other months list every day
+  const filteredEvents = todayOnly ? processedEvents.filter((evt) => evt.date === todayStr) : processedEvents;
 
-  // Apply filters
-  const filteredEvents = processedEvents.filter((evt) => {
-    if (todayOnly) return evt.date === todayStr;
-
-    // 1. Day selection from chart
-    if (selectedDay !== null && evt.day !== selectedDay) {
-      return false;
-    }
-
-    // 2. Type filter pill
-    if (filterType === 'incomes') return evt.displayAmount > 0;
-    if (filterType === 'planned') return !evt.isActual && evt.displayAmount < 0;
-    if (filterType === 'overdue') return isLate(evt);
-    if (filterType === 'actuals') return evt.isActual;
-    if (filterType === 'breaches') return evt.isBreach;
-    return true;
-  });
-
-  const [shownEvents, listEnd] = useGrowingList(filteredEvents, `${normSelectedId}|${filterType}|${selectedDay}|${todayOnly}`);
+  const [shownEvents, listEnd] = useGrowingList(filteredEvents, `${normSelectedId}|${todayOnly}`);
 
   if (!processedEvents || processedEvents.length === 0) {
     return (
@@ -236,29 +208,10 @@ export function TimelineList({
               'No timeline events generated for this month.'
             )}
           </p>
-          {isFilteringAccount && onSelectDay && selectedDay !== null && (
-            <button
-              type="button"
-              className="filter-pill apple-chip"
-              onClick={() => onSelectDay(null)}
-            >
-              Reset day filter
-            </button>
-          )}
         </div>
       </div>
     );
   }
-
-  // Count filter items using account-specific display values
-  const counts = {
-    all: processedEvents.length,
-    incomes: processedEvents.filter((e) => e.displayAmount > 0).length,
-    planned: processedEvents.filter((e) => !e.isActual && e.displayAmount < 0).length,
-    overdue: processedEvents.filter(isLate).length,
-    actuals: processedEvents.filter((e) => e.isActual).length,
-    breaches: processedEvents.filter((e) => e.isBreach).length
-  };
 
   // Per-date totals for the statement-style day headers (net = sum of signed amounts;
   // in unified mode transfers net to zero, in account mode they count as in/out)
@@ -305,74 +258,14 @@ export function TimelineList({
           )}
         </div>
 
-        {todayFirst && selectedDay === null && (
-          <button type="button" className="link-btn timeline-scope-btn" onClick={() => setWholeMonth((v) => !v)}>
-            {todayOnly ? 'Whole month' : 'Today only'}
-          </button>
-        )}
-
-        {selectedDay !== null && (
-          <div className="apple-timeline-day-filter">
-            <span className="apple-timeline-day-chip">Day {selectedDay} filtered</span>
-            <button
-              type="button"
-              className="filter-pill apple-chip"
-              onClick={() => onSelectDay?.(null)}
-            >
-              Show all days
-            </button>
-          </div>
-        )}
       </div>
 
-      {/* Filter Tabs / Pills: only worth showing over the whole month */}
-      {!todayOnly && <div className="timeline-filters-row apple-segmented-bar timeline-segmented-bar" role="tablist" aria-label="Timeline Filters">
-        {[
-          { id: 'all', label: 'All', count: counts.all },
-          { id: 'incomes', label: 'Income', count: counts.incomes },
-          { id: 'planned', label: 'Planned', count: counts.planned },
-          ...(counts.overdue > 0 ? [{ id: 'overdue', label: 'Overdue', count: counts.overdue }] : []),
-          { id: 'actuals', label: 'Paid', count: counts.actuals },
-          { id: 'breaches', label: 'Below minimum', count: counts.breaches }
-        ].map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            role="tab"
-            aria-selected={filterType === tab.id}
-            className={`apple-segmented-tab timeline-filter-btn ${filterType === tab.id ? 'active' : ''}`}
-            onClick={() => setFilterType(tab.id)}
-          >
-            <span>{tab.label}</span>
-            <span className="apple-segmented-count filter-count tabular-nums">{tab.count}</span>
-          </button>
-        ))}
-      </div>}
-
-      {filteredEvents.length === 0 && todayOnly ? (
-        <p className="timeline-quiet-day">Nothing today. Open the whole month to see the other {processedEvents.length === 1 ? 'entry' : `${processedEvents.length} entries`}.</p>
-      ) : filteredEvents.length === 0 ? (
-        <div className="apple-tx-empty-state tx-empty-state">
-          <div className="apple-tx-empty-icon">
-            <CheckCircleIcon size={24} />
-          </div>
-          <p className="apple-tx-empty-sub">No events match the selected filter.</p>
-          <button
-            type="button"
-            className="filter-pill apple-chip"
-            onClick={() => {
-              setFilterType('all');
-              onSelectDay?.(null);
-            }}
-          >
-            Reset all filters
-          </button>
-        </div>
+      {filteredEvents.length === 0 ? (
+        <p className="timeline-quiet-day">Nothing today</p>
       ) : (
         <div className="timeline-list apple-tx-group tx-cards-container timeline-grouped">
           {shownEvents.map((evt, idx) => {
             const isPreMonth = evt.day < 0;
-            const isSelected = selectedDay === evt.day;
             const isToday = currentDay !== null && evt.day === currentDay;
 
             const isTransfer = evt.itemType === 'transfer';
@@ -443,7 +336,6 @@ export function TimelineList({
             const showTodayMarker =
               evt.date !== todayStr && // today's own day line already says so
               currentDay !== null &&
-              selectedDay === null &&
               evt.day >= currentDay &&
               (idx === 0 || filteredEvents[idx - 1].day < currentDay);
 
@@ -501,9 +393,7 @@ export function TimelineList({
                 )}
 
                 <div
-                  className={`apple-tx-row tx-card timeline-card timeline-event-row ${isSelected ? 'selected' : ''} ${isBreached ? 'row-breached' : ''} ${isPlanned ? 'planned' : 'settled'} ${cardTypeClass}`}
-                  onClick={() => onSelectDay?.(isSelected ? null : evt.day)}
-                  title="Click to focus this day on the balance chart"
+                  className={`apple-tx-row tx-card timeline-card timeline-event-row ${isBreached ? 'row-breached' : ''} ${isPlanned ? 'planned' : 'settled'} ${cardTypeClass}`}
                 >
                   {/* Same round button as the Planned list on Transactions */}
                   {isPlanned && (

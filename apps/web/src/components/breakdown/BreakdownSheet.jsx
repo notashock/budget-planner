@@ -1,13 +1,14 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { formatCurrencyWhole, formatDisplayDate } from '@budget/engine';
+import { formatCurrencyWhole, formatDisplayDate, getChange } from '@budget/engine';
 import { api } from '../../api.js';
 import { Sheet } from '../ui/Sheet.jsx';
 import { Button } from '../ui/Button.jsx';
 import { IconButton } from '../ui/IconButton.jsx';
 import { ChevronLeftIcon, ChevronRightIcon } from '../Icons.jsx';
 import {
-  BalanceLine, CategoryRows, DayBars, FactList, IncomeSplit, MonthBars, PaceLines, StatCard, WeekdayBars, monthName
+  BalanceLine, ChartCard, DayBars, FactList, IncomeSplit, MonthBars, PaceLines, RepeatingBills, StatCard, WeekdayBars, monthName
 } from './BreakdownCharts.jsx';
+import { CategoryRows } from './CategoryRows.jsx';
 import { SpendingCalendar } from './SpendingCalendar.jsx';
 
 const VIEWS = [
@@ -23,7 +24,7 @@ const CHART_MONTHS = 12;
  *
  * plan: what is still to come this month, from the Plan page's simulation.
  * allowance: the Plan page's own meter, shown under Day for that month.
- * onOpenReview: opens that month's review, for a month that can have one.
+ * canExplain: the assistant is on, so it can be asked about a month.
  */
 export function BreakdownSheet({ isOpen, onClose, ...content }) {
   return (
@@ -33,7 +34,7 @@ export function BreakdownSheet({ isOpen, onClose, ...content }) {
   );
 }
 
-function Breakdown({ accountId = null, accountName = null, monthKey, currencySymbol = '₹', plan = null, allowance = null, onOpenReview = null }) {
+function Breakdown({ accountId = null, accountName = null, monthKey, currencySymbol = '₹', plan = null, allowance = null, canExplain = false }) {
   const [data, setData] = useState(null);
   const [failed, setFailed] = useState(false);
   const [view, setView] = useState('month');
@@ -88,10 +89,10 @@ function Breakdown({ accountId = null, accountName = null, monthKey, currencySym
       {!data && !failed && <div className="bd-loading" aria-label="Loading" role="status">{[0, 1, 2, 3].map((i) => <span key={i} />)}</div>}
       {data && !month && <div className="card bd-notice">No entries yet</div>}
 
-      {month && view === 'month' && <MonthView month={month} months={months} onSelect={setPickedMonth} plan={isPlanMonth ? plan : null} {...shared} />}
-      {view === 'month' && isPlanMonth && onOpenReview && <Button className="bd-review" onClick={onOpenReview}>Month review</Button>}
+      {month && view === 'month' && <MonthView accountId={accountId} month={month} months={months} onSelect={setPickedMonth} plan={isPlanMonth ? plan : null} {...shared} />}
+      {month && view === 'month' && canExplain && <Insight key={`${month.key}|${accountId}`} month={month} accountId={accountId} />}
       {month && view === 'day' && <DayView month={month} recent={data.recent} accountId={accountId} {...shared} />}
-      {year && isYear && <YearView year={year} years={years} months={months} onSelect={(key) => { setPickedMonth(key); setView('month'); }} {...shared} />}
+      {year && isYear && <YearView accountId={accountId} year={year} years={years} months={months} onSelect={(key) => { setPickedMonth(key); setView('month'); }} {...shared} />}
 
       {/* Needs no history, so it shows even when that could not load */}
       {view === 'day' && isPlanMonth && allowance}
@@ -111,12 +112,21 @@ function Against({ period, isYear, accountName }) {
 
 const nameOf = (key) => monthName({ year: Number(key.slice(0, 4)), month: Number(key.slice(5)) });
 
+/** How far the balance moved from the last close, if there is one; below half a percent it shows the amount. */
+function savedChange({ saved, savedFrom }) {
+  if (!savedFrom.key) return null;
+  const change = getChange(savedFrom.balance + saved, savedFrom.balance);
+  return { ...change, pct: change.pct || null };
+}
+
 /** The four headline figures, the same for a month and a year. */
 function Headline({ period, history, against, currencySymbol, isAccount }) {
   const money = (v) => formatCurrencyWhole(v, currencySymbol);
   const c = period.comparison;
   const trend = (key) => history.map((p) => p[key]);
   const shared = { against, currencySymbol };
+  const from = period.savedFrom?.key;
+  const closeName = from && `${period.month ? nameOf(from) : from.slice(0, 4)} close`;
   return (
     <div className="bd-stats">
       {isAccount ? (
@@ -132,10 +142,11 @@ function Headline({ period, history, against, currencySymbol, isAccount }) {
           <StatCard
             label="Saved"
             value={money(period.saved)}
-            change={c?.saved}
-            note={period.savingsRate !== null && period.saved > 0 ? `${period.savingsRate}% saved` : null}
+            change={savedChange(period)}
+            facts={period.projectedSaved != null ? [{ label: 'Projected', value: money(period.projectedSaved) }] : []}
             trend={trend('saved')}
             {...shared}
+            against={closeName}
           />
         </>
       )}
@@ -148,7 +159,7 @@ const barsFor = (isAccount) => (isAccount
   ? { inKey: 'moneyIn', outKey: 'moneyOut', inLabel: 'Money in', outLabel: 'Money out' }
   : { inKey: 'income', outKey: 'spent', inLabel: 'Income', outLabel: 'Spent' });
 
-function MonthView({ month, months, onSelect, plan, currencySymbol, isAccount }) {
+function MonthView({ month, months, onSelect, plan, accountId, currencySymbol, isAccount }) {
   const at = months.indexOf(month);
   const history = months.slice(Math.max(0, at - CHART_MONTHS + 1), at + 1);
   // Later months stay in the chart, so stepping back does not take away the way forward
@@ -162,9 +173,21 @@ function MonthView({ month, months, onSelect, plan, currencySymbol, isAccount })
       <div className="bd-grid-2">
         <MonthBars months={charted} selectedKey={month.key} onSelect={onSelect} currencySymbol={currencySymbol} {...barsFor(isAccount)} />
         <PaceLines key={month.key} month={month} previousName={against} currencySymbol={currencySymbol} />
-        <CategoryRows categories={month.categories} against={against} currencySymbol={currencySymbol} />
+        <CategoryRows key={`${month.key}|${accountId}`} period={month} accountId={accountId} against={against} currencySymbol={currencySymbol} />
         <div className="bd-stack-col">
           <IncomeSplit period={month} against={against} currencySymbol={currencySymbol} />
+          <RepeatingBills bills={month.repeating || []} currencySymbol={currencySymbol} />
+          {isAccount && (
+            <FactList
+              title="Cashflow"
+              facts={[
+                { label: 'In minus out', value: money(month.moneyIn - month.moneyOut), isBad: month.moneyIn < month.moneyOut },
+                { label: 'Transfers in', value: money(month.transferIn || 0) },
+                { label: 'Transfers out', value: money(month.transferOut || 0) }
+              ]}
+            />
+          )}
+          <FactList title="Suggested for next month" facts={[month.suggestedEveryday && { label: 'Everyday spending', value: money(month.suggestedEveryday) }]} />
           {plan && (
             <FactList
               title="Rest of this month"
@@ -178,6 +201,25 @@ function MonthView({ month, months, onSelect, plan, currencySymbol, isAccount })
         </div>
       </div>
     </>
+  );
+}
+
+/** The assistant's words on a month, asked for with a tap: each answer is a call to it. */
+function Insight({ month, accountId }) {
+  const [state, setState] = useState('idle');
+  const [text, setText] = useState('');
+  const ask = () => {
+    setState('loading');
+    api.getMonthEndReview(month.year, month.month, accountId)
+      .then((r) => { setText(r?.aiExplanation || 'No insight'); setState('done'); })
+      .catch(() => setState('failed'));
+  };
+  if (state === 'done') return <ChartCard title="Assistant's insight"><p className="bd-insight">{text}</p></ChartCard>;
+  return (
+    <div className="bd-ask">
+      <Button onClick={ask} disabled={state === 'loading'}>{state === 'failed' ? 'Try again' : "Assistant's insight"}</Button>
+      {state === 'failed' && <span role="alert">Could not load.</span>}
+    </div>
   );
 }
 
@@ -212,7 +254,7 @@ function DayView({ month, recent, accountId, currencySymbol }) {
   );
 }
 
-function YearView({ year, years, months, onSelect, currencySymbol, isAccount }) {
+function YearView({ year, years, months, onSelect, accountId, currencySymbol, isAccount }) {
   const money = (v) => formatCurrencyWhole(v, currencySymbol);
   const against = year.comparison?.key || null;
   const known = new Set(months.map((m) => m.key));
@@ -228,7 +270,7 @@ function YearView({ year, years, months, onSelect, currencySymbol, isAccount }) 
           {...barsFor(isAccount)}
         />
         <BalanceLine title={isAccount ? 'Balance' : 'Net worth'} months={year.months} currencySymbol={currencySymbol} />
-        <CategoryRows categories={year.categories} against={against} currencySymbol={currencySymbol} />
+        <CategoryRows key={`${year.key}|${accountId}`} period={year} accountId={accountId} against={against} currencySymbol={currencySymbol} />
         <div className="bd-stack-col">
           <IncomeSplit period={year} against={against} currencySymbol={currencySymbol} />
           <FactList

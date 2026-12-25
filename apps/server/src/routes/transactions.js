@@ -3,6 +3,7 @@ import { requireAuth } from '../middleware/auth.js';
 import { BudgetExecution } from '../domain/budgetExecution.js';
 import { saveReplacing } from '../domain/replaceEntry.js';
 import { route, yearMonth } from './routeHelpers.js';
+import { assertMonthKey } from '../middleware/inputRules.js';
 
 export const transactionsRouter = express.Router();
 transactionsRouter.use(requireAuth);
@@ -40,6 +41,10 @@ export const transactionHandlers = {
   // Irregular income analytics: trailing 12M, smoothed income, runway, quarters, years
   irregularReports: route(async (req, res) => res.success(await BudgetExecution.getIrregularReports(req.userId, req.query))),
   breakdown: route(async (req, res) => res.success(await BudgetExecution.getBreakdown(req.userId, req.query), 200, {}, { aliases: false })),
+  breakdownYearEntries: route(async (req, res) => {
+    assertMonthKey(req.params.year, 1);
+    res.success(await BudgetExecution.getBreakdownEntries(req.userId, Number(req.params.year), null, req.query), 200, {}, { aliases: false });
+  }),
   breakdownEntries: route(async (req, res) => res.success(
     await BudgetExecution.getBreakdownEntries(req.userId, ...yearMonth(req), req.query), 200, {}, { aliases: false }
   ))

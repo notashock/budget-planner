@@ -3,7 +3,7 @@ export { PASS_THROUGH_ORIGINS, isPassThrough, passThroughCashSign, passThroughDe
 export { scoreCardPayability, projectCycleSpend, splitCardDebt, unbilledPayoff, coverageScore, bandFor, daysBetween, PAYABILITY_BANDS } from './cardPayability.js';
 export { calculateFuelEfficiency } from './fuelLog.js';
 export { growMinimumBalance, MINIMUM_BALANCE_STEP } from './minimumBalance.js';
-export { buildBreakdown, getChange, listMonthEntries } from './breakdown.js';
+export { buildBreakdown, getChange, listEntries } from './breakdown.js';
 export { getNetWorth } from './netWorth.js';
 export { getRefundedAmount, getRefundableRemaining } from './refunds.js';
 export { recommendPurchaseDate, evaluateGoalsWithReservation, unplannedDailyRate } from './recommender.js';

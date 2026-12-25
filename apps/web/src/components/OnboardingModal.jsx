@@ -1,5 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { api } from '../api.js';
+import legal from '../legal.json';
+import { AppIcon } from './AppIcon.jsx';
 import { DatePicker } from './DatePicker.jsx';
 import {
   BuildingLibraryIcon,
@@ -7,8 +9,6 @@ import {
   CheckIcon,
   CalendarIcon,
   TrendingUpIcon,
-  SparklesIcon,
-  ShieldAlertIcon,
   ChevronLeftIcon,
   CheckCircleIcon
 } from './Icons.jsx';
@@ -19,15 +19,15 @@ function getTodayIso() {
 }
 
 const FEATURES = [
-  { icon: SparklesIcon, title: 'Know what’s safe to spend', desc: 'One number for today, after every bill still to come.' },
-  { icon: CalendarIcon, title: 'See bills before they’re due', desc: 'Your month laid out day by day, from payday on.' },
-  { icon: ShieldAlertIcon, title: 'Keep a minimum balance', desc: 'A warning before any plan would take you below it.' }
+  { icon: WalletIcon, title: 'What’s safe to spend', desc: 'One number for today, after bills' },
+  { icon: CalendarIcon, title: 'What’s coming up', desc: 'Your bills, day by day' },
+  { icon: TrendingUpIcon, title: 'Where it went', desc: 'Spending by day, month and year' }
 ];
 
 const INCOME_OPTIONS = [
-  { id: 'salary', label: 'Regular salary', desc: 'The same amount around the same day each month' },
-  { id: 'irregular', label: 'Variable or freelance', desc: 'Income that changes; track your runway instead' },
-  { id: 'both', label: 'Both', desc: 'A salary plus extra income now and then' }
+  { id: 'salary', label: 'Regular salary', desc: 'The same amount each month' },
+  { id: 'irregular', label: 'Variable or freelance', desc: 'The amount changes each time' },
+  { id: 'both', label: 'Both', desc: 'A salary and extra income' }
 ];
 
 const ACCOUNT_KINDS = [
@@ -193,8 +193,9 @@ export function OnboardingModal({ currencySymbol = '₹', onCompleted }) {
 
         {step === 'welcome' && (
           <div className="ob-page ob-welcome">
-            <div className="ob-appmark" aria-hidden="true"><SparklesIcon size={30} /></div>
-            <h1 id="ob-title" className="ob-title">Welcome to Budget Planner</h1>
+            <AppIcon className="ob-appmark" />
+            <h1 id="ob-title" className="ob-title">Welcome</h1>
+            <p className="ob-subtitle">Your money, on one screen.</p>
             <ul className="ob-features">
               {FEATURES.map(({ icon: Icon, title, desc }) => (
                 <li key={title} className="ob-feature">
@@ -208,14 +209,15 @@ export function OnboardingModal({ currencySymbol = '₹', onCompleted }) {
             </ul>
             <div className="ob-footer">
               <button type="button" className="ob-primary" onClick={() => go('account')}>Get started</button>
+              <p className="ob-notice">{legal.notice}</p>
             </div>
           </div>
         )}
 
         {step === 'account' && (
           <form className="ob-page" autoComplete="off" onSubmit={submitAccount} noValidate>
-            <h1 id="ob-title" className="ob-title">Add your main account</h1>
-            <p className="ob-subtitle">Every transaction belongs to an account. You can add more later.</p>
+            <h1 id="ob-title" className="ob-title">Your main account</h1>
+            <p className="ob-subtitle">You can add more later.</p>
 
             <div className="ob-segmented" role="radiogroup" aria-label="Account type">
               {[{ id: 'bank', label: 'Bank account', icon: BuildingLibraryIcon }, { id: 'wallet', label: 'Wallet', icon: WalletIcon }].map(({ id, label, icon: Icon }) => (
@@ -242,8 +244,6 @@ export function OnboardingModal({ currencySymbol = '₹', onCompleted }) {
                 </span>
               </div>
             </div>
-            <p className="ob-footnote">Enter what the account holds on that day. The app keeps it up to date from your transactions.</p>
-
             {error && <p className="ob-error" role="alert">{error}</p>}
             <div className="ob-footer">
               <button type="submit" className="ob-primary" disabled={loading}>{loading ? 'Saving…' : 'Continue'}</button>
@@ -254,7 +254,7 @@ export function OnboardingModal({ currencySymbol = '₹', onCompleted }) {
         {step === 'income' && (
           <form className="ob-page" onSubmit={submitIncome}>
             <h1 id="ob-title" className="ob-title">How are you paid?</h1>
-            <p className="ob-subtitle">This sets how each month is planned.</p>
+            <p className="ob-subtitle">Pick the closest one.</p>
             <div className="ob-group" role="radiogroup" aria-label="Income">
               {INCOME_OPTIONS.map((o) => (
                 <button key={o.id} type="button" role="radio" aria-checked={incomeMode === o.id}
@@ -279,7 +279,7 @@ export function OnboardingModal({ currencySymbol = '₹', onCompleted }) {
         {step === 'salary' && (
           <form className="ob-page" autoComplete="off" onSubmit={submitSalary} noValidate>
             <h1 id="ob-title" className="ob-title">Your salary</h1>
-            <p className="ob-subtitle">Each month is planned from payday to payday.</p>
+            <p className="ob-subtitle">Months run payday to payday.</p>
             <div className="ob-group">
               {amountField('ob-salary-amount', 'Amount', salaryAmount, setSalaryAmount)}
               <div className="ob-row">
@@ -289,7 +289,7 @@ export function OnboardingModal({ currencySymbol = '₹', onCompleted }) {
                 </span>
               </div>
             </div>
-            <p className="ob-footnote">We’ll expect it around day {creditDay} each month, into {createdAccount?.name || 'this account'}.</p>
+            <p className="ob-footnote">Expected around day {creditDay} each month</p>
 
             {accountType === 'bank' && (
               <>
@@ -316,13 +316,13 @@ export function OnboardingModal({ currencySymbol = '₹', onCompleted }) {
           <div className="ob-page ob-welcome">
             <div className="ob-appmark ob-appmark-done" aria-hidden="true"><CheckCircleIcon size={34} /></div>
             <h1 id="ob-title" className="ob-title">You’re all set</h1>
-            <p className="ob-subtitle ob-center">
+            <p className="ob-subtitle">
               {result?.incomeMode === 'irregular'
-                ? 'Log income as it arrives. Your runway shows how long your balance lasts.'
-                : 'Your first month starts on your last payday. Add bills and spending as they come.'}
+                ? 'Log income as it arrives.'
+                : 'Your month starts on your last payday.'}
             </p>
             <div className="ob-footer">
-              <button type="button" className="ob-primary" onClick={() => onCompleted?.(result)}>Start Planning</button>
+              <button type="button" className="ob-primary" onClick={() => onCompleted?.(result)}>Start planning</button>
             </div>
           </div>
         )}

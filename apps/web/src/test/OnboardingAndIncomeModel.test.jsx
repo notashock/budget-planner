@@ -29,9 +29,9 @@ describe('OnboardingModal & Dual Income Flow', () => {
     const handleCompleted = vi.fn();
     render(<OnboardingModal currencySymbol="₹" onCompleted={handleCompleted} />);
 
-    expect(screen.getByText(/Welcome to Budget Planner/i)).toBeInTheDocument();
+    expect(screen.getByText(/^Welcome$/)).toBeInTheDocument();
     toAccount();
-    expect(screen.getByText(/Add your main account/i)).toBeInTheDocument();
+    expect(screen.getByText(/Your main account/i)).toBeInTheDocument();
     expect(screen.getByRole('img', { name: /Step 1 of 3/i })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /^Continue$/i }));

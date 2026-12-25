@@ -99,7 +99,6 @@ describe('Phase 5: Multi-Account Frontend Integration', () => {
           bankAccounts={mockBankAccounts}
           wallets={mockWallets}
           onOpenUnifiedEntry={vi.fn()}
-          onOpenReview={vi.fn()}
         />
       );
 
@@ -131,7 +130,6 @@ describe('Phase 5: Multi-Account Frontend Integration', () => {
           migrationEligible={true}
           onOpenMigration={handleOpenMigration}
           onOpenUnifiedEntry={vi.fn()}
-          onOpenReview={vi.fn()}
         />
       );
 
@@ -152,7 +150,6 @@ describe('Phase 5: Multi-Account Frontend Integration', () => {
           bankAccounts={mockBankAccounts}
           wallets={mockWallets}
           onOpenUnifiedEntry={vi.fn()}
-          onOpenReview={vi.fn()}
         />
       );
 
@@ -169,7 +166,6 @@ describe('Phase 5: Multi-Account Frontend Integration', () => {
           bankAccounts={mockBankAccounts}
           wallets={mockWallets}
           onOpenUnifiedEntry={vi.fn()}
-          onOpenReview={vi.fn()}
         />
       );
 
@@ -183,7 +179,6 @@ describe('Phase 5: Multi-Account Frontend Integration', () => {
           bankAccounts={mockBankAccounts}
           wallets={mockWallets}
           onOpenUnifiedEntry={vi.fn()}
-          onOpenReview={vi.fn()}
         />
       );
 
@@ -230,7 +225,6 @@ describe('Phase 5: Multi-Account Frontend Integration', () => {
           bankAccounts={mockBankAccounts}
           wallets={mockWallets}
           onOpenUnifiedEntry={vi.fn()}
-          onOpenReview={vi.fn()}
         />
       );
 
@@ -560,12 +554,11 @@ describe('Phase 5: Multi-Account Frontend Integration', () => {
           bankAccounts={mockBankAccounts}
           wallets={mockWallets}
           onOpenUnifiedEntry={vi.fn()}
-          onOpenReview={vi.fn()}
         />
       );
 
       fireEvent.click(screen.getByText('ICICI Savings'));
-      fireEvent.click(screen.getByRole('button', { name: 'Details' }));
+      fireEvent.click(screen.getByRole('button', { name: /Show details/ }));
 
       await waitFor(() => expect(api.getBreakdown).toHaveBeenCalledWith('bank-2'));
     });

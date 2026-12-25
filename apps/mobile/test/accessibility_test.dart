@@ -86,16 +86,6 @@ void main() {
     });
   }
 
-  // The rows that reflow at 200 % must still look like rows at 1x (found on
-  // the phone: a Wrap stretched "Month Review" to full width on its own line).
-  testWidgets('Plan at 1x: Details stays on the Timeline heading line', (tester) async {
-    await pump(tester, const PlanScreen());
-    final details = tester.getRect(find.byKey(const Key('plan-details-toggle')));
-    final title = tester.getRect(find.text('Timeline'));
-    expect(details.top, lessThan(title.bottom), reason: 'Details stays on the heading line');
-    expect(details.width, lessThan(200));
-  });
-
   double contrast(Color a, Color b) {
     final la = a.computeLuminance(), lb = b.computeLuminance();
     return (la > lb ? la + 0.05 : lb + 0.05) / (la > lb ? lb + 0.05 : la + 0.05);

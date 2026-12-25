@@ -28,7 +28,9 @@ describe('GET /api/v1/reports/breakdown', () => {
       { ...row, name: 'Rent', date: iso(0), amount: 9000, origin: 'planned', category: 'Rent' },
       { ...row, name: 'Swipe', date: iso(0), amount: 2000, accountId: card.id },
       { ...row, name: 'To cash', date: iso(0), amount: 4000, origin: 'transfer', category: 'Transfer', destinationAccountId: wallet.id },
-      { ...row, name: 'Not paid', date: iso(0), amount: 99999, status: 'planned' }
+      { ...row, name: 'Not paid', date: iso(0), amount: 99999, status: 'planned' },
+      { ...row, name: 'Wifi', date: iso(0), amount: 800, plannedAmount: 900, status: 'planned', origin: 'planned', recurrence: 'monthly', isFixed: false },
+      { ...row, name: 'Stopped', date: iso(0), amount: 500, status: 'cancelled', origin: 'planned', recurrence: 'monthly' }
     ]);
   });
 
@@ -38,12 +40,28 @@ describe('GET /api/v1/reports/breakdown', () => {
     const { months, years, recent, scope } = res.body.data;
     expect(scope).toBe('all');
     expect(months[months.length - 1]).toMatchObject({
-      income: 50000, spent: 12000, bills: 9000, everyday: 3000, saved: 38000,
+      income: 50000, spent: 12000, bills: 9000, everyday: 3000,
+      // Since the opening balance: the swipe is no saving either way until it is billed
+      saved: 40000, savedFrom: { key: null, balance: 100000 },
       // The 2,000 card swipe is not on a bill yet, so net worth leaves it out
       endBalance: 100000 + 50000 - 10000, comparison: null
     });
     expect(years[years.length - 1].spent).toBe(12000);
     expect(recent.today).toBe(3000);
+  });
+
+  it('lists the monthly bills, paid or not, and counts the entries of a category', async () => {
+    const last = async (query = '') => (await get(`/api/v1/reports/breakdown${query}`)).body.data.months.at(-1);
+    const all = await last();
+    expect(all.repeating).toEqual([{ name: 'Wifi', date: iso(0), amount: 900, isFixed: false }]);
+    expect(all.categories.find((c) => c.name === 'Food').count).toBe(3);
+    expect((await last(`?accountId=${wallet.id}`)).repeating).toEqual([]);
+  });
+
+  it('projects the savings of the running month from what is planned', async () => {
+    const m = (await get('/api/v1/reports/breakdown')).body.data.months.at(-1);
+    // 999.99 and 9.00 are planned; at least that much goes before the month ends
+    expect(m.projectedSaved).toBeLessThanOrEqual(m.saved - 99999 - 900);
   });
 
   it('looks at one account, transfers included', async () => {
@@ -59,6 +77,11 @@ describe('GET /api/v1/reports/breakdown', () => {
     expect(all.find((t) => t.name === 'Lunch').amount).toBe(-700);
     expect(all.find((t) => t.name === 'To cash').isMove).toBe(true);
     expect((await list(`?accountId=${wallet.id}`)).body.data).toMatchObject([{ name: 'To cash', amount: 4000, isMove: false }]);
+    // A whole year holds them too
+    const year = await get(`/api/v1/reports/breakdown/${iso(0).slice(0, 4)}/entries`);
+    expect(year.body.data.filter((t) => t.isSpend).map((t) => t.name).sort()).toEqual(['Lunch', 'Rent', 'Swipe', 'Tea']);
+    expect((await get('/api/v1/reports/breakdown/nope/entries')).status).toBe(400);
+    expect((await get(`/api/v1/reports/breakdown/${iso(0).slice(0, 4)}/entries`, other.token)).body.data).toEqual([]);
     expect((await list('', other.token)).body.data).toEqual([]);
     expect((await list(`?accountId=${bank.id}`, other.token)).status).toBe(404);
   });

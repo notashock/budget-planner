@@ -82,40 +82,46 @@ class MonthHealthHero extends StatelessWidget {
         child: InkWell(
           key: const Key('plan-hero'),
           onTap: onToggleDetails,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
-            child: Column(
-              children: [
-                Text(amount,
-                    style: _inter(32, FontWeight.w700, p.text, letterSpacing: -0.96).copyWith(height: 1.05)),
-                const SizedBox(height: 4),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
+          child: Stack(children: [
+            PositionedDirectional(top: 14, end: 12, child: WebIcon(WebIcons.chevronRight, size: 16, color: p.textMuted)),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
+              child: SizedBox(
+                width: double.infinity,
+                child: Column(
                   children: [
-                    Container(
-                      key: Key('verdict-${verdict.key}'),
-                      width: 8,
-                      height: 8,
-                      decoration: BoxDecoration(color: verdictColor(p, verdict), shape: BoxShape.circle),
+                    Text(amount,
+                        style: _inter(32, FontWeight.w700, p.text, letterSpacing: -0.96).copyWith(height: 1.05)),
+                    const SizedBox(height: 4),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Container(
+                          key: Key('verdict-${verdict.key}'),
+                          width: 8,
+                          height: 8,
+                          decoration: BoxDecoration(color: verdictColor(p, verdict), shape: BoxShape.circle),
+                        ),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text('safe to spend today · $days',
+                              style: AppTypography.inter(fontSize: 13, color: p.textSecondary)),
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: 6),
-                    Flexible(
-                      child: Text('safe to spend today · $days',
-                          style: AppTypography.inter(fontSize: 13, color: p.textSecondary)),
-                    ),
+                    if (balances.length >= 2) ...[
+                      const SizedBox(height: 4 + 8),
+                      SizedBox(
+                        height: 48,
+                        width: double.infinity,
+                        child: CustomPaint(painter: BalanceSparkline(balances, currentDay, p.borderStrong, p.text)),
+                      ),
+                    ],
                   ],
                 ),
-                if (balances.length >= 2) ...[
-                  const SizedBox(height: 4 + 8),
-                  SizedBox(
-                    height: 48,
-                    width: double.infinity,
-                    child: CustomPaint(painter: BalanceSparkline(balances, currentDay, p.borderStrong, p.text)),
-                  ),
-                ],
-              ],
+              ),
             ),
-          ),
+          ]),
         ),
       ),
     );

@@ -5,6 +5,7 @@ import '../providers/app_lock_provider.dart';
 import '../providers/auth_provider.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_typography.dart';
+import '../widgets/app_icon.dart';
 
 /// Shown instead of the app while [AppLockProvider.isLocked]. Asks once on
 /// open; the user can retry, or sign out if the phone cannot authenticate.
@@ -64,14 +65,14 @@ class _AppLockScreenState extends State<AppLockScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.lock_outline, size: 44, color: text, semanticLabel: 'Locked'),
+                const AppIcon(),
                 const SizedBox(height: 16),
                 Text('Budget Planner is locked', style: AppTypography.cardTitle(color: text)),
                 const SizedBox(height: 8),
                 Text(
                   _failed
-                      ? "Couldn't confirm it's you. Try again, or use your phone's PIN or pattern."
-                      : 'Use your fingerprint, face or screen lock to open it.',
+                      ? "Couldn't confirm it's you. Try again."
+                      : 'Use your screen lock to open it.',
                   textAlign: TextAlign.center,
                   style: AppTypography.inter(fontSize: 13, color: muted),
                 ),

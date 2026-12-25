@@ -136,13 +136,14 @@ describe('Minimum balance grows with month-end leftovers', () => {
       expect(await monthOf(2026, 12)).toBeUndefined();
     });
 
-    it('Details shows it as the month\'s savings', async () => {
+    it('Details shows what was really saved, not the minimum balance', async () => {
       await spend('2026/11', '2026-11-05', 45300 * RUPEE);
       await payday();
       const { months, years } = await get('/api/v1/reports/breakdown');
-      expect(months.map((m) => [m.key, m.saved, m.savingsRate])).toEqual([['2026-11', 10000 * RUPEE, null], ['2026-12', 14000 * RUPEE, null]]);
-      expect(months[1].comparison.saved).toEqual({ previous: 10000 * RUPEE, diff: 4000 * RUPEE, pct: 40 });
-      expect(years[0].saved).toBe(14000 * RUPEE);
+      expect(months.map((m) => [m.key, m.saved])).toEqual(months.map((m) => [m.key, m.endBalance - m.savedFrom.balance]));
+      expect(months[1].savedFrom).toEqual({ key: '2026-11', balance: months[0].endBalance });
+      expect(months[1].saved).toBe(50000 * RUPEE);
+      expect(years[0].saved).toBe(months[0].saved + months[1].saved);
     });
   });
 

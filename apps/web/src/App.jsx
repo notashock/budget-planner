@@ -42,7 +42,6 @@ const HISTORY_PAGE = 300; // entries loaded at a time when there is no month
 const deferredChunks = {
   AssistantScreen: () => import('./screens/AssistantScreen.jsx'),
   UnifiedEntryModal: () => import('./components/UnifiedEntryModal.jsx'),
-  MonthEndReviewModal: () => import('./components/MonthEndReviewModal.jsx'),
   SalarySafelineModal: () => import('./components/SalarySafelineModal.jsx'),
   TransferCalculationsModal: () => import('./components/TransferCalculationsModal.jsx'),
   MonthRolloverModal: () => import('./components/MonthRolloverModal.jsx'),
@@ -51,7 +50,6 @@ const deferredChunks = {
 const lazyNamed = (name) => lazy(() => deferredChunks[name]().then((m) => ({ default: m[name] })));
 const AssistantScreen = lazyNamed('AssistantScreen');
 const UnifiedEntryModal = lazyNamed('UnifiedEntryModal');
-const MonthEndReviewModal = lazyNamed('MonthEndReviewModal');
 const SalarySafelineModal = lazyNamed('SalarySafelineModal');
 const TransferCalculationsModal = lazyNamed('TransferCalculationsModal');
 const MonthRolloverModal = lazyNamed('MonthRolloverModal');
@@ -167,8 +165,6 @@ export default function App() {
   const [cancelGoalTx, setCancelGoalTx] = useState(null);
   const cancellingIdsRef = useRef(new Set());
   const [autoOpenAddBank, setAutoOpenAddBank] = useState(false);
-  const [reviewOpen, setReviewOpen] = useState(false);
-  const [reviewAccountId, setReviewAccountId] = useState('all');
   const [isSalarySafelineOpen, setIsSalarySafelineOpen] = useState(false);
   const [migrationModalOpen, setMigrationModalOpen] = useState(false);
   const [rolloverModalOpen, setRolloverModalOpen] = useState(false);
@@ -1326,7 +1322,7 @@ export default function App() {
           <div className="app-splash-loader-progress" />
         </div>
         <span className="app-note">
-          Initializing Budget Planner
+          Opening Budget Planner
         </span>
       </div>
     );
@@ -1535,10 +1531,6 @@ export default function App() {
                 irregularReport={currentMonth ? null : irregularReport}
                 onTogglePaid={handleTogglePaid}
                 onOpenSalarySafeline={() => setIsSalarySafelineOpen(true)}
-                onOpenReview={(accId) => {
-                  setReviewAccountId(accId || 'all');
-                  setReviewOpen(true);
-                }}
                 onPayTransaction={handleQuickPay}
                 onEditTransaction={handleEditItem}
                 onCancelTransaction={handleCancelTransaction}
@@ -1700,19 +1692,6 @@ export default function App() {
         }}
       />
       <AppToast toast={toast} onDismiss={() => setToast(null)} />
-
-      {/* Month-End Review Modal */}
-      <OnceOpened open={reviewOpen}>
-        <MonthEndReviewModal
-          isOpen={reviewOpen}
-          month={currentMonth}
-          items={items}
-          simulation={activeSimulation}
-          currencySymbol={currentMonth?.currencySymbol || '₹'}
-          accountId={reviewAccountId}
-          onClose={() => setReviewOpen(false)}
-        />
-      </OnceOpened>
 
       {/* Salary & Safeline Linking Modal */}
       <OnceOpened open={isSalarySafelineOpen}>

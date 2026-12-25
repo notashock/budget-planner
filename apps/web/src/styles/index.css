@@ -37,7 +37,6 @@
 @import './motion.css' layer(app);
 @import './moved/unified-entry-modal.css';
 @import './moved/accounts-screen.css';
-@import './moved/month-end-review.css';
 @import './moved/goals-screen.css';
 @import './moved/plan-screen.css';
 @import './moved/app-shell.css';
