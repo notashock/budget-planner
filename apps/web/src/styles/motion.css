@@ -81,7 +81,7 @@
   .ui-row,
   .goal-card,
   .goal-shelf-card,
-  .spend-card,
+  .tx-panel,
   .tx-day
 ) {
   animation: motion-fade-up var(--dur-spring) var(--spring) backwards;
@@ -195,17 +195,15 @@
 /* Behind the rows that close up over it, but not behind the page */
 .motion-list:has(> .motion-ghost) { isolation: isolate; }
 
-/* ---- The raised part of a segmented control ---- */
+/* ---- The mark behind the selected tab: its back edge is on the slow spring ---- */
 .seg-thumb {
+  --behind: calc(var(--dur-spring) * 1.38);
   position: absolute;
-  top: 3px;
-  bottom: 3px;
-  left: 0;
   border-radius: var(--radius-control);
-  background: color-mix(in srgb, var(--surface) 86%, white); /* lighter than its track in dark mode too */
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
-  transition: transform var(--dur-spring) var(--spring), width var(--dur-spring) var(--spring);
+  background: var(--surface-subtle);
+  transition: left var(--behind) var(--spring), right var(--dur-spring) var(--spring);
 }
+.seg-thumb[data-to='left'] { transition-duration: var(--dur-spring), var(--behind); }
 
 /* ---- The saved message rises in and drops away; filter chips pop in ---- */
 @keyframes motion-toast-in {

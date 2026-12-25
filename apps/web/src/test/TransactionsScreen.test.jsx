@@ -443,6 +443,17 @@ describe('TransactionsScreen', () => {
     expect(screen.queryByRole('img', { name: /% of spending/ })).toBeNull();
   });
 
+  it('has search, Paid / Planned and the spending in one card; the spending is only on Paid', () => {
+    render(<TransactionsScreen transactions={mockTransactions} currencySymbol="₹" bankAccounts={mockBankAccounts} wallets={mockWallets} />);
+    const card = within(screen.getByRole('region', { name: 'Search and sections' }));
+    expect(card.getByLabelText('Search transactions')).toBeInTheDocument();
+    expect(card.getByRole('button', { name: /^Spending in/ })).toBeInTheDocument();
+    fireEvent.click(card.getByTestId('tab-planned'));
+    expect(card.queryByRole('button', { name: /^Spending in/ })).toBeNull();
+    fireEvent.click(card.getByTestId('tab-transactions'));
+    expect(card.getByRole('button', { name: /^Spending in/ })).toBeInTheDocument();
+  });
+
   it('sorts and filters from one menu that stays open, and clears with the chips', () => {
     render(<TransactionsScreen transactions={mockTransactions} currencySymbol="₹" bankAccounts={mockBankAccounts} wallets={mockWallets} />);
     const trigger = screen.getByRole('button', { name: 'Sort and filter' });

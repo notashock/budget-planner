@@ -11,6 +11,7 @@ import 'motion.dart';
 abstract final class AppSprings {
   static final spatialFast = SpringDescription.withDampingRatio(mass: 1, stiffness: 800, ratio: 0.6);
   static final spatial = SpringDescription.withDampingRatio(mass: 1, stiffness: 380, ratio: 0.8);
+  static final spatialSlow = SpringDescription.withDampingRatio(mass: 1, stiffness: 200, ratio: 0.8);
   static final settle = SpringDescription.withDampingRatio(mass: 1, stiffness: 700, ratio: 1);
 
   /// Still enough to stop, for values that run between 0 and 1.

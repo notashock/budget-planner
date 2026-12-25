@@ -5,6 +5,7 @@ import '../theme/app_tokens.dart';
 import '../theme/app_typography.dart';
 import 'min_tap.dart';
 import 'motion.dart';
+import 'springs.dart';
 
 /// One segment of a [SegmentedPill].
 class PillSegment<T> {
@@ -22,7 +23,8 @@ class PillSegment<T> {
 }
 
 /// An Apple-style segmented control: a recessed track and one raised thumb
-/// that slides on a spring to the chosen segment. No ink splash and no shadow
+/// that springs to the chosen segment, stretching towards it: the edge in front
+/// leads and the one behind catches up. No ink splash and no shadow
 /// pop, so a tap reads as one smooth move. In dark mode the thumb is lighter
 /// than the track (the old tabs drew a darker `surface` box with a black
 /// shadow, which looked like a blackout around the button).
@@ -36,6 +38,7 @@ class SegmentedPill<T> extends StatefulWidget {
     this.height = 34,
     this.fontSize = 13,
     this.semanticsLabel,
+    this.flush = false,
   });
 
   final List<PillSegment<T>> segments;
@@ -49,6 +52,9 @@ class SegmentedPill<T> extends StatefulWidget {
   final double fontSize;
   final String? semanticsLabel;
 
+  /// Part of a card: no track of its own, only a mark behind the chosen segment.
+  final bool flush;
+
   @override
   State<SegmentedPill<T>> createState() => _SegmentedPillState<T>();
 }
@@ -57,7 +63,7 @@ class _SegmentedPillState<T> extends State<SegmentedPill<T>> {
   final _stack = GlobalKey();
   late List<GlobalKey> _keys = _newKeys();
   List<Rect>? _rects;
-  bool _animate = false; // false for the first placement, so the thumb never flies in
+  bool _forward = true; // the thumb's last move was to the right
 
   List<GlobalKey> _newKeys() => [for (final _ in widget.segments) GlobalKey()];
 
@@ -67,8 +73,9 @@ class _SegmentedPillState<T> extends State<SegmentedPill<T>> {
     if (old.segments.length != widget.segments.length) {
       _keys = _newKeys();
       _rects = null;
-      _animate = false;
     }
+    int at(T v) => widget.segments.indexWhere((s) => s.value == v);
+    if (old.value != widget.value) _forward = at(widget.value) > at(old.value);
   }
 
   void _measure() {
@@ -83,10 +90,7 @@ class _SegmentedPillState<T> extends State<SegmentedPill<T>> {
     final old = _rects;
     final same = old != null && old.length == rects.length && [for (var i = 0; i < rects.length; i++) old[i] == rects[i]].every((s) => s);
     if (!same && mounted) {
-      setState(() {
-        _rects = rects;
-        if (old == null) Future.microtask(() => mounted ? setState(() => _animate = true) : null);
-      });
+      setState(() => _rects = rects);
     }
   }
 
@@ -97,8 +101,11 @@ class _SegmentedPillState<T> extends State<SegmentedPill<T>> {
     final dark = p.bg.computeLuminance() < 0.2;
     final active = widget.segments.indexWhere((s) => s.value == widget.value);
     final rect = (_rects != null && active >= 0 && active < _rects!.length) ? _rects![active] : null;
-    final thumbColor = dark ? Color.alphaBlend(const Color(0x1FFFFFFF), p.surfaceSubtle) : p.surface;
-    final dur = AppMotion.of(context, _animate ? AppTokens.durSlow : Duration.zero);
+    final thumbColor = widget.flush
+        ? p.surfaceSubtle
+        : dark
+            ? Color.alphaBlend(const Color(0x1FFFFFFF), p.surfaceSubtle)
+            : p.surface;
 
     final row = Row(
       mainAxisSize: widget.expand ? MainAxisSize.max : MainAxisSize.min,
@@ -111,9 +118,11 @@ class _SegmentedPillState<T> extends State<SegmentedPill<T>> {
     // The whole control is 48 dp tall so every segment is a full tap target;
     // the track and thumb are drawn [height] tall in the middle of it.
     final inset = (MinTap.size - widget.height) / 2;
+    final pad = widget.flush ? 4.0 : 3.0;
     final track = Stack(
       key: _stack,
       children: [
+        if (!widget.flush)
         Positioned(
           left: 0,
           right: 0,
@@ -128,21 +137,29 @@ class _SegmentedPillState<T> extends State<SegmentedPill<T>> {
           ),
         ),
         if (rect != null)
-          AnimatedPositioned(
-            key: const ValueKey('segmented-thumb'),
-            duration: dur,
-            curve: AppMotion.spring,
-            left: rect.left,
-            top: inset + 3,
-            width: rect.width,
-            height: widget.height - 6,
+          SpringBuilder(
+            value: rect.left,
+            spring: _forward ? AppSprings.spatialSlow : AppSprings.spatial,
+            builder: (context, left, thumb) => SpringBuilder(
+              value: rect.right,
+              spring: _forward ? AppSprings.spatial : AppSprings.spatialSlow,
+              builder: (context, right, thumb) => Positioned(
+                key: const ValueKey('segmented-thumb'),
+                left: left,
+                top: inset + pad,
+                width: (right - left).clamp(0.0, double.infinity),
+                height: widget.height - 2 * pad,
+                child: thumb!,
+              ),
+              child: thumb,
+            ),
             child: IgnorePointer(
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   color: thumbColor,
                   borderRadius: BorderRadius.circular((widget.height - 6) / 2.6),
-                  border: dark ? Border.all(color: const Color(0x14FFFFFF), width: 0.5) : null,
-                  boxShadow: dark
+                  border: dark && !widget.flush ? Border.all(color: const Color(0x14FFFFFF), width: 0.5) : null,
+                  boxShadow: dark || widget.flush
                       ? null
                       : const [
                           BoxShadow(color: Color(0x14000000), blurRadius: 4, offset: Offset(0, 1)),
@@ -152,7 +169,7 @@ class _SegmentedPillState<T> extends State<SegmentedPill<T>> {
               ),
             ),
           ),
-        Padding(padding: const EdgeInsets.symmetric(horizontal: 3), child: row),
+        Padding(padding: EdgeInsets.symmetric(horizontal: pad), child: row),
       ],
     );
 

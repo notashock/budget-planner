@@ -165,37 +165,6 @@
   
   
 
-  /* Responsive Transaction Section Tabs */
-  .tx-section-tabs-bar {
-    gap: 8px;
-    padding: 0;
-    margin-bottom: 14px;
-    width: 100%;
-    box-sizing: border-box;
-  }
-
-  .tx-section-tab {
-    flex: 1 1 0;
-    min-width: 0;
-    padding: 8px 6px 10px;
-    gap: 5px;
-    justify-content: center;
-  }
-
-  .tx-section-tab-label {
-    font-size: var(--fs-xs);
-    letter-spacing: 0.02em;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .tx-section-tab-count {
-    padding: 1px 5px;
-    font-size: var(--fs-2xs);
-    flex-shrink: 0;
-  }
-
   .tx-tab-urgent-pill {
     padding: 1px 6px;
     font-size: var(--fs-2xs);
@@ -205,19 +174,6 @@
 }
 
 @media (max-width: 599px) {
-  .tx-section-tabs-bar {
-    gap: 4px;
-  }
-  .tx-section-tab {
-    padding: 8px 4px 10px;
-    gap: 4px;
-  }
-  .tx-section-tab svg {
-    display: none;
-  }
-  .tx-section-tab-label {
-    font-size: var(--fs-2xs);
-  }
   .tx-tab-urgent-pill {
     font-size: var(--fs-2xs);
     padding: 1px 4px;

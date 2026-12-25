@@ -280,9 +280,10 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
           SliverPadding(
             padding: const EdgeInsets.symmetric(horizontal: 10),
             sliver: SliverList.list(children: [
-              _searchCapsule(p),
-              const SizedBox(height: 14),
-              _tabs(p, paid.length, shownPlanned.length, overdue, due),
+              _panel(p, [
+                _searchRow(p),
+                _tabs(p, paid.length, shownPlanned.length, overdue, due),
+              ], _spending(lists.recorded, month, currency, shown: !planned)),
               FoldOpen(
                 child: chips.isEmpty
                     ? null
@@ -299,7 +300,6 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                       ]),
               ),
               const SizedBox(height: 14),
-              if (!planned) ..._spendingCard(lists.recorded, month, currency),
             ]),
           ),
           if (list.isEmpty)
@@ -361,34 +361,33 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     );
   }
 
-  // ---- Search + sort capsule (web .apple-search-sort-capsule, 34 px) -------
-  Widget _searchCapsule(AppPalette p) {
-    // The row is 48 dp so the sort and clear buttons meet the tap-target size;
-    // the capsule itself is drawn 34 px tall like web.
+  /// The card on top (web .tx-panel): search, Paid / Planned and the month's
+  /// spending, a line between them. [last] brings its own line, so both fold.
+  Widget _panel(AppPalette p, List<Widget> rows, Widget last) => Material(
+        key: const ValueKey('tx-panel'),
+        color: p.glassFill,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: p.glassEdge)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          for (final (i, row) in rows.indexed) ...[if (i > 0) Divider(height: 1, thickness: 1, color: p.border), row],
+          last,
+        ]),
+      );
+
+  // ---- Search (web .tx-panel-search) ---------------------------------------
+  Widget _searchRow(AppPalette p) {
+    final focused = _searchFocus.hasFocus;
     return SizedBox(
       height: MinTap.size,
-      child: Stack(alignment: Alignment.center, children: [
-        // Focused: the capsule lifts to the surface with an accent edge,
-        // easing in rather than snapping.
-        Positioned(
-          left: 0,
-          right: 0,
-          height: 36,
-          child: AnimatedContainer(
-            duration: AppMotion.of(context, AppTokens.durBase),
-            curve: AppTokens.easeOut,
-            decoration: BoxDecoration(
-              color: _searchFocus.hasFocus ? p.surface : p.surfaceSubtle,
-              border: Border.all(
-                  color: _searchFocus.hasFocus ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.55) : p.border),
-              borderRadius: BorderRadius.circular(12),
-            ),
-          ),
-        ),
-        Row(children: [
+      child: Row(children: [
           Padding(
-            padding: const EdgeInsets.only(left: 11, right: 7),
-            child: WebIcon(WebIcons.search, size: 14, color: p.textMuted),
+            padding: const EdgeInsets.only(left: 14, right: 10),
+            child: SpringBuilder(
+              value: focused ? 1.18 : 1,
+              spring: AppSprings.spatialFast,
+              builder: (context, s, child) => Transform.scale(scale: s, child: child),
+              child: WebIcon(WebIcons.search, size: 14, color: focused ? p.accent : p.textMuted),
+            ),
           ),
           Expanded(
             child: TextField(
@@ -400,6 +399,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
               style: AppTypography.inter(fontSize: 16, color: p.text),
               decoration: InputDecoration(
                 isCollapsed: true,
+                contentPadding: const EdgeInsets.symmetric(vertical: 15), // the whole row to tap
                 filled: false,
                 border: InputBorder.none,
                 enabledBorder: InputBorder.none,
@@ -410,18 +410,22 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
             ),
           ),
           if (_search.text.isNotEmpty)
-            InkWell(
-              customBorder: const CircleBorder(),
-              onTap: _search.clear,
-              child: MinTap(child: WebIcon(WebIcons.x, size: 12, color: p.textMuted, semanticLabel: 'Clear search')),
+            SpringBuilder(
+              value: 1,
+              from: 0.6,
+              spring: AppSprings.spatialFast,
+              builder: (context, s, child) => Transform.scale(scale: s, child: child),
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: _search.clear,
+                child: MinTap(child: WebIcon(WebIcons.x, size: 12, color: p.textMuted, semanticLabel: 'Clear search')),
+              ),
             ),
-          const SizedBox(width: 4),
-        ]),
       ]),
     );
   }
 
-  // ---- Paid / Planned segmented control (web .tx-section-tabs-bar) ---------
+  // ---- Paid / Planned segmented control (web .tx-panel-tabs) ---------------
   Widget _tabs(AppPalette p, int paidCount, int plannedCount, int overdue, int due) {
     Widget pill(String text, {required bool active, bool urgent = false}) => Container(
           padding: const EdgeInsets.symmetric(horizontal: 6.5, vertical: 1.5),
@@ -439,7 +443,8 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     final planned = _filters.planned;
     final urgent = overdue > 0 ? '$overdue Overdue' : (due > 0 ? '$due Due' : null);
     return SegmentedPill<bool>(
-      height: 36,
+      flush: true,
+      height: MinTap.size,
       semanticsLabel: 'Paid or planned',
       value: planned,
       onChanged: (v) => _filters.update(planned: v),
@@ -490,21 +495,21 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
       );
 
   // ---- "Spending in November ▇▅▃ ₹X" (web SpendingCard) ---------------------
-  List<Widget> _spendingCard(List<Transaction> recorded, int? month, String currency) {
+  Widget _spending(List<Transaction> recorded, int? month, String currency, {required bool shown}) {
     final spend = spendByCategory(recorded);
-    if (spend.total <= 0) return const [];
     const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
     final monthName = month != null && month >= 1 && month <= 12 ? monthNames[month - 1] : 'this month';
-    return [
-      _SpendingCard(
-        title: 'Spending in $monthName',
-        spend: spend,
-        currency: currency,
-        open: _showBreakdown,
-        onToggle: () => setState(() => _showBreakdown = !_showBreakdown),
-      ),
-      const SizedBox(height: 14),
-    ];
+    return FoldOpen(
+      child: !shown || spend.total <= 0
+          ? null
+          : _Spending(
+              title: 'Spending in $monthName',
+              spend: spend,
+              currency: currency,
+              open: _showBreakdown,
+              onToggle: () => setState(() => _showBreakdown = !_showBreakdown),
+            ),
+    );
   }
 
   // ---- Day-grouped list ---------------------------------------------------
@@ -738,11 +743,11 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   }
 }
 
-/// A month's spending as one card (web's SpendingCard). Closed, it is a line
-/// with the total and a small bar per category; open, the same card grows and
+/// A month's spending, the last part of the card on top (web's SpendingCard).
+/// Closed, it is a line with the total and a small bar per category; open, it grows and
 /// those bars give way to the categories, drawn out from the left.
-class _SpendingCard extends StatelessWidget {
-  const _SpendingCard({
+class _Spending extends StatelessWidget {
+  const _Spending({
     required this.title,
     required this.spend,
     required this.currency,
@@ -764,11 +769,9 @@ class _SpendingCard extends StatelessWidget {
       spring: open ? AppSprings.spatial : AppSprings.settle,
       builder: (context, grown, _) {
         final t = grown.clamp(0.0, 1.0);
-        return Material(
+        return DecoratedBox(
           key: const ValueKey('tx-spend-card'),
-          color: p.glassFill,
-          clipBehavior: Clip.antiAlias,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: p.glassEdge)),
+          decoration: BoxDecoration(border: Border(top: BorderSide(color: p.border))),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Semantics(
               button: true,

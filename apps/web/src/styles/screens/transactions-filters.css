@@ -18,14 +18,6 @@
   display: none;
 }
 
-.apple-filter-strip-row .apple-segmented-bar.tx-section-tabs-bar {
-  flex-shrink: 0;
-  max-width: 280px;
-  width: auto;
-  margin-bottom: 0;
-  padding: 2.5px;
-}
-
 .apple-filter-strip-divider {
   width: 1px;
   height: 18px;
@@ -100,71 +92,10 @@
 
   
 
-  .apple-tx-row1-actions {
-    width: 100%;
-  }
-
-  .apple-search-sort-capsule {
-    max-width: 100%;
-    width: 100%;
-  }
-
   .apple-filter-strip-row {
     gap: 6px;
     margin-bottom: 8px;
   }
-
-  .apple-filter-strip-row .apple-segmented-bar.tx-section-tabs-bar {
-    max-width: 250px;
-  }
-}
-
-.apple-segmented-tab.tx-section-tab {
-  flex: 1;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  padding: 7px 14px;
-  border-radius: var(--radius-control);
-  background: transparent;
-  border: none;
-  font-size: var(--fs-sm);
-  font-weight: 500;
-  letter-spacing: 0.04em;
-  color: var(--text-secondary);
-  cursor: pointer;
-  position: relative; /* above the thumb */
-  transition: color var(--dur-fast) var(--ease-out);
-}
-
-.apple-segmented-tab.tx-section-tab::after {
-  display: none;
-}
-
-.apple-segmented-tab.tx-section-tab:hover {
-  color: var(--text);
-  background: transparent;
-}
-
-.apple-segmented-tab.tx-section-tab.active {
-  color: var(--text);
-  font-weight: 600;
-}
-
-.apple-segmented-tab.tx-section-tab .tx-section-tab-count {
-  font-size: var(--fs-2xs);
-  padding: 1.5px 6.5px;
-  border-radius: var(--radius-pill);
-  background: var(--surface-subtle);
-  color: var(--text-muted);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-.apple-segmented-tab.tx-section-tab.active .tx-section-tab-count {
-  background: var(--text);
-  color: var(--bg);
 }
 
 /* Apple Empty State */
