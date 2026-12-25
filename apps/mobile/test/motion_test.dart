@@ -49,6 +49,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 60));
     expect(find.ancestor(of: find.byType(BackdropFilter), matching: find.byType(Opacity)), findsNothing);
     expect(find.byKey(const ValueKey('tab-fade-scrim')), findsOneWidget, reason: 'the switch still fades in');
+    final scrim = tester.widget<ColoredBox>(find.byKey(const ValueKey('tab-fade-scrim'))).color;
+    expect(scrim.computeLuminance(), greaterThan(0.8), reason: 'a light page never flashes dark');
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('tab-fade-scrim')), findsNothing);
   });

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
+import '../theme/app_palette.dart';
 import '../theme/app_tokens.dart';
 
 /// The app's motion, as on web's motion.css: quick (100–320 ms), a few
@@ -152,7 +153,8 @@ class _TabFadeState extends State<TabFade> with SingleTickerProviderStateMixin {
   // own background colour fades out over the new screen instead.
   @override
   Widget build(BuildContext context) {
-    final bg = Theme.of(context).scaffoldBackgroundColor;
+    // Not scaffoldBackgroundColor: that is transparent, which turns black with an alpha
+    final bg = context.palette.bg;
     return AnimatedBuilder(
       animation: _c,
       builder: (context, child) {

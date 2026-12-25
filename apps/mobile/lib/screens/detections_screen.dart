@@ -845,7 +845,8 @@ class _NoteFieldState extends State<_NoteField> {
     final p = context.palette;
     final radius = BorderRadius.circular(12);
     OutlineInputBorder border(Color c) => OutlineInputBorder(borderRadius: radius, borderSide: BorderSide(color: c));
-    return TextField(
+    // Its own node: without it a screen reader takes the whole card for the text field
+    return Semantics(container: true, child: TextField(
       key: const ValueKey('detection-note'),
       controller: _ctrl,
       enabled: widget.enabled,
@@ -870,7 +871,7 @@ class _NoteFieldState extends State<_NoteField> {
         disabledBorder: border(Colors.transparent),
         focusedBorder: border(p.accent),
       ),
-    );
+    ));
   }
 }
 
