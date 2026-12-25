@@ -133,7 +133,7 @@ function Headline({ period, history, against, currencySymbol, isAccount }) {
             label="Saved"
             value={money(period.saved)}
             change={c?.saved}
-            note={period.savingsRate !== null && period.saved > 0 ? `${period.savingsRate}% of income` : null}
+            note={period.savingsRate !== null && period.saved > 0 ? `${period.savingsRate}% saved` : null}
             trend={trend('saved')}
             {...shared}
           />
@@ -192,7 +192,7 @@ function DayView({ month, recent, accountId, currencySymbol }) {
         {month.isRunning ? (
           <>
             <StatCard label="Today" value={money(recent.today)} note="everyday" {...shared} />
-            <StatCard label="Last 7 days" value={money(recent.last7)} change={recent.last7Change} {...shared} against="the 7 days before" note={recent.last7Change ? 'vs 7 before' : null} />
+            <StatCard label="Last 7 days" value={money(recent.last7)} change={recent.last7Change} {...shared} against="the 7 days before" note={recent.last7Change ? '7 days before' : null} />
           </>
         ) : (
           <>
