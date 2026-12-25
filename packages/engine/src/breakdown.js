@@ -80,7 +80,7 @@ function layOutPeriods(periods, entries, today) {
     const cal = calendarPeriod(p.year, p.month);
     const start = p.startDate || cal.start;
     if (start > today) return;
-    const row = add({ ...cal, id: p.id, start, end: p.endDate || cal.end, minimumBalance: p.minimumBalance || 0 });
+    const row = add({ ...cal, id: p.id, start, end: p.endDate || cal.end });
     if (p.id) byId.set(p.id, row);
   });
   const own = [...byKey.values()];
@@ -132,7 +132,6 @@ function addUp(period, dayCount) {
   return {
     ...out,
     everyday,
-    saved: out.income - out.spent,
     days,
     recordedDays: recorded.length,
     perDay: recorded.length > 0 ? Math.round(everyday / recorded.length) : 0,
@@ -140,7 +139,7 @@ function addUp(period, dayCount) {
   };
 }
 
-const COMPARED = ['income', 'spent', 'invested', 'bills', 'everyday', 'saved', 'moneyIn', 'moneyOut', 'perDay', 'noSpendDays'];
+const COMPARED = ['income', 'spent', 'invested', 'bills', 'everyday', 'moneyIn', 'moneyOut', 'perDay', 'noSpendDays'];
 
 function changesFrom(now, before) {
   return Object.fromEntries(COMPARED.filter((k) => now[k] !== undefined).map((k) => [k, getChange(now[k], before[k])]));
@@ -175,9 +174,12 @@ const listRepeating = (bills, p) => bills
   .map(({ name, date, amount, isFixed }) => ({ name, date, amount, isFixed: Boolean(isFixed) }))
   .sort((a, b) => a.date.localeCompare(b.date));
 
-const rateOf = (t) => (t.income > 0 ? Math.round((t.saved / t.income) * 100) : null);
-/** With minimum balances in use, a period's savings are its minimum balance, not all it has not spent yet. */
-const asSavings = (minimumBalance) => ({ saved: minimumBalance || 0, savingsRate: null });
+const rateOf = (saved, income) => (income > 0 ? Math.round((saved / income) * 100) : null);
+/** Days of everyday spending the projection takes its daily average from. */
+const PACE_DAYS = 30;
+/** What a period really saved: how far its balance moved from the close before it. */
+const asSavings = (p, income) => ({ saved: p.saved, savingsRate: rateOf(p.saved, income), savedFrom: p.savedFrom });
+const savedChange = (p) => getChange(p.savedFrom.balance + p.saved, p.savedFrom.balance);
 const leftOver = (t) => t.income - t.spent;
 const figures = (t) => ({
   income: t.income,
@@ -185,8 +187,6 @@ const figures = (t) => ({
   invested: t.invested,
   bills: t.bills,
   everyday: t.everyday,
-  saved: t.saved,
-  savingsRate: rateOf(t),
   moneyIn: t.moneyIn,
   moneyOut: t.moneyOut,
   transferIn: t.transferIn,
@@ -212,7 +212,7 @@ function mergeMaps(list) {
 
 function addTotals(list) {
   const total = (k) => sum(list.map((t) => t[k]));
-  const out = Object.fromEntries(['income', 'spent', 'invested', 'bills', 'everyday', 'saved', 'moneyIn', 'moneyOut', 'transferIn', 'transferOut'].map((k) => [k, total(k)]));
+  const out = Object.fromEntries(['income', 'spent', 'invested', 'bills', 'everyday', 'moneyIn', 'moneyOut', 'transferIn', 'transferOut'].map((k) => [k, total(k)]));
   return { ...out, categories: mergeMaps(list.map((t) => t.categories)), counts: mergeMaps(list.map((t) => t.counts)) };
 }
 
@@ -220,20 +220,24 @@ function addTotals(list) {
  * @param {object} params
  * @param {Array} params.entries - settled entries (rows may be pre-added by day): date, monthId, amount,
  *   isIncome, origin, category, goalId, isBill, accountId, destinationAccountId, count (entries in the row)
- * @param {Array} params.periods - the user's months: id, year, month, startDate, endDate, minimumBalance
+ * @param {Array} params.periods - the user's months: id, year, month, startDate, endDate
  * @param {string} params.today - 'YYYY-MM-DD'
  * @param {number} params.balanceNow - net worth now, or the account's balance when accountId is set
  * @param {(date: string) => number} [params.unbilledOn] - card spending not billed yet on a date; net worth
  *   leaves it out until its bill comes
+ * @param {Array} [params.planned] - entries still to be paid or received, as `entries` but not settled
+ * @param {(date: string) => number} [params.toBeBilledBy] - today's unbilled card spending that a bill
+ *   takes out of net worth by a date
  * @param {Array} [params.repeating] - monthly bills, paid or not: date, monthId, name, amount, isFixed
  * @param {string|null} [params.accountId] - one account: transfers and held money then move its cash
  *
  * A period still running is compared with the same number of days of the one before.
  * `endBalance` walks back from balanceNow, so it always ends on today's real figure.
- * `saved` is the period's minimum balance (ADR 0084), or income less spending for a user without one.
+ * `saved` is endBalance less the close before it (`savedFrom`), so far for a period still running.
+ * `projectedSaved` takes a running month to its end: what is planned, and everyday spending at its usual pace.
  * A year's averageSaved and bestMonth are always what months left over: income less spending.
  */
-export function buildBreakdown({ entries = [], periods = [], today, balanceNow = 0, unbilledOn = () => 0, repeating = [], accountId = null }) {
+export function buildBreakdown({ entries = [], periods = [], today, balanceNow = 0, unbilledOn = () => 0, planned = [], toBeBilledBy = () => 0, repeating = [], accountId = null }) {
   const settled = entries.filter(isSettled);
   const laidOut = layOutPeriods(periods, settled, today);
   const firstDate = settled.reduce((min, t) => (!min || t.date < min ? t.date : min), null);
@@ -252,14 +256,33 @@ export function buildBreakdown({ entries = [], periods = [], today, balanceNow =
     p.totals = addUp(p, p.elapsedDays);
   });
 
-  const hasSavings = !accountId && list.some((p) => p.minimumBalance > 0);
-
   let balance = balanceNow;
   for (let i = list.length - 1; i >= 0; i -= 1) {
     const isLast = i === list.length - 1;
     list[i].endBalance = isLast ? balance : balance + unbilledOn(list[i].end) - unbilledOn(today);
     balance -= sum(list[i].entries.map((e) => e.r.effect));
   }
+  const opening = balance - unbilledOn(today);
+  list.forEach((p, i) => {
+    p.savedFrom = i > 0 ? { key: list[i - 1].key, balance: list[i - 1].endBalance } : { key: null, balance: opening };
+    p.saved = p.endBalance - p.savedFrom.balance;
+  });
+
+  // Today and the last days run across month boundaries, so they go by date
+  const everydayOn = new Map();
+  list.forEach((p) => p.entries.forEach(({ t, r }) => {
+    everydayOn.set(t.date, (everydayOn.get(t.date) || 0) + r.spent - r.bill);
+  }));
+  const lastDays = (from, count) => sum(Array.from({ length: count }, (_, i) => everydayOn.get(addDays(today, -(from + i))) || 0));
+  const paceDays = Math.max(1, Math.min(PACE_DAYS, daysFrom(firstDate, today) + 1));
+  const pace = Math.max(0, lastDays(0, paceDays) / paceDays);
+  const projectSaved = (p) => {
+    const toCome = planned.filter((t) => (t.monthId ? t.monthId === p.id : t.date >= p.start && t.date <= p.end));
+    return Math.round(p.saved
+      + sum(toCome.map((t) => readEntry(t, accountId).effect))
+      - toBeBilledBy(p.end)
+      - pace * (p.lengthDays - p.elapsedDays));
+  };
 
   const months = list.map((p, i) => {
     const prev = list[i - 1];
@@ -278,7 +301,8 @@ export function buildBreakdown({ entries = [], periods = [], today, balanceNow =
       lengthDays: p.lengthDays,
       elapsedDays: p.elapsedDays,
       ...figures(p.totals),
-      ...(hasSavings && asSavings(p.minimumBalance)),
+      ...asSavings(p, p.totals.income),
+      projectedSaved: p.isRunning ? projectSaved(p) : null,
       perDay: p.totals.perDay,
       noSpendDays: p.totals.noSpendDays,
       suggestedEveryday: p.isRunning || isPartial(p) ? null : suggestEveryday(p.totals.everyday),
@@ -296,8 +320,7 @@ export function buildBreakdown({ entries = [], periods = [], today, balanceNow =
         isSameDays: span < prev.lengthDays,
         ...changesFrom(p.totals, before),
         endBalance: getChange(p.endBalance, prev.endBalance),
-        savingsRate: hasSavings ? null : rateOf(before),
-        ...(hasSavings && { saved: getChange(p.minimumBalance || 0, prev.minimumBalance || 0) }),
+        saved: savedChange(p),
         spentByDay: addUp(prev, prev.lengthDays).days.map((d) => d.everyday + d.bills)
       }
     };
@@ -307,6 +330,7 @@ export function buildBreakdown({ entries = [], periods = [], today, balanceNow =
     const own = list.filter((p) => p.year === year);
     const totals = addTotals(own.map((p) => p.totals));
     const last = own[own.length - 1];
+    const savings = { saved: sum(own.map((p) => p.saved)), savedFrom: own[0].savedFrom };
     const before = list.filter((p) => p.year === year - 1);
     // A running year is compared with last year up to the same day of the same month
     const cut = before
@@ -322,7 +346,7 @@ export function buildBreakdown({ entries = [], periods = [], today, balanceNow =
       year,
       isRunning: last.isRunning,
       ...figures(totals),
-      ...(hasSavings && asSavings(last.minimumBalance)),
+      ...asSavings(savings, totals.income),
       endBalance: last.endBalance,
       averageSpent: whole.length > 0 ? Math.round(sum(whole.map((m) => m.spent)) / whole.length) : null,
       averageSaved: whole.length > 0 ? Math.round(sum(whole.map(leftOver)) / whole.length) : null,
@@ -336,7 +360,7 @@ export function buildBreakdown({ entries = [], periods = [], today, balanceNow =
         month: p.month,
         income: p.totals.income,
         spent: p.totals.spent,
-        saved: hasSavings ? p.minimumBalance || 0 : p.totals.saved,
+        saved: p.saved,
         moneyIn: p.totals.moneyIn,
         moneyOut: p.totals.moneyOut,
         endBalance: p.endBalance
@@ -346,18 +370,11 @@ export function buildBreakdown({ entries = [], periods = [], today, balanceNow =
         isSameDays: last.isRunning,
         ...changesFrom(totals, past),
         endBalance: getChange(last.endBalance, before[before.length - 1].endBalance),
-        savingsRate: hasSavings ? null : rateOf(past),
-        ...(hasSavings && { saved: getChange(last.minimumBalance || 0, before[before.length - 1].minimumBalance || 0) })
+        saved: savedChange(savings)
       }
     };
   });
 
-  // Today and the last seven days run across month boundaries, so they go by date
-  const everydayOn = new Map();
-  list.forEach((p) => p.entries.forEach(({ t, r }) => {
-    everydayOn.set(t.date, (everydayOn.get(t.date) || 0) + r.spent - r.bill);
-  }));
-  const lastDays = (from, count) => sum(Array.from({ length: count }, (_, i) => everydayOn.get(addDays(today, -(from + i))) || 0));
   const last7 = lastDays(0, 7);
   const recent = {
     today: lastDays(0, 1),

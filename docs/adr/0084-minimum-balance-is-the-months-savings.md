@@ -1,6 +1,6 @@
 # 0084: The minimum balance is the month's savings, and grows when the salary is logged
 
-Status: proposed (asked for by Ashok, 25 Dec 2026).
+Status: proposed (asked for by Ashok, 25 Dec 2026). ADR 0086 changes what Details shows as "Saved".
 
 ## Decision
 

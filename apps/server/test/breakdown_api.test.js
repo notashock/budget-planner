@@ -40,7 +40,9 @@ describe('GET /api/v1/reports/breakdown', () => {
     const { months, years, recent, scope } = res.body.data;
     expect(scope).toBe('all');
     expect(months[months.length - 1]).toMatchObject({
-      income: 50000, spent: 12000, bills: 9000, everyday: 3000, saved: 38000,
+      income: 50000, spent: 12000, bills: 9000, everyday: 3000,
+      // Since the opening balance: the swipe is no saving either way until it is billed
+      saved: 40000, savedFrom: { key: null, balance: 100000 },
       // The 2,000 card swipe is not on a bill yet, so net worth leaves it out
       endBalance: 100000 + 50000 - 10000, comparison: null
     });
@@ -54,6 +56,12 @@ describe('GET /api/v1/reports/breakdown', () => {
     expect(all.repeating).toEqual([{ name: 'Wifi', date: iso(0), amount: 900, isFixed: false }]);
     expect(all.categories.find((c) => c.name === 'Food').count).toBe(3);
     expect((await last(`?accountId=${wallet.id}`)).repeating).toEqual([]);
+  });
+
+  it('projects the savings of the running month from what is planned', async () => {
+    const m = (await get('/api/v1/reports/breakdown')).body.data.months.at(-1);
+    // 999.99 and 9.00 are planned; at least that much goes before the month ends
+    expect(m.projectedSaved).toBeLessThanOrEqual(m.saved - 99999 - 900);
   });
 
   it('looks at one account, transfers included', async () => {
