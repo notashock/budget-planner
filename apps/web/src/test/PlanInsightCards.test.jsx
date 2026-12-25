@@ -50,6 +50,18 @@ describe('UpcomingOutflows', () => {
     expect(screen.getByText('Nothing to pay this week.')).toBeInTheDocument();
   });
 
+  it('holds unbilled card spending in the same card, below the due payments', () => {
+    const unbilled = { amount: 1600000, status: 'free', dueDate: '2026-12-08', message: 'Can be paid now' };
+    const { container, rerender } = render(<UpcomingOutflows events={events} todayStr="2026-11-17" unbilled={unbilled} />);
+    expect(container.querySelectorAll('.summary-card')).toHaveLength(1);
+    const notice = screen.getByTestId('unbilled-notice');
+    expect(notice).toHaveTextContent('Unbilled on cards₹16,000');
+    expect(container.querySelector('.upcoming-list').compareDocumentPosition(notice)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+
+    rerender(<UpcomingOutflows events={events} todayStr={null} unbilled={unbilled} />);
+    expect(screen.getByText('Unbilled on cards')).toBeInTheDocument();
+  });
+
   it('renders nothing without a reference date', () => {
     const { container } = render(<UpcomingOutflows events={events} todayStr={null} />);
     expect(container).toBeEmptyDOMElement();

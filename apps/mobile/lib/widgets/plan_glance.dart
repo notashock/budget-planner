@@ -263,7 +263,8 @@ class CashAllocationBar extends StatelessWidget {
 }
 
 /// web's UnbilledCardsNotice: card spending not on a bill yet (ADR 0083). Never
-/// part of the bar above; it says whether today's balance could clear it.
+/// part of today's money; it says whether today's balance could clear it. Sits
+/// inside [DueSoonCard], under a line.
 class UnbilledCardsNotice extends StatelessWidget {
   const UnbilledCardsNotice({super.key, required this.unbilled, required this.currencySymbol});
   final UnbilledCards unbilled;
@@ -273,12 +274,13 @@ class UnbilledCardsNotice extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final ok = unbilled.status == 'free';
-    return PlanCard(
+    return Column(
       key: const ValueKey('unbilled-notice'),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
         Row(children: [
-          Expanded(child: Text('Unbilled on cards', style: _inter(13, FontWeight.w600, p.text))),
-          Text(formatCurrencyWhole(unbilled.amount, symbol: currencySymbol), style: _inter(13, FontWeight.w600, p.text)),
+          Expanded(child: Semantics(header: true, child: Text('Unbilled on cards', style: _inter(13, FontWeight.w600, p.text)))),
+          Text(formatCurrencyWhole(unbilled.amount, symbol: currencySymbol), style: _inter(15, FontWeight.w700, p.text)),
         ]),
         if (unbilled.dueDate != null) ...[
           const SizedBox(height: 2),
@@ -298,23 +300,28 @@ class UnbilledCardsNotice extends StatelessWidget {
             Expanded(child: Text(unbilled.message, style: _inter(12, FontWeight.w400, ok ? p.text : p.warnInk).copyWith(height: 1.45))),
           ]),
         ),
-      ]),
+      ],
     );
   }
 }
 
-/// web's UpcomingOutflows with title "Due soon" and three rows.
+/// web's UpcomingOutflows with title "Due soon" and three rows, then unbilled
+/// card spending under a line. Without [today] only the second part shows.
 class DueSoonCard extends StatelessWidget {
-  const DueSoonCard({super.key, required this.events, required this.today, required this.currencySymbol, this.onPay, this.maxRows = 3});
+  const DueSoonCard({super.key, required this.events, required this.today, required this.currencySymbol, this.onPay, this.maxRows = 3, this.unbilled});
   final List<TimelineEvent> events;
-  final String today;
+  final String? today;
   final String currencySymbol;
   final void Function(TimelineEvent)? onPay;
   final int maxRows;
+  final UnbilledCards? unbilled;
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final today = this.today;
+    final notice = unbilled == null ? null : UnbilledCardsNotice(unbilled: unbilled!, currencySymbol: currencySymbol);
+    if (today == null) return notice == null ? const SizedBox.shrink() : PlanCard(child: notice);
     final r = getUpcomingOutflows(events, today);
     String money(int v) => formatCurrencyWhole(v, symbol: currencySymbol);
     final n = r.items.length;
@@ -355,6 +362,13 @@ class DueSoonCard extends StatelessWidget {
           if (n > shown.length) ...[
             const SizedBox(height: 8),
             Text('+${n - shown.length} more in details.', style: AppTypography.inter(fontSize: 12, color: p.textMuted)),
+          ],
+          if (notice != null) ...[
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              child: Divider(key: const ValueKey('due-unbilled-line'), height: 1, thickness: 1, color: p.border),
+            ),
+            notice,
           ],
         ],
       ),

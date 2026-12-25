@@ -311,7 +311,8 @@ describe('Today Transactions Card Redesign (TimelineList)', () => {
       ev('Old bill', iso(before), { isActual: false, itemType: 'planned-item', status: 'planned' }),
       ev('Tea', iso(d), { day: 2 })
     ];
-    const { rerender } = render(<TimelineList todayOnly month={mockMonth} events={events} />);
+    const { rerender } = render(<TimelineList todayOnly month={mockMonth} events={events} onEditTransaction={vi.fn()} />);
+    expect(screen.queryByRole('button', { name: 'Edit entry' })).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Today' })).not.toBeInTheDocument();
     expect(screen.getByText('Tea')).toBeInTheDocument();
     expect(screen.queryByText('Old bill')).not.toBeInTheDocument();
@@ -320,8 +321,9 @@ describe('Today Transactions Card Redesign (TimelineList)', () => {
     rerender(<TimelineList todayOnly month={mockMonth} events={events.slice(0, 1)} />);
     expect(screen.getByText('Nothing today')).toBeInTheDocument();
 
-    rerender(<TimelineList month={mockMonth} events={events} />);
-    expect(screen.getByRole('heading', { name: 'Timeline' })).toBeInTheDocument();
+    rerender(<TimelineList month={mockMonth} events={events} onEditTransaction={vi.fn()} />);
+    expect(screen.queryByText('Timeline')).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Edit entry' })).toHaveLength(2);
     expect(screen.getByText('Old bill')).toBeInTheDocument();
     expect(screen.getByText('Tea')).toBeInTheDocument();
     expect(screen.queryByRole('tablist')).not.toBeInTheDocument();

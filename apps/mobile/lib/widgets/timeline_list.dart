@@ -28,7 +28,7 @@ class TimelineListWidget extends StatefulWidget {
   /// Account id → name, for the account line under each entry.
   final Map<String, String> accountNames;
 
-  /// The account the page is filtered to, if any (shown next to the title).
+  /// The account the page is filtered to, if any (shown above the list).
   final String? accountName;
   final bool accountIsWallet;
   final void Function(TimelineEvent event)? onPay;
@@ -117,13 +117,12 @@ class _TimelineListWidgetState extends State<TimelineListWidget> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // The day's own header already says Today, so that view has no title
-        if (!todayOnly || widget.accountName != null) ...[
-          _header(p, todayOnly: todayOnly),
+        if (widget.accountName != null) ...[
+          _header(p),
           const SizedBox(height: 10),
         ],
         if (rows.isNotEmpty)
-          _list(p, rows, today)
+          _list(p, rows, today, canEdit: !todayOnly) // today's entries are for viewing
         else if (todayOnly)
           _empty(p, 'Nothing today')
         else
@@ -135,36 +134,25 @@ class _TimelineListWidgetState extends State<TimelineListWidget> {
     );
   }
 
-  Widget _header(AppPalette p, {required bool todayOnly}) {
-    return Wrap(
-      spacing: 12,
-      runSpacing: 8,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        if (!todayOnly)
-          Semantics(
-            header: true,
-            child: Text('Timeline',
-                style: AppTypography.inter(fontSize: 18, fontWeight: FontWeight.w700, color: p.text, letterSpacing: -0.36)),
-          ),
-        if (widget.accountName != null)
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-            decoration: BoxDecoration(
-              color: p.surfaceSubtle,
-              border: Border.all(color: p.border),
-              borderRadius: BorderRadius.circular(999),
-            ),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              WebIcon(widget.accountIsWallet ? WebIcons.wallet : WebIcons.buildingLibrary, size: 11, color: p.textSecondary),
-              const SizedBox(width: 4),
-              Text(widget.accountName!, style: AppTypography.inter(fontSize: 11, fontWeight: FontWeight.w600, color: p.text)),
-              if (widget.safetyFloor > 0)
-                Text(' • Minimum ${formatCurrency(widget.safetyFloor, symbol: widget.currencySymbol)}',
-                    style: AppTypography.inter(fontSize: 11, color: p.textMuted)),
-            ]),
-          ),
-      ],
+  Widget _header(AppPalette p) {
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        decoration: BoxDecoration(
+          color: p.surfaceSubtle,
+          border: Border.all(color: p.border),
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          WebIcon(widget.accountIsWallet ? WebIcons.wallet : WebIcons.buildingLibrary, size: 11, color: p.textSecondary),
+          const SizedBox(width: 4),
+          Text(widget.accountName!, style: AppTypography.inter(fontSize: 11, fontWeight: FontWeight.w600, color: p.text)),
+          if (widget.safetyFloor > 0)
+            Text(' • Minimum ${formatCurrency(widget.safetyFloor, symbol: widget.currencySymbol)}',
+                style: AppTypography.inter(fontSize: 11, color: p.textMuted)),
+        ]),
+      ),
     );
   }
 
@@ -183,7 +171,7 @@ class _TimelineListWidgetState extends State<TimelineListWidget> {
 
   /// Drawn like the Transactions list: a small caps day header over each
   /// day's own rounded group, rows with a hairline between them.
-  Widget _list(AppPalette p, List<_Row> rows, String today) {
+  Widget _list(AppPalette p, List<_Row> rows, String today, {required bool canEdit}) {
     final days = <String, List<_Row>>{};
     for (final r in rows) {
       (days[r.e.date] ??= []).add(r);
@@ -194,7 +182,7 @@ class _TimelineListWidgetState extends State<TimelineListWidget> {
       final net = items.fold<int>(0, (a, r) => a + r.e.amount);
       children.add(_dayHeader(p, date, (net: net, count: items.length), today));
       for (final (j, r) in items.indexed) {
-        children.add(FadeSlideIn(index: n++, child: _rowShell(p, first: j == 0, last: j == items.length - 1, child: _row(p, r))));
+        children.add(FadeSlideIn(index: n++, child: _rowShell(p, first: j == 0, last: j == items.length - 1, child: _row(p, r, canEdit: canEdit))));
       }
       children.add(const SizedBox(height: 10));
     }
@@ -291,7 +279,7 @@ class _TimelineListWidgetState extends State<TimelineListWidget> {
 
   /// A row laid out like the Transactions list: title and tags, one muted
   /// caption line (account · balance), amount on the right.
-  Widget _row(AppPalette p, _Row r) {
+  Widget _row(AppPalette p, _Row r, {required bool canEdit}) {
     final cancel = r.isPlanned ? widget.cancelFor?.call(r.e) : null;
     final transferAmount = (num.tryParse('${r.e.raw['transferAmount']}') ?? 0).round();
     final (amount, amountColour) = r.isTransfer && widget.accountName == null
@@ -363,7 +351,7 @@ class _TimelineListWidgetState extends State<TimelineListWidget> {
             Text(amount, style: AppTypography.inter(fontSize: 14, fontWeight: FontWeight.w600, color: amountColour)),
             if (cancel != null)
               CancelPlanButton(name: r.label, onPressed: cancel)
-            else if (widget.onEdit != null && r.e.transactionId != null)
+            else if (canEdit && widget.onEdit != null && r.e.transactionId != null)
               IconButton(
                 tooltip: 'Edit entry',
                 constraints: const BoxConstraints(minWidth: 48, minHeight: 48),

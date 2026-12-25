@@ -213,6 +213,9 @@ export function TimelineList({
     );
   }
 
+  // Today's entries are for viewing; they are edited on Transactions
+  const canEdit = Boolean(onEditTransaction) && !todayOnly;
+
   // Per-date totals for the statement-style day headers (net = sum of signed amounts;
   // in unified mode transfers net to zero, in account mode they count as in/out)
   const dayGroups = new Map();
@@ -243,21 +246,15 @@ export function TimelineList({
 
   return (
     <div className="apple-timeline-section">
-      {/* The day's own header already says Today, so that view has no title */}
-      {(!todayOnly || (isFilteringAccount && selectedAccount)) && (
+      {isFilteringAccount && selectedAccount && (
         <div className="apple-timeline-header">
-          <div className="apple-timeline-title-group">
-            {!todayOnly && <h2 className="apple-timeline-title">Timeline</h2>}
-            {isFilteringAccount && selectedAccount && (
-              <span className="apple-timeline-meta-chip">
-                {selectedAccount.accountType === 'wallet' ? <WalletIcon size={11} /> : <BuildingLibraryIcon size={11} />}
-                <span>{selectedAccount.name}</span>
-                {safetyFloor > 0 && (
-                  <span className="apple-timeline-meta-muted">• Minimum {formatCurrency(safetyFloor, currencySymbol)}</span>
-                )}
-              </span>
+          <span className="apple-timeline-meta-chip">
+            {selectedAccount.accountType === 'wallet' ? <WalletIcon size={11} /> : <BuildingLibraryIcon size={11} />}
+            <span>{selectedAccount.name}</span>
+            {safetyFloor > 0 && (
+              <span className="apple-timeline-meta-muted">• Minimum {formatCurrency(safetyFloor, currencySymbol)}</span>
             )}
-          </div>
+          </span>
         </div>
       )}
 
@@ -486,7 +483,7 @@ export function TimelineList({
                       </span>
                     </div>
 
-                    {(onEditTransaction || canCancel) && (
+                    {(canEdit || canCancel) && (
                       <div className="tx-card-actions" onClick={(e) => e.stopPropagation()}>
                           {canCancel && (
                             <button
@@ -499,7 +496,7 @@ export function TimelineList({
                               <XIcon size={13} />
                             </button>
                           )}
-                          {onEditTransaction && <button
+                          {canEdit && <button
                             type="button"
                             className="apple-tx-btn-action tx-btn-action"
                             onClick={() => onEditTransaction(resolveTargetItem(evt))}

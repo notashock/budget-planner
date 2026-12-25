@@ -1,12 +1,13 @@
 import React from 'react';
 import { formatCurrencyWhole, formatDisplayDate, getUpcomingOutflows } from '@budget/engine';
 import { AlertTriangleIcon, CalendarIcon, CheckCircleIcon } from './Icons.jsx';
-
+import { UnbilledCardsNotice } from './UnbilledCardsNotice.jsx';
 
 /**
  * The next week's planned outflows, overdue items pinned first, with a total
  * and how many days until the next salary. The most actionable list on the
- * page, lifted out of the full-month timeline.
+ * page, lifted out of the full-month timeline. Card spending not billed yet
+ * shares the card, below a line.
  */
 export function UpcomingOutflows({
   events = [],
@@ -16,9 +17,13 @@ export function UpcomingOutflows({
   isReviewMode = false,
   onPay = null,
   title = null,
-  maxRows = 6
+  maxRows = 6,
+  unbilled = null
 }) {
-  if (!todayStr) return null;
+  const notice = unbilled?.amount > 0 && <UnbilledCardsNotice unbilled={unbilled} currencySymbol={currencySymbol} />;
+  if (!todayStr) {
+    return notice ? <div className="summary-card plan-insight-card plan-upcoming-card">{notice}</div> : null;
+  }
   const { items, total, overdueCount, daysToSalary } = getUpcomingOutflows(events, todayStr, windowDays);
 
   const shown = items.slice(0, maxRows);
@@ -87,6 +92,8 @@ export function UpcomingOutflows({
       {hidden > 0 && (
         <p className="pic-note">+{hidden} more in details.</p>
       )}
+
+      {notice}
     </section>
   );
 }

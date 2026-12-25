@@ -14,15 +14,19 @@ void main() {
     expect(find.text('₹1,35,001'), findsNothing);
   });
 
-  testWidgets('unbilled card spending shows as its own notice with the engine\'s words', (tester) async {
+  testWidgets('unbilled card spending shares the Due soon card, under a line, with the engine\'s words', (tester) async {
     const message = 'Can be paid now using ₹4,000 of goal savings';
     final unbilled = UnbilledCards.fromJson({'amount': 1600000, 'status': 'savings', 'dueDate': '2026-12-08', 'message': message})!;
     await tester.pumpWidget(MaterialApp(
-      home: Scaffold(body: UnbilledCardsNotice(unbilled: unbilled, currencySymbol: '₹')),
+      home: Scaffold(body: DueSoonCard(events: const [], today: '2026-11-23', currencySymbol: '₹', unbilled: unbilled)),
     ));
     expect(find.text('₹16,000'), findsOneWidget);
     expect(find.text('Due 8 Dec'), findsOneWidget);
     expect(find.text(message), findsOneWidget);
+    expect(find.byType(PlanCard), findsOneWidget);
+    final line = tester.getTopLeft(find.byKey(const ValueKey('due-unbilled-line'))).dy;
+    expect(tester.getTopLeft(find.text('Due soon')).dy, lessThan(line));
+    expect(tester.getTopLeft(find.text('Unbilled on cards')).dy, greaterThan(line));
   });
 
   test('no notice from an older server or with nothing unbilled', () {

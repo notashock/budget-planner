@@ -130,6 +130,8 @@ class _PlanScreenState extends State<PlanScreen> {
           ),
         ));
 
+    final unbilled = isFilteringAccount ? null : activeSimulation.unbilledCards;
+
     return Scaffold(
       body: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
@@ -185,17 +187,14 @@ class _PlanScreenState extends State<PlanScreen> {
                 ),
                 currencySymbol: currencySymbol,
               ),
-              if (!isFilteringAccount && activeSimulation.unbilledCards != null) ...[
-                const SizedBox(height: 12),
-                UnbilledCardsNotice(unbilled: activeSimulation.unbilledCards!, currencySymbol: currencySymbol),
-              ],
-              if (upcomingToday != null) ...[
+              if (upcomingToday != null || unbilled != null) ...[
                 const SizedBox(height: 12),
                 DueSoonCard(
                   events: activeSimulation.allEvents,
                   today: upcomingToday,
                   currencySymbol: currencySymbol,
                   onPay: (e) => _payUpcoming(context, e, realToday, selectedAccount?.id),
+                  unbilled: unbilled,
                 ),
               ],
               const SizedBox(height: 12),
