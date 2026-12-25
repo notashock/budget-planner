@@ -6,12 +6,18 @@ import '../services/storage_service.dart';
 class AuthProvider with ChangeNotifier {
   final ApiService _api = ApiService();
 
+  bool _isStarting = true;
   bool _isLoading = true;
   bool _isAuthenticated = false;
   Map<String, dynamic>? _user;
   Map<String, dynamic>? _settings;
   String? _error;
 
+  /// The app has only just opened and doesn't know yet whether someone is signed in.
+  bool get isStarting => _isStarting;
+
+  /// A sign-in step, sign-out or restore is running. The sign-in screen stays
+  /// open through it, keeping what was typed.
   bool get isLoading => _isLoading;
   bool get isAuthenticated => _isAuthenticated;
   Map<String, dynamic>? get user => _user;
@@ -55,6 +61,7 @@ class AuthProvider with ChangeNotifier {
     } catch (_) {
       _isAuthenticated = false;
     } finally {
+      _isStarting = false;
       _isLoading = false;
       notifyListeners();
     }

@@ -37,9 +37,6 @@ class _ServerSettingsDialogState extends State<ServerSettingsDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
     return AlertDialog(
       title: Text(
         'Server',
@@ -53,14 +50,6 @@ class _ServerSettingsDialogState extends State<ServerSettingsDialog> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'For USB testing, keep http://127.0.0.1:4000 (with adb reverse tcp:4000 tcp:4000).\nFor Wi-Fi testing, enter http://<PC_IP>:4000.',
-            style: TextStyle(
-              fontSize: 12,
-              color: isDark ? Colors.grey[400] : Colors.grey[600],
-            ),
-          ),
-          const SizedBox(height: 12),
           TextField(
             controller: _controller,
             decoration: InputDecoration(

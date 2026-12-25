@@ -1,6 +1,10 @@
 import 'dart:convert';
 
+import 'package:budget_mobile/main.dart';
+import 'package:budget_mobile/providers/app_lock_provider.dart';
 import 'package:budget_mobile/providers/auth_provider.dart';
+import 'package:budget_mobile/providers/budget_provider.dart';
+import 'package:budget_mobile/providers/theme_provider.dart';
 import 'package:budget_mobile/screens/account_security_screen.dart';
 import 'package:budget_mobile/screens/auth_screen.dart';
 import 'package:budget_mobile/services/api_service.dart';
@@ -12,6 +16,7 @@ import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'helpers/fake_device_auth.dart';
 import 'helpers/fake_font_http.dart';
 
 /// Sign-up and password reset confirm an emailed code; the password and email can
@@ -31,6 +36,7 @@ void main() {
     ApiService()
       ..updateBaseUrl('http://api.test')
       ..client = MockClient((req) async {
+        await Future<void>.delayed(const Duration(milliseconds: 20)); // so a frame is drawn while it runs
         final path = req.url.path.replaceFirst('/api/auth/', '');
         sent.add((path, jsonDecode(req.body) as Map<String, dynamic>));
         final (status, body) = answers[path] ?? (200, <String, dynamic>{'message': 'ok'});
@@ -68,6 +74,8 @@ void main() {
 
   Future<void> tap(WidgetTester tester, String key) async {
     await tester.tap(find.byKey(ValueKey(key)));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 30));
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     await tester.pumpAndSettle();
   }
@@ -170,5 +178,69 @@ void main() {
     await type(tester, 'account-password', 'Password123!');
     await tap(tester, 'account-submit');
     expect(sent.last.$2, {'newEmail': 'old@example.com', 'password': 'Password123!'});
+  });
+
+  group('in the real app, the form stays while a request runs', () {
+    Future<void> boot(WidgetTester tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(393, 850);
+      addTearDown(tester.view.reset);
+      await tester.runAsync(auth.init);
+      await tester.pumpWidget(MultiProvider(
+        providers: [
+          ChangeNotifierProvider(create: (_) => ThemeProvider()),
+          ChangeNotifierProvider.value(value: auth),
+          ChangeNotifierProvider(
+              create: (_) => AppLockProvider(authenticator: FakeAuthenticator(), screenSecurity: FakeScreenSecurity())),
+          ChangeNotifierProvider(create: (_) => BudgetProvider()),
+        ],
+        child: const BudgetMobileApp(),
+      ));
+      await tester.pumpAndSettle();
+    }
+
+    String typed(WidgetTester tester, String key) => tester
+        .widget<EditableText>(find.descendant(of: find.byKey(ValueKey(key)), matching: find.byType(EditableText)))
+        .controller
+        .text;
+
+    testWidgets('forgot password: the code step opens, and a wrong code keeps the text', (tester) async {
+      answers['password/forgot'] = (202, {'codeSent': true});
+      answers['password/reset'] = (400, {'error': 'That code is wrong or has expired'});
+      await boot(tester);
+      await type(tester, 'auth-email', 'a@example.com');
+      await tap(tester, 'auth-forgot');
+      await tap(tester, 'auth-submit');
+      await type(tester, 'auth-code', '123456');
+      await type(tester, 'auth-password', 'NewPassword1!');
+      await tap(tester, 'auth-submit');
+      expect(find.textContaining('That code is wrong'), findsOneWidget);
+      expect(typed(tester, 'auth-code'), '123456');
+      expect(typed(tester, 'auth-password'), 'NewPassword1!');
+    });
+
+    testWidgets('sign-up: the code step opens, and a wrong code keeps the text', (tester) async {
+      answers['register'] = (202, {'codeSent': true});
+      answers['register/confirm'] = (400, {'error': 'That code is wrong or has expired'});
+      await boot(tester);
+      await tap(tester, 'ob-seg-register');
+      await type(tester, 'auth-email', 'a@example.com');
+      await type(tester, 'auth-password', 'Password123!');
+      await tap(tester, 'auth-submit');
+      await type(tester, 'auth-code', '123456');
+      await tap(tester, 'auth-submit');
+      expect(typed(tester, 'auth-code'), '123456');
+      expect(sent.last.$2['password'], 'Password123!');
+    });
+
+    testWidgets('a failed sign-in keeps the email', (tester) async {
+      answers['login'] = (401, {'error': 'Invalid email or password'});
+      await boot(tester);
+      await type(tester, 'auth-email', 'a@example.com');
+      await type(tester, 'auth-password', 'wrong');
+      await tap(tester, 'auth-submit');
+      expect(typed(tester, 'auth-email'), 'a@example.com');
+      expect(auth.error, isNotNull);
+    });
   });
 }

@@ -141,7 +141,8 @@ class _BudgetMobileAppState extends State<BudgetMobileApp>
             child: child ?? const SizedBox.shrink(),
           ),
         ),
-        home: authProvider.isLoading
+        // Signing out shows it too; signing in must not, or the form starts over.
+        home: authProvider.isStarting || (authProvider.isAuthenticated && authProvider.isLoading)
             ? const Scaffold(body: SafeArea(child: TabSkeleton()))
             : (authProvider.isAuthenticated
                   ? const AppShell()
