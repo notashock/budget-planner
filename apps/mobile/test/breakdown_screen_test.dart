@@ -59,8 +59,14 @@ void main() {
     expect(find.text('vs 1 Nov – 10 Nov'), findsOneWidget);
     expect(inStat('Spent', '₹12,000'), findsOneWidget);
     expect(inStat('Spent', '▲ 20%'), findsOneWidget);
+    expect(inStat('Spent', 'vs ₹10,000'), findsOneWidget);
+    // The change sits at the top right, the earlier amount under the current one
+    final card = tester.getRect(stat('Spent')), change = tester.getRect(inStat('Spent', '▲ 20%'));
+    expect(change.right, closeTo(card.right - 13, 1.5));
+    expect(change.top, lessThan(tester.getRect(inStat('Spent', '₹12,000')).top));
+    expect(tester.getRect(inStat('Spent', 'vs ₹10,000')).top, greaterThan(tester.getRect(inStat('Spent', '₹12,000')).bottom));
     expect(inStat('Income', '▲ 10%'), findsOneWidget);
-    expect(inStat('Saved', '78% of income'), findsOneWidget);
+    expect(inStat('Saved', '78% saved'), findsOneWidget);
     expect(find.text('Rest of this month'), findsOneWidget);
   });
 
@@ -95,6 +101,7 @@ void main() {
     await pump(tester);
     await tester.tap(find.text('Day'));
     await tester.pumpAndSettle();
+    expect(inStat('No-spend days', 'vs 9'), findsOneWidget);
     expect(find.text('Spending by day'), findsOneWidget);
     expect(find.text('allowance'), findsOneWidget);
     await tester.tap(find.byTooltip('Month before'));
