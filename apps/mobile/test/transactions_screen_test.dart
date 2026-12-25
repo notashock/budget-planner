@@ -183,4 +183,55 @@ void main() {
     expect(find.text(header), findsOneWidget);
     expect(find.byKey(ValueKey('mark-paid-${rent.id}')), findsOneWidget);
   });
+
+  testWidgets('sorts and filters from one menu that stays open, and clears with the chips', (tester) async {
+    final budget = (await tester.runAsync(load))!;
+    final filters = TxFilters();
+    addTearDown(filters.dispose);
+    await tester.pumpWidget(ChangeNotifierProvider<BudgetProvider>.value(
+      value: budget,
+      child: MaterialApp(
+        home: Scaffold(
+          appBar: AppBar(actions: [TxFilterMenu(filters: filters)]),
+          body: TransactionsScreen(filters: filters),
+        ),
+      ),
+    ));
+    await tester.pump();
+    final account = budget.accountNamesById.entries.first;
+    Finder inMenu(String text) =>
+        find.descendant(of: find.byKey(const ValueKey('app-menu')), matching: find.text(text)).hitTestable();
+    Future<void> tap(Finder f) async {
+      await tester.tap(f);
+      await tester.pumpAndSettle();
+    }
+
+    await tap(find.byKey(const ValueKey('tx-filter-menu')));
+    expect(inMenu('Oldest first'), findsNothing, reason: 'folded');
+    expect(inMenu('Status'), findsNothing, reason: 'only on Planned');
+
+    await tap(inMenu('Sort'));
+    await tap(inMenu('Oldest first'));
+    expect(filters.sort, TxSort.oldest);
+    expect(inMenu('Oldest first'), findsOneWidget, reason: 'named on the folded row');
+
+    await tap(inMenu('Account'));
+    await tap(inMenu(account.value));
+    expect(filters.accountId, account.key);
+    expect(filters.active, isTrue);
+
+    await tester.tapAt(const Offset(20, 500));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('app-menu')), findsNothing);
+    await tap(find.bySemanticsLabel('Remove sort Oldest first'));
+    await tap(find.bySemanticsLabel('Remove filter ${account.value}'));
+    expect(filters.active, isFalse);
+
+    filters.update(planned: true);
+    await tester.pumpAndSettle();
+    await tap(find.byKey(const ValueKey('tx-filter-menu')));
+    await tap(inMenu('Status'));
+    await tap(inMenu('Overdue'));
+    expect(filters.status, TxSchedule.overdue);
+  });
 }

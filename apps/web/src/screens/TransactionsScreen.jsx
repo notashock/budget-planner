@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useEffect, useRef, useDeferredValue } from 'react';
 import { formatCurrency, formatCurrencyWhole, formatDisplayDate, formatEntryTime, groupSpendByCategory } from '@budget/engine';
 import { XIcon, SearchIcon, EyeIcon, CheckIcon } from '../components/Icons.jsx';
-import { SortMenu } from '../components/SortMenu.jsx';
+import { SortFilterMenu } from '../components/SortFilterMenu.jsx';
 import { ScreenHeader } from '../components/ScreenHeader.jsx';
 import { AnimatedModal } from '../components/AnimatedModal.jsx';
 import { useConfirm } from '../components/ui/ConfirmDialog.jsx';
@@ -21,13 +21,18 @@ function pad(n) {
 }
 
 const SORT_OPTIONS = [
-  { value: 'recent', label: 'Most recent', short: 'Recent' },
-  { value: 'oldest', label: 'Oldest first', short: 'Oldest' },
-  { value: 'amount-desc', label: 'Amount: high to low', short: 'Amount ↓' },
-  { value: 'amount-asc', label: 'Amount: low to high', short: 'Amount ↑' }
+  { value: 'recent', label: 'Most recent' },
+  { value: 'oldest', label: 'Oldest first' },
+  { value: 'amount-desc', label: 'Amount: high to low' },
+  { value: 'amount-asc', label: 'Amount: low to high' }
 ];
 
-const PLANNED_FILTERS = [['all', 'All statuses'], ['due', 'Due'], ['overdue', 'Overdue'], ['upcoming', 'Planned']];
+const PLANNED_FILTERS = [
+  { value: 'all', label: 'All statuses' },
+  { value: 'due', label: 'Due' },
+  { value: 'overdue', label: 'Overdue' },
+  { value: 'upcoming', label: 'Planned' }
+];
 
 /** Day header for a YYYY-MM-DD date: "Today · Mon 23", "Yesterday · Sun 22", else "Thu, 5 Nov". */
 export function dayLabel(dateStr, todayStr) {
@@ -340,24 +345,23 @@ export function TransactionsScreen({
     ? new Date(month.year, month.month - 1, 1).toLocaleDateString('en-US', { month: 'long' })
     : 'this month';
 
-  const filterItems = [
-    { heading: 'Account' },
-    { label: 'All accounts', checked: selectedAccountFilter === 'all', onClick: () => setSelectedAccountFilter('all') },
-    ...allAccounts.map((a) => {
-      const id = a.id || a._id;
-      return { label: a.name, checked: selectedAccountFilter === id, onClick: () => setSelectedAccountFilter(id) };
-    }),
-    ...(activeSegment === 'planned' ? [
-      { heading: 'Status' },
-      ...PLANNED_FILTERS.map(([value, label]) => ({
-        label,
-        checked: plannedFilter === value,
-        onClick: () => setPlannedFilter(value),
-      })),
-    ] : []),
-  ];
+  const listGroups = [
+    { label: 'Sort', value: sortBy, onChange: setSortBy, options: SORT_OPTIONS },
+    {
+      label: 'Account',
+      value: selectedAccountFilter,
+      onChange: setSelectedAccountFilter,
+      options: [{ value: 'all', label: 'All accounts' }, ...allAccounts.map((a) => ({ value: a.id || a._id, label: a.name }))],
+    },
+    activeSegment === 'planned' && { label: 'Status', value: plannedFilter, onChange: setPlannedFilter, options: PLANNED_FILTERS },
+  ].filter(Boolean);
 
   const activeFilterChips = [
+    sortBy !== 'recent' && {
+      key: 'sort',
+      label: SORT_OPTIONS.find((o) => o.value === sortBy)?.label,
+      clear: () => setSortBy('recent'),
+    },
     selectedAccountFilter !== 'all' && {
       key: 'account',
       label: accountName(selectedAccountFilter) || 'Account',
@@ -365,7 +369,7 @@ export function TransactionsScreen({
     },
     activeSegment === 'planned' && plannedFilter !== 'all' && {
       key: 'status',
-      label: PLANNED_FILTERS.find(([value]) => value === plannedFilter)?.[1],
+      label: PLANNED_FILTERS.find((o) => o.value === plannedFilter)?.label,
       clear: () => setPlannedFilter('all'),
     },
   ].filter(Boolean);
@@ -514,7 +518,7 @@ export function TransactionsScreen({
         <ScreenHeader
           className="apple-tx-title-group tx-desktop-header"
           title="Transactions"
-          actions={<ActionMenu label="Filter transactions" className="tx-filter-menu" items={filterItems} />}
+          actions={<SortFilterMenu label="Sort and filter" groups={listGroups} />}
         />
 
         <div className="apple-tx-row1-actions">
@@ -536,8 +540,6 @@ export function TransactionsScreen({
                 <XIcon size={12} />
               </button>
             )}
-            <span className="apple-search-sort-divider" />
-            <SortMenu value={sortBy} onChange={setSortBy} label="Sort transactions" options={SORT_OPTIONS} />
           </div>
 
           {isReviewMode && (
@@ -585,7 +587,7 @@ export function TransactionsScreen({
         </div>
 
         {activeFilterChips.map((chip) => (
-          <button key={chip.key} type="button" className="tx-active-filter" onClick={chip.clear} aria-label={`Remove filter ${chip.label}`}>
+          <button key={chip.key} type="button" className="tx-active-filter" onClick={chip.clear} aria-label={`Remove ${chip.key === 'sort' ? 'sort' : 'filter'} ${chip.label}`}>
             <span>{chip.label}</span>
             <XIcon size={11} />
           </button>

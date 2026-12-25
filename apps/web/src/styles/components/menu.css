@@ -218,6 +218,40 @@
   text-overflow: ellipsis;
 }
 
+/* A row that folds its options open under it */
+.app-dropdown-group > .app-dropdown-item > .app-dropdown-label {
+  flex-shrink: 0;
+}
+
+.app-dropdown-group > .app-dropdown-item > .app-dropdown-detail {
+  flex-shrink: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-dropdown-fold {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
+}
+
+[aria-expanded='true'] + .app-dropdown-fold {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.app-dropdown-fold > * {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.app-dropdown-fold .app-dropdown-item {
+  padding-left: 22px;
+}
+
 /* The arrow on every trigger turns while its menu is open */
 .app-menu-chevron {
   display: inline-flex;

@@ -107,50 +107,6 @@
   color: var(--text);
 }
 
-.apple-search-sort-divider {
-  width: 1px;
-  height: 18px;
-  background: var(--border);
-  margin: 0 4px;
-  flex-shrink: 0;
-}
-
-/* Sort button inside the search capsule */
-.sort-menu {
-  flex-shrink: 0;
-}
-
-.sort-menu-trigger {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 26px;
-  min-height: 0;
-  padding: 0 8px;
-  border: none;
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: var(--text-secondary);
-  font-family: inherit;
-  font-size: var(--fs-xs);
-  font-weight: 500;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: background-color 0.15s ease, color 0.15s ease;
-}
-
-.sort-menu-trigger:hover,
-.sort-menu-trigger.is-open {
-  background: var(--surface-hover);
-  color: var(--text);
-}
-
-.sort-menu-trigger:focus-visible {
-  outline: 2px solid var(--border-focus);
-  outline-offset: 1px;
-}
-
-
 /* Desktop-only New Entry Pill */
 .apple-tx-add-btn {
   height: 34px;

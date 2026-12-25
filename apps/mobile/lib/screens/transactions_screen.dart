@@ -24,30 +24,36 @@ import '../widgets/glass.dart';
 enum TxSort { recent, oldest, amountDesc, amountAsc }
 
 const _sortLabels = {
-  TxSort.recent: ('Most recent', 'Recent'),
-  TxSort.oldest: ('Oldest first', 'Oldest'),
-  TxSort.amountDesc: ('Amount: high to low', 'Amount ↓'),
-  TxSort.amountAsc: ('Amount: low to high', 'Amount ↑'),
+  TxSort.recent: 'Most recent',
+  TxSort.oldest: 'Oldest first',
+  TxSort.amountDesc: 'Amount: high to low',
+  TxSort.amountAsc: 'Amount: low to high',
 };
 
 /// Planned "Status" filter: null is "All statuses", TxSchedule.planned is "Planned".
 const _statusLabels = {null: 'All statuses', TxSchedule.due: 'Due', TxSchedule.overdue: 'Overdue', TxSchedule.planned: 'Planned'};
 
-/// The Transactions filters, shared by the header's ⋯ menu and the screen.
+/// How the Transactions list is sorted and filtered, shared by the header's menu and the screen.
 class TxFilters extends ChangeNotifier {
   bool planned = false;
   String? accountId;
   TxSchedule? status;
+  TxSort sort = TxSort.recent;
 
-  void update({bool? planned, String? accountId, bool clearAccount = false, TxSchedule? status, bool clearStatus = false}) {
+  /// Something other than the plain list is showing. Status only counts on Planned.
+  bool get active => sort != TxSort.recent || accountId != null || (planned && status != null);
+
+  void update({bool? planned, String? accountId, bool clearAccount = false, TxSchedule? status, bool clearStatus = false, TxSort? sort}) {
     if (planned != null) this.planned = planned;
     if (accountId != null || clearAccount) this.accountId = accountId;
     if (status != null || clearStatus) this.status = status;
+    if (sort != null) this.sort = sort;
     notifyListeners();
   }
 }
 
-/// Header "⋯": Account, plus Status on Planned (web's "Filter transactions" menu).
+/// The header's round button: sort order and filters in one menu (web's
+/// SortFilterMenu). It is tinted while anything is set.
 class TxFilterMenu extends StatelessWidget {
   const TxFilterMenu({super.key, required this.filters});
 
@@ -60,27 +66,35 @@ class TxFilterMenu extends StatelessWidget {
       listenable: filters,
       builder: (context, _) => AppMenuButton(
         key: const ValueKey('tx-filter-menu'),
-        tooltip: 'Filter transactions',
+        tooltip: 'Sort and filter',
         entries: () => [
-          const AppMenuHeading('Account'),
-          AppMenuItem('All accounts', checked: filters.accountId == null, onTap: () => filters.update(clearAccount: true)),
-          for (final e in context.read<BudgetProvider>().accountNamesById.entries)
-            AppMenuItem(e.value, checked: filters.accountId == e.key, onTap: () => filters.update(accountId: e.key)),
-          if (filters.planned) ...[
-            const AppMenuHeading('Status'),
-            for (final e in _statusLabels.entries)
-              AppMenuItem(e.value,
-                  checked: filters.status == e.key,
-                  onTap: () => filters.update(status: e.key, clearStatus: e.key == null)),
-          ],
+          AppMenuGroup('Sort', [
+            for (final e in _sortLabels.entries)
+              AppMenuItem(e.value, checked: filters.sort == e.key, onTap: () => filters.update(sort: e.key)),
+          ]),
+          AppMenuGroup('Account', [
+            AppMenuItem('All accounts', checked: filters.accountId == null, onTap: () => filters.update(clearAccount: true)),
+            for (final e in context.read<BudgetProvider>().accountNamesById.entries)
+              AppMenuItem(e.value, checked: filters.accountId == e.key, onTap: () => filters.update(accountId: e.key)),
+          ]),
+          if (filters.planned)
+            AppMenuGroup('Status', [
+              for (final e in _statusLabels.entries)
+                AppMenuItem(e.value,
+                    checked: filters.status == e.key,
+                    onTap: () => filters.update(status: e.key, clearStatus: e.key == null)),
+            ]),
         ],
         child: MinTap(
           child: Container(
-            width: 32,
+            width: 34,
             height: 34,
             alignment: Alignment.center,
-            decoration: BoxDecoration(color: const Color(0x1A7F7F7F), borderRadius: BorderRadius.circular(17)),
-            child: _Dots(color: p.textMuted),
+            decoration: BoxDecoration(
+              color: filters.active ? p.accent.withValues(alpha: 0.1) : const Color(0x1A7F7F7F),
+              shape: BoxShape.circle,
+            ),
+            child: WebIcon(WebIcons.sortFilter, size: 16, color: filters.active ? p.accent : p.textMuted),
           ),
         ),
       ),
@@ -106,7 +120,6 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
 
   final _search = TextEditingController();
   final _searchFocus = FocusNode();
-  TxSort _sort = TxSort.recent;
   bool _showBreakdown = false;
 
   @override
@@ -245,7 +258,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   void _sortList(List<Transaction> list, {required bool planned}) {
     int rank(Transaction t) => switch (t.schedule) { TxSchedule.overdue => 0, TxSchedule.due => 1, _ => 2 };
     String date(Transaction t) => planned ? t.dueDate : t.date;
-    list.sort((a, b) => switch (_sort) {
+    list.sort((a, b) => switch (_filters.sort) {
           TxSort.amountDesc => b.displayAmount - a.displayAmount,
           TxSort.amountAsc => a.displayAmount - b.displayAmount,
           TxSort.oldest => date(a) != date(b) ? date(a).compareTo(date(b)) : compareLoggedAt(a, b),
@@ -278,12 +291,14 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     final due = plannedAll.where((t) => t.schedule == TxSchedule.due).length;
 
     final chips = [
+      if (_filters.sort != TxSort.recent)
+        ('sort', _sortLabels[_filters.sort]!, () => _filters.update(sort: TxSort.recent)),
       if (_filters.accountId != null)
-        (names[_filters.accountId] ?? 'Account', () => _filters.update(clearAccount: true)),
-      if (planned && status != null) (_statusLabels[status]!, () => _filters.update(clearStatus: true)),
+        ('filter', names[_filters.accountId] ?? 'Account', () => _filters.update(clearAccount: true)),
+      if (planned && status != null) ('filter', _statusLabels[status]!, () => _filters.update(clearStatus: true)),
     ];
 
-    final grouped = _sort == TxSort.recent || _sort == TxSort.oldest;
+    final grouped = _filters.sort == TxSort.recent || _filters.sort == TxSort.oldest;
     final list = planned ? shownPlanned : paid;
     final bottom = MediaQuery.paddingOf(context).bottom + 16; // clears the dock
 
@@ -298,7 +313,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
               const SizedBox(height: 14),
               _tabs(p, paid.length, shownPlanned.length, overdue, due),
               if (chips.isNotEmpty)
-                Wrap(spacing: 8, children: [for (final (label, clear) in chips) _filterChip(p, label, clear)]),
+                Wrap(spacing: 8, children: [for (final (kind, label, clear) in chips) _filterChip(p, kind, label, clear)]),
               const SizedBox(height: 14),
               if (!planned) ..._spendingShelf(p, lists.recorded, month, currency),
             ]),
@@ -393,30 +408,6 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
               onTap: _search.clear,
               child: MinTap(child: WebIcon(WebIcons.x, size: 12, color: p.textMuted, semanticLabel: 'Clear search')),
             ),
-          Container(width: 1, height: 18, color: p.border),
-          const SizedBox(width: 4),
-          AppMenuButton(
-            key: const ValueKey('tx-sort'),
-            tooltip: 'Sort transactions: ${_sortLabels[_sort]!.$1}',
-            entries: () => [
-              const AppMenuHeading('Sort by'),
-              for (final s in TxSort.values)
-                AppMenuItem(_sortLabels[s]!.$1, checked: s == _sort, onTap: () => setState(() => _sort = s)),
-            ],
-            child: MinTap(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  WebIcon(WebIcons.arrowRightLeft, size: 12, color: p.textSecondary),
-                  const SizedBox(width: 5),
-                  Text(_sortLabels[_sort]!.$2,
-                      style: AppTypography.inter(fontSize: 12, fontWeight: FontWeight.w500, color: p.textSecondary)),
-                  const SizedBox(width: 5),
-                  const AppMenuChevron(size: 10),
-                ]),
-              ),
-            ),
-          ),
           const SizedBox(width: 4),
         ]),
       ]),
@@ -465,9 +456,10 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     );
   }
 
-  Widget _filterChip(AppPalette p, String label, VoidCallback clear) => Semantics(
+  Widget _filterChip(AppPalette p, String kind, String label, VoidCallback clear) => Semantics(
+        container: true,
         button: true,
-        label: 'Remove filter $label',
+        label: 'Remove $kind $label',
         excludeSemantics: true,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,

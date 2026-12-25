@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useBackLayer } from '../../hooks/useBackLayer.js';
 import { CheckIcon, ChevronDownIcon } from '../Icons.jsx';
@@ -131,7 +131,7 @@ export function MenuPanel({
     }
     const typing = e.target.tagName === 'INPUT';
     if (!['ArrowDown', 'ArrowUp'].includes(e.key) && (typing || !['Home', 'End'].includes(e.key))) return;
-    const rows = [...panelRef.current.querySelectorAll(ROWS)];
+    const rows = [...panelRef.current.querySelectorAll(ROWS)].filter((r) => !r.closest('[inert]'));
     if (rows.length === 0) return;
     e.preventDefault();
     const at = rows.indexOf(document.activeElement);
@@ -196,6 +196,49 @@ export function MenuItem({ icon, tag, detail, checked = false, danger = false, r
 
 export function MenuHeading({ children }) {
   return <div className="app-dropdown-heading" role="presentation">{children}</div>;
+}
+
+/**
+ * A row that folds its options open under it, with the chosen one named at its
+ * right edge. A pick folds it again and leaves the menu open. The folded options
+ * stay on the page, so the menu keeps its width.
+ */
+export function MenuGroup({ label, value, options, onChange, open, onToggle }) {
+  const id = useId();
+  const rowRef = useRef(null);
+  const chosen = options.find((o) => o.value === value) || options[0];
+
+  const pick = (next) => {
+    rowRef.current?.focus({ preventScroll: true });
+    onChange(next);
+    onToggle();
+  };
+
+  return (
+    <div className="app-dropdown-group" role="none">
+      <button
+        ref={rowRef}
+        type="button"
+        role="menuitem"
+        aria-label={`${label}: ${chosen.label}`}
+        aria-expanded={open}
+        aria-controls={id}
+        className="app-dropdown-item"
+        onClick={onToggle}
+      >
+        <span className="app-dropdown-label">{label}</span>
+        <span className="app-dropdown-detail">{chosen.label}</span>
+        <MenuChevron size={10} />
+      </button>
+      <div id={id} className="app-dropdown-fold" role="group" aria-label={label} aria-hidden={!open} inert={open ? undefined : ''}>
+        <div role="none">
+          {options.map((o) => (
+            <MenuItem key={o.value} checked={o.value === chosen.value} onClick={() => pick(o.value)}>{o.label}</MenuItem>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
 }
 
 export function MenuDivider() {

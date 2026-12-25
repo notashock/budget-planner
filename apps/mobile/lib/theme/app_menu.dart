@@ -49,6 +49,14 @@ class AppMenuItem extends AppMenuEntry {
   final bool danger;
 }
 
+/// A row that folds its options open under it, with the chosen one named at its
+/// right edge. A pick folds it again and leaves the menu open.
+class AppMenuGroup extends AppMenuEntry {
+  const AppMenuGroup(this.label, this.items);
+  final String label;
+  final List<AppMenuItem> items;
+}
+
 class AppMenuHeading extends AppMenuEntry {
   const AppMenuHeading(this.text);
   final String text;
@@ -59,9 +67,10 @@ class AppMenuDivider extends AppMenuEntry {
 }
 
 /// Opens the menu for the widget [context] belongs to and runs the picked row.
+/// [entries] is asked again when a pick inside an [AppMenuGroup] changed something.
 Future<void> showAppMenu(
   BuildContext context, {
-  required List<AppMenuEntry> entries,
+  required List<AppMenuEntry> Function() entries,
   bool alignEnd = true,
   bool matchWidth = false,
   String? label,
@@ -88,7 +97,7 @@ class AppMenuButton extends StatefulWidget {
 
   final String tooltip;
 
-  /// Asked each time the menu opens.
+  /// Asked each time the menu opens, and after a pick inside an [AppMenuGroup].
   final List<AppMenuEntry> Function() entries;
   final Widget child;
   final bool alignEnd;
@@ -102,7 +111,7 @@ class _AppMenuButtonState extends State<AppMenuButton> {
 
   Future<void> _show() async {
     setState(() => _open = true);
-    await showAppMenu(context, entries: widget.entries(), alignEnd: widget.alignEnd, label: widget.tooltip);
+    await showAppMenu(context, entries: widget.entries, alignEnd: widget.alignEnd, label: widget.tooltip);
     if (mounted) setState(() => _open = false);
   }
 
@@ -157,7 +166,7 @@ class _AppSelectFieldState<T> extends State<AppSelectField<T>> {
       alignEnd: false,
       matchWidth: true,
       label: widget.decoration.labelText,
-      entries: [
+      entries: () => [
         for (final o in widget.options)
           AppMenuItem(
             o.label,
@@ -242,7 +251,7 @@ class _MenuRoute extends PopupRoute<AppMenuItem> {
 
   final BuildContext trigger;
   final NavigatorState _within;
-  final List<AppMenuEntry> entries;
+  final List<AppMenuEntry> Function() entries;
   final bool alignEnd;
   final bool matchWidth;
   final String? label;
@@ -291,6 +300,8 @@ class _MenuPage extends StatefulWidget {
 
 class _MenuPageState extends State<_MenuPage> {
   late Rect _anchor = widget.route.triggerBox() ?? Rect.zero;
+  late List<AppMenuEntry> _entries = widget.route.entries();
+  String? _openGroup;
   bool? _opensUp;
 
   /// The trigger moves when the keyboard goes away; the menu goes with it.
@@ -299,6 +310,17 @@ class _MenuPageState extends State<_MenuPage> {
       if (!mounted) return;
       final now = widget.route.triggerBox();
       if (now != null && now != _anchor) setState(() => _anchor = now);
+    });
+  }
+
+  void _toggle(AppMenuGroup group) => setState(() => _openGroup = _openGroup == group.label ? null : group.label);
+
+  void _pick(AppMenuItem item) {
+    item.onTap();
+    if (!widget.route.trigger.mounted) return;
+    setState(() {
+      _openGroup = null;
+      _entries = widget.route.entries();
     });
   }
 
@@ -315,7 +337,15 @@ class _MenuPageState extends State<_MenuPage> {
     ).deflateRect(Offset.zero & media.size);
 
     // Rows have a known height, but text can be scaled up: a close guess is enough to pick the side
-    final height = route.entries.fold(10.0, (h, e) => h + (e is AppMenuItem ? AppMenu.rowHeight : e is AppMenuHeading ? 28 : 11));
+    final height = _entries.fold(
+        10.0,
+        (h, e) =>
+            h +
+            switch (e) {
+              AppMenuItem() || AppMenuGroup() => AppMenu.rowHeight,
+              AppMenuHeading() => 28,
+              AppMenuDivider() => 11,
+            });
     final below = room.bottom - _anchor.bottom - AppMenu.gap;
     final above = _anchor.top - room.top - AppMenu.gap;
     final up = _opensUp ??= height.clamp(0, AppMenu.maxHeight) > below && above > below;
@@ -335,7 +365,9 @@ class _MenuPageState extends State<_MenuPage> {
           maxHeight: (up ? above : below).clamp(120.0, AppMenu.maxHeight),
         ),
       ),
-      children: [_MenuPanel(entries: route.entries, label: route.label)],
+      children: [
+        _MenuPanel(entries: _entries, label: route.label, openGroup: _openGroup, onToggle: _toggle, onPick: _pick),
+      ],
     );
   }
 }
@@ -389,9 +421,19 @@ class _MenuFlow extends FlowDelegate {
 }
 
 class _MenuPanel extends StatelessWidget {
-  const _MenuPanel({required this.entries, required this.label});
+  const _MenuPanel({
+    required this.entries,
+    required this.label,
+    required this.openGroup,
+    required this.onToggle,
+    required this.onPick,
+  });
+
   final List<AppMenuEntry> entries;
   final String? label;
+  final String? openGroup;
+  final ValueChanged<AppMenuGroup> onToggle;
+  final ValueChanged<AppMenuItem> onPick;
 
   @override
   Widget build(BuildContext context) {
@@ -428,7 +470,9 @@ class _MenuPanel extends StatelessWidget {
                 children: [
                   for (final e in entries)
                     switch (e) {
-                      AppMenuItem() => _Row(e),
+                      AppMenuItem() => _Row(e, onTap: () => Navigator.pop(context, e)),
+                      AppMenuGroup() =>
+                        _Group(e, open: openGroup == e.label, onToggle: () => onToggle(e), onPick: onPick),
                       AppMenuHeading(:final text) => Padding(
                           padding: const EdgeInsets.fromLTRB(10, 8, 10, 4),
                           child: Text(text,
@@ -447,9 +491,78 @@ class _MenuPanel extends StatelessWidget {
   }
 }
 
+class _Group extends StatelessWidget {
+  const _Group(this.group, {required this.open, required this.onToggle, required this.onPick});
+  final AppMenuGroup group;
+  final bool open;
+  final VoidCallback onToggle;
+  final ValueChanged<AppMenuItem> onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final chosen = group.items.where((i) => i.checked).firstOrNull?.label ?? '';
+    final duration = AppMotion.of(context, AppTokens.durFast);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Semantics(
+        button: true,
+        expanded: open,
+        label: '${group.label}: $chosen',
+        excludeSemantics: true,
+        onTap: onToggle,
+        child: InkWell(
+          borderRadius: const BorderRadius.all(Radius.circular(AppTokens.radiusControl)),
+          highlightColor: p.surfaceHover,
+          hoverColor: p.surfaceHover,
+          focusColor: p.surfaceHover,
+          onTap: onToggle,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: AppMenu.rowHeight),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              child: Row(children: [
+                Text(group.label, style: AppTypography.inter(fontSize: 14, color: p.text)),
+                const SizedBox(width: 24),
+                Expanded(child: Align(alignment: Alignment.centerRight, child: _Detail(chosen))),
+                const SizedBox(width: 8),
+                _MenuOpen(open: open, child: const AppMenuChevron(size: 10)),
+              ]),
+            ),
+          ),
+        ),
+      ),
+      // Folded options are still laid out, so the menu keeps its width
+      ExcludeSemantics(
+        excluding: !open,
+        child: ExcludeFocus(
+          excluding: !open,
+          child: ClipRect(
+            child: AnimatedOpacity(
+              opacity: open ? 1 : 0,
+              duration: duration,
+              curve: AppTokens.easeOut,
+              child: AnimatedAlign(
+                alignment: Alignment.topCenter,
+                heightFactor: open ? 1 : 0,
+                duration: duration,
+                curve: AppTokens.easeOut,
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  for (final i in group.items) _Row(i, inset: 12, onTap: () => onPick(i)),
+                ]),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ]);
+  }
+}
+
 class _Row extends StatelessWidget {
-  const _Row(this.item);
+  const _Row(this.item, {required this.onTap, this.inset = 0});
   final AppMenuItem item;
+  final VoidCallback onTap;
+  final double inset;
 
   @override
   Widget build(BuildContext context) {
@@ -464,11 +577,11 @@ class _Row extends StatelessWidget {
         highlightColor: p.surfaceHover,
         hoverColor: p.surfaceHover,
         focusColor: p.surfaceHover,
-        onTap: () => Navigator.pop(context, item),
+        onTap: onTap,
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: AppMenu.rowHeight),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            padding: EdgeInsets.fromLTRB(10 + inset, 6, 10, 6),
             child: Row(children: [
               if (item.icon case final icon?) ...[
                 WebIcon(icon, size: 14, color: item.danger ? color : p.textSecondary),
@@ -516,6 +629,8 @@ class _Detail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Text(text,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
       style: AppTypography.inter(fontSize: 12, fontWeight: FontWeight.w500, color: context.palette.textSecondary)
           .copyWith(fontFeatures: const [FontFeature.tabularFigures()]));
 }

@@ -38,6 +38,7 @@ abstract final class WebIcons {
   static const plus = WebIconData('Plus', '<line x1="12" y1="5" x2="12" y2="19" /> <line x1="5" y1="12" x2="19" y2="12" />');
   static const zap = WebIconData('Zap', '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />');
   static const layoutDashboard = WebIconData('LayoutDashboard', '<rect x="3" y="3" width="7" height="9" rx="1" /> <rect x="14" y="3" width="7" height="5" rx="1" /> <rect x="14" y="12" width="7" height="9" rx="1" /> <rect x="3" y="16" width="7" height="5" rx="1" />');
+  static const sortFilter = WebIconData('SortFilter', '<line x1="4" y1="7" x2="20" y2="7" /> <line x1="7" y1="12" x2="17" y2="12" /> <line x1="10" y1="17" x2="14" y2="17" />');
   static const listOrdered = WebIconData('ListOrdered', '<line x1="10" y1="6" x2="21" y2="6" /> <line x1="10" y1="12" x2="21" y2="12" /> <line x1="10" y1="18" x2="21" y2="18" /> <circle cx="5" cy="6" r="1.5" fill="currentColor" /> <circle cx="5" cy="12" r="1.5" fill="currentColor" /> <circle cx="5" cy="18" r="1.5" fill="currentColor" />');
   static const target = WebIconData('Target', '<circle cx="12" cy="12" r="10" /> <circle cx="12" cy="12" r="6" /> <circle cx="12" cy="12" r="2" fill="currentColor" />');
   static const sparkles = WebIconData('Sparkles', '<path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8z" />');
@@ -77,5 +78,5 @@ abstract final class WebIcons {
   static const send = WebIconData('Send', '<line x1="22" y1="2" x2="11" y2="13" /> <polygon points="22 2 15 22 11 13 2 9 22 2" />');
   static const eye = WebIconData('Eye', '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" /> <circle cx="12" cy="12" r="3" />');
 
-  static const all = [plus, zap, layoutDashboard, listOrdered, target, sparkles, refresh, alertTriangle, checkCircle, mapPin, sun, moon, trash, calendar, arrowRight, fuel, tag, logOut, buildingLibrary, wallet, creditCard, arrowRightLeft, edit, shieldAlert, trendingUp, lock, user, monitor, x, chevronDown, chevronUp, check, chevronLeft, chevronRight, trendingDown, banknote, search, clock, inbox, send, eye];
+  static const all = [plus, zap, layoutDashboard, sortFilter, listOrdered, target, sparkles, refresh, alertTriangle, checkCircle, mapPin, sun, moon, trash, calendar, arrowRight, fuel, tag, logOut, buildingLibrary, wallet, creditCard, arrowRightLeft, edit, shieldAlert, trendingUp, lock, user, monitor, x, chevronDown, chevronUp, check, chevronLeft, chevronRight, trendingDown, banknote, search, clock, inbox, send, eye];
 }

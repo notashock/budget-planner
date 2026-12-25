@@ -1,10 +1,9 @@
 import React, { useRef, useState } from 'react';
-import { MenuHeading, MenuItem, MenuPanel, openWithArrows } from './ui/Menu.jsx';
+import { MenuItem, MenuPanel, openWithArrows } from './ui/Menu.jsx';
 
 /**
- * A "⋯" button with a small menu: row actions (edit, delete…) and the
- * Transactions filters. Items: { label, onClick, ariaLabel?, danger?, checked? }
- * or { heading } for a section label.
+ * A "⋯" button with a small menu of row actions (edit, delete…).
+ * Items: { label, onClick, ariaLabel?, danger? }.
  */
 export function ActionMenu({ label, items, className = '', triggerContent = '⋯', tone = 'plain' }) {
   const [open, setOpen] = useState(false);
@@ -25,14 +24,11 @@ export function ActionMenu({ label, items, className = '', triggerContent = '⋯
         {triggerContent}
       </button>
       <MenuPanel open={open} onClose={() => setOpen(false)} anchorRef={triggerRef} align="end" role="menu" aria-label={label}>
-        {items.map((item, i) => (item.heading ? (
-          <MenuHeading key={`h-${item.heading}`}>{item.heading}</MenuHeading>
-        ) : (
+        {items.map((item, i) => (
           <MenuItem
             key={`${item.label}-${i}`}
             aria-label={item.ariaLabel || item.label}
             danger={item.danger}
-            checked={item.checked}
             onClick={() => {
               setOpen(false);
               item.onClick();
@@ -40,7 +36,7 @@ export function ActionMenu({ label, items, className = '', triggerContent = '⋯
           >
             {item.label}
           </MenuItem>
-        )))}
+        ))}
       </MenuPanel>
     </div>
   );

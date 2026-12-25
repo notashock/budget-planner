@@ -1,6 +1,6 @@
 /* Transactions, Phase B: Paid/Planned, ⋯ filter, spending shelf, day-grouped list. */
 
-/* ⋯ menu: row actions and the filter */
+/* ⋯ menu for row actions, and the round sort and filter button */
 .action-menu { display: inline-flex; }
 .action-menu-trigger {
   width: 32px;
@@ -16,7 +16,8 @@
 .action-menu-trigger:hover,
 .action-menu-trigger[aria-expanded='true'] { background: var(--surface-hover, rgba(127, 127, 127, 0.12)); color: var(--text); }
 .action-menu-trigger:focus-visible { outline: none; box-shadow: var(--focus-ring); }
-.tx-filter-menu .action-menu-trigger { background: var(--surface-subtle); }
+.sort-filter-menu .action-menu-trigger { background: var(--surface-subtle); }
+.sort-filter-menu .action-menu-trigger.is-active { background: var(--brand-subtle); color: var(--brand); }
 
 /* Paid / Planned and the active-filter chips */
 .tx-segment-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0 14px; }

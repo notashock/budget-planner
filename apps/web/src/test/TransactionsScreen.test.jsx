@@ -453,13 +453,29 @@ describe('TransactionsScreen', () => {
     expect(screen.getByText('Spending by category')).toBeInTheDocument();
   });
 
-  it('filters by account from the ⋯ filter menu and clears with the chip', () => {
+  it('sorts and filters from one menu that stays open, and clears with the chips', () => {
     render(<TransactionsScreen transactions={mockTransactions} currencySymbol="₹" bankAccounts={mockBankAccounts} wallets={mockWallets} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Filter transactions' }));
+    const trigger = screen.getByRole('button', { name: 'Sort and filter' });
+    fireEvent.click(trigger);
+    expect(trigger).not.toHaveClass('is-active');
+    expect(screen.queryByRole('menuitem', { name: 'Paytm Cash' })).toBeNull(); // folded
+    expect(screen.queryByRole('menuitem', { name: /^Status/ })).toBeNull(); // only on Planned
+
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Account: All accounts' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Paytm Cash' }));
     expect(screen.queryByText('Coffee & Snacks')).not.toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Account: Paytm Cash' })).toHaveAttribute('aria-expanded', 'false');
+    expect(trigger).toHaveClass('is-active');
+
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Sort: Most recent' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Oldest first' }));
+    fireEvent.keyDown(document.activeElement, { key: 'Escape' });
+    expect(screen.queryByRole('menu')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove sort Oldest first' }));
+    expect(screen.queryByRole('button', { name: /^Remove sort/ })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Remove filter Paytm Cash' }));
     expect(screen.getByText('Coffee & Snacks')).toBeInTheDocument();
+    expect(trigger).not.toHaveClass('is-active');
   });
 
   it('draws a long list in steps and starts again when the filter changes', () => {

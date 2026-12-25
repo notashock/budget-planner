@@ -107,7 +107,6 @@
   .modal-tab-btn,
   .sheet-topbar-btn,
   .month-picker-btn,
-  .sort-menu-trigger,
   .action-menu-trigger
 ):active:not(:disabled) {
   transform: scale(0.97);
