@@ -5,7 +5,9 @@ import 'package:budget_mobile/providers/budget_provider.dart';
 import 'package:budget_mobile/engine/currency.dart';
 import 'package:budget_mobile/models/transaction.dart';
 import 'package:budget_mobile/screens/transactions_screen.dart';
+import 'package:budget_mobile/theme/app_theme.dart';
 import 'package:budget_mobile/widgets/swipe_row.dart';
+import 'package:budget_mobile/widgets/web_icons.dart';
 import 'package:budget_mobile/services/api_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -70,13 +72,13 @@ void main() {
     return budget;
   }
 
-  Future<void> pump(WidgetTester tester, BudgetProvider budget) async {
+  Future<void> pump(WidgetTester tester, BudgetProvider budget, {ThemeData? theme}) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.5;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(ChangeNotifierProvider.value(
       value: budget,
-      child: const MaterialApp(home: TransactionsScreen()),
+      child: MaterialApp(theme: theme, home: const TransactionsScreen()),
     ));
     await tester.pump();
   }
@@ -116,6 +118,20 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('8:34 AM'), findsOneWidget);
     expect(find.text('Category'), findsOneWidget);
+  });
+
+  testWidgets('the search text sits level with its icon at any text size', (tester) async {
+    final budget = (await tester.runAsync(load))!;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    for (final scale in [0.85, 1.0, 1.15, 1.3]) {
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      await pump(tester, budget, theme: AppTheme.lightTheme);
+      final field = find.byKey(const ValueKey('tx-search'));
+      final icon = find.descendant(of: find.ancestor(of: field, matching: find.byType(Row)).first, matching: find.byType(WebIcon)).first;
+      final middle = tester.getCenter(icon).dy;
+      expect(tester.getCenter(find.text('Search')).dy, closeTo(middle, 0.5), reason: 'hint at $scale');
+      expect(tester.getCenter(find.descendant(of: field, matching: find.byType(EditableText))).dy, closeTo(middle, 0.5), reason: 'typed text at $scale');
+    }
   });
 
   testWidgets('search keeps rows whose name, category or account match every word', (tester) async {

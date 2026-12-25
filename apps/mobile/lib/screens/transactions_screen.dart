@@ -398,8 +398,10 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
               onTapOutside: (_) => _searchFocus.unfocus(),
               style: AppTypography.inter(fontSize: 16, color: p.text),
               decoration: InputDecoration(
-                isCollapsed: true,
-                contentPadding: const EdgeInsets.symmetric(vertical: 15), // the whole row to tap
+                // Neither collapsed nor dense: it takes the whole row and centres the text
+                // in it, level with the icon at any text size
+                isDense: false,
+                contentPadding: EdgeInsets.zero,
                 filled: false,
                 border: InputBorder.none,
                 enabledBorder: InputBorder.none,
