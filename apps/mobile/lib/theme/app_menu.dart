@@ -270,7 +270,7 @@ class _MenuRoute extends PopupRoute<AppMenuItem> {
   bool get barrierDismissible => true;
 
   @override
-  Duration get transitionDuration => still ? Duration.zero : AppTokens.durFast;
+  Duration get transitionDuration => still ? Duration.zero : AppTokens.durSlow;
 
   @override
   Duration get reverseTransitionDuration => still ? Duration.zero : AppTokens.durInstant;
@@ -402,8 +402,11 @@ class _MenuFlow extends FlowDelegate {
     final top = up ? anchor.top - AppMenu.gap - size.height : anchor.bottom + AppMenu.gap;
 
     final closing = animation.status == AnimationStatus.reverse;
-    final t = (closing ? AppTokens.easeInOut : AppTokens.easeOut).transform(animation.value);
-    final scale = closing ? 0.96 + 0.04 * t : 0.92 + 0.08 * t;
+    // Opening, it springs out of the trigger and is solid well before it rests
+    final t = closing
+        ? AppTokens.easeInOut.transform(animation.value)
+        : AppTokens.easeOut.transform((animation.value * 2).clamp(0.0, 1.0));
+    final scale = closing ? 0.96 + 0.04 * t : 0.88 + 0.12 * AppMotion.bounce.transform(animation.value);
     final from = Offset((anchor.center.dx - left).clamp(0.0, size.width), up ? size.height : 0);
     context.paintChild(
       0,
@@ -544,8 +547,8 @@ class _Group extends StatelessWidget {
               child: AnimatedAlign(
                 alignment: Alignment.topCenter,
                 heightFactor: open ? 1 : 0,
-                duration: duration,
-                curve: AppTokens.easeOut,
+                duration: AppMotion.of(context, open ? AppTokens.durSlow : AppTokens.durFast),
+                curve: open ? AppMotion.spring : AppTokens.easeOut,
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   for (final i in group.items) _Row(i, inset: 12, onTap: () => onPick(i)),
                 ]),

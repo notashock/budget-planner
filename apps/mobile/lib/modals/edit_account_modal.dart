@@ -9,6 +9,7 @@ import '../engine/engine.dart';
 import '../models/account.dart';
 import '../theme/app_palette.dart';
 import 'card_modals.dart' show AppSheet;
+import '../widgets/haptics.dart';
 
 /// Web's bank account types (AccountsScreen "Account Type").
 const bankAccountTypes = [('checking', 'Checking'), ('savings', 'Savings'), ('salary', 'Salary'), ('other', 'Other')];
@@ -120,8 +121,10 @@ class _EditAccountModalState extends State<EditAccountModal> {
         };
         _isEdit ? await budget.updateWallet(widget.account!.id, body) : await budget.addWallet(body);
       }
+      Haptics.confirm();
       navigator.pop(true);
     } catch (e) {
+      Haptics.reject();
       if (mounted) {
         setState(() => _error = e.toString().isNotEmpty
             ? e.toString()

@@ -14,6 +14,7 @@ import '../widgets/choice_rail.dart';
 import '../widgets/form_rows.dart';
 import '../widgets/glass.dart';
 import '../widgets/motion.dart';
+import '../widgets/haptics.dart';
 
 String _ymd(DateTime d) {
   String pad(int n) => n.toString().padLeft(2, '0');
@@ -182,8 +183,10 @@ class _AddCardModalState extends State<AddCardModal> {
     final navigator = Navigator.of(context);
     try {
       await Provider.of<BudgetProvider>(context, listen: false).archiveCard(widget.card!.account.id);
+      Haptics.confirm();
       navigator.pop(true);
     } catch (e) {
+      Haptics.reject();
       if (mounted) setState(() => _error = e.toString());
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -224,8 +227,10 @@ class _AddCardModalState extends State<AddCardModal> {
       } else {
         await budget.createCard(body);
       }
+      Haptics.confirm();
       navigator.pop(true);
     } catch (e) {
+      Haptics.reject();
       if (mounted) setState(() => _error = e.toString());
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -362,8 +367,10 @@ class _ConfirmBillModalState extends State<ConfirmBillModal> {
         'dueDate': _ymd(_dueDate),
         'logChargesDifference': _diff != 0 && _logDiff,
       });
+      Haptics.confirm();
       navigator.pop(payNext ? 'pay' : true);
     } catch (e) {
+      Haptics.reject();
       if (mounted) setState(() => _error = e.toString());
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -518,8 +525,10 @@ class _PayBillModalState extends State<PayBillModal> {
         'fromAccountId': _payFrom,
         'date': _ymd(_date),
       });
+      Haptics.confirm();
       navigator.pop(true);
     } catch (e) {
+      Haptics.reject();
       if (mounted) setState(() => _error = e.toString());
     } finally {
       if (mounted) setState(() => _saving = false);

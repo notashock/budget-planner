@@ -1,6 +1,7 @@
 import React from 'react';
 import { formatCurrencyWhole, getMonthVerdict } from '@budget/engine';
 import { ChevronRightIcon } from './Icons.jsx';
+import { RollingAmount } from './motion/RollingAmount.jsx';
 
 // Re-exported for existing imports; the verdict now lives in the engine.
 export { getMonthVerdict };
@@ -45,11 +46,12 @@ export function MonthHealthHero({
   const remainingDays = safeVelocity?.daysLeft || daysLeft || 1;
   const paceStatus = safeVelocity?.paceStatus || safeVelocity?.status || '';
   const verdict = verdictProp || getMonthVerdict({ lowestBalance, safetyFloor, paceStatus, safeRate: rate });
-  const amount = formatCurrencyWhole(Math.floor(Math.max(0, rate) / 100) * 100, currencySymbol);
+  const whole = (v) => formatCurrencyWhole(Math.floor(Math.max(0, v) / 100) * 100, currencySymbol);
+  const amount = whole(rate);
 
   const body = (
     <>
-      <span className="mh-value tabular-nums">{amount}</span>
+      <span className="mh-value tabular-nums"><RollingAmount value={rate} format={whole} /></span>
       <span className="mh-caption">
         <span className={`mh-dot verdict-${verdict.key}`} aria-hidden="true" />
         safe to spend today · {remainingDays} {remainingDays === 1 ? 'day' : 'days'} left

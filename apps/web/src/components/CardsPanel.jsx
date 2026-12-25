@@ -8,6 +8,8 @@ import { Button } from './ui/Button.jsx';
 import { FloorBreachNotice, anywayLabel } from './FloorBreachNotice.jsx';
 import { checkFloor, findCashAccount } from '../utils/floorCheck.js';
 import { CreditCardIcon, EditIcon, AlertTriangleIcon } from './Icons.jsx';
+import { Fold } from './motion/Fold.jsx';
+import { MotionList } from './motion/MotionList.jsx';
 
 const BAND_TONE = {
   comfortable: 'good',
@@ -522,6 +524,7 @@ export function CardsPanel({
           )}
         </div>
       ) : (
+        <MotionList version={cards.map((c) => `${c.id}:${c.name}~${c.outstanding}`).join('|')}>
         <ul className="acct-inset">
           {cards.map((card) => {
             const score = scoreById[card.id];
@@ -532,7 +535,7 @@ export function CardsPanel({
             const isOpen = expanded === card.id;
             const caption = rowCaption(card);
             return (
-              <li key={card.id} className="cc-card">
+              <li key={card.id} data-row={card.id} data-value={`${card.name}~${card.outstanding}`} className="cc-card">
                 <button type="button" className="acct-row" aria-expanded={isOpen} onClick={() => setExpanded(isOpen ? null : card.id)}>
                   <span className="acct-row-icon credit" aria-hidden="true"><CreditCardIcon size={16} /></span>
                   <span className="acct-row-main">
@@ -543,7 +546,7 @@ export function CardsPanel({
                   <span className={`acct-row-chev${isOpen ? ' open' : ''}`} aria-hidden="true">›</span>
                 </button>
 
-                {isOpen && (
+                <Fold open={isOpen} reveal>
                   <div className="acct-row-body">
                     <div className="cc-owed">
                       <span className="cc-owed-label">Owed now</span>
@@ -600,11 +603,12 @@ export function CardsPanel({
                       </div>
                     )}
                   </div>
-                )}
+                </Fold>
               </li>
             );
           })}
         </ul>
+        </MotionList>
       )}
       <p className="acct-section-foot">Card spending counts on the day you swipe. Paying the bill moves money from your bank and isn&rsquo;t counted again.</p>
 

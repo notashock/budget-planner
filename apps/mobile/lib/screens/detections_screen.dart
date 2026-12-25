@@ -17,6 +17,10 @@ import '../widgets/choice_rail.dart';
 import '../widgets/glass.dart';
 import '../widgets/place_picker_sheet.dart';
 import '../widgets/screen_header.dart';
+import '../widgets/haptics.dart';
+import '../widgets/motion.dart';
+import '../widgets/springs.dart';
+import '../widgets/tab_states.dart';
 
 /// Detected Transactions (plan section 1.3): bank alerts not answered from the
 /// notification. Each one is logged with a category, as a transfer between
@@ -184,6 +188,7 @@ class _DetectionsScreenState extends State<DetectionsScreen> {
       }
       await CaptureService.instance.markAnswered(id);
       if (!mounted) return;
+      Haptics.confirm();
       _drop(id);
       if (!ignore) {
         messenger.showSnackBar(SnackBar(content: Text(done)));
@@ -196,6 +201,7 @@ class _DetectionsScreenState extends State<DetectionsScreen> {
       if (e.statusCode == 409 && !e.isInProgress) {
         if (mounted) _drop(id);
       } else {
+        Haptics.reject();
         messenger.showSnackBar(SnackBar(content: Text('Couldn\u2019t save: ${e.message}')));
       }
     } finally {
@@ -388,16 +394,19 @@ class _DetectionsScreenState extends State<DetectionsScreen> {
         padding: EdgeInsets.fromLTRB(16, 8, 16, 32 + (widget.embedded ? MediaQuery.paddingOf(context).bottom : 0)),
         children: [
           if (!_loaded)
-            const Padding(
-              padding: EdgeInsets.all(32),
-              child: Center(child: CircularProgressIndicator()),
+            Semantics(
+              label: 'Loading',
+              liveRegion: true,
+              child: const SkeletonPulse(
+                child: Column(children: [SkeletonBlock(height: 170, radius: 16), SkeletonBlock(height: 170, radius: 16)]),
+              ),
             ),
           if (_error != null)
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
               child: Text(_error!, style: AppTypography.inter(fontSize: 13, color: p.badInk)),
             ),
-          if (empty) _Empty(),
+          if (empty) FadeSlideIn(child: _Empty()),
           if (_pending.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(bottom: 10, left: 2),
@@ -406,8 +415,9 @@ class _DetectionsScreenState extends State<DetectionsScreen> {
                 style: AppTypography.inter(fontSize: 13, fontWeight: FontWeight.w600, color: p.textMuted),
               ),
             ),
-          for (final d in _pending)
-            _DetectionCard(
+          MotionList(children: [
+          for (final (i, d) in _pending.indexed)
+            FadeSlideIn(key: ValueKey('card-${d['id']}'), index: i, child: _DetectionCard(
               key: ValueKey('detection-${d['id']}'),
               detection: d,
               repeatNote: _repeatNotes['${d['id']}'],
@@ -426,7 +436,8 @@ class _DetectionsScreenState extends State<DetectionsScreen> {
               onPlace: () => _pickPlace(d),
               onEdit: () => _editAll(d),
               onIgnore: () => _submit(d, null, done: 'Ignored'),
-            ),
+            )),
+          ]),
           if (_waiting.isNotEmpty) ...[
             const SizedBox(height: 12),
             Text(

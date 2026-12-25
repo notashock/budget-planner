@@ -11,10 +11,15 @@ abstract final class AppMotion {
   /// A gentle spring as a curve: fast start, slight overshoot, soft settle.
   static const Curve spring = _SpringCurve();
 
+  /// Android's quick expressive spring (AppSprings.spatialFast) as a curve, for
+  /// 320 ms: about 10% past, then back.
+  static const Curve bounce = _BounceCurve();
+
   /// [d], or zero when the user turned animations off (Remove animations /
   /// reduce motion).
-  static Duration of(BuildContext context, Duration d) =>
-      MediaQuery.maybeDisableAnimationsOf(context) ?? false ? Duration.zero : d;
+  static Duration of(BuildContext context, Duration d) => off(context) ? Duration.zero : d;
+
+  static bool off(BuildContext context) => MediaQuery.maybeDisableAnimationsOf(context) ?? false;
 }
 
 class _SpringCurve extends Curve {
@@ -29,6 +34,15 @@ class _SpringCurve extends Curve {
     // 0.9 s of the simulation, by which point it has settled.
     return _sim.x(t * 0.9);
   }
+}
+
+class _BounceCurve extends Curve {
+  const _BounceCurve();
+
+  static final _sim = SpringSimulation(SpringDescription.withDampingRatio(mass: 1, stiffness: 800, ratio: 0.6), 0, 1, 0);
+
+  @override
+  double transformInternal(double t) => t >= 1 ? 1 : _sim.x(t * 0.32);
 }
 
 /// Sinks its child a touch while pressed (scale 0.97), like web's :active.

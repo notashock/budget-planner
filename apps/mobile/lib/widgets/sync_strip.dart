@@ -10,6 +10,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_typography.dart';
 import 'load_error_banner.dart' show formatLoadedAt;
+import 'springs.dart';
 
 /// Strip under the header while captured entries (ADR 0071) are on the phone:
 /// "Saving “Tea” ₹20…" while one is sent, "3 waiting to sync" when the server
@@ -47,8 +48,10 @@ class _SyncStripState extends State<SyncStrip> {
   Widget build(BuildContext context) {
     final budget = context.watch<BudgetProvider>();
     final entries = budget.pendingEntries;
-    if (entries.isEmpty) return const SizedBox.shrink();
+    return FoldOpen(child: entries.isEmpty ? null : _strip(context, budget, entries));
+  }
 
+  Widget _strip(BuildContext context, BudgetProvider budget, List<OutboxEntry> entries) {
     final sending = entries.where((e) => budget.isSending(e.key)).toList();
     final refused = entries.where((e) => e.error != null).length;
     final waiting = entries.length - sending.length - refused;

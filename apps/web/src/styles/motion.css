@@ -1,16 +1,34 @@
 /* ==========================================================================
    Motion layer: one quiet set of animations for the whole app.
    Everything uses the motion tokens (--dur-*, --ease-*), moves at most a
-   few pixels, and finishes in 100–320ms. With prefers-reduced-motion it
+   few pixels, and finishes in 100–400ms. With prefers-reduced-motion it
    all turns off (end of file).
 
+   - Things that move or grow ride Android's springs (--spring, --spring-fast)
    - Screens slide in a little from the side of the tab you tapped
+   - Rows glide, come in and fade away as their list changes
+     (components/motion/MotionList.jsx); cards open in place (Fold.jsx)
    - Cards and list rows fade up as they appear, a few ms apart
    - Buttons, chips, pills and rows ease their colours and sink a little
      when pressed
    - Fields ease their border and focus ring
    - Menus grow from their trigger (menu.css); sheets slide (ui-kit.css)
    ========================================================================== */
+
+/* ---- Springs: Android's, written out by components/motion/springs.js ---- */
+:root {
+  --dur-spring: 400ms;
+  --dur-spring-fast: 350ms;
+  --spring: var(--ease-spring);
+  --spring-fast: var(--ease-spring);
+}
+
+@supports (transition-timing-function: linear(0, 1)) {
+  :root {
+    --spring: linear(0, 0.044, 0.149, 0.28, 0.417, 0.546, 0.66, 0.755, 0.832, 0.891, 0.935, 0.967, 0.988, 1.002, 1.01, 1.014, 1.015, 1.015, 1.013, 1.011, 1.009, 1.007, 1.005, 1.004, 1);
+    --spring-fast: linear(0, 0.072, 0.238, 0.44, 0.638, 0.806, 0.934, 1.021, 1.071, 1.092, 1.093, 1.081, 1.063, 1.044, 1.026, 1.012, 1.002, 0.995, 0.992, 0.991, 0.992, 0.993, 0.995, 0.997, 1);
+  }
+}
 
 @keyframes motion-fade-up {
   from {
@@ -61,9 +79,12 @@
   .acct-row,
   .hl-row,
   .ui-row,
-  .goal-card
+  .goal-card,
+  .goal-shelf-card,
+  .spend-card,
+  .tx-day
 ) {
-  animation: motion-fade-up var(--dur-base) var(--ease-spring) backwards;
+  animation: motion-fade-up var(--dur-spring) var(--spring) backwards;
 }
 
 :where(.timeline-card, .acct-row, .hl-row, .ui-row, .summary-card, .card):nth-child(2) { animation-delay: 10ms; }
@@ -78,7 +99,7 @@
     background-color var(--dur-fast) var(--ease-out),
     border-color var(--dur-fast) var(--ease-out),
     box-shadow var(--dur-fast) var(--ease-out),
-    transform var(--dur-base) var(--ease-spring);
+    transform var(--dur-spring-fast) var(--spring-fast);
 }
 
 /* ---- Controls: ease colours, sink a touch when pressed ---- */
@@ -103,7 +124,7 @@
     color var(--dur-fast) var(--ease-out),
     box-shadow var(--dur-fast) var(--ease-out),
     opacity var(--dur-fast) var(--ease-out),
-    transform var(--dur-base) var(--ease-spring);
+    transform var(--dur-spring-fast) var(--spring-fast);
 }
 
 :where(
@@ -124,7 +145,7 @@
 
 /* A choice that just became selected gives a small pop */
 :where(.entry-choice-pill.is-selected, .filter-pill.active, .ui-cycle .ui-cycle-dots .is-on) {
-  animation: motion-pop var(--dur-base) var(--ease-spring);
+  animation: motion-pop var(--dur-base) var(--ease-out);
 }
 
 /* Tap-to-cycle: the label slides in when it changes */
@@ -144,8 +165,61 @@
 
 /* Dropdown chevrons turn instead of jumping */
 :where(.app-menu-chevron, .acct-row-chev) {
-  transition: transform var(--dur-base) var(--ease-spring);
+  transition: transform var(--dur-spring-fast) var(--spring-fast);
 }
+
+/* ---- Folds: grow in place (components/motion/Fold.jsx) ---- */
+.fold {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows var(--dur-base) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
+}
+.fold.is-open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition: grid-template-rows var(--dur-spring) var(--spring), opacity var(--dur-base) var(--ease-out);
+}
+.fold > * {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  transform: translateY(-8px);
+  transition: transform var(--dur-spring) var(--spring);
+}
+.fold.is-open > * { transform: none; }
+
+/* ---- Lists: the picture of a removed row, fading where it stood ---- */
+.motion-list { position: relative; }
+.motion-ghost { position: absolute; z-index: -1; margin: 0; pointer-events: none; }
+/* Behind the rows that close up over it, but not behind the page */
+.motion-list:has(> .motion-ghost) { isolation: isolate; }
+
+/* ---- The raised part of a segmented control ---- */
+.seg-thumb {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 0;
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--surface) 86%, white); /* lighter than its track in dark mode too */
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  transition: transform var(--dur-spring) var(--spring), width var(--dur-spring) var(--spring);
+}
+
+/* ---- The saved message rises in and drops away; filter chips pop in ---- */
+@keyframes motion-toast-in {
+  from { opacity: 0; translate: 0 28px; scale: 0.94; }
+}
+@keyframes motion-toast-out {
+  to { opacity: 0; translate: 0 16px; }
+}
+@keyframes motion-chip-in {
+  from { opacity: 0; transform: scale(0.8); }
+}
+.app-toast { animation: motion-toast-in var(--dur-spring) var(--spring); }
+.app-toast.is-leaving { animation: motion-toast-out var(--dur-fast) var(--ease-out) forwards; pointer-events: none; }
+.tx-active-filter { animation: motion-chip-in var(--dur-spring-fast) var(--spring-fast); }
 
 /* ---- Small things that appear: hints, notices, banners, toasts ---- */
 :where(.field-hint, .form-error, .floor-breach-notice, .entry-more-body, .ui-toast, .toast, .banner, .alert) {

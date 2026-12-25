@@ -2,6 +2,8 @@ import 'package:budget_mobile/engine/net_position.dart';
 import 'package:budget_mobile/engine/plan_insights.dart';
 import 'package:budget_mobile/models/simulation.dart';
 import 'package:budget_mobile/widgets/timeline_list.dart';
+import 'package:budget_mobile/providers/budget_provider.dart';
+import 'package:provider/provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -98,8 +100,8 @@ void main() {
     final today = iso(DateTime.now());
     TimelineEvent e(String id, Map<String, dynamic> raw) => TimelineEvent.fromJson(
         {'id': id, 'transactionId': id, 'date': today, 'day': DateTime.now().day, 'amount': -500, 'label': id, 'name': id, ...raw});
-    final cancelled = <String>[], opened = <String>[];
-    await tester.pumpWidget(MaterialApp(
+    final cancelled = <String>[];
+    await tester.pumpWidget(ChangeNotifierProvider(create: (_) => BudgetProvider(), child: MaterialApp(
       home: Scaffold(
         body: SingleChildScrollView(
           child: TimelineListWidget(
@@ -108,18 +110,24 @@ void main() {
             events: [e('Bill', {'itemType': 'planned-transaction', 'status': 'planned'}), e('Tea', {'itemType': 'actual', 'isActual': true})],
             onEdit: (_) {},
             cancelFor: (e) => () => cancelled.add(e.name),
-            onOpen: (e) => opened.add(e.name),
           ),
         ),
       ),
-    ));
+    )));
     await tester.pumpAndSettle();
     expect(find.byTooltip('Edit entry'), findsOneWidget, reason: 'only the paid row');
     await tester.tap(find.byTooltip('Cancel Bill'));
-    await tester.tap(find.text('Bill'));
-    await tester.tap(find.text('Tea'));
     expect(cancelled, ['Bill']);
-    expect(opened, ['Bill']);
+    final kind = find.byKey(const ValueKey('detail-kind'));
+    expect(kind, findsNothing);
+    await tester.tap(find.text('Bill'));
+    await tester.pumpAndSettle();
+    expect(kind, findsOneWidget);
+    expect(tester.getTopLeft(kind).dy, inExclusiveRange(tester.getTopLeft(find.text('Bill')).dy, tester.getTopLeft(find.text('Tea')).dy),
+        reason: 'inside its own card');
+    await tester.tap(find.text('Bill'));
+    await tester.pumpAndSettle();
+    expect(kind, findsNothing);
   });
 
   testWidgets("today's entries can't be edited from the current month's timeline", (tester) async {

@@ -31,6 +31,7 @@ import {
   writeCachedSimulation,
   writeCachedAccountSimulations
 } from './utils/userScope.js';
+import { haptics } from './utils/haptics.js';
 import { localTodayIso } from './utils/localDate.js';
 
 // Code that the first screen does not need loads in its own chunk: the entry
@@ -365,7 +366,7 @@ export default function App() {
       await loadHistory();
     } catch (err) {
       historyLimitRef.current = before;
-      setToast({ id: Date.now(), message: `Could not load earlier entries. ${err?.message || ''}`.trim() });
+      setToast({ id: Date.now(), message: `Could not load earlier entries. ${err?.message || ''}`.trim(), failed: true });
     }
   };
 
@@ -686,7 +687,7 @@ export default function App() {
     try {
       await api.logoutEverywhere();
     } catch (err) {
-      setToast({ id: Date.now(), message: err?.message || 'Could not sign out everywhere.' });
+      setToast({ id: Date.now(), message: err?.message || 'Could not sign out everywhere.', failed: true });
       return;
     }
     leaveAccount();
@@ -714,7 +715,7 @@ export default function App() {
               await undo();
               await refreshAfterEntry();
             } catch (err) {
-              setToast({ id: Date.now(), message: err?.message || 'Could not undo.' });
+              setToast({ id: Date.now(), message: err?.message || 'Could not undo.', failed: true });
             }
           }
         : null
@@ -797,6 +798,7 @@ export default function App() {
       setTransactions((prev) => prev.filter((t) => (t.id || t._id) !== id && t.plannedItemId !== id && t.legacyItemId !== id));
       setItems((prev) => prev.filter((i) => (i.id || i._id) !== id));
       await api.deleteTransaction(id);
+      haptics.confirm();
       if (currentMonth) {
         await Promise.all([
           loadMonthDetails(currentMonth.year, currentMonth.month),
@@ -806,6 +808,7 @@ export default function App() {
         await Promise.all([loadHistory(), loadAccounts()]);
       }
     } catch (err) {
+      haptics.reject();
       alert(err.message || 'Failed to delete transaction');
       if (currentMonth) {
         await loadMonthDetails(currentMonth.year, currentMonth.month);
@@ -858,7 +861,7 @@ export default function App() {
         paid?.id && !paid.transferId && plan ? () => { payUndoneRef.current = false; setPayDetailsTx({ ...plan, paidInOneTap: true }); } : undefined
       );
     } catch (err) {
-      setToast({ id: Date.now(), message: `Not marked as paid. ${err?.message || 'Please try again.'}` });
+      setToast({ id: Date.now(), message: `Not marked as paid. ${err?.message || 'Please try again.'}`, failed: true });
     } finally {
       payingIdsRef.current.delete(txId);
     }
@@ -889,7 +892,7 @@ export default function App() {
       await Promise.all([refreshAfterEntry(), reloadGoals()])
         .catch((err) => console.error('Failed to refresh after a cancelled plan:', err));
     } catch (err) {
-      setToast({ id: Date.now(), message: `Not cancelled. ${err?.message || 'Please try again.'}` });
+      setToast({ id: Date.now(), message: `Not cancelled. ${err?.message || 'Please try again.'}`, failed: true });
     } finally {
       cancellingIdsRef.current.delete(id);
     }
@@ -954,6 +957,7 @@ export default function App() {
       setItems((prev) => prev.filter((i) => (i.id || i._id) !== id));
       setTransactions((prev) => prev.filter((t) => (t.id || t._id) !== id && t.plannedItemId !== id && t.legacyItemId !== id));
       await api.deleteItem(id);
+      haptics.confirm();
       if (currentMonth) {
         await Promise.all([
           loadMonthDetails(currentMonth.year, currentMonth.month),
@@ -961,6 +965,7 @@ export default function App() {
         ]);
       }
     } catch (err) {
+      haptics.reject();
       alert(err.message || 'Failed to delete item');
       if (currentMonth) {
         await loadMonthDetails(currentMonth.year, currentMonth.month);
@@ -1206,9 +1211,11 @@ export default function App() {
     if (!(await confirm({ title: 'Delete this transfer?', confirmLabel: 'Delete', danger: true }))) return;
     try {
       await api.deleteTransfer(id);
+      haptics.confirm();
       await loadAccounts();
       await loadMonthDetails(currentMonth.year, currentMonth.month);
     } catch (err) {
+      haptics.reject();
       alert(err.message || 'Failed to delete transfer');
     }
   };
@@ -1313,7 +1320,7 @@ export default function App() {
         destinationAccountId: tx.bankAccountId || tx.accountId
       });
     } catch (err) {
-      setToast({ id: Date.now(), message: `Salary not confirmed. ${err?.message || 'Please try again.'}` });
+      setToast({ id: Date.now(), message: `Salary not confirmed. ${err?.message || 'Please try again.'}`, failed: true });
     }
   };
 
