@@ -248,6 +248,7 @@ class _PlanScreenState extends State<PlanScreen> {
                 periodStart: periodStart,
                 periodEnd: periodEnd,
                 events: shownEvents,
+                refunds: budget.transactionLists.refunds,
                 accountNames: {
                   ...budget.accountNamesById,
                   for (final c in budget.simulatedCards) c.account.id: c.account.name,

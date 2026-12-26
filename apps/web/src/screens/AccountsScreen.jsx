@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { formatCurrency, formatDisplayDate, formatEntryTime } from '@budget/engine';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { formatCurrency, formatDisplayDate, formatEntryTime, linkRefunds, nestRefunds } from '@budget/engine';
 import { AnimatedModal } from '../components/AnimatedModal.jsx';
 import { formatAmount } from '../components/ui/Amount.jsx';
 import { CycleButton } from '../components/ui/CycleButton.jsx';
@@ -287,11 +287,16 @@ export function AccountsScreen({
   const openRow = openId ? [...bankRows, ...walletRows].find((r) => String(r.id) === String(openId)) : null;
   useBackLayer(Boolean(openRow), () => setOpenId(null));
 
-  const recentFor = (id) => transactions
-    .filter((t) => t && t.status === 'successful'
-      && (String(t.accountId) === String(id) || String(t.destinationAccountId) === String(id)))
-    .sort((a, b) => String(b.date).localeCompare(String(a.date)))
-    .slice(0, 8);
+  const refundLinks = useMemo(() => linkRefunds(transactions), [transactions]);
+  const recentFor = (id) => {
+    const own = transactions
+      .filter((t) => t && t.status === 'successful'
+        && (String(t.accountId) === String(id) || String(t.destinationAccountId) === String(id)))
+      .sort((a, b) => String(b.date).localeCompare(String(a.date)));
+    const ids = new Set(own.map((t) => String(t.id || t._id)));
+    // A refund counts with its spend, not as one of the eight
+    return nestRefunds(own.filter((t) => !ids.has(String(refundLinks.spendOf(t)?.id))).slice(0, 8), refundLinks);
+  };
 
   const whole = (v) => formatCurrency(v, currencySymbol, 100, { decimals: 0 });
   const signed = (v) => `${v < 0 ? '−' : ''}${whole(Math.abs(v))}`;
@@ -427,15 +432,15 @@ export function AccountsScreen({
             <ul className="acct-inset">
               {recent.map((t) => {
                 const incoming = String(t.destinationAccountId) === String(r.id)
-                  || (String(t.accountId) === String(r.id) && (t.isIncome || t.origin === 'held_in' || t.origin === 'lent_repaid'));
+                  || (String(t.accountId) === String(r.id) && (t.isIncome || t.amount < 0 || t.origin === 'held_in' || t.origin === 'lent_repaid'));
                 return (
-                  <li key={t._id || t.id} className="acct-kv">
+                  <li key={t._id || t.id} className={`acct-kv${t.refundOf ? ' is-refund' : ''}`}>
                     <span className="acct-row-main">
                       <span className="acct-row-title">{t.name || t.category || 'Transaction'}</span>
                       <span className="acct-row-caption tabular-nums">{[formatDisplayDate(t.date, true), formatEntryTime(t)].filter(Boolean).join(', ')}</span>
                     </span>
                     <span className={`tabular-nums acct-amount${incoming ? ' positive' : ''}`}>
-                      {incoming ? '+' : '−'}{formatCurrency(Math.abs(Number(t.amount) || 0), currencySymbol)}
+                      {incoming ? '+' : '−'}{formatCurrency(Math.abs(t.amount), currencySymbol)}
                     </span>
                   </li>
                 );

@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 
 import '../engine/plan_insights.dart';
 import '../engine/engine.dart';
+import '../models/refund_links.dart';
+import '../models/transaction.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_typography.dart';
 import 'cancel_plan_button.dart';
@@ -11,6 +13,7 @@ import 'min_tap.dart';
 import 'web_icons.dart';
 import 'expanding_card.dart';
 import 'motion.dart';
+import 'row_tag.dart';
 import 'springs.dart';
 import 'transaction_details.dart';
 
@@ -27,6 +30,10 @@ class TimelineListWidget extends StatefulWidget {
   /// The events to list, when not the simulation's own (an account's view).
   final List<TimelineEvent>? events;
   final String currencySymbol;
+
+  /// Which refund belongs to which spend: a spend shows its net amount, with its
+  /// refunds under it.
+  final RefundLinks? refunds;
 
   /// Account id → name, for the account line under each entry.
   final Map<String, String> accountNames;
@@ -58,6 +65,7 @@ class TimelineListWidget extends StatefulWidget {
     this.periodEnd,
     this.events,
     this.currencySymbol = kDefaultCurrencySymbol,
+    this.refunds,
     this.accountNames = const {},
     this.cardUnbilled = const {},
     this.accountName,
@@ -74,7 +82,7 @@ class TimelineListWidget extends StatefulWidget {
 
 /// One timeline entry with web's derived flags.
 class _Row {
-  _Row(this.e, String today, int? currentDay, int floor) {
+  _Row(this.e, String today, int? currentDay, int floor, {this.refunds = const [], int? net}) : amount = net == null ? e.amount : 0 - net {
     final r = e.raw;
     itemType = r['itemType']?.toString() ?? '';
     isTransfer = itemType == 'transfer' || e.type == 'transfer';
@@ -94,13 +102,19 @@ class _Row {
             e.amount < 0);
     isOverdue = isPlanned && (isPending || (e.date.isNotEmpty ? e.date.compareTo(today) < 0 : e.day < (currentDay ?? 30)));
     isDue = isPlanned && !isOverdue && (e.date.isNotEmpty ? e.date == today : e.day == currentDay);
-    isCredit = e.amount > 0 || isSalary;
+    isCredit = amount > 0 || isSalary;
     isWallet = r['walletId'] != null || e.accountType == 'wallet' || r['sourceType'] == 'wallet';
     isBreach = e.runningBalance < floor;
     isNearFloor = !isBreach && floor > 0 && e.runningBalance <= floor * 1.15;
   }
 
   final TimelineEvent e;
+
+  /// What came back of a spend; its card opens to them.
+  final List<Transaction> refunds;
+
+  /// What the row shows: net of refunds on a spend.
+  final int amount;
   late final String itemType;
   late final bool isTransfer, isSalary, isActual, isPaid, isPending, isGoal, isPlanned, isOverdue, isDue;
   late final bool isCredit, isWallet, isBreach, isNearFloor;
@@ -125,10 +139,10 @@ class _TimelineListWidgetState extends State<TimelineListWidget> {
     final start = widget.periodStart, end = widget.periodEnd;
     final todayOnly = start != null && end != null && start.compareTo(today) <= 0 && today.compareTo(end) <= 0;
     final events = widget.events ?? widget.simulation.allEvents;
-    final rows = [
+    final rows = _nest([
       for (final e in events)
-        if (!todayOnly || e.date == today) _Row(e, today, widget.currentDay, widget.safetyFloor),
-    ];
+        if (!todayOnly || e.date == today) e,
+    ], today);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -148,6 +162,21 @@ class _TimelineListWidgetState extends State<TimelineListWidget> {
                   : 'No timeline events generated for this month.'),
       ],
     );
+  }
+
+  /// The rows of [shown], each spend at its net amount with its refunds inside.
+  /// A refund whose spend is not shown keeps its own row.
+  List<_Row> _nest(List<TimelineEvent> shown, String today) {
+    final links = widget.refunds;
+    final listed = {for (final e in shown) e.transactionId};
+    final rows = <_Row>[];
+    for (final e in shown) {
+      final tx = links?.find(e.transactionId);
+      if (tx != null && RefundLinks.isLinked(tx) && listed.contains(tx.refundTargetTransactionId)) continue;
+      final refunds = tx == null ? const <Transaction>[] : links!.refundsOf(tx);
+      rows.add(_Row(e, today, widget.currentDay, widget.safetyFloor, refunds: refunds, net: refunds.isEmpty ? null : links!.netAmount(tx!)));
+    }
+    return rows;
   }
 
   Widget _header(AppPalette p) {
@@ -197,7 +226,7 @@ class _TimelineListWidgetState extends State<TimelineListWidget> {
     var n = 0;
     for (final MapEntry(key: date, value: items) in days.entries) {
       final cardId = widget.cardId;
-      final net = items.fold<int>(0, (a, r) => cardId == null || isCardSpending(r.e, cardId) ? a + r.e.amount : a);
+      final net = items.fold<int>(0, (a, r) => cardId == null || isCardSpending(r.e, cardId) ? a + r.amount : a);
       children.add(KeyedSubtree(key: ValueKey('day-$date'), child: _dayHeader(p, date, (net: net, count: items.length), today)));
       for (final (j, r) in items.indexed) {
         var key = r.id;
@@ -211,7 +240,7 @@ class _TimelineListWidgetState extends State<TimelineListWidget> {
           child: ExpandingCard(
             first: j == 0,
             last: j == items.length - 1,
-            glow: Object.hash(r.label, e.amount, e.category, e.accountId),
+            glow: Object.hash(r.label, r.amount, e.category, e.accountId),
             details: r.id == _open
                 ? TransactionDetails(
                     timelineEvent: e,
@@ -300,9 +329,9 @@ class _TimelineListWidgetState extends State<TimelineListWidget> {
     final transferAmount = (num.tryParse('${r.e.raw['transferAmount']}') ?? 0).round();
     final (amount, amountColour) = r.isTransfer && widget.accountName == null
         ? (formatCurrency(transferAmount, symbol: widget.currencySymbol), p.textSecondary)
-        : r.e.amount > 0
-            ? ('+${formatCurrency(r.e.amount, symbol: widget.currencySymbol)}', p.goodInk)
-            : (formatCurrency(r.e.amount, symbol: widget.currencySymbol), p.text);
+        : r.amount > 0
+            ? ('+${formatCurrency(r.amount, symbol: widget.currencySymbol)}', p.goodInk)
+            : (formatCurrency(r.amount, symbol: widget.currencySymbol), p.text);
     final balance = _balance(r);
     final own = widget.accountName != null || r.e.raw['accountBalanceAfter'] == null; // the balance the minimum is about
     final balanceColour = own && r.isBreach ? p.bad : (own && r.isNearFloor ? p.warn : p.textMuted);
@@ -344,10 +373,15 @@ class _TimelineListWidgetState extends State<TimelineListWidget> {
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 10),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(r.label,
-                      maxLines: open ? 4 : 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTypography.inter(fontSize: 15, fontWeight: FontWeight.w500, color: p.text)),
+                  Row(children: [
+                    Flexible(
+                      child: Text(r.label,
+                          maxLines: open ? 4 : 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.inter(fontSize: 15, fontWeight: FontWeight.w500, color: p.text)),
+                    ),
+                    if (RowTag.refunds(r.refunds) case final tag?) ...[const SizedBox(width: 6), tag],
+                  ]),
                   const SizedBox(height: 2),
                   Row(children: [
                     Flexible(

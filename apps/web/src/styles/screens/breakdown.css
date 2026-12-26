@@ -251,7 +251,9 @@ button.bd-date { cursor: pointer; }
 .bd-day-note { display: flex; align-items: center; justify-content: space-between; padding-top: 12px; color: var(--text-muted); }
 .bd-entries { list-style: none; margin: 0; padding: 0; max-height: 264px; overflow-y: auto; }
 .bd-entries li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: 9px 0; border-bottom: 1px solid var(--border-subtle); }
-.bd-entries li:last-child { border-bottom: 0; }
+.bd-entries li:last-child, .bd-entries li:has(+ .is-refund) { border-bottom: 0; }
+.bd-entries .is-refund { padding: 0 0 9px 16px; }
+.bd-entries .is-refund .bd-entry-name { color: var(--text-secondary); }
 .bd-entry-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
 .bd-entry-name small { display: block; font-size: var(--fs-xs); color: var(--text-muted); }
 .bd-entry-amount { font-weight: 600; color: var(--text); }
