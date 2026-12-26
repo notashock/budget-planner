@@ -260,3 +260,11 @@ List<TimelineEvent> eventsForCard(SimulationResult sim, String cardId) => [
       for (final e in sim.allEvents)
         if (const ['cardAccountId', 'cardPaymentFor', 'cardSourceId', 'cardDestinationId'].any((k) => '${e.raw[k]}' == cardId)) e,
     ];
+
+/// Whether [e] is spending on this card, not a payment, a transfer or money in
+/// (web's isCardSpending).
+bool isCardSpending(TimelineEvent e, String cardId) =>
+    e.raw['isCardSpend'] == true &&
+    '${e.raw['cardAccountId']}' == cardId &&
+    e.raw['cardPaymentFor'] == null &&
+    e.raw['itemType'] != 'actual-income';

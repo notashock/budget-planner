@@ -368,6 +368,19 @@ describe('Today Transactions Card Redesign (TimelineList)', () => {
     expect(screen.getByText('No Timeline Events')).toBeInTheDocument();
   });
 
+  it("adds up only a card's spending on its own page, not a payment of its bill", () => {
+    const events = [
+      { sourceIndex: 1, day: 10, date: '2026-11-10', label: 'Groceries', amount: -45000, itemType: 'unplanned-transaction', isActual: true, isCardSpend: true, cardAccountId: 'c' },
+      { sourceIndex: 2, day: 10, date: '2026-11-10', label: 'Bill payment', amount: -200000, transferAmount: 200000, itemType: 'transfer', isActual: true, cardDestinationId: 'c' }
+    ];
+    const { container, rerender } = render(<TimelineList events={events} month={mockMonth} cardId="c" />);
+    const header = () => container.querySelector('.timeline-day-header').textContent;
+    expect(header()).toContain('2 entries−₹450.00');
+    // Everywhere else it is money out
+    rerender(<TimelineList events={events} month={mockMonth} />);
+    expect(header()).toContain('−₹2,450.00');
+  });
+
   it('names an archived account on an old transfer', () => {
     render(
       <TimelineList

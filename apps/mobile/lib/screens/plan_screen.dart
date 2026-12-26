@@ -253,6 +253,7 @@ class _PlanScreenState extends State<PlanScreen> {
                 cardUnbilled: {for (final c in budget.simulatedCards) c.account.id: c.unbilled},
                 accountName: isFilteringAccount ? selectedAccount!.name : null,
                 accountIsWallet: selectedAccount?.kind == AccountKind.wallet,
+                cardId: selectedCard?.account.id,
                 onPay: (e) => _payUpcoming(context, e, realToday, selectedAccount?.id),
                 onEdit: (e) {
                   for (final t in budget.transactionModels) {

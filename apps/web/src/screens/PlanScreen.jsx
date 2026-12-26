@@ -839,6 +839,7 @@ export function PlanScreen({
             month={month}
             selectedAccountId={selectedCard ? 'all' : selectedAccountId}
             selectedAccount={selectedAccount}
+            cardId={selectedCard?.id}
             bankAccounts={bankAccounts}
             wallets={wallets}
             archivedAccounts={archivedAccounts}

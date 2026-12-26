@@ -28,6 +28,11 @@ export function isCardEvent(evt, cardId) {
     .some((id) => id && String(id) === String(cardId));
 }
 
+/** Whether it is spending on this card, not a payment, a transfer or money in. */
+export function isCardSpending(evt, cardId) {
+  return Boolean(evt.isCardSpend) && String(evt.cardAccountId) === String(cardId) && !evt.cardPaymentFor && evt.itemType !== 'actual-income';
+}
+
 function UsedBar({ card }) {
   if (!(card.creditLimit > 0)) return null;
   const used = Math.min(1, Math.max(0, card.outstanding) / card.creditLimit);
