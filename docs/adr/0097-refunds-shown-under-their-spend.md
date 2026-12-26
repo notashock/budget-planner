@@ -1,4 +1,4 @@
-# 0096: A spend shows its net amount, and its refunds are inside it
+# 0097: A spend shows its net amount, and its refunds are inside it
 
 Status: proposed (asked for by Ashok, 26 Dec 2026).
 
