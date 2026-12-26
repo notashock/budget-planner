@@ -2,6 +2,7 @@
 // (apps/web/src/components/TimelineList.jsx; sizes measured at 393 px).
 import 'package:flutter/material.dart';
 
+import '../engine/plan_insights.dart';
 import '../engine/engine.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_typography.dart';
@@ -36,6 +37,10 @@ class TimelineListWidget extends StatefulWidget {
   /// The account the page is filtered to, if any (shown above the list).
   final String? accountName;
   final bool accountIsWallet;
+
+  /// Set on a card's page, where the day totals are its spending: paying its
+  /// bill is not spending.
+  final String? cardId;
   final void Function(TimelineEvent event)? onPay;
   final void Function(TimelineEvent event)? onEdit;
 
@@ -57,6 +62,7 @@ class TimelineListWidget extends StatefulWidget {
     this.cardUnbilled = const {},
     this.accountName,
     this.accountIsWallet = false,
+    this.cardId,
     this.onPay,
     this.onEdit,
     this.cancelFor,
@@ -190,7 +196,8 @@ class _TimelineListWidgetState extends State<TimelineListWidget> {
     final seen = <String>{};
     var n = 0;
     for (final MapEntry(key: date, value: items) in days.entries) {
-      final net = items.fold<int>(0, (a, r) => a + r.e.amount);
+      final cardId = widget.cardId;
+      final net = items.fold<int>(0, (a, r) => cardId == null || isCardSpending(r.e, cardId) ? a + r.e.amount : a);
       children.add(KeyedSubtree(key: ValueKey('day-$date'), child: _dayHeader(p, date, (net: net, count: items.length), today)));
       for (final (j, r) in items.indexed) {
         var key = r.id;

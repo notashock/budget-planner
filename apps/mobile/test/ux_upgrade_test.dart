@@ -162,6 +162,31 @@ void main() {
     }
   });
 
+  testWidgets("a card's page adds up only its spending, not a payment of its bill", (tester) async {
+    TimelineEvent e(String name, Map<String, dynamic> raw) =>
+        TimelineEvent.fromJson({'transactionId': name, 'date': '2026-11-01', 'day': 1, 'name': name, 'label': name, 'isActual': true, ...raw});
+    Future<void> pump(String? cardId) => tester.pumpWidget(MaterialApp(
+          home: Scaffold(
+            body: TimelineListWidget(
+              simulation: SimulationResult.fromJson(const {'days': [], 'allEvents': []}),
+              safetyFloor: 0,
+              cardId: cardId,
+              events: [
+                e('Groceries', {'amount': -45000, 'itemType': 'unplanned-transaction', 'isCardSpend': true, 'cardAccountId': 'c'}),
+                e('Bill payment', {'amount': -200000, 'transferAmount': 200000, 'itemType': 'transfer', 'cardDestinationId': 'c'}),
+              ],
+            ),
+          ),
+        ));
+    await pump('c');
+    await tester.pumpAndSettle();
+    expect(find.text('2 entries'), findsOneWidget);
+    expect(find.textContaining('2,450'), findsNothing);
+    await pump(null);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('2,450'), findsOneWidget, reason: 'money out everywhere else');
+  });
+
   testWidgets("today's entries can't be edited from the current month's timeline", (tester) async {
     final now = DateTime.now();
     await tester.pumpWidget(MaterialApp(

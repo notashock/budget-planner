@@ -168,6 +168,14 @@ class CardStatement {
   final int? minimumDue;
   final StatementStatus status;
 
+  /// Paid towards this bill, and what is left of it (nothing once the next bill took it over).
+  final int paid;
+  final int remaining;
+
+  /// Where the bill stands after its payments: draft, open, partial, overdue, paid or carried.
+  final String state;
+  final bool paidLate;
+
   const CardStatement({
     required this.id,
     required this.cycleStart,
@@ -178,6 +186,10 @@ class CardStatement {
     this.newSpend = 0,
     this.statementAmount,
     this.minimumDue,
+    this.paid = 0,
+    this.remaining = 0,
+    this.state = '',
+    this.paidLate = false,
   });
 
   static const _statuses = {
@@ -199,6 +211,10 @@ class CardStatement {
       statementAmount: r.optMoney('statementAmount'),
       minimumDue: r.optMoney('minimumDue'),
       status: _statuses[r.optString('status')] ?? StatementStatus.unknown,
+      paid: r.optMoney('paid') ?? 0,
+      remaining: r.optMoney('remaining') ?? 0,
+      state: r.optString('state') ?? r.optString('status') ?? '',
+      paidLate: r.flag('paidLate'),
     );
   }
 
@@ -302,7 +318,17 @@ class SimulatedCard {
   /// Owed but not on a bill yet.
   final int unbilled;
 
-  const SimulatedCard({required this.account, this.payability, this.openBill, this.paidInCycle = 0, this.unbilled = 0});
+  /// The day the next bill is made.
+  final String? nextStatementDate;
+
+  const SimulatedCard({
+    required this.account,
+    this.payability,
+    this.openBill,
+    this.paidInCycle = 0,
+    this.unbilled = 0,
+    this.nextStatementDate,
+  });
 
   factory SimulatedCard.fromJson(Object? source) {
     final r = JsonReader('SimulatedCard', source);
@@ -314,6 +340,7 @@ class SimulatedCard {
       openBill: bill == null ? null : CardBill.fromJson(bill),
       paidInCycle: r.optMoney('paidInCycle') ?? 0,
       unbilled: r.optMoney('unbilled') ?? r.optMoney('unbilledSoFar') ?? 0,
+      nextStatementDate: r.optDate('nextStatementDate') ?? r.optDate('cycleEnd'),
     );
   }
 }

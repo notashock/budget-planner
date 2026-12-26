@@ -13,6 +13,7 @@ import { useGrowingList } from '../hooks/useGrowingList.jsx';
 import { TransactionDetails } from './TransactionDetails.jsx';
 import { placeRow } from './PlaceLink.jsx';
 import { Fold } from './motion/Fold.jsx';
+import { isCardSpending } from './PlanCards.jsx';
 import { MotionList } from './motion/MotionList.jsx';
 
 export function TimelineList({
@@ -25,6 +26,7 @@ export function TimelineList({
   month = null,
   selectedAccountId = 'all',
   selectedAccount = null,
+  cardId = null, // set on a card's page, where the day totals are its spending
   bankAccounts = [],
   wallets = [],
   creditCards = [],
@@ -199,7 +201,7 @@ export function TimelineList({
 
   const [openId, setOpenId] = useState(null); // the card that is open, one at a time
 
-  if (!processedEvents || processedEvents.length === 0) {
+  if (!todayOnly && processedEvents.length === 0) {
     return (
       <div className="apple-timeline-section">
         <div className="apple-tx-empty-state tx-empty-state">
@@ -223,11 +225,12 @@ export function TimelineList({
   const canEdit = Boolean(onEditTransaction) && !todayOnly;
 
   // Per-date totals for the statement-style day headers (net = sum of signed amounts;
-  // in unified mode transfers net to zero, in account mode they count as in/out)
+  // in unified mode transfers net to zero, in account mode they count as in/out; a card's own page adds up
+  // only what was spent on it, as paying its bill is not spending)
   const dayGroups = new Map();
   filteredEvents.forEach((evt) => {
     const g = dayGroups.get(evt.date) || { net: 0, count: 0 };
-    const amt = Number(evt.displayAmount);
+    const amt = cardId && !isCardSpending(evt, cardId) ? 0 : Number(evt.displayAmount);
     g.net += Number.isFinite(amt) ? amt : 0;
     g.count += 1;
     dayGroups.set(evt.date, g);

@@ -313,9 +313,12 @@ void _bar(Canvas canvas, double left, double width, double top, double bottom, C
 
 /// Money in and out side by side for each month. A tap opens that month.
 class MonthBars extends StatelessWidget {
-  const MonthBars({super.key, required this.months, required this.isAccount, required this.selectedKey, required this.onSelect, required this.symbol});
+  const MonthBars({super.key, required this.months, required this.isAccount, required this.selectedKey, required this.onSelect, required this.symbol, this.isCard = false});
   final List<BreakdownPeriod> months;
   final bool isAccount;
+
+  /// Payments to the card beside what was spent on it.
+  final bool isCard;
   final String? selectedKey;
   final ValueChanged<String> onSelect;
   final String symbol;
@@ -323,8 +326,8 @@ class MonthBars extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final (inKey, outKey) = isAccount ? ('moneyIn', 'moneyOut') : ('income', 'spent');
-    final (inLabel, outLabel) = isAccount ? ('Money in', 'Money out') : ('Income', 'Spent');
+    final (inKey, outKey) = isCard ? ('moneyIn', 'spent') : isAccount ? ('moneyIn', 'moneyOut') : ('income', 'spent');
+    final (inLabel, outLabel) = isCard ? ('Paid in', 'Spent') : isAccount ? ('Money in', 'Money out') : ('Income', 'Spent');
     String money(int v) => formatCurrencyWhole(v, symbol: symbol);
     final n = months.length;
     final shown = months.where((m) => m.key == selectedKey).firstOrNull ?? months.last;
@@ -340,7 +343,7 @@ class MonthBars extends StatelessWidget {
         max: months.map((m) => math.max(m[inKey], m[outKey])).reduce(math.max),
         symbol: symbol,
         labels: [for (final (i, m) in months.indexed) (monthName(m), (i + 0.5) / n, m.key == selectedKey)],
-        semantics: [for (final m in months) '${monthName(m)}: ${money(m[inKey])} in, ${money(m[outKey])} out'].join('. '),
+        semantics: [for (final m in months) isCard ? '${monthName(m)}: ${money(m[inKey])} paid, ${money(m[outKey])} spent' : '${monthName(m)}: ${money(m[inKey])} in, ${money(m[outKey])} out'].join('. '),
         onPoint: (at) => onSelect(months[math.min(n - 1, (at * n).floor())].key),
         draw: (canvas, plot, y) {
           final slot = plot.width / n, w = math.min(slot * 0.36, 16.0);
@@ -790,15 +793,17 @@ class FactList extends StatelessWidget {
 
 /// The year's charts as numbers.
 class MonthTable extends StatelessWidget {
-  const MonthTable({super.key, required this.months, required this.isAccount, required this.symbol});
+  const MonthTable({super.key, required this.months, required this.isAccount, required this.symbol, this.isCard = false});
   final List<BreakdownPeriod> months;
-  final bool isAccount;
+  final bool isAccount, isCard;
   final String symbol;
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final columns = isAccount
+    final columns = isCard
+        ? [('Paid in', 'moneyIn'), ('Spent', 'spent'), ('Owed', 'endBalance')]
+        : isAccount
         ? [('Money in', 'moneyIn'), ('Money out', 'moneyOut'), ('Balance', 'endBalance')]
         : [('Income', 'income'), ('Spent', 'spent'), ('Saved', 'saved'), ('Net worth', 'endBalance')];
     Widget cell(String text, TextStyle style, {bool first = false}) => Padding(

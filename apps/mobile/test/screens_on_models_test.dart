@@ -4,6 +4,11 @@ import 'package:budget_mobile/providers/budget_provider.dart';
 import 'package:budget_mobile/screens/accounts_screen.dart';
 import 'package:budget_mobile/screens/goals_screen.dart';
 import 'package:budget_mobile/screens/plan_screen.dart';
+import 'package:budget_mobile/models/breakdown.dart';
+import 'package:budget_mobile/screens/breakdown_screen.dart';
+import 'package:budget_mobile/widgets/card_plan.dart';
+import 'package:budget_mobile/widgets/plan_cards.dart';
+import 'package:budget_mobile/widgets/plan_glance.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -284,6 +289,9 @@ void main() {
       expect(hero.top, lessThan(tester.getRect(find.text("After today's bills")).top));
       expect(tester.getRect(find.text("After today's bills")).top, lessThan(tester.getRect(find.text('Due soon')).top));
 
+      // Both sit in one card
+      expect(find.descendant(of: find.byType(MonthHealthHero), matching: find.byType(CashAllocationBar)), findsOneWidget);
+
       await tester.tap(find.byKey(const Key('plan-hero')));
       await tester.pump();
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
@@ -291,6 +299,96 @@ void main() {
       await tester.tap(find.text('Day'));
       await tester.pumpAndSettle();
       expect(find.text('Spending calendar'), findsOneWidget);
+    });
+
+    testWidgets('cards have a section and a pill, and each shows only that card', (tester) async {
+      final fb = FixtureBudget();
+      final budget = (await tester.runAsync(() => fb.load(edit: (f) {
+            final month = (f['month_detail'] as Map)['month'] as Map;
+            month['endDate'] = '2000-01-31'; // a past month lists every day
+            final sim = (f['month_detail'] as Map)['simulation'] as Map;
+            sim['cards'] = [
+              {
+                'id': 'card-1',
+                'name': 'HDFC Millennia',
+                'creditLimit': 10000000,
+                'outstanding': 6000000,
+                'unbilled': 2000000,
+                'openBill': {'statementId': 's1', 'amount': 4000000, 'remaining': 4000000, 'dueDate': '2026-11-05', 'isOverdue': true},
+              },
+              {'id': 'card-2', 'name': 'Axis Ace', 'creditLimit': 0, 'outstanding': 50000, 'unbilled': 50000, 'nextStatementDate': '2026-11-28'},
+            ];
+            final events = [
+              for (final (id, name) in [('card-1', 'Headphones'), ('card-2', 'Snacks')])
+                {'transactionId': id, 'label': name, 'name': name, 'date': '2026-11-03', 'day': 3, 'amount': -5000, 'isActual': true, 'isCardSpend': true, 'cardAccountId': id},
+            ];
+            for (final key in ['events', 'allEvents']) {
+              if (sim[key] is List) sim[key] = [...sim[key] as List, ...events];
+            }
+          })))!;
+      // The cards' own bills
+      final amex = Map<String, dynamic>.from((fb.fixtures['cards'] as List).last as Map);
+      final generated = Map<String, dynamic>.from((amex['statements'] as List).first as Map);
+      fb.fixtures['cards'] = [
+        {
+          ...amex,
+          'id': 'card-1',
+          '_id': 'card-1',
+          'statements': [
+            {...generated, 'id': 's1', 'amount': 4000000, 'computedAmount': 4000000, 'remaining': 4000000, 'status': 'open', 'state': 'overdue'},
+            {...generated, 'id': 's2', 'amount': 1500000, 'computedAmount': 1500000, 'paid': 1500000, 'remaining': 0, 'status': 'paid', 'state': 'paid'},
+            {...generated, 'id': 's3', 'amount': 0, 'computedAmount': 0, 'remaining': 0, 'status': 'paid', 'state': 'paid'},
+          ],
+          'openBill': {...amex['openBill'] as Map, 'statementId': 's1', 'remaining': 4000000, 'isDraft': false, 'isOverdue': true},
+        },
+        {...amex, 'id': 'card-2', '_id': 'card-2', 'statements': [], 'openBill': null},
+      ];
+      await pump(tester, budget, const PlanScreen(), wide: true);
+      await tester.pumpAndSettle();
+      expect(find.byType(CardBills), findsNothing);
+
+      final section = find.byType(PlanCardsSection);
+      Finder inSection(String text) => find.descendant(of: section, matching: find.text(text));
+      expect(inSection('₹60,500'), findsOneWidget);
+      expect(inSection('of ₹1,00,000'), findsOneWidget);
+      expect(find.descendant(of: section, matching: find.textContaining('Overdue since')), findsOneWidget);
+      expect(find.descendant(of: section, matching: find.byType(LinearProgressIndicator)), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('account-pill-card-1')));
+      await tester.pumpAndSettle();
+      expect(find.byType(PlanCardSummary), findsOneWidget);
+      expect(find.byType(MonthHealthHero), findsNothing);
+      expect(section, findsNothing);
+      expect(find.text('Limit left'), findsOneWidget);
+      expect(find.text('Headphones'), findsOneWidget);
+      expect(find.text('Snacks'), findsNothing);
+      // Its bills: the one to pay and the paid one, not the empty one
+      Finder inBills(Finder f) => find.descendant(of: find.byType(CardBills), matching: f);
+      expect(inBills(find.text('₹40,000')), findsNWidgets(2));
+      expect(inBills(find.text('Paid')), findsOneWidget);
+      expect(inBills(find.text('₹0')), findsNothing);
+      expect(inBills(find.text('Pay bill')), findsOneWidget);
+
+      // What it owes opens its Details
+      await tester.tap(find.byKey(const Key('plan-card-owed')));
+      await tester.pumpAndSettle();
+      expect(find.byType(BreakdownScreen), findsOneWidget);
+      expect(fb.requests.any((r) => r.url.path.endsWith('/breakdown') && r.url.queryParameters['accountId'] == 'card-1'), isTrue);
+      expect(find.text('Nov 2026'), findsOneWidget);
+      expect(find.text('Paid in'), findsWidgets);
+      expect(find.text('Balance'), findsNothing);
+      expect(find.text('Cashflow'), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('breakdown-back')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Reset'));
+      await tester.pumpAndSettle();
+      expect(find.byType(MonthHealthHero), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('plan-card-card-2')));
+      await tester.pumpAndSettle();
+      expect(find.text('Snacks'), findsOneWidget);
+      expect(find.text('No bills yet'), findsOneWidget);
+      expect(find.text('Limit left'), findsNothing);
     });
 
     testWidgets("an account view uses that account's simulation and says so", (tester) async {
@@ -315,5 +413,17 @@ void main() {
       await tester.pump();
       expect(find.textContaining('Showing only', findRichText: true), findsNothing);
     });
+  });
+
+  test("a card's breakdown reads as what it owes", () {
+    final month = {
+      'key': '2026-11', 'year': 2026, 'month': 11, 'start': '2026-11-01', 'endBalance': -6000,
+      'comparison': {'key': '2026-10', 'endBalance': {'previous': -5000, 'diff': -1000, 'pct': null}},
+    };
+    final b = Breakdown.ofCard({'months': [month], 'years': [{'key': '2026', 'year': 2026, 'endBalance': -6000, 'months': [month]}]});
+    expect(b.months.single['endBalance'], 6000);
+    expect(b.years.single.months.single['endBalance'], 6000);
+    final change = b.months.single.comparison!['endBalance']!;
+    expect((change.previous, change.diff, change.pct), (5000, 1000, 20));
   });
 }
