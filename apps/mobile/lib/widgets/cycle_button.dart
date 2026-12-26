@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'haptics.dart';
 import '../theme/app_palette.dart';
 import 'motion.dart';
 import '../theme/app_typography.dart';
@@ -75,7 +75,7 @@ class CycleButton<T> extends StatelessWidget {
           borderRadius: BorderRadius.circular(8),
           onTap: enabled
               ? () {
-                  HapticFeedback.selectionClick();
+                  Haptics.select();
                   onChanged(next.$1);
                 }
               : null,

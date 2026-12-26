@@ -142,6 +142,32 @@
   transform: scale(0.97);
 }
 
+/* A form chip fills from where the finger was (utils/chipTouch.js), and fades when another is chosen */
+.entry-choice-pill {
+  position: relative;
+  isolation: isolate;
+}
+.entry-choice-pill::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--brand);
+  opacity: 0;
+  clip-path: circle(0 at var(--tap-x, 50%) var(--tap-y, 50%));
+  transition:
+    clip-path 0s var(--dur-spring-fast),
+    opacity var(--dur-spring-fast) var(--ease-out);
+}
+.entry-choice-pill.is-selected::before {
+  transition:
+    clip-path var(--dur-spring) var(--spring),
+    opacity var(--dur-fast) var(--ease-out);
+  opacity: 1;
+  clip-path: circle(150% at var(--tap-x, 50%) var(--tap-y, 50%));
+}
+
 /* A choice that just became selected rises a touch */
 :where(.entry-choice-pill.is-selected, .filter-pill.active, .ui-cycle .ui-cycle-dots .is-on) {
   animation: motion-pop var(--dur-spring-fast) var(--spring-fast);

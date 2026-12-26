@@ -1,47 +1,20 @@
-import { useRef, useEffect, useCallback } from 'react';
+import { useRef, useEffect } from 'react';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
+import { useFormSwitch } from './useFormSwitch.js';
 import { clearEntryDraft, releaseEntryDraft } from '../utils/entryDraft.js';
 
-/** The sheet's slide in and out, and the pill that slides under the chosen tab. */
-export function useEntrySheetMotion({ onClose, shouldRender, setShouldRender, setIsExpanded, mode }) {
+/** The sheet's slide in and out, and the move from one form to another. */
+export function useEntrySheetMotion({ onClose, shouldRender, setShouldRender, setIsExpanded, page }) {
   // DOM and Animation Refs
   const containerRef = useRef(null);
   const overlayRef = useRef(null);
   const contentRef = useRef(null);
-  const indicatorRef = useRef(null);
   const isClosingRef = useRef(false);
-
-  // Tab button refs
-  const logBtnRef = useRef(null);
-  const incomeBtnRef = useRef(null);
-  const planBtnRef = useRef(null);
-  const transferBtnRef = useRef(null);
 
   const { contextSafe } = useGSAP({ scope: containerRef });
 
-  // Update sliding segmented pill position
-  const updateTabIndicator = useCallback((targetMode, immediate = false) => {
-    if (!indicatorRef.current) return;
-    let targetEl = logBtnRef.current;
-    if (targetMode === 'income') targetEl = incomeBtnRef.current;
-    else if (targetMode === 'plan') targetEl = planBtnRef.current;
-    else if (targetMode === 'transfer') targetEl = transferBtnRef.current;
-    if (!targetEl) return;
-
-    const { offsetLeft, offsetWidth } = targetEl;
-
-    if (immediate) {
-      gsap.set(indicatorRef.current, { x: offsetLeft, width: offsetWidth });
-    } else {
-      gsap.to(indicatorRef.current, {
-        x: offsetLeft,
-        width: offsetWidth,
-        duration: 0.22,
-        ease: 'power2.out'
-      });
-    }
-  }, []);
+  const rememberForm = useFormSwitch(contentRef, page);
 
   // Exit animation execution
   const triggerExit = contextSafe((onDone) => {
@@ -115,30 +88,7 @@ export function useEntrySheetMotion({ onClose, shouldRender, setShouldRender, se
         }
       );
     }
-
-    requestAnimationFrame(() => {
-      updateTabIndicator(mode, true);
-    });
   }, { dependencies: [shouldRender], scope: containerRef });
-
-  // Re-measure the tab indicator when the tab strip changes size (web font
-  // loading, container-query layout, rotation); measuring once on open can leave
-  // it half a tab off.
-  useEffect(() => {
-    if (!shouldRender || typeof ResizeObserver === 'undefined') return undefined;
-    const track = indicatorRef.current?.parentElement;
-    if (!track) return undefined;
-    const observer = new ResizeObserver(() => updateTabIndicator(mode, true));
-    observer.observe(track);
-    track.querySelectorAll('.modal-tab-btn').forEach((btn) => observer.observe(btn));
-    return () => observer.disconnect();
-  }, [shouldRender, mode, updateTabIndicator]);
-
-  // Mode change animation & indicator sync
-  useGSAP(() => {
-    if (!shouldRender) return;
-    updateTabIndicator(mode, false);
-  }, { dependencies: [mode], scope: containerRef });
 
   // Clean up GSAP tweens on unmount
   useEffect(() => {
@@ -146,12 +96,8 @@ export function useEntrySheetMotion({ onClose, shouldRender, setShouldRender, se
       releaseEntryDraft();
       if (contentRef.current) gsap.killTweensOf(contentRef.current);
       if (overlayRef.current) gsap.killTweensOf(overlayRef.current);
-      if (indicatorRef.current) gsap.killTweensOf(indicatorRef.current);
     };
   }, []);
 
-  return {
-    containerRef, overlayRef, contentRef, indicatorRef, isClosingRef, logBtnRef, incomeBtnRef, planBtnRef,
-    transferBtnRef, contextSafe, triggerExit
-  };
+  return { containerRef, overlayRef, contentRef, isClosingRef, contextSafe, triggerExit, rememberForm };
 }

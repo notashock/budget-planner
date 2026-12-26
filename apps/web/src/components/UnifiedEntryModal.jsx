@@ -34,7 +34,7 @@ import { clearEntryDraft, readEntryDraft, rememberEntryDraft } from '../utils/en
 import { useBackLayer } from '../hooks/useBackLayer.js';
 import { api } from '../api.js';
 import { localTodayIso, pad2 } from '../utils/localDate.js';
-import { EntryTypeTabs } from './entry/EntryTypeTabs.jsx';
+import { ENTRY_TABS, EntryTypeTabs } from './entry/EntryTypeTabs.jsx';
 import { AmountSection } from './entry/AmountSection.jsx';
 import { CategorySection } from './entry/CategorySection.jsx';
 import { DetailsSection } from './entry/DetailsSection.jsx';
@@ -52,6 +52,7 @@ import {
   placePayload,
   isMonthlyPlan
 } from './entry/entryConstants.js';
+import { haptics } from '../utils/haptics.js';
 import { useEntrySheetMotion } from '../hooks/useEntrySheetMotion.js';
 import { useSheetDrag } from '../hooks/useSheetDrag.js';
 
@@ -552,9 +553,12 @@ export function UnifiedEntryModal({
   });
 
   const {
-    containerRef, overlayRef, contentRef, indicatorRef, isClosingRef, logBtnRef, incomeBtnRef, planBtnRef,
-    transferBtnRef, contextSafe, triggerExit
-  } = useEntrySheetMotion({ onClose, shouldRender, setShouldRender, setIsExpanded, mode });
+    containerRef, overlayRef, contentRef, isClosingRef, contextSafe, triggerExit, rememberForm
+  } = useEntrySheetMotion({
+    onClose, shouldRender, setShouldRender, setIsExpanded,
+    // Which form is shown, in the tabs' order: a higher one comes in from the right
+    page: ENTRY_TABS.indexOf(mode) * 10 + (mode === 'transfer' ? ['account', 'card', 'person'].indexOf(moveTarget) : 0)
+  });
 
   // User-initiated close (backdrop, Esc, X, Cancel, swipe): ask first if a new entry has content
   const isDirty = !initialItem && !settleItem && (String(amount || '').trim() !== '' || description.trim() !== '');
@@ -618,6 +622,8 @@ export function UnifiedEntryModal({
 
   const handleSwitchMode = contextSafe((newMode) => {
     if (newMode === mode) return;
+    rememberForm();
+    haptics.select();
     setMode(newMode);
     setTransferError('');
     setFormError('');
@@ -645,6 +651,10 @@ export function UnifiedEntryModal({
       return;
     }
     if (initialItem || settleItem) return; // an edit keeps its kind
+    if (moveOptions.length > 1) {
+      rememberForm();
+      haptics.select();
+    }
     setMoveTarget(nextOption(moveOptions, moveTarget).value);
     setTransferError('');
   };
@@ -1158,11 +1168,6 @@ export function UnifiedEntryModal({
             mode={mode}
             isRefund={isRefund}
             moveTarget={moveTarget}
-            indicatorRef={indicatorRef}
-            logBtnRef={logBtnRef}
-            incomeBtnRef={incomeBtnRef}
-            planBtnRef={planBtnRef}
-            transferBtnRef={transferBtnRef}
             moveOptions={moveOptions}
             currentMoveOption={currentMoveOption}
             handleSwitchMode={handleSwitchMode}

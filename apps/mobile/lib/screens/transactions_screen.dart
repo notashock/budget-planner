@@ -313,6 +313,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     return Scaffold(
       body: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
+        cacheExtent: 600, // rows ready before a fling reaches them
         // While searching the results scroll on their own, under a card that stays
         primary: !_searching,
         controller: _searching ? _resultsScroll : null,

@@ -1,13 +1,18 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { nextOption } from '../ui/CycleButton.jsx';
 import { ZapIcon, PlusIcon, ArrowRightLeftIcon, TrendingUpIcon, LockIcon } from '../Icons.jsx';
 import { isMonthlyPlan } from './entryConstants.js';
 
+/** The tabs' order. */
+export const ENTRY_TABS = ['log', 'income', 'plan', 'transfer'];
+
 /** What kind of entry this is: tabs for a new one, a fixed label while editing. */
 export function EntryTypeTabs({
-  initialItem, mode, isRefund, moveTarget, indicatorRef, logBtnRef, incomeBtnRef, planBtnRef,
-  transferBtnRef, moveOptions, currentMoveOption, handleSwitchMode, handleMoveTab
+  initialItem, mode, isRefund, moveTarget, moveOptions, currentMoveOption, handleSwitchMode, handleMoveTab
 }) {
+  const at = ENTRY_TABS.indexOf(mode);
+  const last = useRef({ at, to: 'right' });
+  if (last.current.at !== at) last.current = { at, to: at > last.current.at ? 'right' : 'left' };
   return (
     <div
       className="modal-header-row entry-row"
@@ -38,12 +43,11 @@ export function EntryTypeTabs({
           </div>
         </div>
       ) : (
-        <div className="modal-tab-track entry-box-2">
-          <div ref={indicatorRef} className="modal-tab-indicator" />
+        <div className="modal-tab-track entry-box-2" style={{ '--tabs': ENTRY_TABS.length, '--at': at }}>
+          <div className="modal-tab-indicator" data-to={last.current.to} />
           <button
-            ref={logBtnRef}
             type="button"
-            className={`modal-tab-btn timeline-filter-btn ${mode === 'log' ? 'active' : ''} entry-btn`}
+            className={`modal-tab-btn ${mode === 'log' ? 'active' : ''}`}
             data-active={mode === 'log' ? 'true' : 'false'}
             onClick={() => handleSwitchMode('log')}
             aria-label="Spending"
@@ -53,9 +57,8 @@ export function EntryTypeTabs({
             <span>Spending</span>
           </button>
           <button
-            ref={incomeBtnRef}
             type="button"
-            className={`modal-tab-btn timeline-filter-btn ${mode === 'income' ? 'active' : ''} entry-btn`}
+            className={`modal-tab-btn ${mode === 'income' ? 'active' : ''}`}
             data-active={mode === 'income' ? 'true' : 'false'}
             onClick={() => handleSwitchMode('income')}
             aria-label="Income"
@@ -65,9 +68,8 @@ export function EntryTypeTabs({
             <span>Income</span>
           </button>
           <button
-            ref={planBtnRef}
             type="button"
-            className={`modal-tab-btn timeline-filter-btn ${mode === 'plan' ? 'active' : ''} entry-btn`}
+            className={`modal-tab-btn ${mode === 'plan' ? 'active' : ''}`}
             data-active={mode === 'plan' ? 'true' : 'false'}
             onClick={() => handleSwitchMode('plan')}
             aria-label="Plan Transaction"
@@ -77,9 +79,8 @@ export function EntryTypeTabs({
             <span>Plan</span>
           </button>
           <button
-            ref={transferBtnRef}
             type="button"
-            className={`modal-tab-btn timeline-filter-btn ${mode === 'transfer' ? 'active' : ''} entry-btn move-cycle-tab`}
+            className={`modal-tab-btn ${mode === 'transfer' ? 'active' : ''} move-cycle-tab`}
             data-active={mode === 'transfer' ? 'true' : 'false'}
             data-move-target={mode === 'transfer' ? moveTarget : undefined}
             onClick={handleMoveTab}
