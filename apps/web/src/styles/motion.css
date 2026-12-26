@@ -157,7 +157,7 @@
   opacity: 0;
   clip-path: circle(0 at var(--tap-x, 50%) var(--tap-y, 50%));
   transition:
-    clip-path 0s var(--dur-spring-fast),
+    clip-path var(--dur-spring-fast) step-end, /* stays whole while it fades */
     opacity var(--dur-spring-fast) var(--ease-out);
 }
 .entry-choice-pill.is-selected::before {
