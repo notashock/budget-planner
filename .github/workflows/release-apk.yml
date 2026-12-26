@@ -11,7 +11,7 @@ on:
         required: true
         type: string
       prerelease:
-        description: 'Mark as pre-release (test build)'
+        description: 'Pre-release (with a version like 1.2.3-pre.1: a test build, where the server can be changed)'
         required: true
         type: boolean
         default: true
@@ -39,6 +39,8 @@ jobs:
       VERSION: ${{ inputs.version }}
       TAG: v${{ inputs.version }}
       API_BASE_URL: ${{ inputs.api_base_url }}
+      # a plain 1.2.3 is a production build, even if first published as a pre-release
+      TEST_BUILD: ${{ inputs.prerelease && contains(inputs.version, '-') }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -94,7 +96,8 @@ jobs:
           flutter build apk --release \
             --build-name="$VERSION" \
             --build-number=$(( GITHUB_RUN_NUMBER + 10 )) \
-            --dart-define=API_BASE_URL="$API_BASE_URL"
+            --dart-define=API_BASE_URL="$API_BASE_URL" \
+            --dart-define=TEST_BUILD="$TEST_BUILD"
           # default-flavor sms (pubspec.yaml): the side-loaded build with SMS capture
           cp build/app/outputs/flutter-apk/app-sms-release.apk "budget-planner-$VERSION.apk"
           sha256sum "budget-planner-$VERSION.apk" > "budget-planner-$VERSION.apk.sha256"
@@ -105,7 +108,7 @@ jobs:
           Android build of Budget Planner from \`${GITHUB_REF_NAME}\` at \`${GITHUB_SHA::7}\`.
 
           - Version: \`$VERSION\` (build $(( GITHUB_RUN_NUMBER + 10 )))
-          - Server: \`$API_BASE_URL\` (changeable in the app's server settings)
+          - Server: \`$API_BASE_URL\`
           - Signed with: $SIGNING
 
           Install by side-loading the APK. Check it against the attached SHA-256.
