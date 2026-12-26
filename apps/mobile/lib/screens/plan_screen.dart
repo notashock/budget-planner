@@ -22,6 +22,7 @@ import '../widgets/web_icons.dart';
 import '../widgets/account_pills.dart';
 import '../widgets/transaction_details.dart';
 import '../widgets/motion.dart';
+import '../widgets/swipe_switch.dart';
 
 class PlanScreen extends StatefulWidget {
   const PlanScreen({super.key});
@@ -149,8 +150,15 @@ class _PlanScreenState extends State<PlanScreen> {
 
     final unbilled = isFilteringAccount || selectedCard != null ? null : activeSimulation.unbilledCards;
 
+    final pills = _accountPills(budget, currencySymbol);
+    final at = pills.indexWhere((x) => x.id == _selectedAccountId);
+    bool canGo(int step) => at >= 0 && at + step >= 0 && at + step < pills.length;
+
     return Scaffold(
-      body: SingleChildScrollView(
+      body: SwipeSwitch(
+        canGo: canGo,
+        go: (step) => canGo(step) ? setState(() => _selectedAccountId = pills[at + step].id) : null,
+        builder: (context, moving) => SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: EdgeInsets.fromLTRB(10, 2, 10, MediaQuery.paddingOf(context).bottom + 16), // clears the dock
           child: Column(
@@ -160,8 +168,10 @@ class _PlanScreenState extends State<PlanScreen> {
               if (budget.bankAccountModels.isEmpty && budget.walletModels.isEmpty)
                 MoveBalanceBanner(todayBalance: _unifiedSimulation(budget).todaysBalance),
               // 1. Account Filter Pill Track (Horizontal Scroll)
-              _buildAccountFilterBar(budget, isDark, border, text, textSecondary, currencySymbol),
+              _accountFilterBar(pills),
               const SizedBox(height: 10),
+
+              moving(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
 
               // 2. Isolated Account Notification Banner (if filtered)
               if (isFilteringAccount) ...[
@@ -271,9 +281,11 @@ class _PlanScreenState extends State<PlanScreen> {
                   return null;
                 },
               ),
+              ])),
             ],
           ),
         ),
+      ),
     );
   }
 
@@ -304,7 +316,7 @@ class _PlanScreenState extends State<PlanScreen> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: EdgeInsets.fromLTRB(10, 2, 10, MediaQuery.paddingOf(context).bottom + 16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          _buildAccountFilterBar(budget, isDark, border, text, textSecondary, currencySymbol),
+          _accountFilterBar(_accountPills(budget, currencySymbol)),
           const SizedBox(height: 10),
           DueSoonCard(
             events: [
@@ -326,21 +338,23 @@ class _PlanScreenState extends State<PlanScreen> {
     );
   }
 
-  Widget _buildAccountFilterBar(
-    BudgetProvider budget,
-    bool isDark,
-    Color border,
-    Color text,
-    Color textSecondary,
-    String currencySymbol,
-  ) {
+  Widget _accountFilterBar(List<AccountPill> pills) => pills.isEmpty
+      ? const SizedBox.shrink()
+      : AccountPills(
+          selectedId: _selectedAccountId,
+          onSelected: (id) => setState(() => _selectedAccountId = id),
+          pills: pills,
+        );
+
+  /// All, then each bank, wallet and card: what the strip shows and a swipe steps through.
+  List<AccountPill> _accountPills(BudgetProvider budget, String currencySymbol) {
     final accounts = [
       for (final b in budget.bankAccountModels) (b, WebIcons.buildingLibrary, 'Bank'),
       for (final w in budget.walletModels) (w, WebIcons.wallet, 'Wallet'),
     ];
     // Cards show on the monthly plan only; the runway view has nothing to filter by them
     final cards = budget.monthInfo == null || budget.userSettings['incomeMode'] == 'irregular' ? const <SimulatedCard>[] : budget.simulatedCards;
-    if (accounts.isEmpty && cards.isEmpty) return const SizedBox.shrink();
+    if (accounts.isEmpty && cards.isEmpty) return const [];
 
     // web's liveBalance(): this cycle, the account's own balance; other cycles,
     // the simulation's. Never the opening balance in place of today's.
@@ -367,10 +381,7 @@ class _PlanScreenState extends State<PlanScreen> {
     final all = accounts.fold<int>(0, (sum, x) => sum + (todayOf(x.$1) ?? 0));
 
     String money(int v) => formatCurrencyWhole(v, symbol: currencySymbol);
-    return AccountPills(
-      selectedId: _selectedAccountId,
-      onSelected: (id) => setState(() => _selectedAccountId = id),
-      pills: [
+    return [
         AccountPill(id: 'all', label: 'All', amount: money(all)),
         for (final (a, icon, fallback) in accounts)
           if (todayOf(a) case final bal)
@@ -391,8 +402,7 @@ class _PlanScreenState extends State<PlanScreen> {
             hasBreach: c.openBill?.isOverdue ?? false,
             headroom: cardHeadroom(c.account.owed ?? 0, c.account.creditLimit ?? 0),
           ),
-      ],
-    );
+    ];
   }
 
   Widget _showingOnly(

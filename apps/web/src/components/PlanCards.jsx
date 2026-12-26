@@ -83,6 +83,8 @@ export function PlanCardsSection({ cards = [], currencySymbol = '₹', onSelect 
 export function PlanCardSummary({ card, currencySymbol = '₹', detailsOpen = false, onOpenDetails = null }) {
   const money = (v) => formatCurrencyWhole(v || 0, currencySymbol);
   const status = cardStatus(card, currencySymbol);
+  // An earlier month has no open bill, so billed is what is owed and not unbilled
+  const unbilled = card.unbilled ?? card.unbilledSoFar ?? 0;
   return (
     <section className="summary-card plan-insight-card pcard-summary" aria-label={card.name} data-testid="plan-card-summary">
       <div className="pic-head">
@@ -98,8 +100,8 @@ export function PlanCardSummary({ card, currencySymbol = '₹', detailsOpen = fa
       </div>
       <UsedBar card={card} />
       <dl className="pcard-facts tabular-nums">
-        <div><dt>Billed</dt><dd>{money(card.openBill?.remaining)}</dd></div>
-        <div><dt>Unbilled</dt><dd>{money(card.unbilled ?? card.unbilledSoFar)}</dd></div>
+        <div><dt>Billed</dt><dd>{money(Math.max(0, (card.outstanding || 0) - unbilled))}</dd></div>
+        <div><dt>Unbilled</dt><dd>{money(unbilled)}</dd></div>
         {card.creditLimit > 0 && <div><dt>Limit left</dt><dd>{money(Math.max(0, card.creditLimit - (card.outstanding || 0)))}</dd></div>}
       </dl>
       {/* Covers the card, so a tap anywhere on it counts */}

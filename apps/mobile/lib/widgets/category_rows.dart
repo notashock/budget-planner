@@ -9,6 +9,7 @@ import '../providers/budget_provider.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_typography.dart';
 import 'breakdown_charts.dart';
+import 'springs.dart';
 import 'web_icons.dart';
 
 /// A month's or a year's categories, largest first, each with how its share of
@@ -28,8 +29,8 @@ class CategoryRows extends StatefulWidget {
 class _CategoryRowsState extends State<CategoryRows> {
   static const _firstEntries = 10;
 
-  String? _open;
-  bool _showAll = false, _failed = false;
+  String? _open, _allOf;
+  bool _failed = false;
   List<BreakdownEntry>? _entries;
 
   List<CategoryAmount> get _categories => widget.period.categories;
@@ -52,7 +53,7 @@ class _CategoryRowsState extends State<CategoryRows> {
     final opens = _open != name;
     setState(() {
       _open = opens ? name : null;
-      _showAll = false;
+      if (opens && _allOf == name) _allOf = null;
     });
     if (opens && _entries == null) _load();
   }
@@ -84,8 +85,10 @@ class _CategoryRowsState extends State<CategoryRows> {
       ],
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         for (final (i, c) in _categories.indexed) ...[
+          if (i > 0) Divider(height: 1, thickness: 1, color: p.border),
           _row(p, c, shares[i], top),
-          if (_open == c.name) ..._list(c),
+          // It unfolds once there is something in it, so it opens at its full height
+          FoldOpen(child: _open == c.name && (_failed || _entries != null) ? _list(p, c) : null),
         ],
       ]),
     );
@@ -94,15 +97,16 @@ class _CategoryRowsState extends State<CategoryRows> {
   Widget _row(AppPalette p, CategoryAmount c, ({int now, int? before}) share, int top) {
     final isOpen = _open == c.name, hasEntries = c.count > 0;
     final before = share.before, diff = share.now - (before ?? 0);
+    final isLoading = isOpen && !_failed && _entries == null;
     final row = Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      padding: const EdgeInsets.symmetric(vertical: 12),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
           Expanded(
             child: Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
               Text(c.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: _text(13, p.text)),
               if (hasEntries)
-                MetaText('${c.count} ${c.count == 1 ? 'entry' : 'entries'} · ${share.now}%'),
+                MetaText(isLoading ? 'Loading' : '${c.count} ${c.count == 1 ? 'entry' : 'entries'} · ${share.now}%'),
               if (before != null)
                 DeltaText(
                   Change(previous: before, diff: diff, pct: diff),
@@ -117,7 +121,14 @@ class _CategoryRowsState extends State<CategoryRows> {
           const SizedBox(width: 6),
           SizedBox(
             width: 14,
-            child: hasEntries ? WebIcon(isOpen ? WebIcons.chevronUp : WebIcons.chevronDown, size: 14, color: p.textMuted) : null,
+            child: !hasEntries
+                ? null
+                : SpringBuilder(
+                    value: isOpen ? 0.5 : 0,
+                    spring: AppSprings.spatialFast,
+                    builder: (context, turn, icon) => Transform.rotate(angle: turn * 2 * math.pi, child: icon),
+                    child: WebIcon(WebIcons.chevronDown, size: 14, color: p.textMuted),
+                  ),
           ),
         ]),
         const SizedBox(height: 6),
@@ -137,8 +148,15 @@ class _CategoryRowsState extends State<CategoryRows> {
     );
   }
 
-  /// The open category's entries, newest first, the first few until asked for the rest.
-  List<Widget> _list(CategoryAmount c) {
+  /// The open category's entries, newest first, the first few until asked for the rest, set into its row.
+  Widget _list(AppPalette p, CategoryAmount c) => Container(
+        margin: const EdgeInsets.only(bottom: 14),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+        decoration: BoxDecoration(color: p.surfaceSubtle, borderRadius: BorderRadius.circular(10)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: _rows(c)),
+      );
+
+  List<Widget> _rows(CategoryAmount c) {
     if (_failed) {
       return [
         Row(children: [
@@ -147,26 +165,28 @@ class _CategoryRowsState extends State<CategoryRows> {
         ]),
       ];
     }
-    final all = _entries;
-    if (all == null) return const [Padding(padding: EdgeInsets.only(bottom: 10), child: MetaText('Loading'))];
     final named = {for (final c in _categories) if (!c.isRest) c.name};
     final own = [
-      for (final e in all.reversed)
+      for (final e in (_entries ?? const <BreakdownEntry>[]).reversed)
         if (e.isSpend && (c.isRest ? !named.contains(e.category) : e.category == c.name)) e,
     ];
-    return [
-      for (final e in _showAll ? own : own.take(_firstEntries))
-        EntryRow(
+    final showsAll = _allOf == c.name;
+    Widget row(BreakdownEntry e, {bool isFirst = false}) => EntryRow(
           entry: e,
           note: [formatDisplayDate(e.date), if (c.isRest && e.category != e.name) e.category].join(' · '),
           symbol: widget.symbol,
-        ),
-      if (!_showAll && own.length > _firstEntries)
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: TextButton(onPressed: () => setState(() => _showAll = true), child: Text('Show all ${own.length}')),
-        ),
-      const SizedBox(height: 8),
+          divider: !isFirst,
+        );
+    return [
+      for (final (i, e) in own.take(_firstEntries).indexed) row(e, isFirst: i == 0),
+      if (own.length > _firstEntries) ...[
+        FoldOpen(child: showsAll ? Column(children: [for (final e in own.skip(_firstEntries)) row(e)]) : null),
+        if (!showsAll)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton(onPressed: () => setState(() => _allOf = c.name), child: Text('Show all ${own.length}')),
+          ),
+      ],
     ];
   }
 }

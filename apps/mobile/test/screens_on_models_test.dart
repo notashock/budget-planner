@@ -1,3 +1,4 @@
+import 'package:budget_mobile/models/account.dart';
 import 'package:budget_mobile/models/goal.dart';
 import 'package:budget_mobile/modals/unified_entry_modal.dart';
 import 'package:budget_mobile/providers/budget_provider.dart';
@@ -6,6 +7,9 @@ import 'package:budget_mobile/screens/goals_screen.dart';
 import 'package:budget_mobile/screens/plan_screen.dart';
 import 'package:budget_mobile/models/breakdown.dart';
 import 'package:budget_mobile/screens/breakdown_screen.dart';
+import 'package:budget_mobile/theme/app_theme.dart';
+import 'package:budget_mobile/widgets/account_pills.dart';
+import 'package:budget_mobile/widgets/breakdown_charts.dart';
 import 'package:budget_mobile/widgets/card_plan.dart';
 import 'package:budget_mobile/widgets/plan_cards.dart';
 import 'package:budget_mobile/widgets/plan_glance.dart';
@@ -389,6 +393,23 @@ void main() {
       expect(find.text('Snacks'), findsOneWidget);
       expect(find.text('No bills yet'), findsOneWidget);
       expect(find.text('Limit left'), findsNothing);
+
+      // A swipe steps through the pills in their order, and stops at the last
+      String chosen() => tester.widget<AccountPills>(find.byType(AccountPills)).selectedId;
+      Future<void> swipe(double dx) async {
+        await tester.drag(find.text('Snacks').hitTestable().evaluate().isEmpty ? find.text('Headphones') : find.text('Snacks'), Offset(dx, 0));
+        await tester.pumpAndSettle();
+      }
+      expect(chosen(), 'card-2');
+      await swipe(-400);
+      expect(chosen(), 'card-2');
+      await swipe(30); // too little
+      expect(chosen(), 'card-2');
+      await swipe(400);
+      expect(chosen(), 'card-1');
+      expect(find.text('Limit left'), findsOneWidget);
+      await swipe(-400);
+      expect(chosen(), 'card-2');
     });
 
     testWidgets("an account view uses that account's simulation and says so", (tester) async {
@@ -425,5 +446,16 @@ void main() {
     expect(b.years.single.months.single['endBalance'], 6000);
     final change = b.months.single.comparison!['endBalance']!;
     expect((change.previous, change.diff, change.pct), (5000, 1000, 20));
+  });
+
+  test('an empty chart does not repeat a whole-rupee label', () => expect(niceTicks(0, 0), [0, 100]));
+
+  testWidgets('a card in an earlier month still counts its unpaid bill as billed', (tester) async {
+    final card = SimulatedCard.fromJson({'id': 'c', 'name': 'Visa', 'outstanding': 350000, 'unbilled': 150000, 'openBill': null});
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.lightTheme,
+      home: Scaffold(body: PlanCardSummary(card: card, currencySymbol: '₹', onOpenDetails: () {})),
+    ));
+    expect(find.text('₹2,000'), findsOneWidget);
   });
 }

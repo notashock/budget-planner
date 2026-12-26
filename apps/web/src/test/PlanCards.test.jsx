@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import React from 'react';
-import { render, screen, fireEvent, within } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { PlanScreen } from '../screens/PlanScreen.jsx';
 import { cardHeadroom, cardStatus, isCardEvent } from '../components/PlanCards.jsx';
 import { billStatus } from '../components/CardPlan.jsx';
@@ -104,7 +104,40 @@ describe('Cards on Plan', () => {
     expect(bills.getAllByRole('listitem')).toHaveLength(2); // an empty bill says nothing
     expect(bills.getByText('₹15,000')).toBeInTheDocument();
     fireEvent.click(bills.getByRole('button', { name: 'Pay bill' }));
-    expect(openEntry).toHaveBeenCalledWith('transfer', { moveTarget: 'card', cardId: 'card-1' });
+    const form = await screen.findByTestId('pay-bill-form');
+    expect(within(form).getByRole('radio', { name: 'Full ₹40,000' })).toBeChecked();
+    expect(form).toHaveTextContent('Balance after₹10,000');
+    fireEvent.click(within(form).getByRole('radio', { name: 'Other Amount' }));
+    fireEvent.change(within(form).getByLabelText('Other amount'), { target: { value: '15000' } });
+    expect(form).toHaveTextContent('₹25,000 left');
+    expect(form).toHaveTextContent('Balance after₹35,000');
+    const pay = vi.spyOn(api, 'payCardStatement').mockResolvedValue({});
+    fireEvent.click(within(form).getByRole('button', { name: 'Pay ₹15,000' }));
+    await waitFor(() => expect(pay).toHaveBeenCalledWith('s1', expect.objectContaining({ amount: 1500000, fromAccountId: 'bank-1' })));
+  });
+
+  it('a swipe steps through the accounts and cards, and stops at the ends', () => {
+    open();
+    const page = document.querySelector('.dashboard-layout');
+    const swipe = (dx, dy = 0, on = page) => {
+      fireEvent.touchStart(on, { touches: [{ clientX: 200, clientY: 200 }] });
+      fireEvent.touchMove(on, { touches: [{ clientX: 200 + dx, clientY: 200 + dy }] });
+      fireEvent.touchEnd(on, { touches: [] });
+    };
+    const chosen = () => document.querySelector('.account-filter-pill.active').textContent;
+    swipe(150); // nothing before All
+    expect(chosen()).toContain('All');
+    swipe(-150);
+    expect(chosen()).toContain('Main');
+    swipe(-20, 150); // a scroll
+    expect(chosen()).toContain('Main');
+    swipe(-150);
+    swipe(-150);
+    expect(chosen()).toContain('Axis Ace');
+    swipe(-150);
+    expect(chosen()).toContain('Axis Ace');
+    swipe(150);
+    expect(chosen()).toContain('HDFC Millennia');
   });
 
   it("opens the card's Details from what it owes", async () => {
@@ -127,6 +160,12 @@ describe('Cards on Plan', () => {
     fireEvent.click([...document.querySelectorAll('.account-filter-pill')].find((b) => b.textContent.includes('Main')));
     expect(screen.queryByTestId('card-bills')).toBeNull();
     expect(api.getCard).not.toHaveBeenCalled();
+  });
+
+  it('counts a bill as billed in an earlier month, which has no open bill', () => {
+    open({ ...simulation, cards: [{ ...hdfc, outstanding: 350000, unbilled: 150000, openBill: null }] });
+    fireEvent.click(within(screen.getByTestId('plan-cards')).getByRole('button', { name: /HDFC/ }));
+    expect(within(screen.getByTestId('plan-card-summary')).getByText('Billed').parentElement).toHaveTextContent('₹2,000');
   });
 
   it('says where a bill stands', () => {

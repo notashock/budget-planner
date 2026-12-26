@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:budget_mobile/widgets/category_rows.dart';
 import 'package:budget_mobile/models/breakdown.dart';
 import 'package:budget_mobile/screens/breakdown_screen.dart';
 import 'package:budget_mobile/theme/app_palette.dart';
@@ -133,8 +134,17 @@ void main() {
     expect(find.text('Sat, 5 Dec'), findsOneWidget);
     expect(find.text('Entry 2'), findsNothing);
     expect(find.text('Entry 3'), findsNothing);
-    await tester.tap(food);
     await tester.pumpAndSettle();
+    // It folds away rather than vanishing
+    final height = tester.getSize(find.byType(CategoryRows)).height;
+    await tester.tap(food);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(find.text('Entry 1'), findsOneWidget);
+    final midway = tester.getSize(find.byType(CategoryRows)).height;
+    await tester.pumpAndSettle();
+    expect(midway, lessThan(height));
+    expect(midway, greaterThan(tester.getSize(find.byType(CategoryRows)).height));
     expect(find.text('Entry 1'), findsNothing);
 
     await tester.tap(find.text('Year'));
@@ -142,9 +152,11 @@ void main() {
     fb.offline = true;
     await tester.tap(food);
     await answer(tester);
+    await tester.pumpAndSettle();
     fb.offline = false;
     await tester.tap(find.text('Retry'));
     await answer(tester);
+    await tester.pumpAndSettle();
     expect(find.text('Entry 12'), findsOneWidget);
     expect(find.text('Entry 1'), findsNothing);
     await tester.tap(find.text('Show all 12'));

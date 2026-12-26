@@ -222,7 +222,8 @@ List<int> niceTicks(int min, int max) {
   final raw = (hi - lo) / 3;
   final base = math.pow(10, (math.log(raw) / math.ln10).floor()).toDouble();
   final f = raw / base;
-  final step = math.max(1, ((f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * base).round());
+  // Labels are whole rupees, so a step under ₹1 would repeat them
+  final step = math.max(100, ((f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * base).round());
   final first = (lo / step).floor(), last = (hi / step).ceil();
   return [for (var i = first; i <= last; i++) i * step];
 }
@@ -594,10 +595,13 @@ class _BalanceLineState extends State<BalanceLine> {
 
 /// One entry: its name, a small note and what it did to your money.
 class EntryRow extends StatelessWidget {
-  const EntryRow({super.key, required this.entry, required this.note, required this.symbol});
+  const EntryRow({super.key, required this.entry, required this.note, required this.symbol, this.divider = true});
   final BreakdownEntry entry;
   final String? note;
   final String symbol;
+
+  /// A line above it.
+  final bool divider;
 
   @override
   Widget build(BuildContext context) {
@@ -606,7 +610,7 @@ class EntryRow extends StatelessWidget {
     return MergeSemantics(
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 9),
-        decoration: BoxDecoration(border: Border(top: BorderSide(color: p.borderSubtle))),
+        decoration: divider ? BoxDecoration(border: Border(top: BorderSide(color: p.borderSubtle))) : null,
         child: Row(children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

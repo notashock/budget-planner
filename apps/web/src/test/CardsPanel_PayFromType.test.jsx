@@ -1,7 +1,8 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
-import { CardsPanel, resolvePayFromType } from '../components/CardsPanel.jsx';
+import { CardsPanel } from '../components/CardsPanel.jsx';
+import { resolvePayFromType } from '../components/PayBillForm.jsx';
 import { api } from '../api.js';
 
 vi.mock('../api.js', () => ({

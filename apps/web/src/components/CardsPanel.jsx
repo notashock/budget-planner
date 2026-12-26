@@ -5,8 +5,7 @@ import { AnimatedModal } from './AnimatedModal.jsx';
 import { AccountChips } from './AccountChips.jsx';
 import { DatePicker } from './DatePicker.jsx';
 import { Button } from './ui/Button.jsx';
-import { FloorBreachNotice, anywayLabel } from './FloorBreachNotice.jsx';
-import { checkFloor, findCashAccount } from '../utils/floorCheck.js';
+import { PayBillForm, resolvePayFromType } from './PayBillForm.jsx';
 import { CreditCardIcon, EditIcon, AlertTriangleIcon } from './Icons.jsx';
 import { Fold } from './motion/Fold.jsx';
 import { MotionList } from './motion/MotionList.jsx';
@@ -21,17 +20,6 @@ const BAND_TONE = {
 const money = (minor, symbol) => formatCurrency(minor || 0, symbol, 100, { decimals: 'auto' });
 const toMajorInput = (minor) => (minor ? String(Math.round(minor) / 100) : '');
 const dayLabel = (iso) => (iso ? formatDisplayDate(iso, false) : '—');
-
-/**
- * The account type ('bank' | 'wallet') of the account a card's bill is paid from.
- * AccountSelect lists one type at a time, so opening a form with the wrong type
- * shows the wrong list and can switch the pay-from account on save.
- */
-export function resolvePayFromType(accountId, bankAccounts = [], wallets = []) {
-  if (accountId && wallets.some((w) => String(w.id || w._id) === String(accountId))) return 'wallet';
-  if (!accountId && bankAccounts.length === 0 && wallets.length > 0) return 'wallet';
-  return 'bank';
-}
 
 /** Small ring for the 0-100 Card Payability Score. */
 function ScoreRing({ score, band, label }) {
@@ -309,102 +297,6 @@ export function ConfirmBillForm({ card, statement, currencySymbol, onSaved }) {
   );
 }
 
-/** Pay a bill in full, the minimum, or a custom amount, from a bank account or wallet. */
-function PayBillForm({ card, bill, bankAccounts, wallets, currencySymbol, simulation = null, onSaved }) {
-  const [choice, setChoice] = useState('full');
-  const [custom, setCustom] = useState('');
-  const fallbackPayer = bankAccounts.find((b) => b.isPrimary) || bankAccounts[0] || wallets[0] || null;
-  const initialPayFrom = card.payFromAccountId || (fallbackPayer ? (fallbackPayer.id || fallbackPayer._id) : '');
-  const [payType, setPayType] = useState(() => resolvePayFromType(initialPayFrom, bankAccounts, wallets));
-  const [payFrom, setPayFrom] = useState(initialPayFrom);
-  const today = new Date();
-  const p = (n) => String(n).padStart(2, '0');
-  const [date, setDate] = useState(`${today.getFullYear()}-${p(today.getMonth() + 1)}-${p(today.getDate())}`);
-  const [error, setError] = useState('');
-  const [saving, setSaving] = useState(false);
-
-  const amount = choice === 'full' ? bill.remaining : (choice === 'minimum' ? Math.min(bill.remaining, bill.minimumDue || 0) : toMinorUnits(custom || 0, 100));
-
-  const floorCheck = checkFloor(findCashAccount(payFrom, bankAccounts, wallets), amount, { simulation });
-
-  const submit = async (e) => {
-    e?.preventDefault?.();
-    setError('');
-    if (!amount || amount <= 0) return setError('Enter an amount to pay.');
-    if (!payFrom) return setError('Choose the account to pay from.');
-    setSaving(true);
-    try {
-      await api.payCardStatement(bill.statementId, { amount, fromAccountId: payFrom, date });
-      onSaved?.();
-    } catch (err) {
-      setError(err?.message || 'Could not record the payment.');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const options = [
-    { key: 'full', label: `Full ${money(bill.remaining, currencySymbol)}` },
-    ...(bill.minimumDue ? [{ key: 'minimum', label: `Minimum ${money(Math.min(bill.remaining, bill.minimumDue), currencySymbol)}` }] : []),
-    { key: 'custom', label: 'Other amount' }
-  ];
-
-  return (
-    <form autoComplete="off" className="hl-form" onSubmit={submit} data-testid="pay-bill-form">
-      <p className="hl-hint">Paying moves money from your bank to the card. It isn't counted as spending again: the card purchases already were.</p>
-      <div className="sheet-group" role="group" aria-label="Details">
-        <div className="sheet-row sheet-row-stack">
-          <span className="sheet-row-label">Amount</span>
-          <div className="sheet-row-value">
-            <div className="entry-pill-strip" role="radiogroup" aria-label="How much to pay">
-              {options.map((o) => (
-                <button key={o.key} type="button" role="radio" aria-checked={choice === o.key} className={`entry-choice-pill ${choice === o.key ? 'is-selected' : ''}`} onClick={() => setChoice(o.key)}>
-                  {o.label}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-        {choice === 'custom' && (
-          <div className="sheet-row">
-            <label className="sheet-row-label" htmlFor="pb-amount">Other amount ({currencySymbol})</label>
-            <input autoComplete="off" id="pb-amount" className="sheet-row-input tabular-nums" type="number" min="0" step="0.01" inputMode="decimal" placeholder="0.00" value={custom} onChange={(e) => setCustom(e.target.value)} />
-          </div>
-        )}
-        <div className="sheet-row sheet-row-stack">
-          <span className="sheet-row-label">Pay from</span>
-          <div className="sheet-row-value">
-            <AccountChips
-              label="Pay from"
-              accountType={payType}
-              accountId={payFrom}
-              onChange={({ accountType, accountId }) => {
-                setPayType(accountType);
-                setPayFrom(accountId);
-              }}
-              bankAccounts={bankAccounts}
-              wallets={wallets}
-              currencySymbol={currencySymbol}
-              simulation={simulation}
-            />
-          </div>
-        </div>
-        <div className="sheet-row">
-          <span className="sheet-row-label">Date</span>
-          <div className="sheet-row-value">
-            <DatePicker compact value={date} onChange={setDate} required />
-          </div>
-        </div>
-      </div>
-      <FloorBreachNotice check={floorCheck} currencySymbol={currencySymbol} />
-      {error && <div className="hl-error" role="alert">{error}</div>}
-      <div className="sheet-actions">
-        <Button variant="primary" type="submit" disabled={saving}>{saving ? 'Saving…' : anywayLabel(`Pay ${money(amount, currencySymbol)}`, floorCheck)}</Button>
-      </div>
-    </form>
-  );
-}
-
 /**
  * Credit cards on the Accounts screen (ADR 0070): what is owed, this cycle, the
  * bill to confirm or pay, and the Card Payability Score with what to do about it.
@@ -418,8 +310,6 @@ export function CardsPanel({
   currencySymbol = '₹',
   isReviewMode = false,
   onChanged,
-  // In the app, paying a bill opens the entry sheet's Move tab on this card (one payment form)
-  onPayBill,
   // Bumped by the Accounts ＋ menu to open the add-card form
   addRequest = 0
 }) {
@@ -472,10 +362,7 @@ export function CardsPanel({
     // "Confirm & pay": go straight to paying the bill just confirmed
     if (opts?.payNext && confirmedCard) {
       const fresh = (list || []).find((c) => c.id === confirmedCard.id) || confirmedCard;
-      if (fresh.openBill) {
-        if (onPayBill) onPayBill(fresh, fresh.openBill);
-        else setModal({ kind: 'pay', card: fresh, bill: fresh.openBill });
-      }
+      if (fresh.openBill) setModal({ kind: 'pay', card: fresh, bill: fresh.openBill });
     }
   };
 
@@ -483,7 +370,7 @@ export function CardsPanel({
     add: 'Add credit card',
     edit: 'Edit card',
     confirm: `Confirm ${modal?.card?.name} bill`,
-    pay: `Pay ${modal?.card?.name} bill`
+    pay: 'Pay bill'
   }[modal?.kind];
 
   // One line per card for the collapsed row: the bill state matters more than the cycle days
@@ -583,7 +470,7 @@ export function CardsPanel({
                           {bill.isOverdue ? ` since ${dayLabel(bill.dueDate)}` : ` by ${dayLabel(bill.dueDate)}`}
                           {bill.minimumDue ? ` (minimum ${money(Math.min(bill.minimumDue, bill.remaining), currencySymbol)})` : ''}
                         </span>
-                        {!isReviewMode && <Button size="sm" variant="primary" onClick={() => (onPayBill ? onPayBill(card, bill) : setModal({ kind: 'pay', card, bill }))}>Pay bill</Button>}
+                        {!isReviewMode && <Button size="sm" variant="primary" onClick={() => setModal({ kind: 'pay', card, bill })}>Pay bill</Button>}
                       </div>
                     )}
 
