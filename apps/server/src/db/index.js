@@ -431,6 +431,38 @@ export async function syncEmailCodesSchema() {
   `);
 }
 
+/** Profiles and following (ADR 0094). Only adds tables. Idempotent. */
+export async function syncProfilesSchema() {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS "profiles" (
+      "user_id" uuid PRIMARY KEY REFERENCES "users"("id") ON DELETE CASCADE,
+      "handle" text NOT NULL UNIQUE,
+      "name" text NOT NULL,
+      "created_at" timestamp with time zone DEFAULT now() NOT NULL,
+      "updated_at" timestamp with time zone DEFAULT now() NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS "follows" (
+      "id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      "follower_id" uuid NOT NULL REFERENCES "profiles"("user_id") ON DELETE CASCADE,
+      "followed_id" uuid NOT NULL REFERENCES "profiles"("user_id") ON DELETE CASCADE,
+      "status" text DEFAULT 'pending' NOT NULL,
+      "created_at" timestamp with time zone DEFAULT now() NOT NULL,
+      CONSTRAINT "chk_follow_status" CHECK (status IN ('pending', 'accepted')),
+      CONSTRAINT "chk_follow_not_self" CHECK (follower_id <> followed_id)
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS "uq_follows_pair" ON "follows" ("follower_id", "followed_id");
+    CREATE INDEX IF NOT EXISTS "idx_follows_followed" ON "follows" ("followed_id");
+    CREATE TABLE IF NOT EXISTS "follow_records" (
+      "person_fund_id" uuid PRIMARY KEY REFERENCES "person_funds"("id") ON DELETE CASCADE,
+      "follow_id" uuid NOT NULL REFERENCES "follows"("id") ON DELETE CASCADE
+    );
+    CREATE INDEX IF NOT EXISTS "idx_follow_records_follow" ON "follow_records" ("follow_id");
+    ALTER TABLE "profiles" ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE "follows" ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE "follow_records" ENABLE ROW LEVEL SECURITY;
+  `);
+}
+
 /** A goal may have no month (ADR 0082). Only drops a constraint, so no row changes. Idempotent. */
 export async function syncGoalWithoutMonthSchema() {
   await pool.query(`ALTER TABLE "goals" ALTER COLUMN "month_id" DROP NOT NULL;`);
@@ -650,7 +682,10 @@ export const CORE_APP_TABLES = [
   'person_funds',
   'card_statements',
   'idempotency_keys',
-  'email_codes'
+  'email_codes',
+  'profiles',
+  'follows',
+  'follow_records'
 ];
 
 // Supabase serves the public schema over its REST API to the anon and authenticated roles.
@@ -737,6 +772,7 @@ export async function runMigrations() {
     await syncDetectionTransferSchema();
     await syncSessionVersionSchema();
     await syncEmailCodesSchema();
+    await syncProfilesSchema();
     await syncGoalWithoutMonthSchema();
     await syncPlannedItemsToTransactions();
     await syncDatabaseNormalFormsAndConstraints();
@@ -794,6 +830,7 @@ export async function readSchemaState() {
       EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'detections' AND column_name = 'location_lng') AS has_detection_transfer_columns,
       EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'users' AND column_name = 'session_version') AS has_session_version,
       EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'users' AND column_name = 'email_verified_at') AS has_email_codes,
+      EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'follow_records') AS has_profiles,
       EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'goals' AND column_name = 'month_id' AND is_nullable = 'NO') AS goal_month_required,
       EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'trg_transactions_sync_balance') AS has_balance_trigger,
       EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = $1) AS has_opening_trigger,
@@ -875,6 +912,10 @@ export async function ensureDatabaseInitialized() {
         if (!state.has_email_codes) {
           console.log('[DevOps Auto-Init] Adding the email codes table and column...');
           await syncEmailCodesSchema();
+        }
+        if (!state.has_profiles) {
+          console.log('[DevOps Auto-Init] Adding the profile and follow tables...');
+          await syncProfilesSchema();
         }
         if (state.goal_month_required) {
           console.log('[DevOps Auto-Init] Allowing goals without a month...');

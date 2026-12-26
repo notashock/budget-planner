@@ -14,6 +14,7 @@ import { AppToast } from './components/AppToast.jsx';
 import { SettleSheet, needsPayDetails } from './components/SettleSheet.jsx';
 import { CancelGoalSheet } from './components/CancelGoalSheet.jsx';
 import { AuthScreen } from './components/AuthScreen.jsx';
+import { ProfileSheet } from './components/ProfileSheet.jsx';
 import { AccountSecuritySheet } from './components/AccountSecuritySheet.jsx';
 import { ErrorBoundary } from './components/ErrorBoundary.jsx';
 import { LoadErrorScreen, LoadErrorBanner } from './components/LoadError.jsx';
@@ -184,6 +185,7 @@ export default function App() {
   const [autoOpenAddBank, setAutoOpenAddBank] = useState(false);
   const [isSalarySafelineOpen, setIsSalarySafelineOpen] = useState(false);
   const [accountSheet, setAccountSheet] = useState(null); // 'password' | 'email' | 'confirm'
+  const [profileOpen, setProfileOpen] = useState(false);
   const [migrationModalOpen, setMigrationModalOpen] = useState(false);
   const [rolloverModalOpen, setRolloverModalOpen] = useState(false);
 
@@ -1453,6 +1455,8 @@ export default function App() {
       onLogout={handleLogout}
       onLogoutEverywhere={handleLogoutEverywhere}
       onOpenAccount={setAccountSheet}
+      onOpenProfile={() => setProfileOpen(true)}
+      loadProfile={api.getProfile}
       themeMode={themeMode}
       onCycleTheme={cycleTheme}
       accentMode={accentMode}
@@ -1742,6 +1746,12 @@ export default function App() {
         }}
       />
       <AppToast toast={toast} onDismiss={() => setToast(null)} />
+
+      <ProfileSheet
+        isOpen={profileOpen}
+        onClose={() => setProfileOpen(false)}
+        currencySymbol={currentMonth?.currencySymbol || settings?.currencySymbol || '₹'}
+      />
 
       {/* Salary & Safeline Linking Modal */}
       <AccountSecuritySheet

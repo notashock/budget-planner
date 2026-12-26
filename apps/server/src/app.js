@@ -34,7 +34,9 @@ import { v1ReportsRouter } from './routes/v1/reports.js';
 import { v1PersonFundsRouter } from './routes/v1/personFunds.js';
 import { v1CardsRouter } from './routes/v1/cards.js';
 import { v1DetectionsRouter, v1CaptureRouter } from './routes/v1/capture.js';
+import { v1ProfileRouter, v1FollowsRouter } from './routes/v1/profile.js';
 import { v1PlacesRouter } from './routes/v1/places.js';
+import { v1CategoriesRouter } from './routes/v1/categories.js';
 import { ensureDatabaseInitialized, isDatabaseInitialized, pool } from './db/index.js';
 import { idempotency, createPgIdempotencyStore } from './middleware/idempotency.js';
 
@@ -127,6 +129,9 @@ export function createApp(options = {}) {
   app.use('/api/v1/detections', v1DetectionsRouter);
   app.use('/api/v1/capture', v1CaptureRouter);
   app.use('/api/v1/places', v1PlacesRouter);
+  app.use('/api/v1/profile', v1ProfileRouter);
+  app.use('/api/v1/follows', v1FollowsRouter);
+  app.use('/api/v1/categories', v1CategoriesRouter);
 
   // Legacy routes that have a v1 equivalent log a one-line deprecation notice.
   // Test runs stay quiet unless a test passes its own logger.

@@ -36,6 +36,14 @@ _Avoid_: Paired transfer, double-entry transfer, split transfer, transfer legs, 
 A running record of money between the user and one named person. Direction `held` means the person's money is with the user and must be given back; direction `lent` means the user's money is with the person and is owed back. The outstanding amount is derived from its pass-through transactions; the record is `open` until it nets to zero, then `settled`.
 _Avoid_: Loan account, IOU, debt item, borrowed income.
 
+**Profile**:
+A name and a unique username (`handle`) a user may create. Without one, a user can neither follow nor be found.
+_Avoid_: Account (that is a bank account), public page.
+
+**Follow**:
+A one-way link from one profile to another that counts once the followed person accepts it. It shows the follower only what is outstanding between the two of them, taken from the Person Funds the followed person marked as being about that follower (ADR 0094).
+_Avoid_: Friend, contact, shared budget.
+
 **Pass-Through Transaction**:
 A cash movement linked to a Person Fund (`origin` = `held_in`, `held_return`, `lent_out` or `lent_repaid`). It changes account balances but is never income or expense, so it is excluded from spending totals, categories, burn rate and the month-end review.
 _Avoid_: Temporary income, refundable expense, fake transfer.
@@ -175,6 +183,10 @@ _Avoid_: Default browser-rendered selects with OS-native chrome.
 **Searchable Match Popover**:
 A floating interactive item picker in the transaction logger featuring quick filter search, a clean continuous list with compact inline tags (`recurring`, `fixed`) without cumbersome group headers, and direct unexpected spending drawdown selection.
 _Avoid_: Dense unsearchable native select tags or cluttered category section headers.
+
+### Category Model
+What suggests a category for a description, learned only from the same user's own labelled spends (ADR 0095). A correction teaches it. It suggests nothing when it is not sure enough for that user.
+_Avoid_: A model shared between users, or stored weights.
 
 **Holistic Month Review**:
 An end-of-month audit popup integrating the **Dynamic Survival Cushion** (free surplus remaining and safe velocity burn pace), fixed and recurring commitments (rent, EMIs, recurring subscriptions), categorized spending breakdown, and projected next-month survival cushion recommendations.

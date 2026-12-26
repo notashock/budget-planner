@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:budget_mobile/engine/category_book.dart';
+import 'package:budget_mobile/engine/category_model.dart';
 import 'package:budget_mobile/engine/engine.dart';
 import 'package:budget_mobile/modals/unified_entry_modal.dart';
 import 'package:budget_mobile/providers/budget_provider.dart';
@@ -70,7 +71,7 @@ void main() {
       // Category pills follow use, so take the second-ranked (unselected) one.
       final unselectedCategory = CategoryBook.rank(
         uses: CategoryBook.usesFrom(budget.transactionModels),
-        defaults: const ['Food', 'Travel', 'Utilities', 'Health'],
+        defaults: defaultSpendCategories,
       ).top[1];
       for (final label in ['${moneySymbol}100', '${moneySymbol}500', '${moneySymbol}1k', unselectedCategory, 'Spend']) {
         // Blank labels measure ~0; 50 leaves room for softer anti-aliasing on CI's Linux fonts.

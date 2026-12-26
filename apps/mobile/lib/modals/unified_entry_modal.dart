@@ -15,12 +15,14 @@ import '../models/month_detail.dart';
 import '../models/person_fund.dart';
 import '../models/transaction.dart';
 import '../engine/category_suggest.dart';
+import '../engine/category_model.dart';
 import '../engine/category_book.dart';
 import '../engine/entry_assists.dart';
 import '../engine/places.dart';
 import '../services/place_service.dart';
 import 'mark_paid_modal.dart';
 import 'salary_safeline_modal.dart';
+import '../services/category_learner.dart';
 import '../services/entry_memory.dart';
 import '../widgets/sheet_header.dart';
 import '../widgets/choice_rail.dart';
@@ -195,11 +197,12 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
 
   // Category Selection
   /// Built-in categories; learned ones (see CategoryBook) rank above them.
-  final List<String> _quickCategories = const ['Food', 'Travel', 'Utilities', 'Health'];
+  final List<String> _quickCategories = defaultSpendCategories;
 
   /// Categories ranked by use: the top few as pills, the rest under "Other".
   ({List<String> top, List<String> rest}) _categories(BudgetProvider budget) => CategoryBook.rank(
-        uses: [...CategoryBook.usesFrom(budget.transactionModels), ...?_memory?.categoryUses()],
+        // The whole history once it has loaded, else this month and what this phone saw
+        uses: CategoryLearner.uses ?? [...CategoryBook.usesFrom(budget.transactionModels), ...?_memory?.categoryUses()],
         defaults: _quickCategories,
       );
 
@@ -313,6 +316,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
     if (_isEditing) _editSnapshot = _editValues(budget);
     _placeAhead();
 
+    CategoryLearner.refresh(budget.api);
     // Remembered: the account used last time for this kind of entry
     EntryMemory.load().then((memory) {
       if (!mounted) return;
@@ -608,7 +612,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
     _clearError();
     if (_categoryTouched) return;
     if (_activeType != EntryType.transaction && _activeType != EntryType.item) return;
-    final suggested = suggestCategory(value, allowed: _knownCategories(context.read<BudgetProvider>()), remembered: _memory?.categoryFor);
+    final suggested = suggestCategory(value, model: CategoryLearner.model, remembered: _memory?.categoryFor);
     if (suggested != null && (suggested != _selectedCategory || _isCustomCategory)) {
       setState(() {
         _selectedCategory = suggested;
@@ -2461,6 +2465,10 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
       Haptics.confirm();
       // Remember the account (and the category for this description) for next time
       final memory = _memory ?? await EntryMemory.load();
+      // An edit teaches the category model too: that is how a wrong category is corrected
+      if ((_activeType == EntryType.transaction && _txType != 'income') || _activeType == EntryType.item) {
+        CategoryLearner.teach(_nameCtrl.text, cat);
+      }
       if (_isEditing) {
         if (mounted) Navigator.pop(context);
         return;
