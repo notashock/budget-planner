@@ -153,6 +153,7 @@
 }
 
 .upcoming-when.pcard-warn { color: var(--warn-ink); font-weight: 600; }
+.upcoming-when.pcard-good { color: var(--good-ink); font-weight: 600; }
 .upcoming-when.pcard-bad { color: var(--bad-ink); font-weight: 600; }
 
 .pcard-bar {

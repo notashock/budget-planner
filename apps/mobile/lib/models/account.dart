@@ -168,6 +168,14 @@ class CardStatement {
   final int? minimumDue;
   final StatementStatus status;
 
+  /// Paid towards this bill, and what is left of it (nothing once the next bill took it over).
+  final int paid;
+  final int remaining;
+
+  /// Where the bill stands after its payments: draft, open, partial, overdue, paid or carried.
+  final String state;
+  final bool paidLate;
+
   const CardStatement({
     required this.id,
     required this.cycleStart,
@@ -178,6 +186,10 @@ class CardStatement {
     this.newSpend = 0,
     this.statementAmount,
     this.minimumDue,
+    this.paid = 0,
+    this.remaining = 0,
+    this.state = '',
+    this.paidLate = false,
   });
 
   static const _statuses = {
@@ -199,6 +211,10 @@ class CardStatement {
       statementAmount: r.optMoney('statementAmount'),
       minimumDue: r.optMoney('minimumDue'),
       status: _statuses[r.optString('status')] ?? StatementStatus.unknown,
+      paid: r.optMoney('paid') ?? 0,
+      remaining: r.optMoney('remaining') ?? 0,
+      state: r.optString('state') ?? r.optString('status') ?? '',
+      paidLate: r.flag('paidLate'),
     );
   }
 

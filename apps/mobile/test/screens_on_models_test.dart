@@ -4,8 +4,10 @@ import 'package:budget_mobile/providers/budget_provider.dart';
 import 'package:budget_mobile/screens/accounts_screen.dart';
 import 'package:budget_mobile/screens/goals_screen.dart';
 import 'package:budget_mobile/screens/plan_screen.dart';
+import 'package:budget_mobile/widgets/card_plan.dart';
 import 'package:budget_mobile/widgets/plan_cards.dart';
 import 'package:budget_mobile/widgets/plan_glance.dart';
+import 'package:budget_mobile/widgets/timeline_list.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -323,8 +325,32 @@ void main() {
               if (sim[key] is List) sim[key] = [...sim[key] as List, ...events];
             }
           })))!;
+      // The card's own bills, months and entries
+      final amex = Map<String, dynamic>.from((fb.fixtures['cards'] as List).last as Map);
+      final generated = Map<String, dynamic>.from((amex['statements'] as List).first as Map);
+      fb.fixtures['cards'] = [
+        {
+          ...amex,
+          'id': 'card-1',
+          '_id': 'card-1',
+          'statements': [
+            {...generated, 'id': 's1', 'amount': 4000000, 'computedAmount': 4000000, 'remaining': 4000000, 'status': 'open', 'state': 'overdue'},
+            {...generated, 'id': 's2', 'amount': 1500000, 'computedAmount': 1500000, 'paid': 1500000, 'remaining': 0, 'status': 'paid', 'state': 'paid'},
+            {...generated, 'id': 's3', 'amount': 0, 'computedAmount': 0, 'remaining': 0, 'status': 'paid', 'state': 'paid'},
+          ],
+          'openBill': {...amex['openBill'] as Map, 'statementId': 's1', 'remaining': 4000000, 'isDraft': false, 'isOverdue': true},
+        },
+        {...amex, 'id': 'card-2', '_id': 'card-2', 'statements': [], 'openBill': null},
+      ];
+      for (final month in (fb.fixtures['breakdown'] as Map)['months'] as List) {
+        fb.fixtures['/api/v1/reports/breakdown/${month['year']}/${month['month']}/entries'] = [
+          {'id': 'e0', 'date': '2026-11-01', 'name': 'From bank', 'category': 'Transfer', 'amount': 150000, 'isMove': true, 'isSpend': false},
+          {'id': 'e1', 'date': '2026-11-03', 'name': 'Headphones', 'category': 'Shopping', 'amount': -200000, 'isMove': false, 'isSpend': true},
+        ];
+      }
       await pump(tester, budget, const PlanScreen(), wide: true);
       await tester.pumpAndSettle();
+      expect(find.byType(CardBills), findsNothing);
 
       final section = find.byType(PlanCardsSection);
       Finder inSection(String text) => find.descendant(of: section, matching: find.text(text));
@@ -341,13 +367,31 @@ void main() {
       expect(find.text('Limit left'), findsOneWidget);
       expect(find.text('Headphones'), findsOneWidget);
       expect(find.text('Snacks'), findsNothing);
+      expect(find.text('Payment'), findsOneWidget);
+      expect(find.byType(TimelineListWidget), findsNothing);
+
+      // Its bills: the one to pay and the paid one, not the empty one
+      Finder inBills(Finder f) => find.descendant(of: find.byType(CardBills), matching: f);
+      expect(inBills(find.text('₹40,000')), findsNWidgets(2));
+      expect(inBills(find.text('Paid')), findsOneWidget);
+      expect(inBills(find.text('₹0')), findsNothing);
+      expect(inBills(find.text('Pay bill')), findsOneWidget);
+
+      // Its months
+      expect(fb.requests.any((r) => r.url.path.endsWith('/breakdown') && r.url.queryParameters['accountId'] == 'card-1'), isTrue);
+      expect(find.text('Nov 2026'), findsOneWidget);
+      await tester.ensureVisible(find.byTooltip('Month before'));
+      await tester.tap(find.byTooltip('Month before'));
+      await tester.pumpAndSettle();
+      expect(find.text('Oct 2026'), findsOneWidget);
+      await tester.ensureVisible(find.text('Reset'));
 
       await tester.tap(find.text('Reset'));
       await tester.pumpAndSettle();
       expect(find.byType(MonthHealthHero), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('plan-card-card-2')));
       await tester.pumpAndSettle();
-      expect(find.text('Snacks'), findsOneWidget);
+      expect(find.text('No bills yet'), findsOneWidget);
       expect(find.text('Limit left'), findsNothing);
     });
 

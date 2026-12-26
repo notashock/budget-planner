@@ -5,6 +5,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('a card pill shows the limit left', () {
+    expect(cardHeadroom(2000, 10000)!.ratio, 0.8);
+    expect(cardHeadroom(2000, 10000)!.status, 'healthy');
+    expect(cardHeadroom(6000, 10000)!.status, 'warning');
+    expect(cardHeadroom(12000, 10000)!.status, 'breached');
+    expect(cardHeadroom(2000, 0), isNull);
+  });
+
   testWidgets('the money left is rounded down, never up', (tester) async {
     final allocation = buildCashAllocation(todayBalance: 13500050);
     await tester.pumpWidget(MaterialApp(

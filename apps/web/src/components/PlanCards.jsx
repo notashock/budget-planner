@@ -14,6 +14,14 @@ export function cardStatus(card, currencySymbol = '₹') {
   return { text: next ? `Next bill ${day(next)}` : '', tone: '' };
 }
 
+/** The pill's bar, as a bank's shows what is above its minimum: here, the limit left. */
+export function cardHeadroom(card) {
+  if (!(card.creditLimit > 0)) return null;
+  const amount = card.creditLimit - Math.max(0, card.outstanding || 0);
+  const ratio = Math.max(0, amount / card.creditLimit);
+  return { amount, ratio, status: amount <= 0 ? 'breached' : ratio < 0.5 ? 'warning' : 'healthy' };
+}
+
 /** Whether a timeline event is this card's: spending on it, or a payment to or from it. */
 export function isCardEvent(evt, cardId) {
   return [evt.cardAccountId, evt.cardPaymentFor, evt.cardSourceId, evt.cardDestinationId]

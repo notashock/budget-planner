@@ -1583,6 +1583,7 @@ export default function App() {
                 onPayTransaction={handleQuickPay}
                 onEditTransaction={handleEditItem}
                 onCancelTransaction={handleCancelTransaction}
+                onCardChanged={handleHeldLentChanged}
               />
             )
           )}

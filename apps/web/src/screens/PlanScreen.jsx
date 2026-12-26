@@ -2,7 +2,7 @@ import React, { useState, useMemo, useRef, useEffect } from 'react';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
 import { playEntrance } from '../components/entranceMotion.js';
-import { formatCurrency, formatCurrencyWhole, calculateIrregularMetrics, getHeadroom, summarizeLowPoints, splitPaidAndPlanned, getMonthVerdict } from '@budget/engine';
+import { formatCurrency, formatCurrencyWhole, calculateIrregularMetrics, getHeadroom, getUpcomingOutflows, summarizeLowPoints, splitPaidAndPlanned, getMonthVerdict } from '@budget/engine';
 import { isCurrentCalendarMonth as isActiveCycleMonth } from '../utils/liveBalance.js';
 import {
   IrregularHeroCards,
@@ -14,7 +14,8 @@ import { UpcomingOutflows } from '../components/UpcomingOutflows.jsx';
 import { RunwayGauge } from '../components/RunwayGauge.jsx';
 import { BreakdownSheet } from '../components/breakdown/BreakdownSheet.jsx';
 import { TimelineList } from '../components/TimelineList.jsx';
-import { PlanCardsSection, PlanCardSummary, isCardEvent } from '../components/PlanCards.jsx';
+import { CardBills, CardMonths } from '../components/CardPlan.jsx';
+import { PlanCardsSection, PlanCardSummary, cardHeadroom, isCardEvent } from '../components/PlanCards.jsx';
 import { PlusIcon, BuildingLibraryIcon, CreditCardIcon, WalletIcon, ArrowRightLeftIcon, EyeIcon } from '../components/Icons.jsx';
 import { AccountPills } from '../components/AccountPills.jsx';
 import { ScreenHeader } from '../components/ScreenHeader.jsx';
@@ -46,6 +47,7 @@ export function PlanScreen({
   onEditTransaction = null,
   onCancelTransaction = null,
   onVerdictChange = null,
+  onCardChanged = null,
   selectedAccountId: controlledAccountId,
   onSelectAccount,
   monthMenu = null
@@ -362,6 +364,12 @@ export function PlanScreen({
       ? realTodayStr
       : (monthStartStr && monthStartStr > realTodayStr ? monthStartStr : null);
 
+  // A card's own bills are listed with their payments, so Due soon holds only what will be charged to it
+  const cardDueEvents = selectedCard ? activeEvents.filter((ev) => String(ev.cardPaymentFor || '') !== String(selectedCard.id)) : [];
+  const cardHasDue = getUpcomingOutflows(cardDueEvents, upcomingTodayStr).items.length > 0;
+  // Nothing is settled in a month still to come, so a card shows its planned entries there
+  const isUpcomingMonth = Boolean(upcomingTodayStr) && !isCurrentCalendarMonth;
+
   const handlePayUpcoming = (evt) => {
     const targetId = evt.transactionId || evt.itemId || evt._id || evt.id;
     if (!targetId) return;
@@ -415,7 +423,8 @@ export function PlanScreen({
       label: c.name,
       Icon: CreditCardIcon,
       amount: `${c.outstanding > 0 ? '−' : ''}${formatCurrencyWhole(c.outstanding || 0, month.currencySymbol)}`,
-      breached: Boolean(c.openBill?.isOverdue)
+      breached: Boolean(c.openBill?.isOverdue),
+      headroom: cardHeadroom(c)
     }))
   ];
 
@@ -755,9 +764,24 @@ export function PlanScreen({
         </MonthHealthHero>
         )}
 
+      {selectedCard && (
+        <ErrorBoundary title="Bills unavailable">
+          <CardBills
+            key={selectedCard.id}
+            card={selectedCard}
+            version={simulation}
+            currencySymbol={month.currencySymbol}
+            isReviewMode={isReviewMode}
+            onPayBill={(card) => onOpenUnifiedEntry?.('transfer', { moveTarget: 'card', cardId: card.id })}
+            onChanged={onCardChanged}
+          />
+        </ErrorBoundary>
+      )}
+
+      {(!selectedCard || cardHasDue) && (
       <ErrorBoundary title="Upcoming payments unavailable">
         <UpcomingOutflows
-          events={activeEvents}
+          events={selectedCard ? cardDueEvents : activeEvents}
           todayStr={upcomingTodayStr}
           currencySymbol={month.currencySymbol}
           isReviewMode={isReviewMode}
@@ -767,6 +791,7 @@ export function PlanScreen({
           unbilled={!isFilteringAccount && !selectedCard && !isReviewMode ? simulation?.unbilledCards : null}
         />
       </ErrorBoundary>
+      )}
 
         {!isFilteringAccount && !selectedCard && (
           <PlanCardsSection cards={cards} currencySymbol={month.currencySymbol} onSelect={setSelectedAccountId} />
@@ -801,7 +826,20 @@ export function PlanScreen({
         )}
       />
 
-      {/* The day-by-day timeline stays on the page */}
+      {selectedCard && !isUpcomingMonth && (
+        <ErrorBoundary title="Card months unavailable">
+          <CardMonths
+            key={`${selectedCard.id}|${month.year}-${month.month}`}
+            card={selectedCard}
+            monthKey={`${month.year}-${pad2(month.month)}`}
+            version={simulation}
+            currencySymbol={month.currencySymbol}
+          />
+        </ErrorBoundary>
+      )}
+
+      {/* The day-by-day timeline stays on the page; a card's own entries are listed with its months */}
+      {(!selectedCard || isUpcomingMonth) && (
       <div className="dashboard-bottom-timeline">
         <ErrorBoundary title="Transactions timeline encountered an issue">
           <TimelineList
@@ -827,6 +865,7 @@ export function PlanScreen({
           />
         </ErrorBoundary>
       </div>
+      )}
     </div>
   );
 }

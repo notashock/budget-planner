@@ -14,6 +14,7 @@ import '../engine/plan_insights.dart';
 import '../modals/pay_with_undo.dart';
 import '../modals/cancel_with_undo.dart';
 import '../widgets/plan_glance.dart';
+import '../widgets/card_plan.dart';
 import '../widgets/plan_cards.dart';
 import '../widgets/irregular_dashboard.dart';
 import '../engine/income_engine.dart';
@@ -109,6 +110,14 @@ class _PlanScreenState extends State<PlanScreen> {
     final selectedCard = cards.where((c) => c.account.id == _selectedAccountId).firstOrNull;
     final shownEvents = selectedCard == null ? activeEvents : eventsForCard(_unifiedSimulation(budget), selectedCard.account.id);
 
+    // A card's own bills are listed with their payments, so Due soon holds only what will be charged to it
+    final cardDueEvents = [
+      if (selectedCard != null)
+        for (final e in shownEvents!)
+          if ('${e.raw['cardPaymentFor']}' != selectedCard.account.id) e,
+    ];
+    final cardHasDue = upcomingToday != null && getUpcomingOutflows(cardDueEvents, upcomingToday).items.isNotEmpty;
+
     void openDetails() => Navigator.of(context).push(MaterialPageRoute(
           builder: (context) => BreakdownScreen(
             monthKey: '$monthYear-${monthNum.toString().padLeft(2, '0')}',
@@ -198,10 +207,19 @@ class _PlanScreenState extends State<PlanScreen> {
                   currencySymbol: currencySymbol,
                 ),
               )),
-              if (upcomingToday != null || unbilled != null) ...[
+              if (selectedCard != null) ...[
+                const SizedBox(height: 12),
+                FadeSlideIn(key: const ValueKey('in-bills'), index: 1, child: CardBills(
+                  key: ValueKey('bills-${selectedCard.account.id}'),
+                  cardId: selectedCard.account.id,
+                  currencySymbol: currencySymbol,
+                  canPay: !month.isClosed,
+                )),
+              ],
+              if (selectedCard == null ? upcomingToday != null || unbilled != null : cardHasDue) ...[
                 const SizedBox(height: 12),
                 FadeSlideIn(key: const ValueKey('in-due'), index: 1, child: DueSoonCard(
-                  events: selectedCard == null ? activeSimulation.allEvents : shownEvents!,
+                  events: selectedCard == null ? activeSimulation.allEvents : cardDueEvents,
                   today: upcomingToday,
                   currencySymbol: currencySymbol,
                   onPay: (e) => _payUpcoming(context, e, realToday, selectedAccount?.id),
@@ -218,6 +236,15 @@ class _PlanScreenState extends State<PlanScreen> {
               ],
               const SizedBox(height: 12),
 
+              // A card's own entries are listed with its months; nothing is settled in a month still to come
+              if (selectedCard != null && !isFutureMonth)
+                CardMonths(
+                  key: ValueKey('months-${selectedCard.account.id}-$monthYear-$monthNum'),
+                  cardId: selectedCard.account.id,
+                  monthKey: '$monthYear-${monthNum.toString().padLeft(2, '0')}',
+                  currencySymbol: currencySymbol,
+                )
+              else
               // 6. Interactive Timeline Card
               TimelineListWidget(
                 simulation: activeSimulation,
@@ -369,6 +396,7 @@ class _PlanScreenState extends State<PlanScreen> {
             amount: '${(c.account.owed ?? 0) > 0 ? '−' : ''}${money(c.account.owed ?? 0)}',
             icon: WebIcons.creditCard,
             hasBreach: c.openBill?.isOverdue ?? false,
+            headroom: cardHeadroom(c.account.owed ?? 0, c.account.creditLimit ?? 0),
           ),
       ],
     );

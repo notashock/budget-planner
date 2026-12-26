@@ -74,6 +74,14 @@ Headroom getHeadroom(int balance, int minimum) {
   return Headroom(amount, balance > 0 ? (amount / balance).clamp(0.0, 1.0) : 0.0, status);
 }
 
+/// The bar on a card's pill: the limit left (web's cardHeadroom).
+Headroom? cardHeadroom(int owed, int limit) {
+  if (limit <= 0) return null;
+  final amount = limit - (owed < 0 ? 0 : owed);
+  final ratio = amount <= 0 ? 0.0 : amount / limit;
+  return Headroom(amount, ratio, amount <= 0 ? 'breached' : (ratio < 0.5 ? 'warning' : 'healthy'));
+}
+
 class MonthVerdict {
   const MonthVerdict(this.key, this.label);
   final String key; // critical | tight | good

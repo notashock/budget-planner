@@ -1,22 +1,24 @@
 /* The Details window: spending and saving by day, month and year.
    Spending is the accent (--brand, which the user can change), bills a lighter step of it, money in
    plain ink: grey in dark, where a device accent can be nearly as light as white. */
-.bd-sheet.ui-sheet {
+.bd {
   --bd-in: var(--text);
   --bd-bill: color-mix(in srgb, var(--brand) 45%, var(--surface));
+}
+.bd-sheet.ui-sheet {
   max-height: calc(100dvh - 12px);
   height: calc(100dvh - 12px);
 }
-[data-theme='dark'] .bd-sheet.ui-sheet { --bd-in: var(--text-muted); }
+[data-theme='dark'] .bd { --bd-in: var(--text-muted); }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .bd-sheet.ui-sheet { --bd-in: var(--text-muted); }
+  :root:not([data-theme='light']) .bd { --bd-in: var(--text-muted); }
 }
 /* Black and white: money in and bills are greys well apart from the accent and each other */
-:root:not([data-accent]) .bd-sheet.ui-sheet {
+:root:not([data-accent]) .bd {
   --bd-in: var(--text-muted);
   --bd-bill: color-mix(in srgb, var(--brand) 32%, var(--surface));
 }
-[data-theme='dark']:not([data-accent]) .bd-sheet.ui-sheet { --bd-in: var(--text-secondary); }
+[data-theme='dark']:not([data-accent]) .bd { --bd-in: var(--text-secondary); }
 @media (min-width: 768px) {
   .bd-sheet.ui-sheet { max-height: 92vh; height: 92vh; }
 }
@@ -280,6 +282,11 @@ button.bd-date { cursor: pointer; }
 .bd-entry-name small { display: block; font-size: var(--fs-xs); color: var(--text-muted); }
 .bd-entry-amount { font-weight: 600; color: var(--text); }
 .bd-entry-amount.is-in { color: var(--good-ink); }
+
+/* A card's entries by day */
+.cplan-day + .cplan-day { margin-top: var(--space-2); }
+.cplan-day .bd-day-head { font-size: var(--fs-sm); }
+.cplan-day .bd-entries { max-height: none; font-size: var(--fs-sm); }
 
 /* Categories */
 .bd-rows,

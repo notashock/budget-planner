@@ -196,7 +196,7 @@ function CardForm({ card = null, bankAccounts, wallets, currencySymbol, onSaved 
 }
 
 /** Confirm a generated bill, editing it to match the bank's statement if needed. */
-function ConfirmBillForm({ card, statement, currencySymbol, onSaved }) {
+export function ConfirmBillForm({ card, statement, currencySymbol, onSaved }) {
   const [amount, setAmount] = useState(toMajorInput(statement.amount));
   const [minimum, setMinimum] = useState(toMajorInput(statement.minimumDue));
   const [dueDate, setDueDate] = useState(statement.dueDate);
