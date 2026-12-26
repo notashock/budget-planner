@@ -29,8 +29,13 @@ void Function() bindUserScope(AuthProvider auth, BudgetProvider budget) {
     if (previous == null) return;
     budget.clearForSignOut();
     EntryMemory.clear();
-    // The phone's SMS capture belonged to that user (C-29).
-    CaptureService.instance.wipe();
+    // The phone's SMS capture belongs to that user (C-29). A sign-out has turned it
+    // off already; a login that only ended keeps it for when they sign in again.
+    if (next == null) {
+      CaptureService.instance.loginEnded();
+    } else {
+      CaptureService.instance.wipe();
+    }
   }
 
   auth.addListener(onAuthChanged);

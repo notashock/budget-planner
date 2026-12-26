@@ -30,7 +30,7 @@ vi.mock('../components/MonthMenu.jsx', () => ({
 vi.mock('../components/OnboardingModal.jsx', () => ({ OnboardingModal: () => <div data-testid="onboarding" /> }));
 
 import App from '../App.jsx';
-import { api } from '../api.js';
+import { api, setUnauthorizedHandler } from '../api.js';
 import { ConfirmProvider } from '../components/ui/ConfirmDialog.jsx';
 
 const bank = { id: 'b1', name: 'HDFC', type: 'bank', currentBalance: 1000 };
@@ -71,6 +71,23 @@ describe('App start-up', () => {
     api.getMe.mockResolvedValue({ user: null });
     renderApp();
     await waitFor(() => expect(document.querySelector('input[type="password"]')).toBeTruthy());
+  });
+
+  it('goes back to sign-in after signing out', async () => {
+    api.logout.mockResolvedValue({});
+    renderApp();
+    await screen.findByTestId('plan');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Account Settings' })[0]);
+    fireEvent.click(await screen.findByText('Sign out'));
+    await waitFor(() => expect(document.querySelector('input[type="password"]')).toBeTruthy());
+  });
+
+  it('goes back to sign-in with a notice when the session ends', async () => {
+    renderApp();
+    await screen.findByTestId('plan');
+    act(() => setUnauthorizedHandler.mock.calls.findLast(([fn]) => fn)[0]());
+    expect(await screen.findByText('Your session expired. Please sign in again.')).toBeInTheDocument();
+    expect(document.querySelector('input[type="password"]')).toBeTruthy();
   });
 
   it('never shows first-run setup because a load failed', async () => {

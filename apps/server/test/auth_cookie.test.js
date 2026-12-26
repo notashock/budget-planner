@@ -10,6 +10,7 @@ describe('Web auth via httpOnly cookie, mobile via Bearer', () => {
   let app;
   let authCookie;
   let token;
+  const email = `cookie_${Date.now()}@example.com`;
 
   beforeAll(async () => {
     await runMigrations();
@@ -17,14 +18,17 @@ describe('Web auth via httpOnly cookie, mobile via Bearer', () => {
     const reg = await request(app)
       .post('/api/auth/register')
       .set('X-Requested-With', 'fetch')
-      .send({ email: `cookie_${Date.now()}@example.com`, password: 'Password123!' });
+      .send({ email, password: 'Password123!' });
     expect(reg.status).toBe(201);
-    token = reg.body.data?.token || reg.body.token;
     const raw = cookieFrom(reg);
     expect(raw).toBeDefined();
     expect(raw).toMatch(/HttpOnly/i);
     expect(raw).toMatch(/SameSite=Lax/i);
     authCookie = raw.split(';')[0];
+    // The mobile app signs in without X-Requested-With and keeps the token itself
+    const mobile = await request(app).post('/api/auth/login').send({ email, password: 'Password123!' });
+    token = mobile.body.data.token;
+    expect(token).toBeTruthy();
   });
 
   it('authenticates with the cookie alone (nothing stored by page scripts)', async () => {

@@ -5,6 +5,7 @@ import * as s from '../db/schema.js';
 import { requireAuth } from '../middleware/auth.js';
 import { serialize } from '../utils/serializer.js';
 import { validateUserAccount } from '../services/accountValidation.js';
+import { safeError } from '../utils/safeError.js';
 
 export const settingsRouter = express.Router();
 settingsRouter.use(requireAuth);
@@ -30,7 +31,7 @@ settingsRouter.get('/', async (req, res) => {
     }
     return res.json(serialize(userSettings));
   } catch (err) {
-    console.error('Settings fetch error:', err);
+    console.error('Settings fetch error:', safeError(err));
     return res.status(500).json({ error: 'Failed to fetch settings' });
   }
 });
@@ -91,7 +92,7 @@ settingsRouter.put('/', async (req, res) => {
 
     return res.json(serialize(updatedSettings));
   } catch (err) {
-    console.error('Settings update error:', err);
+    console.error('Settings update error:', safeError(err));
     return res.status(500).json({ error: 'Failed to update settings' });
   }
 });

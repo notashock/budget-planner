@@ -2,18 +2,24 @@ import express from 'express';
 import { setAuthCookie, clearAuthCookie } from '../utils/authCookie.js';
 import bcrypt from 'bcryptjs';
 import { rateLimit } from 'express-rate-limit';
-import { and, eq, isNull, sql } from 'drizzle-orm';
-import { db, withTransaction } from '../db/index.js';
+import { eq } from 'drizzle-orm';
+import { db } from '../db/index.js';
 import * as s from '../db/schema.js';
 import { config } from '../config.js';
 import { signToken } from '../utils/jwt.js';
 import { resolveAuthUser, requireAuth, isValidUuid } from '../middleware/auth.js';
 import { serialize } from '../utils/serializer.js';
 import { sharedRateLimitStore } from '../middleware/rateLimitStore.js';
+import { safeError } from '../utils/safeError.js';
+import {
+  createUser, endLogins, hashPassword, isDuplicate, isValidEmail, normalizeEmail, passwordProblem, publicUser, startLogin
+} from '../utils/credentials.js';
+import { mailer } from '../services/mailer.js';
+import { authEmailRouter, codeSendLimits, sendSignupCode } from './authEmail.js';
 
 export const authRouter = express.Router();
+authRouter.use(authEmailRouter);
 
-const MIN_PASSWORD_LENGTH = 8;
 const DAY_SEC = 24 * 60 * 60;
 
 // Checked when the email has no account, so that answer takes as long as a wrong
@@ -78,68 +84,39 @@ const registerLimiter = rateLimit({
   legacyHeaders: false,
   store: sharedRateLimitStore('register-ip'),
   passOnStoreError: true,
-  skip: () => process.env.NODE_ENV === 'test',
+  // With email codes on, the limits on sending codes apply instead
+  skip: () => process.env.NODE_ENV === 'test' || mailer.enabled(),
   message: { error: 'Too many registrations from this IP. Please try again later.' }
 });
 
-// Register new user
-authRouter.post('/register', registerLimiter, async (req, res) => {
+const signupCodeLimits = codeSendLimits.map((limit) => (req, res, next) => (mailer.enabled() ? limit(req, res, next) : next()));
+
+// Register new user. When this server can send email, this only sends a code and
+// /register/confirm creates the account (ADR 0092).
+authRouter.post('/register', registerLimiter, signupCodeLimits, async (req, res) => {
   try {
-    const { email, password } = req.body;
-    if (!email || !password || typeof email !== 'string' || typeof password !== 'string') {
+    const { password } = req.body;
+    const email = normalizeEmail(req.body.email);
+    if (!email || !password || typeof password !== 'string') {
       return res.status(400).json({ error: 'Valid email and password required' });
     }
+    if (!isValidEmail(email)) return res.status(400).json({ error: 'Enter a valid email address' });
+    const problem = passwordProblem(password);
+    if (problem) return res.status(400).json({ error: problem });
 
-    // Real validation instead of pattern blocking: a plain address with no spaces
-    // or markup characters, one @, and a dotted domain.
-    const trimmedEmail = email.trim();
-    if (trimmedEmail.length > 254 || !/^[^\s@<>()",;:]+@[^\s@<>()",;:']+\.[^\s@<>()",;:']{2,}$/.test(trimmedEmail)) {
-      return res.status(400).json({ error: 'Enter a valid email address' });
+    if (mailer.enabled()) {
+      // Apps from before email codes have nowhere to type one
+      if (req.body.emailCode !== true) {
+        return res.status(400).json({ error: 'Update the app, or refresh this page, to create an account' });
+      }
+      return await sendSignupCode(res, email);
     }
 
-    if (password.length < MIN_PASSWORD_LENGTH) {
-      return res.status(400).json({ error: `Password must be at least ${MIN_PASSWORD_LENGTH} characters` });
-    }
-
-    const normalizedEmail = email.trim().toLowerCase();
-    const existing = await db.query.users.findFirst({
-      where: eq(s.users.email, normalizedEmail)
-    });
-    if (existing) {
-      return res.status(409).json({ error: 'Email already registered' });
-    }
-
-    const passwordHash = await bcrypt.hash(password, 10);
-    const [user] = await db.insert(s.users).values({
-      email: normalizedEmail,
-      passwordHash
-    }).returning();
-
-    // Create default settings for user
-    await db.insert(s.settings).values({
-      userId: user.id,
-      defaultIncomeAmount: 0,
-      defaultIncomeCreditDay: 1,
-      defaultSafetyFloor: 0,
-      defaultUnplannedAllowance: 0,
-      currencySymbol: '₹',
-      aiAssistantEnabled: false,
-      theme: 'system'
-    });
-
-    const token = signToken(
-      { userId: user.id, email: user.email, sessionVersion: user.sessionVersion },
-      config.jwtSecret,
-      config.sessionMaxAgeDays
-    );
-
-    setAuthCookie(res, token);
-    return res.status(201).json({
-      user: { id: user.id, _id: user.id, email: user.email },
-      token
-    });
+    const user = await createUser(email, await hashPassword(password));
+    return res.status(201).json(startLogin(req, res, user));
   } catch (err) {
-    console.error('Registration error:', err);
+    if (isDuplicate(err)) return res.status(409).json({ error: 'Email already registered' });
+    console.error('Registration error:', safeError(err));
     return res.status(500).json({ error: 'Failed to register user' });
   }
 });
@@ -161,19 +138,9 @@ authRouter.post('/login', loginLimiter, loginEmailLimiter, async (req, res) => {
       return res.status(401).json({ error: 'Invalid credentials' });
     }
 
-    const token = signToken(
-      { userId: user.id, email: user.email, sessionVersion: user.sessionVersion },
-      config.jwtSecret,
-      config.sessionMaxAgeDays
-    );
-
-    setAuthCookie(res, token);
-    return res.json({
-      user: { id: user.id, _id: user.id, email: user.email },
-      token
-    });
+    return res.json(startLogin(req, res, user));
   } catch (err) {
-    console.error('Login error:', err);
+    console.error('Login error:', safeError(err));
     return res.status(500).json({ error: 'Login failed' });
   }
 });
@@ -190,18 +157,11 @@ authRouter.post('/logout', (req, res) => {
 // the capture tokens of their phones. For a lost phone or a login left behind.
 authRouter.post('/logout-everywhere', requireAuth, async (req, res) => {
   try {
-    await withTransaction(async () => {
-      await db.update(s.users)
-        .set({ sessionVersion: sql`${s.users.sessionVersion} + 1`, updatedAt: new Date() })
-        .where(eq(s.users.id, req.userId));
-      await db.update(s.captureTokens)
-        .set({ revokedAt: new Date() })
-        .where(and(eq(s.captureTokens.userId, req.userId), isNull(s.captureTokens.revokedAt)));
-    });
+    await endLogins(req.userId);
     clearAuthCookie(res);
     return res.json({ message: 'Signed out on every device' });
   } catch (err) {
-    console.error('Sign out everywhere error:', err);
+    console.error('Sign out everywhere error:', safeError(err));
     return res.status(500).json({ error: 'Could not sign out everywhere. Please try again.' });
   }
 });
@@ -235,13 +195,13 @@ authRouter.get('/me', async (req, res) => {
     }
 
     return res.json({
-      user: { id: user.id, _id: user.id, email: user.email },
+      user: publicUser(user),
       settings: serialize(userSettings),
       // Only the mobile app keeps its own token; page scripts never see the cookie's
       ...(viaBearer && renewed ? { token: renewed } : {})
     });
   } catch (err) {
-    console.error('Session retrieval error:', err);
+    console.error('Session retrieval error:', safeError(err));
     return res.status(500).json({ error: 'Failed to retrieve session' });
   }
 });

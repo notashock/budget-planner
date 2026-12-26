@@ -1,8 +1,10 @@
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/foundation.dart' show kReleaseMode, visibleForTesting;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'server_address.dart';
 
 class StorageService {
   static const String keyToken = 'budget_auth_token';
@@ -151,9 +153,12 @@ class StorageService {
     await prefs.setString(keyAccent, accent);
   }
 
-  static Future<String> getBaseUrl() async {
+  /// The picked server, or the build's own when none was picked or an older
+  /// version saved one that a released app may no longer use.
+  static Future<String> getBaseUrl({bool release = kReleaseMode}) async {
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getString(keyBaseUrl) ?? defaultBaseUrl;
+    final saved = prefs.getString(keyBaseUrl);
+    return saved != null && isAllowedServer(saved, release: release) ? saved : defaultBaseUrl;
   }
 
   static Future<void> setBaseUrl(String url) async {

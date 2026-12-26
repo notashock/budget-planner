@@ -1,6 +1,8 @@
+import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
+import '../services/server_address.dart';
 import '../services/storage_service.dart';
 
 class ServerSettingsDialog extends StatefulWidget {
@@ -13,6 +15,7 @@ class ServerSettingsDialog extends StatefulWidget {
 class _ServerSettingsDialogState extends State<ServerSettingsDialog> {
   late TextEditingController _controller;
   bool _saving = false;
+  String? _error;
 
   @override
   void initState() {
@@ -34,9 +37,6 @@ class _ServerSettingsDialogState extends State<ServerSettingsDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
     return AlertDialog(
       title: Text(
         'Server',
@@ -50,18 +50,11 @@ class _ServerSettingsDialogState extends State<ServerSettingsDialog> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'For USB testing, keep http://127.0.0.1:4000 (with adb reverse tcp:4000 tcp:4000).\nFor Wi-Fi testing, enter http://<PC_IP>:4000.',
-            style: TextStyle(
-              fontSize: 12,
-              color: isDark ? Colors.grey[400] : Colors.grey[600],
-            ),
-          ),
-          const SizedBox(height: 12),
           TextField(
             controller: _controller,
             decoration: InputDecoration(
               labelText: 'Server URL',
+              errorText: _error,
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
               isDense: true,
             ),
@@ -75,6 +68,10 @@ class _ServerSettingsDialogState extends State<ServerSettingsDialog> {
         ),
         ElevatedButton(
           onPressed: _saving ? null : () async {
+            if (!isAllowedServer(_controller.text)) {
+              setState(() => _error = kReleaseMode ? 'Enter an https:// address' : 'Enter a full address');
+              return;
+            }
             setState(() => _saving = true);
             final navigator = Navigator.of(context);
             await context.read<AuthProvider>().updateServerHost(_controller.text.trim());

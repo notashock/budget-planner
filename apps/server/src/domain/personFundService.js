@@ -9,6 +9,7 @@ import { isValidUuid } from '../middleware/auth.js';
 import { LedgerService } from './ledgerService.js';
 import { localNow } from '../utils/clock.js';
 import { monthAfterSalary } from './monthHelpers.js';
+import { safeError } from '../utils/safeError.js';
 
 /**
  * Held & Lent money (ADR 0069).
@@ -578,7 +579,7 @@ export const PersonFundService = {
         };
       });
     } catch (err) {
-      console.warn('[Simulation] Could not load held & lent context:', err.message || err);
+      console.warn('[Simulation] Could not load held & lent context:', safeError(err).message || safeError(err));
       return empty;
     }
   }

@@ -256,12 +256,32 @@ export const api = {
   // Auth
   // The server sets the httpOnly auth cookie; the token in the response body
   // is for API clients like the mobile app and is deliberately not stored here.
+  // register answers { codeSent: true } when the server confirms emails; confirmRegister then signs in.
   register: async (email, password) => {
-    const data = await request('/api/auth/register', { method: 'POST', body: JSON.stringify({ email, password }) });
+    const data = await request('/api/auth/register', { method: 'POST', body: JSON.stringify({ email, password, emailCode: true }) });
     authEpoch += 1;
     clearApiCache();
     return data;
   },
+  confirmRegister: async (body) => {
+    const data = await request('/api/auth/register/confirm', { method: 'POST', body: JSON.stringify(body) });
+    authEpoch += 1;
+    clearApiCache();
+    return data;
+  },
+  forgotPassword: (email) => request('/api/auth/password/forgot', { method: 'POST', body: JSON.stringify({ email }) }),
+  resetPassword: async (body) => {
+    const data = await request('/api/auth/password/reset', { method: 'POST', body: JSON.stringify(body) });
+    authEpoch += 1;
+    clearApiCache();
+    return data;
+  },
+  // Signs out every other device; the server gives this one a new cookie
+  changePassword: (currentPassword, newPassword) =>
+    request('/api/auth/password/change', { method: 'POST', body: JSON.stringify({ currentPassword, newPassword }) }),
+  requestEmailChange: (newEmail, password) =>
+    request('/api/auth/email/change', { method: 'POST', body: JSON.stringify({ newEmail, password }) }),
+  confirmEmailChange: (code) => request('/api/auth/email/confirm', { method: 'POST', body: JSON.stringify({ code }) }),
   login: async (email, password) => {
     const data = await request('/api/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) });
     authEpoch += 1;

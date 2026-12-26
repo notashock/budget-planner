@@ -1,5 +1,6 @@
 import { AppError } from '../utils/errors.js';
 import { getTurnaroundDurationMs } from './envelope.js';
+import { safeError } from '../utils/safeError.js';
 
 /**
  * Centralized Application Error Handling Middleware
@@ -68,7 +69,7 @@ export function errorHandler(err, req, res, next) {
     message = err.message || message;
   } else {
     // Log unexpected 500s with stack trace for server diagnostics
-    console.error(`[CRITICAL ERROR] ${req.method} ${req.originalUrl || req.url}:`, err);
+    console.error(`[CRITICAL ERROR] ${req.method} ${req.originalUrl || req.url}:`, safeError(err));
   }
 
   return res.status(statusCode).json({

@@ -1,9 +1,12 @@
-node_modules
+**/node_modules
 npm-debug.log
 .git
 .github
-.env
-.env.local
+# Secrets at any depth: apps/server is copied into the image whole
+**/.env
+**/.env.*
+!**/.env.example
+**/.jwt-dev-secret
 dist
 build
 coverage

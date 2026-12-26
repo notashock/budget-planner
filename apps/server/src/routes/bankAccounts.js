@@ -2,6 +2,7 @@ import express from 'express';
 import { requireAuth } from '../middleware/auth.js';
 import { getMigrationStatus, executeMigration } from '../services/accountMigration.js';
 import { AccountService } from '../domain/accountService.js';
+import { safeError } from '../utils/safeError.js';
 
 export const bankAccountsRouter = express.Router();
 bankAccountsRouter.use(requireAuth);
@@ -13,7 +14,7 @@ export async function migrationStatusHandler(req, res) {
     const result = await getMigrationStatus(userId);
     return res.json(result);
   } catch (err) {
-    console.error('Migration status error:', err);
+    console.error('Migration status error:', safeError(err));
     return res.status(500).json({ error: 'Failed to retrieve migration status' });
   }
 }
@@ -38,8 +39,10 @@ export async function migrateHandler(req, res) {
 
     return res.status(201).json(result);
   } catch (err) {
-    const status = err.statusCode || 500;
-    return res.status(status).json({ error: err.message || 'Migration failed' });
+    if (err.statusCode) return res.status(err.statusCode).json({ error: err.message });
+    // Anything else is a server fault, whose message can hold the failed query
+    console.error('Migration error:', safeError(err));
+    return res.status(500).json({ error: 'Migration failed' });
   }
 }
 

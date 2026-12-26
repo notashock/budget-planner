@@ -20,6 +20,11 @@ const CREATE_TABLE = `
   ALTER TABLE "rate_limits" ENABLE ROW LEVEL SECURITY;
 `;
 
+/** Drops the counts of windows that have ended: their keys hold addresses and emails. */
+export async function dropEndedWindows(pgPool) {
+  await pgPool.query(`DELETE FROM "rate_limits" WHERE "reset_at" < now()`);
+}
+
 export class PgRateLimitStore {
   /**
    * @param {{ pool: import('pg').Pool, prefix: string }} options
@@ -41,7 +46,7 @@ export class PgRateLimitStore {
       this.ready = (async () => {
         await this.pool.query(CREATE_TABLE);
         // Rows of windows that have ended carry no information: clear them once per instance
-        await this.pool.query(`DELETE FROM "rate_limits" WHERE "reset_at" < now()`);
+        await dropEndedWindows(this.pool);
       })().catch((err) => {
         this.ready = null;
         throw err;

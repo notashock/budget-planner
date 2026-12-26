@@ -6,6 +6,7 @@ import { SalaryTemplateService } from './salaryTemplateService.js';
 import { isHistoricalPastMonth } from '../domain/monthLifecycle.js';
 import { salaryTxCondition } from '../domain/monthHelpers.js';
 import { localNow } from '../utils/clock.js';
+import { safeError } from '../utils/safeError.js';
 
 function pad(n) {
   return String(n).padStart(2, '0');
@@ -149,7 +150,7 @@ export const SalaryCycleJob = {
           // One transaction per user, taking turns with that user's own saves: a failure rolls back that user's changes only
           await withUserTransaction(user.id, () => this.processUserSalaryCycles(user.id));
         } catch (err) {
-          console.error(`[SalaryCycleJob] Error processing user ${user.id}:`, err);
+          console.error(`[SalaryCycleJob] Error processing user ${user.id}:`, safeError(err));
         }
       }
 
