@@ -12,6 +12,7 @@ import '../providers/budget_provider.dart';
 import '../services/api_service.dart';
 import '../services/capture_hooks.dart';
 import '../services/capture_service.dart';
+import '../services/gmail_link.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_typography.dart';
 import '../widgets/choice_rail.dart';
@@ -66,6 +67,9 @@ class _DetectionsScreenState extends State<DetectionsScreen> {
   final Set<String> _busy = {};
   bool _loading = true;
 
+  /// Google stopped accepting the permission, so bank emails are not read.
+  bool _gmailLost = false;
+
   /// The first load finished: later ones refresh the list in place, without a spinner.
   bool _loaded = false;
   String? _error;
@@ -73,20 +77,50 @@ class _DetectionsScreenState extends State<DetectionsScreen> {
   @override
   void initState() {
     super.initState();
-    DetectionsScreen.reopened.addListener(_reload);
+    DetectionsScreen.reopened.addListener(_refresh);
+    gmailChanged.addListener(_refresh);
     CaptureService.instance.changed.addListener(_reload);
     _load();
+    _checkMail();
   }
 
   @override
   void dispose() {
-    DetectionsScreen.reopened.removeListener(_reload);
+    DetectionsScreen.reopened.removeListener(_refresh);
+    gmailChanged.removeListener(_refresh);
     CaptureService.instance.changed.removeListener(_reload);
     super.dispose();
   }
 
   void _reload() {
     if (mounted && !_loading) _load();
+  }
+
+  Future<void> _refresh() async {
+    _reload();
+    await _checkMail();
+  }
+
+  /// Reads new bank emails when Gmail is connected; what they add joins the list.
+  Future<void> _checkMail() async {
+    try {
+      final r = await _api.syncGmail();
+      if (!mounted) return;
+      final lost = r['needsReconnect'] == true;
+      if (lost != _gmailLost) setState(() => _gmailLost = lost);
+      if (((r['added'] as num?) ?? 0) > 0) await _load();
+    } on ApiException {
+      // Offline, or Gmail is: the list itself still works, and the next opening tries again
+    }
+  }
+
+  Future<void> _reconnectGmail() async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await connectGmail(_api);
+    } on ApiException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    }
   }
 
   Future<void> _load() async {
@@ -393,7 +427,7 @@ class _DetectionsScreenState extends State<DetectionsScreen> {
     final empty = _loaded && _pending.isEmpty && _waiting.isEmpty;
     final accounts = _accounts(context.watch<BudgetProvider>());
     final list = RefreshIndicator(
-      onRefresh: _load,
+      onRefresh: () => Future.wait([_load(), _checkMail()]),
       child: ListView(
         padding: EdgeInsets.fromLTRB(16, 8, 16, 32 + (widget.embedded ? MediaQuery.paddingOf(context).bottom : 0)),
         children: [
@@ -409,6 +443,15 @@ class _DetectionsScreenState extends State<DetectionsScreen> {
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
               child: Text(_error!, style: AppTypography.inter(fontSize: 13, color: p.badInk)),
+            ),
+          if (_gmailLost)
+            ListTile(
+              key: const ValueKey('gmail-reconnect'),
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(Icons.sync_problem, color: p.warnInk),
+              title: const Text('Reconnect Gmail'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: _reconnectGmail,
             ),
           if (empty) FadeSlideIn(child: _Empty()),
           if (_pending.isNotEmpty)

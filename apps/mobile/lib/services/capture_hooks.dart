@@ -7,6 +7,7 @@ import '../providers/budget_provider.dart';
 import '../screens/detections_screen.dart';
 import 'capture_service.dart';
 import 'entry_memory.dart';
+import 'gmail_link.dart';
 
 /// The categories the capture notification offers: the user's two most used
 /// for the buttons, and every known one to read a typed reply.
@@ -23,6 +24,10 @@ Future<({List<String> quick, List<String> known})> captureCategories(BudgetProvi
 /// when a capture notification was tapped, and keeps the phone's capture in
 /// step with this user (token, server, categories, catch-up scan).
 Future<void> onShellOpened(BuildContext context, {bool firstOpen = false}) async {
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  finishGmail().then((message) {
+    if (message != null) messenger?.showSnackBar(SnackBar(content: Text(message)));
+  });
   final capture = CaptureService.instance;
   if (!capture.isSupported) return;
   final target = await capture.takeLaunchTarget();

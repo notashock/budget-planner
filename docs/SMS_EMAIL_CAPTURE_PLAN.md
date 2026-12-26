@@ -4,6 +4,8 @@ Status: Phase 0 (server) built: ADR 0078, `detections`/`user_banks`/`capture_tok
 
 Phase 1 (Android) built: `apps/mobile/android/app/src/main/kotlin/.../capture` (Kotlin parser `AlertParser.kt` checked against the same corpus by `src/test/.../AlertParserTest.kt`, native SQLite queue, notification + action receiver, WorkManager send), `src/sms` (SmsReceiver, catch-up scan, discovery) and `src/nosms` flavors, Flutter `Settings > Bank SMS` setup and `Detected transactions` inbox. Differences from the plan: WorkManager sends are normal (not expedited) jobs, so Android < 12 needs no foreground notification; the notification has two category buttons plus an "Other…" reply box (type a category, a note, or "ignore"), and Ignore is in the inbox, because Android shows at most three buttons; the in-app sheet for a message that arrives while the app is open (C-30), the daily digest and StrictMode/Perfetto checks are not built yet.
 
+Phase 3 (Gmail) built in a smaller form: read-only access, no label, filter or push. See ADR 0094 for what differs from section E.
+
 ## 1. What we are building
 
 1. **SMS capture (Android).** When a bank SMS for a debit or credit arrives, the

@@ -749,6 +749,31 @@ class ApiService {
     await _request('POST', '$_v1/detections/$id/ignore');
   }
 
+  // Bank emails (ADR 0094)
+
+  /// { available, connected, email, needsReconnect, lastCheckedAt }
+  Future<Map<String, dynamic>> getGmail() async {
+    final data = await _request('GET', '$_v1/gmail');
+    return data is Map ? Map<String, dynamic>.from(data) : {};
+  }
+
+  /// Google's permission page for this user.
+  Future<String> connectGmail() async => '${(await _request('POST', '$_v1/gmail/connect', body: {'from': 'app'}))['url']}';
+
+  Future<void> finishGmail({required String code, required String state}) async {
+    await _request('POST', '$_v1/gmail/finish', body: {'code': code, 'state': state});
+  }
+
+  /// Reads new bank emails. The status, plus how many payments were `added`.
+  Future<Map<String, dynamic>> syncGmail() async {
+    final data = await _request('POST', '$_v1/gmail/sync', timeout: const Duration(seconds: 45));
+    return data is Map ? Map<String, dynamic>.from(data) : {};
+  }
+
+  Future<void> disconnectGmail() async {
+    await _request('DELETE', '$_v1/gmail');
+  }
+
   // AI Assistant
   Future<Map<String, dynamic>> parseTextAi(String text) async {
     final data = await _request('POST', '/api/ai/parse-text', body: {'text': text}, timeout: aiTimeout);

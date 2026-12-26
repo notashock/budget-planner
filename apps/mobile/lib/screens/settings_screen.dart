@@ -8,7 +8,9 @@ import '../providers/auth_provider.dart';
 import '../providers/notification_provider.dart';
 import '../providers/theme_provider.dart';
 import '../providers/update_provider.dart';
+import '../services/api_service.dart';
 import '../services/capture_service.dart';
+import '../services/gmail_link.dart';
 import '../theme/app_accent.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_tokens.dart';
@@ -38,16 +40,23 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObserver {
+  /// The server's Gmail status; null until it answers (and on servers without it).
+  Map<String, dynamic>? _gmail;
+  bool _gmailBusy = false;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _refreshNotifications();
+    gmailChanged.addListener(_loadGmail);
+    _loadGmail();
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    gmailChanged.removeListener(_loadGmail);
     super.dispose();
   }
 
@@ -58,6 +67,52 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
   }
 
   void _refreshNotifications() => context.read<NotificationProvider?>()?.refreshSystemAllowed();
+
+  Future<void> _loadGmail() async {
+    try {
+      final status = await ApiService().getGmail();
+      if (mounted) setState(() => _gmail = status);
+    } on ApiException {
+      // Offline: the row stays as it was
+    }
+  }
+
+  /// Connects Gmail in the browser, or turns it off again.
+  Future<void> _onGmail() async {
+    final on = _gmail?['connected'] == true, lost = _gmail?['needsReconnect'] == true;
+    final messenger = ScaffoldMessenger.of(context);
+    if (on) {
+      final choice = await showDialog<String>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Bank emails'),
+          content: Text('${_gmail?['email']}'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            TextButton(onPressed: () => Navigator.pop(ctx, 'off'), child: const Text('Disconnect')),
+            if (lost) FilledButton(onPressed: () => Navigator.pop(ctx, 'connect'), child: const Text('Reconnect')),
+          ],
+        ),
+      );
+      if (choice == null || !mounted) return;
+      if (choice == 'off') return _runGmail(messenger, ApiService().disconnectGmail);
+    }
+    await _runGmail(messenger, () async {
+      if (!await connectGmail()) messenger.showSnackBar(const SnackBar(content: Text('Couldn\u2019t open the browser')));
+    });
+  }
+
+  Future<void> _runGmail(ScaffoldMessengerState messenger, Future<void> Function() action) async {
+    setState(() => _gmailBusy = true);
+    try {
+      await action();
+      await _loadGmail();
+    } on ApiException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    } finally {
+      if (mounted) setState(() => _gmailBusy = false);
+    }
+  }
 
   void _push(Widget page) => Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => page));
 
@@ -153,6 +208,19 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
                   icon: Icons.sms_outlined,
                   label: 'Bank SMS',
                   onTap: () => _push(const SmsCaptureScreen()),
+                ),
+              if (_gmail?['available'] == true || _gmail?['connected'] == true)
+                _Row(
+                  key: const ValueKey('settings-gmail'),
+                  icon: Icons.mail_outline,
+                  label: 'Bank emails',
+                  value: _gmail!['needsReconnect'] == true
+                      ? 'Reconnect'
+                      : _gmail!['connected'] == true
+                      ? 'On'
+                      : 'Off',
+                  valueColor: _gmail!['needsReconnect'] == true ? p.warnInk : null,
+                  onTap: _gmailBusy ? null : _onGmail,
                 ),
             ]),
           ),

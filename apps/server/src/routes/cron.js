@@ -4,6 +4,8 @@ import { isCronAuthorized } from '../utils/cronAuth.js';
 import { pool } from '../db/index.js';
 import { dropExpiredKeys } from '../middleware/idempotency.js';
 import { dropEndedWindows } from '../middleware/rateLimitStore.js';
+import { GmailService } from '../domain/gmailService.js';
+import { safeError } from '../utils/safeError.js';
 import { dropExpiredCodes } from '../services/emailCodes.js';
 
 /**
@@ -22,5 +24,6 @@ cronRouter.get('/salary-cycle', async (req, res) => {
   for (const cleanUp of [dropExpiredKeys, dropEndedWindows, dropExpiredCodes]) {
     await cleanUp(pool).catch((err) => console.warn('[Cron] Clean-up failed:', err.message));
   }
+  await GmailService.syncAll().catch((err) => console.warn('[Cron] Email check failed:', safeError(err)));
   return res.json({ status: 'success', timestamp: new Date().toISOString() });
 });

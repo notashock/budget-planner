@@ -26,6 +26,8 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterFragmentActivity() {
     // SMS capture: what the tapped notification asked to open ("inbox"), read once by Flutter.
     private var launchTarget: String? = null
+    // The link the browser came back with after Google's permission page, read once by Flutter.
+    private var gmailReturn: String? = null
     private var permissionCallback: ((Boolean) -> Unit)? = null
 
     private val permissionRequest = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
@@ -112,6 +114,10 @@ class MainActivity : FlutterFragmentActivity() {
 
     private fun readLaunchTarget(intent: Intent?) {
         if (intent?.action == CaptureNotifier.ACTION_OPEN_INBOX) launchTarget = "inbox"
+        intent?.data?.takeIf { it.scheme == "budgetplanner" && it.host == "gmail" }?.let {
+            gmailReturn = it.toString()
+            intent.data = null // a recreated activity gets the same intent again
+        }
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -151,11 +157,14 @@ class MainActivity : FlutterFragmentActivity() {
                 result.success(feel != null)
             }
 
-        // A place in Google Maps: its app when installed, else the browser (lib/services/link_service.dart).
+        // Opens a place in Google Maps (its app when installed, else the browser) or Google's permission
+        // page (lib/services/link_service.dart), and hands over the link that page came back with.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "budget_planner/links")
             .setMethodCallHandler { call, result ->
                 val uri = (call.arguments as? String)?.let(Uri::parse)
-                if (call.method == "open" && uri != null && uri.scheme == "https") {
+                if (call.method == "takeGmailReturn") {
+                    result.success(gmailReturn.also { gmailReturn = null })
+                } else if (call.method == "open" && uri != null && uri.scheme == "https") {
                     result.success(open(Intent(Intent.ACTION_VIEW, uri)))
                 } else {
                     result.notImplemented()

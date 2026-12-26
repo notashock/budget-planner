@@ -417,6 +417,22 @@ export async function syncSessionVersionSchema() {
 }
 
 /** Email codes and when an email was confirmed (ADR 0092). Only adds a table and a nullable column. Idempotent. */
+export async function syncGmailSchema() {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS "gmail_connections" (
+      "user_id" uuid PRIMARY KEY REFERENCES "users"("id") ON DELETE CASCADE,
+      "email" text NOT NULL,
+      "refresh_token_enc" text NOT NULL,
+      "status" text DEFAULT 'active' NOT NULL,
+      "connected_at" timestamp with time zone DEFAULT now() NOT NULL,
+      "checked_until" timestamp with time zone DEFAULT now() NOT NULL,
+      "last_checked_at" timestamp with time zone,
+      CONSTRAINT "chk_gmail_status" CHECK (status IN ('active', 'broken'))
+    );
+    ALTER TABLE "gmail_connections" ENABLE ROW LEVEL SECURITY;
+  `);
+}
+
 export async function syncEmailCodesSchema() {
   await pool.query(`
     CREATE TABLE IF NOT EXISTS "email_codes" (
@@ -650,7 +666,8 @@ export const CORE_APP_TABLES = [
   'person_funds',
   'card_statements',
   'idempotency_keys',
-  'email_codes'
+  'email_codes',
+  'gmail_connections'
 ];
 
 // Supabase serves the public schema over its REST API to the anon and authenticated roles.
@@ -737,6 +754,7 @@ export async function runMigrations() {
     await syncDetectionTransferSchema();
     await syncSessionVersionSchema();
     await syncEmailCodesSchema();
+    await syncGmailSchema();
     await syncGoalWithoutMonthSchema();
     await syncPlannedItemsToTransactions();
     await syncDatabaseNormalFormsAndConstraints();
@@ -794,6 +812,7 @@ export async function readSchemaState() {
       EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'detections' AND column_name = 'location_lng') AS has_detection_transfer_columns,
       EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'users' AND column_name = 'session_version') AS has_session_version,
       EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'users' AND column_name = 'email_verified_at') AS has_email_codes,
+      EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'gmail_connections') AS has_gmail_connections,
       EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'goals' AND column_name = 'month_id' AND is_nullable = 'NO') AS goal_month_required,
       EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'trg_transactions_sync_balance') AS has_balance_trigger,
       EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = $1) AS has_opening_trigger,
@@ -875,6 +894,10 @@ export async function ensureDatabaseInitialized() {
         if (!state.has_email_codes) {
           console.log('[DevOps Auto-Init] Adding the email codes table and column...');
           await syncEmailCodesSchema();
+        }
+        if (!state.has_gmail_connections) {
+          console.log('[DevOps Auto-Init] Adding the Gmail connections table...');
+          await syncGmailSchema();
         }
         if (state.goal_month_required) {
           console.log('[DevOps Auto-Init] Allowing goals without a month...');

@@ -201,11 +201,25 @@ async function findCrossSourceTwin(userId, d, accountId) {
       gte(s.detections.receivedAt, new Date(d.receivedAt.getTime() - MERGE_WINDOW_MS)),
       lte(s.detections.receivedAt, new Date(d.receivedAt.getTime() + MERGE_WINDOW_MS))
     ));
-  return rows.find((r) => (
+  // Two UPI payments never share a reference (12 digits, the same number in the SMS and the email)
+  const isUpiRef = (ref) => /^\d{12}$/.test(ref || '');
+  const twins = rows.filter((r) => (
     (accountId && r.accountId === accountId) ||
     (d.last4 && r.last4 === d.last4) ||
     (d.bankCode && r.bankCode === d.bankCode && !(d.last4 && r.last4))
-  )) || null;
+  ) && !(isUpiRef(d.reference) && isUpiRef(r.reference) && d.reference !== r.reference));
+  if (!twins.length) return null;
+  // One that already has its email (or SMS) is another payment of the same amount
+  const taken = await db
+    .select({ id: s.detections.mergedIntoId })
+    .from(s.detections)
+    .where(and(
+      eq(s.detections.userId, userId),
+      eq(s.detections.source, d.source),
+      eq(s.detections.direction, d.direction),
+      inArray(s.detections.mergedIntoId, twins.map((r) => r.id))
+    ));
+  return twins.find((r) => !taken.some((t) => t.id === r.id)) || null;
 }
 
 /**

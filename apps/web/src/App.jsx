@@ -43,6 +43,7 @@ const HISTORY_PAGE = 300; // entries loaded at a time when there is no month
 
 const deferredChunks = {
   AssistantScreen: () => import('./screens/AssistantScreen.jsx'),
+  DetectedSheet: () => import('./components/DetectedSheet.jsx'),
   UnifiedEntryModal: () => import('./components/UnifiedEntryModal.jsx'),
   SalarySafelineModal: () => import('./components/SalarySafelineModal.jsx'),
   TransferCalculationsModal: () => import('./components/TransferCalculationsModal.jsx'),
@@ -51,6 +52,7 @@ const deferredChunks = {
 };
 const lazyNamed = (name) => lazy(() => deferredChunks[name]().then((m) => ({ default: m[name] })));
 const AssistantScreen = lazyNamed('AssistantScreen');
+const DetectedSheet = lazyNamed('DetectedSheet');
 const UnifiedEntryModal = lazyNamed('UnifiedEntryModal');
 const SalarySafelineModal = lazyNamed('SalarySafelineModal');
 const TransferCalculationsModal = lazyNamed('TransferCalculationsModal');
@@ -184,6 +186,7 @@ export default function App() {
   const [autoOpenAddBank, setAutoOpenAddBank] = useState(false);
   const [isSalarySafelineOpen, setIsSalarySafelineOpen] = useState(false);
   const [accountSheet, setAccountSheet] = useState(null); // 'password' | 'email' | 'confirm'
+  const [detectedOpen, setDetectedOpen] = useState(false);
   const [migrationModalOpen, setMigrationModalOpen] = useState(false);
   const [rolloverModalOpen, setRolloverModalOpen] = useState(false);
 
@@ -281,6 +284,17 @@ export default function App() {
   useEffect(() => {
     checkSession();
   }, []);
+
+  // Back from Google's screens (/?gmail=connected or failed)
+  useEffect(() => {
+    if (!user) return;
+    const result = new URLSearchParams(window.location.search).get('gmail');
+    if (!result) return;
+    window.history.replaceState(window.history.state, '', window.location.pathname);
+    const connected = result === 'connected';
+    setToast({ id: Date.now(), message: connected ? 'Gmail connected' : 'Gmail was not connected', failed: !connected });
+    setDetectedOpen(true);
+  }, [user]);
 
   // A 401 already leads to the sign-in screen, so it is not reported here
   const reportLoadError = (what, err, retry) => {
@@ -670,6 +684,7 @@ export default function App() {
     setMigrationEligible(false);
     setMigrationStats(null);
     setMigrationModalOpen(false);
+    setDetectedOpen(false);
   };
 
   const leaveAccount = () => {
@@ -1453,6 +1468,7 @@ export default function App() {
       onLogout={handleLogout}
       onLogoutEverywhere={handleLogoutEverywhere}
       onOpenAccount={setAccountSheet}
+      onOpenDetected={() => setDetectedOpen(true)}
       themeMode={themeMode}
       onCycleTheme={cycleTheme}
       accentMode={accentMode}
@@ -1752,6 +1768,19 @@ export default function App() {
         onRequestEmail={api.requestEmailChange}
         onConfirmEmail={handleConfirmEmail}
       />
+
+      <OnceOpened open={detectedOpen}>
+        <DetectedSheet
+          isOpen={detectedOpen}
+          onClose={() => setDetectedOpen(false)}
+          bankAccounts={bankAccounts}
+          wallets={wallets}
+          creditCards={creditCards}
+          transactions={transactions}
+          onNotice={(message) => setToast({ id: Date.now(), message })}
+          onLogged={() => (currentMonth ? loadMonthDetails(currentMonth.year, currentMonth.month) : loadMonths())}
+        />
+      </OnceOpened>
 
       <OnceOpened open={isSalarySafelineOpen}>
         <SalarySafelineModal
