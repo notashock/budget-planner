@@ -84,6 +84,9 @@ npm run test:engine
 
 # Run server API tests
 npm run test --workspace=@budget/server
+
+# Check the JavaScript for mistakes and unused code
+npm run lint
 ```
 
 ---

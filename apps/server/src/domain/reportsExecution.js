@@ -6,9 +6,10 @@ import { GeminiAssistantAdapter } from '../ai/geminiAdapter.js';
 import { config } from '../config.js';
 import { serialize } from '../utils/serializer.js';
 import { NotFoundError } from '../utils/errors.js';
-import { getTodayIso } from './monthHelpers.js';
 import { CardService } from './cardService.js';
 import { PersonFundService } from './personFundService.js';
+import { todayIso } from '../utils/clock.js';
+import { findMonth } from './monthLookup.js';
 
 /**
  * Settled entries added up by day and kind, for calculateIrregularMetrics: it only sums
@@ -102,13 +103,7 @@ export const ReportsExecution = {
    * Generates month-end review with tag breakdowns and optional AI insights.
    */
   async getMonthEndReview(userId, year, monthNum, options = {}) {
-    const month = await db.query.months.findFirst({
-      where: and(
-        eq(s.months.userId, userId),
-        eq(s.months.year, year),
-        eq(s.months.month, monthNum)
-      )
-    });
+    const month = await findMonth(userId, year, monthNum);
 
     if (!month) {
       throw new NotFoundError(`Month ${year}-${monthNum} not found`);
@@ -299,7 +294,7 @@ export const ReportsExecution = {
     const account = accountId ? accounts.find((a) => a.id === accountId) : null;
     if (accountId && !account) throw new NotFoundError('Account not found');
 
-    const today = getTodayIso();
+    const today = todayIso();
     const [periods, entries, planned, repeating, funds, debtOn] = await Promise.all([
       db.query.months.findMany({
         columns: { id: true, year: true, month: true, startDate: true, endDate: true },
@@ -354,6 +349,6 @@ export const ReportsExecution = {
       ),
       orderBy: [asc(t.date), asc(t.createdAt)]
     });
-    return listEntries({ entries, periods, today: getTodayIso(), year, month, accountId });
+    return listEntries({ entries, periods, today: todayIso(), year, month, accountId });
   }
 };

@@ -1,11 +1,5 @@
 import React from 'react';
 
-const defaultProps = {
-  size: 16,
-  color: 'currentColor',
-  strokeWidth: 2
-};
-
 export function PlusIcon({ size = 16, color = 'currentColor', strokeWidth = 2, className = '', style = {} }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} style={{ display: 'inline-block', verticalAlign: 'middle', ...style }}>

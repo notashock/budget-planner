@@ -182,34 +182,3 @@
     transition: none;
   }
 }
-
-.desktop-header-rollover-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  background: var(--brand-subtle);
-  color: var(--brand);
-  border: 1px solid var(--brand-subtle);
-  border-radius: var(--radius-pill);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  padding: 4px 10px;
-  cursor: pointer;
-  transition: all 0.15s ease;
-  white-space: nowrap;
-}
-
-.desktop-header-rollover-btn:hover {
-  background: var(--brand-subtle);
-  border-color: var(--brand);
-}
-
-.desktop-header-rollover-btn:active {
-  transform: scale(0.96);
-}
-
-@media (max-width: 767px) {
-  .desktop-header-rollover-btn {
-    display: none;
-  }
-}

@@ -3,11 +3,8 @@ import { db } from '../db/index.js';
 import * as s from '../db/schema.js';
 import { LedgerService, settledEffect } from './ledgerService.js';
 import { moveUnpaidPlans } from './recurringPlans.js';
-import { localNow } from '../utils/clock.js';
-
-export function pad(n) {
-  return String(n).padStart(2, '0');
-}
+import { localNow, pad, dateIso } from '../utils/clock.js';
+import { findMonth } from './monthLookup.js';
 
 /**
  * Resolves `currentDay` for `simulate()` using explicit cycle bounds (`startDate`/`endDate`)
@@ -16,7 +13,7 @@ export function pad(n) {
  */
 export function resolveCurrentDay(month, now = localNow()) {
   if (!month) return null;
-  const todayStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  const todayStr = dateIso(now);
   if (month.endDate && todayStr > month.endDate) return null;
   if (month.startDate && todayStr < month.startDate) return 0;
   if (month.startDate && month.endDate) return now.getDate();
@@ -49,10 +46,6 @@ export async function isNextCycleCredit(userId, month, creditDate) {
   });
   return Boolean(earlier);
 }
-
-const findMonth = (userId, year, monthNum) => db.query.months.findFirst({
-  where: and(eq(s.months.userId, userId), eq(s.months.year, year), eq(s.months.month, monthNum))
-});
 
 /** Whether an entry saved at `loggedAt` was already there when the month's salary was logged. */
 async function loggedBeforeSalary(userId, month, loggedAt) {
@@ -92,15 +85,10 @@ export async function monthAfterSalary(userId, month, date, { settled = false, l
   return previous && !previous.isClosed ? previous : month;
 }
 
-export function getTodayIso() {
-  const d = localNow();
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
-
 export function isHistoricalPastMonth(month, asOfDate = null) {
   if (!month) return false;
   const now = asOfDate ? new Date(asOfDate) : localNow();
-  const todayIso = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  const todayIso = dateIso(now);
 
   if (month.endDate) {
     return month.endDate < todayIso;

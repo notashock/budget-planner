@@ -117,4 +117,14 @@ describe('usesFromTransactions', () => {
     ];
     expect(usesFromTransactions(rows).map((u) => u.name)).toEqual(['Food']);
   });
+
+  it('leaves out own transfers, however the row marks them', () => {
+    const rows = [
+      { category: 'Food', date: '2026-12-01' },
+      { category: 'Transfer', date: '2026-12-01', origin: 'transfer' },
+      { category: 'Transfer', date: '2026-12-01', transferId: 't1' },
+      { category: 'Transfer', date: '2026-12-01', destinationAccountId: 'a2' },
+    ];
+    expect(usesFromTransactions(rows).map((u) => u.name)).toEqual(['Food']);
+  });
 });

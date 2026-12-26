@@ -243,4 +243,3 @@ button.ui-row-main:active { transform: none; }
   background: var(--border-strong);
 }
 .ui-cycle-dots > span.is-on { background: var(--brand); }
-

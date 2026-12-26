@@ -6,10 +6,10 @@ import { serialize } from '../utils/serializer.js';
 import { loadAccountTypeMap, attachAccountTypes } from '../utils/accountTypes.js';
 import { LedgerService } from './ledgerService.js';
 import { attachAccountOpeningsToMonth, resolveCurrentDay } from './monthHelpers.js';
-import { localNow } from '../utils/clock.js';
 import { PersonFundService } from './personFundService.js';
 import { CardService } from './cardService.js';
 import { safeError } from '../utils/safeError.js';
+import { localNow } from '../utils/clock.js';
 
 /**
  * Loads a user's goals for simulation. The engine only reserves money for open,

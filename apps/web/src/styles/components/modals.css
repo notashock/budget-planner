@@ -240,35 +240,6 @@
   transition: transform 0.25s ease;
 }
 
-/* Compact Switch Card */
-
-/* Side-by-Side Amount & Date Row */
-.modal-amount-date-grid {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 8px;
-  align-items: stretch;
-}
-
-/* Narrow sheets: stack amount and date so neither is squeezed */
-@container (max-width: 400px) {
-  .modal-amount-date-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .modal-amount-date-grid .datepicker-container.compact,
-  .modal-amount-date-grid .datepicker-trigger.compact,
-  .modal-amount-date-grid .modal-day-stepper-dock {
-    width: 100%;
-  }
-
-  .modal-amount-date-grid .datepicker-trigger.compact,
-  .modal-amount-date-grid .modal-day-stepper-dock {
-    min-height: var(--control-h);
-    justify-content: flex-start;
-  }
-}
-
 /* Compact DatePicker Integration */
 .datepicker-container.compact {
   height: 100%;
@@ -354,194 +325,10 @@
   flex-wrap: wrap;
 }
 
-.modal-variable-pill {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 3px 8px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border);
-  background: var(--surface-subtle);
-  font-size: var(--fs-2xs);
-  font-weight: 500;
-  color: var(--text-secondary);
-  user-select: none;
-  cursor: pointer;
-  transition: all 0.14s ease;
-}
-
-.modal-variable-pill.active {
-  border-color: var(--border-strong);
-  background: var(--surface);
-  color: var(--text);
-}
-
-.modal-variable-pill.has-popover-open {
-  z-index: var(--z-modal-popover);
-}
-
-.modal-variable-checkbox {
-  width: 13px;
-  height: 13px;
-  cursor: pointer;
-  margin: 0;
-  accent-color: var(--text);
-}
-
-.variable-info-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 15px;
-  height: 15px;
-  border-radius: 50%;
-  background: transparent;
-  border: none;
-  color: var(--text-muted);
-  cursor: pointer;
-  padding: 0;
-  font-size: var(--fs-2xs);
-  line-height: 1;
-  transition: color 0.12s ease;
-}
-
-.variable-info-btn:hover {
-  color: var(--text);
-}
-
-.variable-info-popover {
-  position: absolute;
-  top: calc(100% + 8px);
-  bottom: auto;
-  right: 0;
-  z-index: var(--z-modal-popover);
-  width: min(280px, calc(100vw - 48px));
-  background: var(--surface);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
-  padding: 12px;
-  box-shadow: var(--shadow-lg, 0 12px 30px rgba(0, 0, 0, 0.22));
-  font-size: var(--fs-2xs);
-  line-height: 1.45;
-  color: var(--text);
-  pointer-events: auto;
-  text-align: left;
-  animation: popoverFadeIn 0.15s var(--ease-spring);
-}
-
-@keyframes popoverFadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(-4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.variable-info-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 8px;
-  padding-bottom: 6px;
-  border-bottom: 1px solid var(--border-subtle);
-}
-
-.variable-info-title {
-  font-size: var(--fs-xs);
-  font-weight: 700;
-  color: var(--text);
-  letter-spacing: -0.01em;
-}
-
-.variable-info-close {
-  background: transparent;
-  border: none;
-  color: var(--text-muted);
-  font-size: var(--fs-xs);
-  cursor: pointer;
-  padding: 2px 4px;
-  border-radius: var(--radius-xs);
-  line-height: 1;
-  transition: color 0.12s ease;
-}
-
-.variable-info-close:hover {
-  color: var(--text);
-}
-
-.variable-info-item {
-  margin-bottom: 8px;
-}
-
-.variable-badge {
-  display: inline-block;
-  font-size: var(--fs-2xs);
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  padding: 2px 6px;
-  border-radius: var(--radius-xs);
-  margin-bottom: 3px;
-}
-
-.variable-badge.fixed {
-  background: var(--surface-subtle);
-  border: 1px solid var(--border);
-  color: var(--text);
-}
-
-.variable-badge.variable {
-  background: var(--brand-subtle, rgba(255, 255, 255, 0.08));
-  border: 1px solid var(--border-strong);
-  color: var(--text);
-}
-
-.variable-info-desc {
-  margin: 0;
-  font-size: var(--fs-2xs);
-  color: var(--text-secondary);
-  line-height: 1.4;
-}
-
-.variable-info-gotit {
-  margin-top: 6px;
-  width: 100%;
-  padding: 5px 8px;
-  font-size: var(--fs-2xs);
-  font-weight: 600;
-  justify-content: center;
-  border-radius: var(--radius-sm);
-  background: var(--surface-subtle);
-  border: 1px solid var(--border);
-  color: var(--text);
-  cursor: pointer;
-  transition: all 0.12s ease;
-}
-
-.variable-info-gotit:hover {
-  background: var(--surface-hover);
-  border-color: var(--border-strong);
-}
-
-/* Mobile (< 768px): chips keep their 36px touch height from --control-h-sm */
-@media (max-width: 767px) {
-  .modal-variable-pill {
-    min-height: var(--control-h-sm);
-    padding: 0 var(--space-3);
-    font-size: var(--fs-xs);
-  }
-}
-
 [data-testid="floor-breach-modal"],
 [data-testid="under-spend-modal"] {
   z-index: var(--z-modal-nested);
 }
-
-/* Create Month Modal Sheet & Mobile Bottom Sheet Layout */
 
 /* Modal Segmented Tab Track & Sliding Indicator */
 .modal-header-row {
@@ -624,27 +411,6 @@
   color: var(--text);
 }
 
-.modal-close-btn {
-  width: 36px;
-  height: 36px;
-  min-width: 36px;
-  min-height: 36px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--radius-sm);
-  color: var(--text-secondary);
-  background: transparent;
-  border: none;
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-
-.modal-close-btn:hover {
-  color: var(--text);
-  background: var(--surface-subtle);
-}
-
 .quick-amt-chip {
   min-height: var(--control-h-sm);
   padding: 0 var(--space-3);
@@ -682,17 +448,3 @@
   font-weight: 500;
   color: var(--text-secondary);
 }
-
-.form-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: var(--space-3);
-}
-
-@container (max-width: 400px) {
-  .form-row {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-/* Assumptions Badge for Formula Items */

@@ -4,12 +4,7 @@ import { AccountChips } from './AccountChips.jsx';
 import { DatePicker } from './DatePicker.jsx';
 import { FloorBreachNotice, anywayLabel } from './FloorBreachNotice.jsx';
 import { checkFloor, findCashAccount } from '../utils/floorCheck.js';
-
-function todayIso() {
-  const d = new Date();
-  const pad = (n) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
+import { localTodayIso } from '../utils/localDate.js';
 
 /** The planned amount of a bill, in minor units. */
 export function plannedAmountOf(bill) {
@@ -68,7 +63,7 @@ export function SettleForm({
     if (initialAmount !== null && initialAmount !== undefined && initialAmount !== '') return String(initialAmount);
     return planned ? String(planned / 100) : '';
   });
-  const [date, setDate] = useState(todayIso());
+  const [date, setDate] = useState(localTodayIso());
   const [accountId, setAccountId] = useState(startAccountId);
   const [accountType, setAccountType] = useState(() => accountTypeOf(startAccountId, bankAccounts, wallets, creditCards));
   const [leftover, setLeftover] = useState('release'); // 'release' | 'keep'
@@ -186,7 +181,7 @@ export function SettleForm({
         <div className="sheet-row">
           <span className="sheet-row-label">Paid on</span>
           <div className="sheet-row-value">
-            <DatePicker compact value={date} onChange={setDate} maxDate={todayIso()} required />
+            <DatePicker compact value={date} onChange={setDate} maxDate={localTodayIso()} required />
           </div>
         </div>
       </div>

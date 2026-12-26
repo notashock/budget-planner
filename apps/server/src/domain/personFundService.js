@@ -6,10 +6,11 @@ import { validateUserAccount } from '../services/accountValidation.js';
 import { serialize } from '../utils/serializer.js';
 import { NotFoundError, ValidationError } from '../utils/errors.js';
 import { isValidUuid } from '../middleware/auth.js';
-import { LedgerService } from './ledgerService.js';
-import { localNow } from '../utils/clock.js';
 import { monthAfterSalary } from './monthHelpers.js';
 import { safeError } from '../utils/safeError.js';
+import { pad, dateIso, todayIso } from '../utils/clock.js';
+import { findMonth } from './monthLookup.js';
+import { assertMonthOpen } from './entryGuards.js';
 
 /**
  * Held & Lent money (ADR 0069).
@@ -24,15 +25,6 @@ import { safeError } from '../utils/safeError.js';
 
 const DIRECTIONS = ['held', 'lent'];
 const CATEGORY = 'Held & Lent';
-
-function pad(n) {
-  return String(n).padStart(2, '0');
-}
-
-function todayIso() {
-  const d = localNow();
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
 
 /** Origin for a cash movement on a fund. flow 'in' = cash arrives, 'out' = cash leaves. */
 export function originFor(direction, flow) {
@@ -93,9 +85,7 @@ export async function resolveCoveringMonth(userId, date, entry) {
     // Calendar months created without explicit period dates: match on year and month
     const [yr, mo] = String(date).split('-').map(Number);
     if (yr && mo) {
-      month = await db.query.months.findFirst({
-        where: and(eq(s.months.userId, userId), eq(s.months.year, yr), eq(s.months.month, mo))
-      });
+      month = await findMonth(userId, yr, mo);
     }
   }
   if (month && month.isClosed) {
@@ -115,9 +105,7 @@ async function resolveEntryMonth(userId, body, date, entry) {
   const year = Number(body.year);
   const monthNum = Number(body.month);
   if (Number.isInteger(year) && Number.isInteger(monthNum) && monthNum >= 1 && monthNum <= 12) {
-    const viewed = await db.query.months.findFirst({
-      where: and(eq(s.months.userId, userId), eq(s.months.year, year), eq(s.months.month, monthNum))
-    });
+    const viewed = await findMonth(userId, year, monthNum);
     if (viewed && !viewed.isClosed) return monthAfterSalary(userId, viewed, date, entry);
   }
   return resolveCoveringMonth(userId, date, entry);
@@ -191,9 +179,7 @@ export const PersonFundService = {
     if (hasCycle) {
       const y = Number(query.year);
       const m = Number(query.month);
-      targetMonth = await db.query.months.findFirst({
-        where: and(eq(s.months.userId, userId), eq(s.months.year, y), eq(s.months.month, m))
-      });
+      targetMonth = await findMonth(userId, y, m);
       monthStart = targetMonth?.startDate || `${y}-${pad(m)}-01`;
       monthEnd = targetMonth?.endDate || `${y}-${pad(m)}-31`;
     }
@@ -204,7 +190,7 @@ export const PersonFundService = {
       if (!hasCycle) return base;
 
       const d = f.createdAt ? new Date(f.createdAt) : null;
-      const createdIso = d ? `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` : null;
+      const createdIso = d ? dateIso(d) : null;
       const existedInCycle = list.some((t) =>
         t.status !== 'cancelled' && (t.monthId === targetMonth?.id || t.date <= monthEnd)
       );
@@ -435,9 +421,6 @@ export const PersonFundService = {
       personFundId: fund.id
     }).returning();
 
-    if (tx.status === 'successful') {
-      await LedgerService.applyTransactionBalance(tx, 1);
-    }
     await this.refreshStatus(fund.id);
     return serialize(tx);
   },
@@ -475,12 +458,7 @@ export const PersonFundService = {
     if (PASS_THROUGH_ORIGINS.includes(tx.origin)) {
       throw new ValidationError('This entry is already held or lent money');
     }
-    if (tx.monthId) {
-      const month = await db.query.months.findFirst({ where: eq(s.months.id, tx.monthId) });
-      if (month && month.isClosed) {
-        throw new ValidationError('Cannot modify transactions in a closed review period. Review periods are strictly read-only.');
-      }
-    }
+    await assertMonthOpen(userId, tx.monthId, 'modify transactions');
 
     let fund;
     let createdFundId = null;
@@ -520,10 +498,6 @@ export const PersonFundService = {
         if (left.length === 0) await db.delete(s.personFunds).where(eq(s.personFunds.id, createdFundId));
       }
       throw new ValidationError('This entry is already held or lent money');
-    }
-    if (tx.status === 'successful') {
-      await LedgerService.applyTransactionBalance(tx, -1);
-      await LedgerService.applyTransactionBalance(updated, 1);
     }
 
     await this.refreshStatus(fund.id);

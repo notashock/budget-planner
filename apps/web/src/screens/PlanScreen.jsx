@@ -16,12 +16,13 @@ import { BreakdownSheet } from '../components/breakdown/BreakdownSheet.jsx';
 import { TimelineList } from '../components/TimelineList.jsx';
 import { CardBills } from '../components/CardPlan.jsx';
 import { PlanCardSummary, cardHeadroom, isCardEvent } from '../components/PlanCards.jsx';
-import { PlusIcon, BuildingLibraryIcon, CreditCardIcon, WalletIcon, ArrowRightLeftIcon, EyeIcon } from '../components/Icons.jsx';
+import { BuildingLibraryIcon, CreditCardIcon, WalletIcon, ArrowRightLeftIcon, EyeIcon } from '../components/Icons.jsx';
 import { AccountPills } from '../components/AccountPills.jsx';
 import { ScreenHeader } from '../components/ScreenHeader.jsx';
 import { ErrorBoundary } from '../components/ErrorBoundary.jsx';
 import { liveBalance } from '../utils/liveBalance.js';
 import { CashAllocationBar } from '../components/CashAllocationBar.jsx';
+import { localTodayIso, pad2 } from '../utils/localDate.js';
 
 gsap.registerPlugin(useGSAP);
 
@@ -118,9 +119,6 @@ export function PlanScreen({
     todayBalance,
     lowestBalance = 0,
     lowestDate = '',
-    floorBreached = false,
-    unplannedAllowance = 0,
-    allowanceLeft = 0,
     daysLeft = 1,
     safeToSpendPerDay = 0
   } = activeSim || {};
@@ -149,7 +147,7 @@ export function PlanScreen({
     return Array.from({ length: totalDays }, (_, i) => {
       const d = i + 1;
       const ref = dailyBalances?.[i];
-      const dateStr = ref?.date || `${month?.year || now.getFullYear()}-${String(month?.month || (now.getMonth() + 1)).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      const dateStr = ref?.date || `${month?.year || now.getFullYear()}-${pad2(month?.month || (now.getMonth() + 1))}-${pad2(d)}`;
       return {
         day: d,
         date: dateStr,
@@ -355,8 +353,7 @@ export function PlanScreen({
 
   // "Today" for the upcoming-payments card: the real date in the current month,
   // the month's first day when planning ahead, and nothing for past months.
-  const pad2 = (n) => String(n).padStart(2, '0');
-  const realTodayStr = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
+  const realTodayStr = localTodayIso(now);
   const monthStartStr = month ? (month.startDate || `${month.year}-${pad2(month.month)}-01`) : null;
   const upcomingTodayStr = isReviewMode || !month
     ? null

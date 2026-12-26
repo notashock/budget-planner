@@ -1,5 +1,5 @@
 import express from 'express';
-import { eq, and, or } from 'drizzle-orm';
+import { eq, and } from 'drizzle-orm';
 import { db, withUserTransaction } from '../db/index.js';
 import * as s from '../db/schema.js';
 import { yearMonth } from './routeHelpers.js';
@@ -7,6 +7,7 @@ import { requireAuth } from '../middleware/auth.js';
 import { validateUserAccount } from '../services/accountValidation.js';
 import { serialize } from '../utils/serializer.js';
 import { BudgetExecution } from '../domain/budgetExecution.js';
+import { findMonth } from '../domain/monthLookup.js';
 
 export const itemsRouter = express.Router();
 itemsRouter.use(requireAuth);
@@ -24,13 +25,7 @@ itemsRouter.post('/months/:year/:month/items', async (req, res, next) => {
 
     const resolvedType = type === 'recurring' ? 'recurring' : 'one-time';
 
-    const month = await db.query.months.findFirst({
-      where: and(
-        eq(s.months.userId, userId),
-        eq(s.months.year, year),
-        eq(s.months.month, monthNum)
-      )
-    });
+    const month = await findMonth(userId, year, monthNum);
 
     if (!month) {
       return res.status(404).json({ error: 'Month not found' });

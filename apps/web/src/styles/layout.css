@@ -163,7 +163,6 @@
   }
 }
 
-
 .header-avatar-btn {
   width: 32px;
   height: 32px;
@@ -420,64 +419,4 @@ main {
   display: flex;
   align-items: center;
   gap: 8px;
-}
-
-/* Symmetrical Goals Layout */
-.goals-two-column-layout {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  width: 100%;
-}
-
-@media (min-width: 1024px) {
-  .goals-two-column-layout {
-    display: grid;
-    grid-template-columns: 380px 1fr;
-    gap: 18px;
-    align-items: start;
-  }
-}
-
-.goals-input-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.goals-cards-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-/* Standardized 3-Tier Bento Cards */
-.bento-card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  padding: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  position: relative;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
-}
-
-.bento-card:hover {
-  border-color: var(--border-strong);
-}
-
-.bento-card.breached {
-  border-color: var(--border-strong);
-  box-shadow: 0 0 0 1px var(--text);
-}
-
-.bento-card-title {
-  font-size: var(--fs-base);
-  font-weight: 600;
-  color: var(--text);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }

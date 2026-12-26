@@ -6,8 +6,8 @@ import { LedgerService } from './ledgerService.js';
 import { NotFoundError, ValidationError } from '../utils/errors.js';
 import { serialize } from '../utils/serializer.js';
 import { moneyValue } from '../middleware/inputRules.js';
-import { localNow } from '../utils/clock.js';
 import { safeError } from '../utils/safeError.js';
+import { todayIso } from '../utils/clock.js';
 
 const ACCOUNT_TYPES = ['bank', 'wallet', 'cash', 'credit_card'];
 const BANK_SUBTYPES = ['checking', 'savings', 'salary', 'cash', 'other'];
@@ -67,12 +67,6 @@ async function findOwnedAccount(userId, accountId, expectedType, notFoundMessage
   const account = await db.query.accounts.findFirst({ where: and(...conditions) });
   if (!account) throw new NotFoundError(notFoundMessage);
   return account;
-}
-
-function todayIso() {
-  const d = localNow();
-  const p = (n) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
 function parseDay(val, label) {

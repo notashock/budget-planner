@@ -3,9 +3,9 @@ import { requireAuth } from '../middleware/auth.js';
 import { MonthLifecycle } from '../domain/monthLifecycle.js';
 import { route, yearMonth } from './routeHelpers.js';
 import { cardDebtDate, toSummary, toTimeline } from '../domain/monthViews.js';
-import { getTodayIso } from '../domain/monthHelpers.js';
 import { CardService } from '../domain/cardService.js';
 import { PersonFundService } from '../domain/personFundService.js';
+import { todayIso } from '../utils/clock.js';
 
 export const monthsRouter = express.Router();
 monthsRouter.use(requireAuth);
@@ -29,7 +29,7 @@ export const monthHandlers = {
       MonthLifecycle.getMonthDetails(req.userId, year, monthNum),
       PersonFundService.listFunds(req.userId, { year, month: monthNum })
     ]);
-    const today = getTodayIso();
+    const today = todayIso();
     const cards = (await CardService.loadDebtByDate(req.userId))(cardDebtDate(detail.month, today));
     res.success(toSummary(detail, today, { cards, personFunds: funds.totals }), 200, {}, { aliases: false });
   }),

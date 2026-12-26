@@ -6,12 +6,13 @@ import { SalaryTemplateService } from '../services/salaryTemplateService.js';
 import { loadGoalsForUser } from './simulationService.js';
 import { NotFoundError, ValidationError } from '../utils/errors.js';
 import { serialize } from '../utils/serializer.js';
-import { pad, attachAccountOpeningsToMonth, salaryTxCondition, isNextCycleCredit, openingsAfter } from './monthHelpers.js';
+import { attachAccountOpeningsToMonth, salaryTxCondition, isNextCycleCredit, openingsAfter } from './monthHelpers.js';
 import { validateUserAccount } from '../services/accountValidation.js';
 import { getSalaryWindow, assertInWindow, expectedPayday, addDays } from './salaryWindow.js';
 import { carryPlansIntoCycle, moveUnpaidPlans, repeatMonthlyPlans } from './recurringPlans.js';
 import { grownMinimumBalance, inheritedMinimumBalance } from './minimumBalance.js';
-import { localNow } from '../utils/clock.js';
+import { localNow, pad, dateIso } from '../utils/clock.js';
+import { findMonth, findMonthById, assertNotClosed } from './monthLookup.js';
 
 /**
  * Month transitions: crediting the salary and rolling over to the next month.
@@ -26,9 +27,7 @@ export const MonthTransitions = {
   async bookNextCycleSalary(userId, month, { date, amount, accountId, safetyFloor }) {
     const nextYear = month.month === 12 ? month.year + 1 : month.year;
     const nextMonthNum = month.month === 12 ? 1 : month.month + 1;
-    const findNext = () => db.query.months.findFirst({
-      where: and(eq(s.months.userId, userId), eq(s.months.year, nextYear), eq(s.months.month, nextMonthNum))
-    });
+    const findNext = () => findMonth(userId, nextYear, nextMonthNum);
 
     const [template, userSettings] = await Promise.all([
       SalaryTemplateService.getActiveTemplate(userId),
@@ -130,17 +129,9 @@ export const MonthTransitions = {
    * One-click salary credit recording.
    */
   async creditSalary(userId, year, monthNum, options = {}) {
-    const rawMonth = await db.query.months.findFirst({
-      where: and(
-        eq(s.months.userId, userId),
-        eq(s.months.year, year),
-        eq(s.months.month, monthNum)
-      )
-    });
+    const rawMonth = await findMonth(userId, year, monthNum);
     if (!rawMonth) throw new NotFoundError(`Month ${year}-${monthNum} not found`);
-    if (rawMonth.isClosed) {
-      throw new ValidationError('Cannot credit salary in a closed review period. Review periods are strictly read-only.');
-    }
+    assertNotClosed(rawMonth, 'credit salary');
 
     // The minimum balance the user chose with this salary; without one it grows by what is left over
     const chosenFloor = typeof options.safetyFloor === 'number' ? Math.round(options.safetyFloor) : undefined;
@@ -161,7 +152,7 @@ export const MonthTransitions = {
     const month = await attachAccountOpeningsToMonth(rawMonth);
 
     const now = localNow();
-    const todayStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+    const todayStr = dateIso(now);
 
     const allAccounts = await db.query.accounts.findMany({
       where: and(eq(s.accounts.userId, userId), eq(s.accounts.isArchived, false)),
@@ -337,7 +328,7 @@ export const MonthTransitions = {
   async creditNextCycleSalary(userId, month, template, options = {}) {
     if (!month.endDate) throw new ValidationError('This cycle has no end date, so the next payday is unknown');
     const now = localNow();
-    const todayStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+    const todayStr = dateIso(now);
     const date = options.date || todayStr;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new ValidationError('Salary date must be YYYY-MM-DD');
 
@@ -385,7 +376,7 @@ export const MonthTransitions = {
       .where(eq(s.months.id, next.id))
       .returning();
 
-    const closed = await db.query.months.findFirst({ where: eq(s.months.id, month.id) });
+    const closed = await findMonthById(month.id);
     return {
       success: true,
       month: serialize(await attachAccountOpeningsToMonth(closed)),
@@ -404,13 +395,7 @@ export const MonthTransitions = {
    * Starts the next month: account balances, unpaid one-time plans (if asked) and monthly plans carry over.
    */
   async rolloverMonth(userId, currentYear, currentMonthNum, options = {}) {
-    const rawCurrentMonth = await db.query.months.findFirst({
-      where: and(
-        eq(s.months.userId, userId),
-        eq(s.months.year, currentYear),
-        eq(s.months.month, currentMonthNum)
-      )
-    });
+    const rawCurrentMonth = await findMonth(userId, currentYear, currentMonthNum);
 
     if (!rawCurrentMonth) {
       throw new NotFoundError(`Current month ${currentYear}-${currentMonthNum} not found`);
@@ -436,13 +421,7 @@ export const MonthTransitions = {
       nextYear += 1;
     }
 
-    let nextMonth = await db.query.months.findFirst({
-      where: and(
-        eq(s.months.userId, userId),
-        eq(s.months.year, nextYear),
-        eq(s.months.month, nextMonthNum)
-      )
-    });
+    let nextMonth = await findMonth(userId, nextYear, nextMonthNum);
 
     const carryBalance = Boolean(options.carryBalance);
     const rolloverUnpaidItems = Boolean(options.rolloverUnpaidOneTimeItems);

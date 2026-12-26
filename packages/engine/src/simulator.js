@@ -95,7 +95,6 @@ export function simulate(
     return null;
   };
 
-  const scale = settings.scale ?? 100;
   const openingBalance = Math.round(settings.openingBalance ?? 0);
   const rawIncomeAmount = Math.round(settings.incomeAmount ?? 0);
   const defaultIncomeAmount = Math.round(settings.defaultIncomeAmount ?? 0);

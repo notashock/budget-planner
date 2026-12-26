@@ -15,6 +15,7 @@ import { placeRow } from './PlaceLink.jsx';
 import { Fold } from './motion/Fold.jsx';
 import { isCardSpending } from './PlanCards.jsx';
 import { MotionList } from './motion/MotionList.jsx';
+import { localTodayIso } from '../utils/localDate.js';
 
 export function TimelineList({
   events = [],
@@ -31,7 +32,6 @@ export function TimelineList({
   wallets = [],
   creditCards = [],
   archivedAccounts = [],
-  onCreditSalary = null,
   onTogglePaid = null,
   onPayTransaction = null,
   onEditTransaction = null,
@@ -80,7 +80,7 @@ export function TimelineList({
 
     let runningBal = Number(selectedAccount?.openingBalance) || 0;
 
-    return events.map((evt, idx) => {
+    return events.map((evt) => {
       let displayAmount = evt.amount;
       let displayBalance = evt.balanceAfter;
       let transferDetail = null;
@@ -189,11 +189,10 @@ export function TimelineList({
         isBreach
       };
     });
-  }, [events, isFilteringAccount, normSelectedId, selectedAccount, accountMap, safetyFloor, currencySymbol]);
+  }, [events, isFilteringAccount, normSelectedId, selectedAccount, accountMap, safetyFloor]);
 
   const now = new Date();
-  const pad = (n) => String(n).padStart(2, '0');
-  const todayStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  const todayStr = localTodayIso(now);
   // The month that holds today lists only today's entries; other months list every day
   const filteredEvents = todayOnly ? processedEvents.filter((evt) => evt.date === todayStr) : processedEvents;
 
@@ -285,9 +284,6 @@ export function TimelineList({
         >
         <div className="timeline-list apple-tx-group tx-cards-container timeline-grouped">
           {shownEvents.map((evt, idx) => {
-            const isPreMonth = evt.day < 0;
-            const isToday = currentDay !== null && evt.day === currentDay;
-
             const isTransfer = evt.itemType === 'transfer';
             const isSalary = Boolean(evt.isSalary || evt.itemType === 'salary');
 
@@ -338,17 +334,6 @@ export function TimelineList({
               formattedAmount = formatCurrency(evt.displayAmount, currencySymbol);
               amountClass = 'amount-debit';
             }
-
-            // Description / transfer detail text for audit & backwards test compatibility
-            const rawType = evt.itemType || evt.origin || 'planned';
-            const typeLabel = String(rawType).replace('-', ' ');
-            const metaDescription = evt.transferDetail || (
-              evt.itemType === 'actual-income'
-                ? 'income • actual credited'
-                : isSalary
-                  ? (evt.isActual ? 'salary • credited' : 'salary • planned')
-                  : `${typeLabel} ${evt.isActual ? '• actual' : evt.isPending ? `• pending (orig. Day ${evt.originalDay})` : (evt.isPaid ? (evt.originalDay && evt.originalDay !== evt.day ? `• paid (orig. Day ${evt.originalDay})` : '• paid') : '• planned')}${evt.isFixed ? ' • fixed' : ''}`
-            );
 
             // Check if we should insert the "Today" marker right before this event
             // when this is the first event on or after currentDay

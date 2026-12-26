@@ -25,7 +25,7 @@ describe('Stateless JWT Authentication Utility (ADR 0044 & ADR 0046)', () => {
 
   it('rejects tampered tokens', () => {
     const token = signToken(payload, secret, 14);
-    const [header, body, sig] = token.split('.');
+    const [header, , sig] = token.split('.');
     const tamperedPayload = Buffer.from(JSON.stringify({ userId: 'attacker_id', email: 'alice@example.com' })).toString('base64url');
     const tamperedToken = `${header}.${tamperedPayload}.${sig}`;
 

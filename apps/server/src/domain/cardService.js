@@ -5,11 +5,11 @@ import * as s from '../db/schema.js';
 import { serialize } from '../utils/serializer.js';
 import { NotFoundError, ValidationError } from '../utils/errors.js';
 import { isValidUuid } from '../middleware/auth.js';
-import { LedgerService } from './ledgerService.js';
 import { TransferService } from './transferService.js';
 import { resolveCoveringMonth } from './personFundService.js';
-import { localNow } from '../utils/clock.js';
 import { safeError } from '../utils/safeError.js';
+import { pad, dateIso, todayIso } from '../utils/clock.js';
+import { findMonth } from './monthLookup.js';
 
 /**
  * Credit cards (ADR 0070).
@@ -24,15 +24,6 @@ import { safeError } from '../utils/safeError.js';
  */
 
 const MAX_CYCLES_PER_RUN = 24;
-
-function pad(n) {
-  return String(n).padStart(2, '0');
-}
-
-export function todayIso() {
-  const d = localNow();
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
 
 function daysInMonth(y, m) {
   return new Date(Date.UTC(y, m, 0)).getUTCDate();
@@ -105,7 +96,7 @@ const isSpend = (tx, cardId) => tx.origin !== 'transfer' && tx.accountId === car
 function cardStartDate(card) {
   if (card.openingBalanceDate) return card.openingBalanceDate;
   const c = new Date(card.createdAt || Date.now());
-  return `${c.getFullYear()}-${pad(c.getMonth() + 1)}-${pad(c.getDate())}`;
+  return dateIso(c);
 }
 
 /** What is owed on the card at the end of `iso` (positive). */
@@ -318,9 +309,7 @@ export const CardService = {
     if (year && month) {
       const y = Number(year);
       const m = Number(month);
-      targetMonth = await db.query.months.findFirst({
-        where: and(eq(s.months.userId, userId), eq(s.months.year, y), eq(s.months.month, m))
-      });
+      targetMonth = await findMonth(userId, y, m);
       const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
       monthEnd = targetMonth?.endDate || dateOn(y, m, lastDay);
     }
@@ -444,7 +433,6 @@ export const CardService = {
         isIncome: false,
         accountId: card.id
       }).returning();
-      await LedgerService.applyTransactionBalance(tx, 1);
       adjustment = serialize(tx);
     }
 

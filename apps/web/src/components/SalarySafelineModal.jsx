@@ -5,11 +5,7 @@ import { Switch } from './ui/Switch.jsx';
 import { ShieldAlertIcon, LockIcon } from './Icons.jsx';
 import { formatCurrency, formatDisplayDate, getSalaryWindowStatus } from '@budget/engine';
 import { AnimatedModal } from './AnimatedModal.jsx';
-
-function localTodayIso() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
+import { localTodayIso, pad2 } from '../utils/localDate.js';
 
 /**
  * "Salary schedule" for a variable-income user, who has no month yet: the salary they
@@ -34,7 +30,7 @@ function SalarySetupForm({ bankAccounts, wallets, currencySymbol, onSetUp, onDon
   // An older payday would only open a month that is already over
   const [y, m, d] = today.split('-').map(Number);
   const lastDay = new Date(y, m - 1, 0);
-  const minDate = `${lastDay.getFullYear()}-${String(lastDay.getMonth() + 1).padStart(2, '0')}-${String(Math.min(d, lastDay.getDate())).padStart(2, '0')}`;
+  const minDate = `${lastDay.getFullYear()}-${pad2(lastDay.getMonth() + 1)}-${pad2(Math.min(d, lastDay.getDate()))}`;
 
   const save = async (loggedSalaryId) => {
     if (saving) return;
@@ -153,7 +149,7 @@ export function SalarySafelineModal({
       setIncomeAmount(month.incomeAmount ? (month.incomeAmount / 100).toString() : '0');
       setSafetyFloor(month.safetyFloor !== undefined ? (month.safetyFloor / 100).toString() : '0');
       const defaultDate = month.salaryCreditedDate || month.incomeCreditDate || (
-        `${month.year}-${String(month.month).padStart(2, '0')}-${String(Math.max(1, Math.min(31, month.incomeCreditDay || 1))).padStart(2, '0')}`
+        `${month.year}-${pad2(month.month)}-${pad2(Math.max(1, Math.min(31, month.incomeCreditDay || 1)))}`
       );
       setSalaryCreditedDate(defaultDate);
       setIsSalaryCredited(Boolean(month.isSalaryCredited));
@@ -204,7 +200,7 @@ export function SalarySafelineModal({
 
   const maxDate = month ? (() => {
     const lastD = new Date(month.year, month.month, 0).getDate();
-    return `${month.year}-${String(month.month).padStart(2, '0')}-${String(lastD).padStart(2, '0')}`;
+    return `${month.year}-${pad2(month.month)}-${pad2(lastD)}`;
   })() : undefined;
 
   const handleSubmit = async (e, requestClose) => {

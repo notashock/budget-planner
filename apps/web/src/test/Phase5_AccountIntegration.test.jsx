@@ -217,7 +217,7 @@ describe('Phase 5: Multi-Account Frontend Integration', () => {
         }
       };
 
-      const { rerender } = render(
+      render(
         <PlanScreen
           month={mockMonth}
           items={[]}

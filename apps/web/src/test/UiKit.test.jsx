@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { Amount, formatAmount } from '../components/ui/Amount.jsx';
 import { IconButton } from '../components/ui/IconButton.jsx';
 import { ListRow, ListGroup } from '../components/ui/ListRow.jsx';

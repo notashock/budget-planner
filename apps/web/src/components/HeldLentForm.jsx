@@ -9,6 +9,7 @@ import { Button } from './ui/Button.jsx';
 import { FloorBreachNotice, anywayLabel } from './FloorBreachNotice.jsx';
 import { checkFloor, findCashAccount } from '../utils/floorCheck.js';
 import { findAlreadyLogged } from '../utils/entryAssists.js';
+import { localTodayIso } from '../utils/localDate.js';
 
 /**
  * Held & Lent money entry (ADR 0069).
@@ -32,8 +33,7 @@ const NEW_PERSON = '__new__';
 function todayIso(offsetDays = 0) {
   const d = new Date();
   d.setDate(d.getDate() + offsetDays);
-  const pad = (n) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  return localTodayIso(d);
 }
 
 export function HeldLentForm({
@@ -54,8 +54,7 @@ export function HeldLentForm({
   // A name suggested by the entry sheet ("from Ravi"), used when adding a new person
   initialPersonName = '',
   onValuesChange,
-  onSaved,
-  onCancel
+  onSaved
 }) {
   const primary = bankAccounts.find((b) => b.isPrimary) || bankAccounts[0] || wallets[0] || null;
   // Held and lent money moves through a bank account or wallet, never a card

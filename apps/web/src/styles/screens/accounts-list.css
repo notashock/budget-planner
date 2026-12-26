@@ -143,7 +143,6 @@
 .acct-inset .hl-entry-loading { grid-template-columns: 1fr; }
 .hl-entry-main { display: flex; flex-wrap: wrap; gap: 0 8px; min-width: 0; }
 .hl-entry .action-menu-trigger { width: 28px; height: 28px; font-size: var(--fs-input); }
-.hl-form-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
 .hl-confirm-body { margin: 0 0 8px; color: var(--text-secondary, var(--text-muted)); }
 
 @media (max-width: 480px) {

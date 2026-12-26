@@ -1,7 +1,8 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { formatDate, getRelativeDay } from '@budget/engine';
+import { getRelativeDay } from '@budget/engine';
 import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon } from './Icons.jsx';
 import { MenuChevron, MenuPanel, openWithArrows } from './ui/Menu.jsx';
+import { localTodayIso, pad2 } from '../utils/localDate.js';
 
 export function DatePicker({
   value = '',
@@ -68,16 +69,14 @@ export function DatePicker({
   };
 
   const handleSelectDay = (dayNum, targetYear, targetMonth) => {
-    const pad = (n) => String(n).padStart(2, '0');
-    const formatted = `${targetYear}-${pad(targetMonth + 1)}-${pad(dayNum)}`;
+    const formatted = `${targetYear}-${pad2(targetMonth + 1)}-${pad2(dayNum)}`;
     onChange?.(formatted);
     setIsOpen(false);
   };
 
   const handleSelectToday = () => {
     const now = new Date();
-    const pad = (n) => String(n).padStart(2, '0');
-    const formatted = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+    const formatted = localTodayIso(now);
     onChange?.(formatted);
     setIsOpen(false);
   };
@@ -85,8 +84,7 @@ export function DatePicker({
   const handleSelectYesterday = () => {
     const yesterday = new Date();
     yesterday.setDate(yesterday.getDate() - 1);
-    const pad = (n) => String(n).padStart(2, '0');
-    const formatted = `${yesterday.getFullYear()}-${pad(yesterday.getMonth() + 1)}-${pad(yesterday.getDate())}`;
+    const formatted = localTodayIso(yesterday);
     onChange?.(formatted);
     setIsOpen(false);
   };
@@ -166,10 +164,10 @@ export function DatePicker({
     return `${monthStr} ${dayStr}, ${yearStr}`;
   };
 
-  const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  const todayStr = localTodayIso(today);
   const yesterday = new Date(today);
   yesterday.setDate(yesterday.getDate() - 1);
-  const yesterdayStr = `${yesterday.getFullYear()}-${String(yesterday.getMonth() + 1).padStart(2, '0')}-${String(yesterday.getDate()).padStart(2, '0')}`;
+  const yesterdayStr = localTodayIso(yesterday);
 
   const renderCompactLabel = () => {
     if (!value) {
@@ -296,8 +294,7 @@ export function DatePicker({
         {/* Days Grid */}
         <div className="datepicker-days-grid">
           {days.map((item, index) => {
-            const pad = (n) => String(n).padStart(2, '0');
-            const cellDateStr = `${item.year}-${pad(item.month + 1)}-${pad(item.day)}`;
+            const cellDateStr = `${item.year}-${pad2(item.month + 1)}-${pad2(item.day)}`;
             const isSelected = value === cellDateStr;
             const isToday = todayStr === cellDateStr;
             const isPastMax = maxDate && cellDateStr > maxDate;
