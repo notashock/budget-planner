@@ -351,18 +351,15 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(CardBills), findsNothing);
 
-      final section = find.byType(PlanCardsSection);
-      Finder inSection(String text) => find.descendant(of: section, matching: find.text(text));
-      expect(inSection('₹60,500'), findsOneWidget);
-      expect(inSection('of ₹1,00,000'), findsOneWidget);
-      expect(find.descendant(of: section, matching: find.textContaining('Overdue since')), findsOneWidget);
-      expect(find.descendant(of: section, matching: find.byType(LinearProgressIndicator)), findsOneWidget);
+      // The pills are the only list of cards
+      expect(find.text('Cards'), findsNothing);
 
       await tester.tap(find.byKey(const ValueKey('account-pill-card-1')));
       await tester.pumpAndSettle();
       expect(find.byType(PlanCardSummary), findsOneWidget);
       expect(find.byType(MonthHealthHero), findsNothing);
-      expect(section, findsNothing);
+      expect(find.text('of ₹1,00,000'), findsOneWidget);
+      expect(find.textContaining('Overdue since'), findsWidgets);
       expect(find.text('Limit left'), findsOneWidget);
       expect(find.text('Headphones'), findsOneWidget);
       expect(find.text('Snacks'), findsNothing);
@@ -388,7 +385,7 @@ void main() {
       await tester.tap(find.text('Reset'));
       await tester.pumpAndSettle();
       expect(find.byType(MonthHealthHero), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('plan-card-card-2')));
+      await tester.tap(find.byKey(const ValueKey('account-pill-card-2')));
       await tester.pumpAndSettle();
       expect(find.text('Snacks'), findsOneWidget);
       expect(find.text('No bills yet'), findsOneWidget);

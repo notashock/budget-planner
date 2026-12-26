@@ -237,14 +237,6 @@ class _PlanScreenState extends State<PlanScreen> {
                   unbilled: unbilled,
                 )),
               ],
-              if (cards.isNotEmpty && !isFilteringAccount && selectedCard == null) ...[
-                const SizedBox(height: 12),
-                FadeSlideIn(key: const ValueKey('in-cards'), index: 2, child: PlanCardsSection(
-                  cards: cards,
-                  currencySymbol: currencySymbol,
-                  onSelected: (id) => setState(() => _selectedAccountId = id),
-                )),
-              ],
               const SizedBox(height: 12),
 
               // 6. Interactive Timeline Card

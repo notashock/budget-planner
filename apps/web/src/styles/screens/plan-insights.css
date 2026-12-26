@@ -123,28 +123,7 @@
 .unbilled-notice.is-warn .unbilled-message { background: var(--warn-subtle); color: var(--warn-ink); }
 .unbilled-notice.is-warn .unbilled-message svg { color: inherit; }
 
-/* ---- Cards: what each owes; a row filters the page to it ---- */
-.pcard-item + .pcard-item { border-top: 1px solid var(--border); }
-
-.pcard-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-  width: 100%;
-  min-height: 58px;
-  padding: 10px 14px 12px;
-  border: 0;
-  background: none;
-  color: var(--text-secondary);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.pcard-row:hover { background: var(--surface-hover, transparent); }
-.pcard-row:focus-visible { outline: 2px solid var(--border-focus); outline-offset: -2px; }
-
+/* ---- A card's page ---- */
 .pcard-figures {
   display: flex;
   flex-direction: column;

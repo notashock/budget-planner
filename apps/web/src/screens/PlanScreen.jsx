@@ -15,7 +15,7 @@ import { RunwayGauge } from '../components/RunwayGauge.jsx';
 import { BreakdownSheet } from '../components/breakdown/BreakdownSheet.jsx';
 import { TimelineList } from '../components/TimelineList.jsx';
 import { CardBills } from '../components/CardPlan.jsx';
-import { PlanCardsSection, PlanCardSummary, cardHeadroom, isCardEvent } from '../components/PlanCards.jsx';
+import { PlanCardSummary, cardHeadroom, isCardEvent } from '../components/PlanCards.jsx';
 import { PlusIcon, BuildingLibraryIcon, CreditCardIcon, WalletIcon, ArrowRightLeftIcon, EyeIcon } from '../components/Icons.jsx';
 import { AccountPills } from '../components/AccountPills.jsx';
 import { useSwipeSwitch } from '../components/motion/useSwipeSwitch.js';
@@ -808,10 +808,6 @@ export function PlanScreen({
         />
       </ErrorBoundary>
       )}
-
-        {!isFilteringAccount && !selectedCard && (
-          <PlanCardsSection cards={cards} currencySymbol={month.currencySymbol} onSelect={setSelectedAccountId} />
-        )}
       </div>
 
       <BreakdownSheet
