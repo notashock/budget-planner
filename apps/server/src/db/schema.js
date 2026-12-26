@@ -20,6 +20,8 @@ export const users = pgTable('users', {
   passwordHash: text('password_hash').notNull(),
   // Logins carry this number; raising it cancels every login made before (ADR 0081)
   sessionVersion: integer('session_version').default(0).notNull(),
+  // When a code sent to this email was last typed back (ADR 0092). Null: never confirmed.
+  emailVerifiedAt: timestamp('email_verified_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull()
 });
@@ -431,6 +433,15 @@ export const captureTokens = pgTable('capture_tokens', {
   revokedAt: timestamp('revoked_at', { withTimezone: true }),
   lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull()
+});
+
+// Codes sent by email, waiting to be typed back (ADR 0092). One per key, which names what it is for.
+export const emailCodes = pgTable('email_codes', {
+  key: text('key').primaryKey(),
+  email: text('email').notNull(),
+  codeHash: text('code_hash').notNull(),
+  attempts: integer('attempts').default(0).notNull(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull()
 });
 
 // Relations Definitions

@@ -164,8 +164,13 @@ void main() {
     // One button steps through the four delays: 30 seconds, 1 minute, 5 minutes
     final after = find.byKey(const ValueKey('app-lock-after'));
     expect(tester.widget<CycleButton<LockAfter>>(after).options, hasLength(4));
-    await tester.ensureVisible(after);
-    await tester.pumpAndSettle();
+    // Mid-screen: at the top it would sit under the header
+    Future<void> show(Finder f) async {
+      await Scrollable.ensureVisible(tester.element(f), alignment: 0.5);
+      await tester.pumpAndSettle();
+    }
+
+    await show(after);
     await tester.tap(after);
     await tester.pumpAndSettle();
     await tester.tap(after);
@@ -173,8 +178,7 @@ void main() {
     expect(lock.lockAfter, LockAfter.fiveMinutes);
 
     auth.succeed = false;
-    await tester.ensureVisible(find.byKey(const ValueKey('app-lock-switch')));
-    await tester.pumpAndSettle();
+    await show(find.byKey(const ValueKey('app-lock-switch')));
     await tester.tap(find.byKey(const ValueKey('app-lock-switch')));
     await tester.pumpAndSettle();
     expect(lock.isEnabled, isTrue, reason: 'turning it off asks too');

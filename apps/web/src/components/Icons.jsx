@@ -264,6 +264,15 @@ export function LockIcon({ size = 16, color = 'currentColor', strokeWidth = 2, c
   );
 }
 
+export function MailIcon({ size = 16, color = 'currentColor', strokeWidth = 2, className = '', style = {} }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} style={{ display: 'inline-block', verticalAlign: 'middle', ...style }}>
+      <rect x="2" y="4" width="20" height="16" rx="2" ry="2" />
+      <path d="m22 7-10 6L2 7" />
+    </svg>
+  );
+}
+
 export function UserIcon({ size = 16, color = 'currentColor', strokeWidth = 2, className = '', style = {} }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} style={{ display: 'inline-block', verticalAlign: 'middle', ...style }}>

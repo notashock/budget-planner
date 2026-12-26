@@ -56,5 +56,8 @@ EXPOSE 4000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD curl -f http://127.0.0.1:${PORT:-4000}/api/health || exit 1
 
+# The server needs no root rights
+USER node
+
 # Start production server
 CMD ["node", "apps/server/src/index.js"]

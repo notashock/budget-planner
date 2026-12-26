@@ -9,6 +9,7 @@ import { LedgerService } from './ledgerService.js';
 import { TransferService } from './transferService.js';
 import { resolveCoveringMonth } from './personFundService.js';
 import { localNow } from '../utils/clock.js';
+import { safeError } from '../utils/safeError.js';
 
 /**
  * Credit cards (ADR 0070).
@@ -649,7 +650,7 @@ export const CardService = {
         return { creditCards, nextIncome: await this.nextIncomeAfter(userId, month) };
       });
     } catch (err) {
-      console.warn('[Simulation] Could not load credit cards:', err.message || err);
+      console.warn('[Simulation] Could not load credit cards:', safeError(err).message || safeError(err));
       return empty;
     }
   },

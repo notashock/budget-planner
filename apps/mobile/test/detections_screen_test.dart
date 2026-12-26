@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:budget_mobile/modals/unified_entry_modal.dart';
 import 'package:budget_mobile/models/account.dart';
+import 'package:budget_mobile/providers/auth_provider.dart';
 import 'package:budget_mobile/providers/budget_provider.dart';
 import 'package:budget_mobile/screens/detections_screen.dart';
 import 'package:budget_mobile/services/api_service.dart';
@@ -19,6 +20,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'helpers/fake_font_http.dart';
 
 /// The Detected transactions inbox: bank SMS that weren't answered from the notification.
+class _SignedIn extends AuthProvider {
+  @override
+  Map<String, dynamic>? get user => {'id': 'u1', 'email': 'a@example.com'};
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   useFakeFontHttp();
@@ -76,7 +82,11 @@ void main() {
     'txnDate': '2026-12-01',
   };
 
+  // Whose SMS the phone holds
+  late String phoneOwner;
+
   setUp(() {
+    phoneOwner = 'u1';
     SharedPreferences.setMockInitialValues({StorageService.keyToken: 't'});
     CaptureService.debugSupported = true;
     sent = [];
@@ -93,6 +103,7 @@ void main() {
     });
     messenger.setMockMethodCallHandler(channel, (call) async {
       calls.add(call);
+      if (call.method == 'status') return jsonEncode({'smsAvailable': true, 'enabled': true, 'owner': phoneOwner});
       if (call.method == 'queue') {
         return jsonEncode([
           {
@@ -126,8 +137,11 @@ void main() {
 
   Future<void> open(WidgetTester tester, {BudgetProvider Function()? budget}) async {
     await tester.pumpWidget(
-      ChangeNotifierProvider<BudgetProvider>(
-        create: (_) => (budget ?? BudgetProvider.new)(),
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<AuthProvider>(create: (_) => _SignedIn()),
+          ChangeNotifierProvider<BudgetProvider>(create: (_) => (budget ?? BudgetProvider.new)()),
+        ],
         child: MaterialApp(theme: AppTheme.build(Brightness.light), home: const DetectionsScreen()),
       ),
     );
@@ -144,6 +158,13 @@ void main() {
     await Scrollable.ensureVisible(tester.element(f), alignment: 0.5);
     await tester.pumpAndSettle();
   }
+
+  testWidgets("another user's SMS on this phone are never listed", (tester) async {
+    phoneOwner = 'someone-else';
+    await open(tester);
+    expect(find.text('₹450.00 debit · SWIGGY'), findsOneWidget);
+    expect(calls.map((c) => c.method), isNot(contains('queue')));
+  });
 
   testWidgets('lists server detections and ones still on the phone', (tester) async {
     await open(tester);

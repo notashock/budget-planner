@@ -37,11 +37,17 @@
     "drizzle-orm": "^0.45.4",
     "express": "^4.21.2",
     "express-rate-limit": "^7.5.0",
+    "nodemailer": "^11.2.0",
     "pg": "^8.23.1"
   },
   "devDependencies": {
     "concurrently": "^9.1.2",
     "drizzle-kit": "^0.31.11",
     "drizzle-orm": "^0.45.4"
+  },
+  "overrides": {
+    "@esbuild-kit/core-utils": {
+      "esbuild": "^0.25.12"
+    }
   }
 }
