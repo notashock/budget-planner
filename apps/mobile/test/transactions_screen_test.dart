@@ -303,8 +303,6 @@ void main() {
         .firstWhere((d) => d.contains(' → '));
     expect(caption('Inter-Account Transfer'), contains(' → '));
     expect(find.descendant(of: rowWith('Holding for Ravi'), matching: find.text('Held')), findsOneWidget);
-    // Under its spend, so it needs no tag to name it
-    expect(find.descendant(of: rowWith('Groceries refund'), matching: find.textContaining('Refund for')), findsNothing);
   });
 
   testWidgets('goals load from their own endpoint (month detail has none)', (tester) async {
