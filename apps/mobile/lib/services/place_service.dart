@@ -17,7 +17,37 @@ class PlaceException implements Exception {
 class PlaceService {
   const PlaceService();
 
+  static Future<EntryPlace?>? _ahead;
+  static DateTime _aheadAt = DateTime(0);
+
+  /// Finds the place before it is asked for, for the next [current]. Only where
+  /// location is already allowed: it never asks, and a failure stays silent.
+  static void prefetch() {
+    if (_ahead != null && _isFresh) return;
+    _aheadAt = DateTime.now();
+    final run = _ahead = _lookAhead();
+    run.then((place) {
+      if (place == null && identical(_ahead, run)) _ahead = null;
+    });
+  }
+
+  /// Older than this, the phone may be somewhere else by now.
+  static bool get _isFresh => DateTime.now().difference(_aheadAt) < const Duration(minutes: 2);
+
+  static Future<EntryPlace?> _lookAhead() async {
+    try {
+      final permission = await Geolocator.checkPermission();
+      if (permission != LocationPermission.always && permission != LocationPermission.whileInUse) return null;
+      if (!await Geolocator.isLocationServiceEnabled()) return null;
+      return await const PlaceService()._find();
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<EntryPlace> current() async {
+    final ahead = _isFresh ? await _ahead : null;
+    if (ahead != null) return ahead;
     if (!await Geolocator.isLocationServiceEnabled()) {
       throw const PlaceException('Location is off. Turn it on, or type the place.');
     }
@@ -32,6 +62,10 @@ class PlaceService {
       throw const PlaceException('Location is blocked for Budget Planner. Allow it in Settings, or type the place.');
     }
 
+    return _find();
+  }
+
+  Future<EntryPlace> _find() async {
     Position pos;
     try {
       pos = await Geolocator.getCurrentPosition(

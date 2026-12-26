@@ -1,21 +1,23 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import React, { useState } from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 
 vi.mock('../api.js', () => ({ api: { reversePlace: vi.fn() } }));
 import { api } from '../api.js';
 import { PlaceField } from '../components/PlaceField.jsx';
 import { placePayload } from '../components/UnifiedEntryModal.jsx';
-import { recentPlaces } from '../utils/places.js';
+import { TransactionDetails } from '../components/TransactionDetails.jsx';
+import { mapLink, recentPlaces } from '../utils/places.js';
 
-function Harness({ recent = [], onValue = () => {} }) {
+function Harness({ recent = [], onValue = () => {}, prefetch = false }) {
   const [place, setPlace] = useState({ name: '', lat: null, lng: null });
-  return <PlaceField value={place} recent={recent} onChange={(v) => { setPlace(v); onValue(v); }} />;
+  return <PlaceField value={place} recent={recent} prefetch={prefetch} onChange={(v) => { setPlace(v); onValue(v); }} />;
 }
 
 afterEach(() => {
   vi.clearAllMocks();
   delete navigator.geolocation;
+  delete navigator.permissions;
 });
 
 describe('Place on entries', () => {
@@ -70,5 +72,45 @@ describe('Place on entries', () => {
     render(<Harness onValue={onValue} />);
     fireEvent.change(screen.getByPlaceholderText(/shop, area/), { target: { value: 'Home' } });
     expect(onValue).toHaveBeenLastCalledWith({ name: 'Home', lat: null, lng: null });
+  });
+
+  it('a place used before keeps its coordinates, tapped or typed', () => {
+    const known = recentPlaces([
+      { date: '2026-11-03', location: 'Big Bazaar' },
+      { date: '2026-11-01', location: 'big bazaar', locationLat: 1, locationLng: 2 }
+    ]);
+    expect(known).toEqual([{ name: 'Big Bazaar', lat: 1, lng: 2 }]);
+    const onValue = vi.fn();
+    render(<Harness recent={known} onValue={onValue} />);
+    fireEvent.change(screen.getByPlaceholderText(/shop, area/), { target: { value: 'big bazaar' } });
+    expect(onValue).toHaveBeenLastCalledWith({ name: 'big bazaar', lat: 1, lng: 2 });
+  });
+
+  it('looks the place up on opening only when location is already allowed, and fills it only on a tap', async () => {
+    const getCurrentPosition = vi.fn((ok) => ok({ coords: { latitude: 12.97, longitude: 77.64 } }));
+    navigator.geolocation = { getCurrentPosition };
+    api.reversePlace.mockResolvedValue({ name: 'Cafe' });
+
+    navigator.permissions = { query: vi.fn().mockResolvedValue({ state: 'prompt' }) };
+    const { unmount } = render(<Harness prefetch />);
+    await act(async () => {});
+    expect(navigator.permissions.query).toHaveBeenCalled();
+    expect(getCurrentPosition).not.toHaveBeenCalled();
+    unmount();
+
+    navigator.permissions = { query: vi.fn().mockResolvedValue({ state: 'granted' }) };
+    const onValue = vi.fn();
+    render(<Harness prefetch onValue={onValue} />);
+    await waitFor(() => expect(api.reversePlace).toHaveBeenCalledTimes(1));
+    expect(onValue).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Use current location' }));
+    await waitFor(() => expect(onValue).toHaveBeenCalledWith({ name: 'Cafe', lat: 12.97, lng: 77.64 }));
+    expect(getCurrentPosition).toHaveBeenCalledTimes(1);
+  });
+
+  it('a place with coordinates links to Google Maps; one without is plain text', () => {
+    render(<TransactionDetails rows={[['Place', 'Cafe', null, mapLink(12.97, 77.64)], ['Note', 'x', null, mapLink(null, null)]]} />);
+    expect(screen.getAllByRole('link')).toHaveLength(1);
+    expect(screen.getByRole('link', { name: 'Cafe' })).toHaveAttribute('href', 'https://www.google.com/maps/search/?api=1&query=12.97,77.64');
   });
 });

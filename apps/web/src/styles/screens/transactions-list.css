@@ -226,6 +226,8 @@
 .tx-details-list dd { min-width: 0; margin: 0; overflow-wrap: anywhere; text-align: right; font-weight: 500; }
 .tx-details-list .tone-good { color: var(--good-ink); }
 .tx-details-list .tone-warn { color: var(--warn-ink); }
+.tx-details-map { color: var(--brand); text-decoration: underline; text-underline-offset: 2px; }
+.tx-details-map svg { margin-right: 5px; }
 .tx-details-actions { display: flex; justify-content: flex-end; gap: 12px; }
 .tx-details-action {
   position: relative;

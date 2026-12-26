@@ -28,16 +28,32 @@ class EntryPlace {
 List<EntryPlace> recentPlaces(Iterable<Transaction> txs, {int limit = 6}) {
   final sorted = txs.where((t) => (t.location ?? '').trim().isNotEmpty).toList()
     ..sort((a, b) => b.date.compareTo(a.date));
-  final seen = <String>{};
-  final out = <EntryPlace>[];
+  // Keeps the order of first use; coordinates may come from an older entry of the same place
+  final out = <String, EntryPlace>{};
   for (final t in sorted) {
     final name = t.location!.trim();
-    if (!seen.add(name.toLowerCase())) continue;
-    out.add(EntryPlace(name, lat: t.locationLat, lng: t.locationLng));
-    if (out.length >= limit) break;
+    final key = name.toLowerCase();
+    final had = out[key];
+    if (had == null) {
+      if (out.length < limit) out[key] = EntryPlace(name, lat: t.locationLat, lng: t.locationLng);
+    } else if (!had.hasCoordinates) {
+      out[key] = EntryPlace(had.name, lat: t.locationLat, lng: t.locationLng);
+    }
   }
-  return out;
+  return out.values.toList();
 }
+
+/// A typed name: with the coordinates it had on an earlier entry, if any.
+EntryPlace typedPlace(String name, List<EntryPlace> known) {
+  final key = name.trim().toLowerCase();
+  for (final k in known) {
+    if (k.hasCoordinates && k.name.toLowerCase() == key) return EntryPlace(name, lat: k.lat, lng: k.lng);
+  }
+  return EntryPlace(name);
+}
+
+/// The spot in Google Maps.
+String mapLink(double lat, double lng) => 'https://www.google.com/maps/search/?api=1&query=$lat,$lng';
 
 /// "12.97161, 77.59456": the name when no geocoder knows the spot.
 String coordsLabel(double lat, double lng) => '${lat.toStringAsFixed(5)}, ${lng.toStringAsFixed(5)}';

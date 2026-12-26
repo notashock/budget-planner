@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../engine/currency.dart';
+import '../engine/places.dart';
 import '../modals/cancel_with_undo.dart';
 import '../modals/mark_paid_modal.dart';
 import '../modals/unified_entry_modal.dart';
@@ -8,6 +9,7 @@ import '../models/account.dart';
 import '../models/simulation.dart';
 import '../models/transaction.dart';
 import '../providers/budget_provider.dart';
+import '../services/link_service.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_typography.dart';
 import 'confirm_dialog.dart';
@@ -153,7 +155,7 @@ class TransactionDetails extends StatelessWidget {
           _row(p, 'Category', v.category),
           _row(p, 'Account', v.accountLabel),
         ],
-        if (v.place != null) _row(p, 'Place', v.place!),
+        if (v.place != null) _row(p, 'Place', v.place!, onTap: v.mapUrl == null ? null : () => _openMap(context, v.mapUrl!)),
         if (v.note != null) _row(p, 'Note', v.note!),
         _row(p, 'Status', v.statusLabel, ink: v.isPlanned ? p.warnInk : p.goodInk),
         if (runningBalance != null && runningBalance != 0)
@@ -223,16 +225,46 @@ class TransactionDetails extends StatelessWidget {
         ),
       );
 
-  Widget _row(AppPalette p, String label, String value, {Color? ink, Key? key}) => Padding(
+  Future<void> _openMap(BuildContext context, String url) async {
+    final messenger = ScaffoldMessenger.of(context);
+    if (!await openLink(url)) messenger.showSnackBar(const SnackBar(content: Text('Could not open Google Maps.')));
+  }
+
+  /// With [onTap] the value is a link to the map.
+  Widget _row(AppPalette p, String label, String value, {Color? ink, Key? key, VoidCallback? onTap}) => Padding(
         padding: const EdgeInsets.only(bottom: 8),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(label, style: AppTypography.inter(fontSize: 13, color: p.textMuted)),
           const SizedBox(width: 16),
           Expanded(
-            child: Text(value,
-                key: key,
-                textAlign: TextAlign.right,
-                style: AppTypography.inter(fontSize: 13, fontWeight: FontWeight.w500, color: ink ?? p.text)),
+            child: onTap == null
+                ? Text(value,
+                    key: key,
+                    textAlign: TextAlign.right,
+                    style: AppTypography.inter(fontSize: 13, fontWeight: FontWeight.w500, color: ink ?? p.text))
+                : Align(
+                    alignment: Alignment.centerRight,
+                    child: Tooltip(
+                      message: 'Open in Google Maps',
+                      child: Semantics(
+                        link: true,
+                        child: InkWell(
+                          key: const ValueKey('detail-map'),
+                          onTap: onTap,
+                          child: Row(mainAxisSize: MainAxisSize.min, children: [
+                            WebIcon(WebIcons.mapPin, size: 14, color: p.accent),
+                            const SizedBox(width: 5),
+                            Flexible(
+                              child: Text(value,
+                                  textAlign: TextAlign.right,
+                                  style: AppTypography.inter(fontSize: 13, fontWeight: FontWeight.w500, color: p.accent)
+                                      .copyWith(decoration: TextDecoration.underline, decorationColor: p.accent)),
+                            ),
+                          ]),
+                        ),
+                      ),
+                    ),
+                  ),
           ),
         ]),
       );
@@ -248,6 +280,9 @@ class _DetailView {
 
   /// Optional place tag, shown as its own row when set.
   final String? place;
+
+  /// The place in Google Maps, when its coordinates were saved.
+  final String? mapUrl;
   final String accountLabel;
   final String sourceLabel;
   final String destinationLabel;
@@ -270,6 +305,7 @@ class _DetailView {
     required this.dateLabel,
     this.category = 'General',
     this.place,
+    this.mapUrl,
     this.accountLabel = 'No account',
     this.sourceLabel = 'Source Account',
     this.destinationLabel = 'Destination Account',
@@ -310,6 +346,7 @@ class _DetailView {
       ].where((s) => s.isNotEmpty).join(', '),
       category: t.category,
       place: t.location,
+      mapUrl: t.locationLat == null || t.locationLng == null ? null : mapLink(t.locationLat!, t.locationLng!),
       accountLabel: TransactionDetails._accountLabel(budget.accountForEntry(t.accountId)),
       sourceLabel: TransactionDetails._accountLabel(budget.accountForEntry(t.accountId)),
       destinationLabel: TransactionDetails._accountLabel(budget.accountForEntry(t.destinationAccountId)),

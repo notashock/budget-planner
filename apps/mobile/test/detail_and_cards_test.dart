@@ -5,6 +5,7 @@ import 'package:budget_mobile/models/transaction.dart';
 import 'package:budget_mobile/providers/budget_provider.dart';
 import 'package:budget_mobile/widgets/cards_section.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
@@ -73,6 +74,31 @@ void main() {
       await pump(tester, budget, TransactionDetails(transaction: named(budget, 'Inter-Account Transfer')));
       expect(find.text('Main (Bank)'), findsOneWidget);
       expect(find.text('UPI (Wallet)'), findsOneWidget);
+    });
+
+    testWidgets('a place saved with coordinates opens in Google Maps', (tester) async {
+      final opened = <Object?>[];
+      const links = MethodChannel('budget_planner/links');
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(links, (call) async {
+        opened.add(call.arguments);
+        return true;
+      });
+      addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(links, null));
+      final budget = (await tester.runAsync(() => FixtureBudget().load(edit: (f) {
+            final txs = (f['month_detail'] as Map)['transactions'] as List;
+            (txs.firstWhere((t) => t['name'] == 'Groceries') as Map<String, dynamic>)
+                .addAll({'location': 'Big Bazaar', 'locationLat': 12.97, 'locationLng': 77.64});
+            (txs.firstWhere((t) => t['name'] == 'Shoes') as Map<String, dynamic>).addAll({'location': 'Online', 'locationLat': null, 'locationLng': null});
+          })))!;
+
+      await pump(tester, budget, TransactionDetails(transaction: named(budget, 'Groceries')));
+      await tester.tap(find.text('Big Bazaar'));
+      await tester.pump();
+      expect(opened, ['https://www.google.com/maps/search/?api=1&query=12.97,77.64']);
+
+      await pump(tester, budget, TransactionDetails(transaction: named(budget, 'Shoes')));
+      expect(find.text('Online'), findsOneWidget);
+      expect(find.byKey(const ValueKey('detail-map')), findsNothing);
     });
 
     testWidgets('opened from the Plan timeline it offers the actions (events carry transactionId, not id)',
