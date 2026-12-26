@@ -1,14 +1,15 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show ScrollDirection;
 
 import '../modals/unified_entry_modal.dart';
 import '../theme/app_tokens.dart';
 import 'app_dock.dart';
 import 'motion.dart';
 
+export 'add_button_scroll.dart';
+
 /// The round + at the bottom right, just above the dock's profile bubble: it
 /// opens the entry sheet. It tucks away while [visible] is false (see
-/// [AddButtonScroll]) and while the keyboard is up.
+/// AddButtonScroll) and while the keyboard is up.
 class AddButton extends StatelessWidget {
   const AddButton({super.key, required this.visible});
 
@@ -84,25 +85,4 @@ class AddButton extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Hides the + while the user scrolls down through a screen, and brings it
-/// back as soon as they scroll up.
-class AddButtonScroll extends StatelessWidget {
-  const AddButtonScroll({super.key, required this.visible, required this.child});
-
-  final ValueNotifier<bool> visible;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => NotificationListener<UserScrollNotification>(
-        onNotification: (n) {
-          // Chip rows and card shelves scroll sideways: not reading down the page
-          if (n.metrics.axis == Axis.vertical && n.direction != ScrollDirection.idle) {
-            visible.value = n.direction == ScrollDirection.forward;
-          }
-          return false;
-        },
-        child: child,
-      );
 }

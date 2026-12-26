@@ -1,13 +1,16 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { PlusIcon, ZapIcon } from './Icons.jsx';
 import { NAV_TABS } from './AppSidebar.jsx';
+import { isSettling, isViewing, leaveView, onViewingChange } from '../utils/viewing.js';
 
 /**
- * False while the user scrolls down the page, true again as soon as they scroll
- * up, reach the top or change tab.
+ * False while the user views something: scrolls down the page, has an entry open
+ * or searches. True again as soon as they scroll up, reach the top, close it or
+ * change tab.
  */
 function useShownWhileScrolling(activeTab) {
   const [shown, setShown] = useState(true);
+  const viewing = useSyncExternalStore(onViewingChange, isViewing);
   const lastY = useRef(0);
 
   useEffect(() => {
@@ -21,15 +24,20 @@ function useShownWhileScrolling(activeTab) {
       const end = document.documentElement.scrollHeight - window.innerHeight;
       const y = Math.max(0, Math.min(window.scrollY, end));
       const moved = y - lastY.current;
+      if (isSettling()) {
+        lastY.current = y;
+        return;
+      }
       if (y > 8 && Math.abs(moved) < 8) return;
       lastY.current = y;
       setShown(y <= 8 || moved < 0);
+      if (moved < 0) leaveView();
     };
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  return shown;
+  return shown && !viewing;
 }
 
 export function BottomNav({

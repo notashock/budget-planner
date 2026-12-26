@@ -301,12 +301,16 @@ class _PlaceLinkState extends State<_PlaceLink> {
           child: InkWell(
             key: const ValueKey('detail-map'),
             onTap: _open,
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              WebIcon(WebIcons.mapPin, size: 14, color: p.accent),
-              const SizedBox(width: 5),
+            // As wide as its longest line, so the pin stays beside a name on two lines
+            child: Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 2, right: 5),
+                child: WebIcon(WebIcons.mapPin, size: 14, color: p.accent),
+              ),
               Flexible(
                 child: Text(_text,
                     textAlign: TextAlign.right,
+                    textWidthBasis: TextWidthBasis.longestLine,
                     style: AppTypography.inter(fontSize: 13, fontWeight: FontWeight.w500, color: p.accent)
                         .copyWith(decoration: TextDecoration.underline, decorationColor: p.accent)),
               ),

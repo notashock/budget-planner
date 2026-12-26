@@ -14,6 +14,7 @@ import '../modals/pay_with_undo.dart';
 import '../modals/reclassify_held_lent_sheet.dart';
 import '../models/transaction.dart';
 import '../models/transaction_lists.dart';
+import '../widgets/add_button_scroll.dart';
 import '../widgets/cancel_plan_button.dart';
 import '../widgets/expanding_card.dart';
 import '../widgets/min_tap.dart';
@@ -127,6 +128,14 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   final _searchFocus = FocusNode();
   bool _showBreakdown = false;
 
+  /// From the tap on the search box until it is empty and left. The card stays
+  /// at the top and gives up its spending line, so the results have the room.
+  bool _searching = false;
+  String _words = '';
+  final _panelKey = GlobalKey();
+  final _resultsScroll = ScrollController();
+  AddButtonScrollState? _add;
+
   /// The card that is open, one at a time.
   String? _open;
 
@@ -134,8 +143,40 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   void initState() {
     super.initState();
     _filters.addListener(_changed);
-    _search.addListener(_changed);
-    _searchFocus.addListener(_changed);
+    _search.addListener(_searchChanged);
+    _searchFocus.addListener(_searchChanged);
+  }
+
+  void _searchChanged() {
+    final searching = _searchFocus.hasFocus || _search.text.isNotEmpty;
+    if (searching != _searching) searching ? _startSearch() : _endSearch();
+    // Other words, other results: from the first one
+    if (_search.text != _words && _resultsScroll.hasClients) _resultsScroll.jumpTo(0);
+    _words = _search.text;
+    setState(() => _searching = searching);
+  }
+
+  void _startSearch() {
+    _add = AddButtonScroll.of(context)?..hold(this, firm: true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_searching) return;
+      // The page itself, whose header the card must not slide under
+      final page = context.findAncestorStateOfType<NestedScrollViewState>()?.outerController;
+      for (final c in [if (page != null) page, _resultsScroll]) {
+        if (c.hasClients && c.offset > 0) _toTop(c);
+      }
+    });
+  }
+
+  void _toTop(ScrollController c) {
+    final duration = AppMotion.of(context, AppTokens.durSlow);
+    duration == Duration.zero ? c.jumpTo(0) : c.animateTo(0, duration: duration, curve: Curves.easeOutCubic);
+  }
+
+  void _endSearch() {
+    if (_resultsScroll.hasClients) _resultsScroll.jumpTo(0);
+    _add?.release(this);
+    _add = null;
   }
 
   void _changed() => setState(() {});
@@ -148,6 +189,8 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     if (widget.filters == null) _filters.dispose();
     _search.dispose();
     _searchFocus.dispose();
+    _resultsScroll.dispose();
+    _add?.release(this);
     super.dispose();
   }
 
@@ -247,17 +290,31 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     final list = planned ? shownPlanned : paid;
     final bottom = MediaQuery.paddingOf(context).bottom + 16; // clears the dock
 
+    final panel = KeyedSubtree(
+      key: _panelKey, // the search box keeps its focus as the card is pinned
+      child: ColoredBox(
+        color: _searching ? Theme.of(context).scaffoldBackgroundColor : Colors.transparent,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(10, 0, 10, _searching ? 6 : 0),
+          child: _panel(p, [
+            _searchRow(p),
+            _tabs(p, paid.length, shownPlanned.length, overdue, due),
+          ], _spending(lists.recorded, month, currency, shown: !planned && !_searching)),
+        ),
+      ),
+    );
+
     return Scaffold(
       body: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
+        // While searching the results scroll on their own, under a card that stays
+        primary: !_searching,
+        controller: _searching ? _resultsScroll : null,
         slivers: [
+          if (_searching) PinnedHeaderSliver(child: panel) else SliverToBoxAdapter(child: panel),
           SliverPadding(
             padding: const EdgeInsets.symmetric(horizontal: 10),
             sliver: SliverList.list(children: [
-              _panel(p, [
-                _searchRow(p),
-                _tabs(p, paid.length, shownPlanned.length, overdue, due),
-              ], _spending(lists.recorded, month, currency, shown: !planned)),
               FoldOpen(
                 child: chips.isEmpty
                     ? null
@@ -273,7 +330,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                           ),
                       ]),
               ),
-              const SizedBox(height: 14),
+              SizedBox(height: _searching ? 8 : 14),
             ]),
           ),
           if (list.isEmpty)

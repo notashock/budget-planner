@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import React from 'react';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { BottomNav } from '../components/BottomNav.jsx';
 import { TransactionsScreen, groupByDay, dayLabel } from '../screens/TransactionsScreen.jsx';
 
 // What can be done to an entry is inside its opened card
@@ -517,6 +518,42 @@ describe('TransactionsScreen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Show earlier entries' }));
     expect(load).toHaveBeenCalled();
     expect(await screen.findByRole('button', { name: 'Show earlier entries' })).toBeEnabled();
+  });
+
+  it('while searching, the spending line makes way and the + stays away until the search ends', async () => {
+    render(
+      <>
+        <TransactionsScreen transactions={mockTransactions} bankAccounts={mockBankAccounts} wallets={mockWallets} />
+        <BottomNav activeTab="transactions" onSelectTab={() => {}} />
+      </>
+    );
+    const box = screen.getByLabelText('Search transactions');
+    const add = screen.getByRole('button', { name: 'Quick Add Entry' });
+    expect(screen.getByText(/^Spending in/)).toBeInTheDocument();
+    fireEvent.focus(box);
+    await waitFor(() => expect(screen.queryByText(/^Spending in/)).toBeNull());
+    expect(add).toHaveClass('is-away');
+    fireEvent.change(box, { target: { value: 'coffee' } });
+    fireEvent.blur(box);
+    await new Promise((r) => setTimeout(r, 300));
+    expect(add).toHaveClass('is-away');
+    fireEvent.click(screen.getByTitle('Clear search'));
+    expect(add).not.toHaveClass('is-away');
+    expect(screen.getByText(/^Spending in/)).toBeInTheDocument();
+  });
+
+  it('the + stays away while an entry is open', () => {
+    render(
+      <>
+        <TransactionsScreen transactions={mockTransactions} bankAccounts={mockBankAccounts} wallets={mockWallets} />
+        <BottomNav activeTab="transactions" onSelectTab={() => {}} />
+      </>
+    );
+    const add = screen.getByRole('button', { name: 'Quick Add Entry' });
+    openCard('Coffee & Snacks');
+    expect(add).toHaveClass('is-away');
+    openCard('Coffee & Snacks');
+    expect(add).not.toHaveClass('is-away');
   });
 });
 

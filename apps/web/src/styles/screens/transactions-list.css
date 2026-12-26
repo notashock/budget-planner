@@ -28,6 +28,14 @@
   border-radius: var(--radius-lg);
   background: var(--surface);
 }
+.transactions-screen.is-searching { min-height: calc(100vh + 80px); } /* few results: the page keeps its place */
+.is-searching .tx-panel { position: sticky; top: 8px; z-index: 3; box-shadow: 0 0 0 10px var(--bg); }
+/* Hidden overflow makes a scroll box of each of these, and nothing would stick to the window */
+:is(body, #root, .app-container, main):has(.is-searching),
+.transactions-screen.is-searching { overflow-x: clip; }
+.is-searching .tx-day-header { top: 108px; } /* under the card */
+.is-searching .tx-row-fold { scroll-margin-top: 140px; }
+.is-searching .screen-header-compact { opacity: 0; }
 .tx-panel-search { display: flex; align-items: center; gap: 10px; min-height: var(--touch-target); padding: 0 6px 0 14px; color: var(--text-muted); cursor: text; }
 .tx-panel-search > svg { flex: none; transition: transform var(--dur-spring-fast) var(--spring-fast), color var(--dur-fast) var(--ease-out); }
 .tx-panel-search:focus-within > svg { color: var(--brand); transform: scale(1.1); }
