@@ -1,6 +1,6 @@
 import React from 'react';
 import { formatCurrencyWhole, formatDisplayDate } from '@budget/engine';
-import { CreditCardIcon } from './Icons.jsx';
+import { ChevronRightIcon, CreditCardIcon } from './Icons.jsx';
 
 const day = (iso) => formatDisplayDate(iso, false);
 
@@ -74,15 +74,18 @@ export function PlanCardsSection({ cards = [], currencySymbol = '₹', onSelect 
   );
 }
 
-/** The top of Plan while it is filtered to one card, in place of safe to spend. */
-export function PlanCardSummary({ card, currencySymbol = '₹' }) {
+/** The top of Plan while it is filtered to one card, in place of safe to spend. A tap opens its Details. */
+export function PlanCardSummary({ card, currencySymbol = '₹', detailsOpen = false, onOpenDetails = null }) {
   const money = (v) => formatCurrencyWhole(v || 0, currencySymbol);
   const status = cardStatus(card, currencySymbol);
   return (
-    <section className="summary-card plan-insight-card" aria-label={card.name} data-testid="plan-card-summary">
+    <section className="summary-card plan-insight-card pcard-summary" aria-label={card.name} data-testid="plan-card-summary">
       <div className="pic-head">
         <h3 className="pic-title">Owed</h3>
-        <span className={`upcoming-when ${status.tone ? `pcard-${status.tone}` : ''}`}>{status.text}</span>
+        <span className={`upcoming-when pcard-status ${status.tone ? `pcard-${status.tone}` : ''}`}>
+          {status.text}
+          {onOpenDetails && <ChevronRightIcon size={16} />}
+        </span>
       </div>
       <div className="pic-head pcard-owed">
         <span className="mh-value">{money(card.outstanding)}</span>
@@ -94,6 +97,10 @@ export function PlanCardSummary({ card, currencySymbol = '₹' }) {
         <div><dt>Unbilled</dt><dd>{money(card.unbilled ?? card.unbilledSoFar)}</dd></div>
         {card.creditLimit > 0 && <div><dt>Limit left</dt><dd>{money(Math.max(0, card.creditLimit - (card.outstanding || 0)))}</dd></div>}
       </dl>
+      {/* Covers the card, so a tap anywhere on it counts */}
+      {onOpenDetails && (
+        <button type="button" className="pcard-hit" onClick={onOpenDetails} aria-haspopup="dialog" aria-expanded={detailsOpen} aria-label={`${card.name} details`} />
+      )}
     </section>
   );
 }

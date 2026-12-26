@@ -326,8 +326,8 @@ class MonthBars extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final (inKey, outKey) = isCard ? ('transferIn', 'spent') : isAccount ? ('moneyIn', 'moneyOut') : ('income', 'spent');
-    final (inLabel, outLabel) = isCard ? ('Paid', 'Spent') : isAccount ? ('Money in', 'Money out') : ('Income', 'Spent');
+    final (inKey, outKey) = isCard ? ('moneyIn', 'spent') : isAccount ? ('moneyIn', 'moneyOut') : ('income', 'spent');
+    final (inLabel, outLabel) = isCard ? ('Paid in', 'Spent') : isAccount ? ('Money in', 'Money out') : ('Income', 'Spent');
     String money(int v) => formatCurrencyWhole(v, symbol: symbol);
     final n = months.length;
     final shown = months.where((m) => m.key == selectedKey).firstOrNull ?? months.last;
@@ -793,15 +793,17 @@ class FactList extends StatelessWidget {
 
 /// The year's charts as numbers.
 class MonthTable extends StatelessWidget {
-  const MonthTable({super.key, required this.months, required this.isAccount, required this.symbol});
+  const MonthTable({super.key, required this.months, required this.isAccount, required this.symbol, this.isCard = false});
   final List<BreakdownPeriod> months;
-  final bool isAccount;
+  final bool isAccount, isCard;
   final String symbol;
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final columns = isAccount
+    final columns = isCard
+        ? [('Paid in', 'moneyIn'), ('Spent', 'spent'), ('Owed', 'endBalance')]
+        : isAccount
         ? [('Money in', 'moneyIn'), ('Money out', 'moneyOut'), ('Balance', 'endBalance')]
         : [('Income', 'income'), ('Spent', 'spent'), ('Saved', 'saved'), ('Net worth', 'endBalance')];
     Widget cell(String text, TextStyle style, {bool first = false}) => Padding(

@@ -29,6 +29,7 @@ class BreakdownScreen extends StatefulWidget {
     required this.currencySymbol,
     this.accountId,
     this.accountName,
+    this.isCard = false,
     this.plan,
     this.allowance,
   });
@@ -39,6 +40,9 @@ class BreakdownScreen extends StatefulWidget {
 
   /// The account Plan is filtered to: everything here then covers only it.
   final String? accountId, accountName;
+
+  /// The account is a credit card, so it has payments and an amount owed, not cash.
+  final bool isCard;
   final PlanAhead? plan;
 
   /// Plan's own allowance meter for its month, shown under Day.
@@ -65,7 +69,7 @@ class _BreakdownScreenState extends State<BreakdownScreen> {
 
   Future<void> _load() async {
     try {
-      final data = await context.read<BudgetProvider>().api.getBreakdown(accountId: widget.accountId);
+      final data = await context.read<BudgetProvider>().api.getBreakdown(accountId: widget.accountId, isCard: widget.isCard);
       if (mounted) setState(() => _data = data);
     } catch (_) {
       if (mounted) setState(() => _failed = true);
@@ -73,6 +77,7 @@ class _BreakdownScreenState extends State<BreakdownScreen> {
   }
 
   bool get _isAccount => widget.accountId != null;
+  bool get _isCard => widget.isCard;
   String get _symbol => widget.currencySymbol;
   String _money(int v) => formatCurrencyWhole(v, symbol: _symbol);
 
@@ -206,7 +211,15 @@ class _BreakdownScreenState extends State<BreakdownScreen> {
           tone: tone,
         );
     return _stats([
-      if (_isAccount) ...[
+      if (_isCard) ...[
+        stat('Spent', 'spent', tone: Tone.out, upIsGood: false),
+        stat('Paid in', 'moneyIn', tone: Tone.moneyIn),
+        stat('Owed', 'endBalance', upIsGood: false),
+        if (period.month > 0)
+          stat('Everyday per day', 'perDay', tone: Tone.out, upIsGood: false)
+        else
+          StatCard(label: 'Typical month', value: _money(period['averageSpent']), note: 'spent'),
+      ] else if (_isAccount) ...[
         stat('Money in', 'moneyIn', tone: Tone.moneyIn),
         stat('Money out', 'moneyOut', tone: Tone.out, upIsGood: false),
         stat('Spent', 'spent', tone: Tone.out, upIsGood: false),
@@ -252,15 +265,16 @@ class _BreakdownScreenState extends State<BreakdownScreen> {
       MonthBars(
         months: months.sublist(math.max(0, end - _chartMonths), end),
         isAccount: _isAccount,
+        isCard: _isCard,
         selectedKey: month.key,
         onSelect: (k) => setState(() => _monthKey = k),
         symbol: _symbol,
       ),
       PaceLines(key: ValueKey('pace-${month.key}'), month: month, symbol: _symbol),
       if (_hasCategories(month)) CategoryRows(key: ValueKey('categories-${month.key}'), period: month, isYear: false, against: against, symbol: _symbol, accountId: widget.accountId),
-      IncomeSplit(period: month, against: against, symbol: _symbol),
+      if (!_isCard) IncomeSplit(period: month, against: against, symbol: _symbol),
       if (month.repeating.isNotEmpty) RepeatingBills(bills: month.repeating, symbol: _symbol),
-      if (_isAccount)
+      if (_isAccount && !_isCard)
         FactList(title: 'Cashflow', facts: [
           (label: 'In minus out', value: _money(month['moneyIn'] - month['moneyOut']), note: null, isBad: month['moneyIn'] < month['moneyOut']),
           (label: 'Transfers in', value: _money(month['transferIn']), note: null, isBad: false),
@@ -279,7 +293,7 @@ class _BreakdownScreenState extends State<BreakdownScreen> {
           ),
           (label: 'Month-end balance', value: _money(plan.endBalance), note: null, isBad: false),
         ]),
-      if (context.read<BudgetProvider>().userSettings['aiAssistantEnabled'] == true)
+      if (!_isCard && context.read<BudgetProvider>().userSettings['aiAssistantEnabled'] == true)
         _Insight(key: ValueKey('insight-${month.key}'), month: month, accountId: widget.accountId),
     ];
   }
@@ -323,6 +337,7 @@ class _BreakdownScreenState extends State<BreakdownScreen> {
       MonthBars(
         months: year.months,
         isAccount: _isAccount,
+        isCard: _isCard,
         selectedKey: null,
         onSelect: (k) {
           if (!months.any((m) => m.key == k)) return;
@@ -334,17 +349,17 @@ class _BreakdownScreenState extends State<BreakdownScreen> {
         symbol: _symbol,
       ),
       if (year.months.length >= 2)
-        BalanceLine(key: ValueKey('balance-${year.key}'), title: _isAccount ? 'Balance' : 'Net worth', months: year.months, symbol: _symbol),
+        BalanceLine(key: ValueKey('balance-${year.key}'), title: _isCard ? 'Owed' : _isAccount ? 'Balance' : 'Net worth', months: year.months, symbol: _symbol),
       if (_hasCategories(year)) CategoryRows(key: ValueKey('categories-${year.key}'), period: year, isYear: true, against: against, symbol: _symbol, accountId: widget.accountId),
-      IncomeSplit(period: year, against: against, symbol: _symbol),
+      if (!_isCard) IncomeSplit(period: year, against: against, symbol: _symbol),
       if (year.wholeMonths > 0)
         FactList(title: 'Typical month', facts: [
-          fact('Spent', _money(year['averageSpent'])),
+          if (!_isCard) fact('Spent', _money(year['averageSpent'])),
           if (!_isAccount) fact('Left over', _money(year['averageSaved'])),
           if (!_isAccount && year.bestMonth != null) fact('Most left over', monthNameOf(year.bestMonth!)),
           if (year.costliestMonth != null) fact('Spent the most', monthNameOf(year.costliestMonth!)),
         ]),
-      MonthTable(months: year.months, isAccount: _isAccount, symbol: _symbol),
+      MonthTable(months: year.months, isAccount: _isAccount, isCard: _isCard, symbol: _symbol),
     ];
   }
 }

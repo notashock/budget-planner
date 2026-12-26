@@ -134,6 +134,30 @@ class Breakdown {
     );
   }
 
+  /// A card's balance is what it owes, so its figures read as an amount owed (web's asOwed).
+  factory Breakdown.ofCard(Object? source) {
+    int owed(Object? v) => 0 - ((v as num?)?.round() ?? 0);
+    Map<String, dynamic> flip(Object? raw) {
+      final m = Map<String, dynamic>.from(raw as Map), now = owed(m['endBalance']);
+      final comparison = m['comparison'], change = comparison is Map ? comparison['endBalance'] : null;
+      if (change is Map) {
+        final previous = owed(change['previous']), diff = now - previous;
+        m['comparison'] = {
+          ...comparison as Map,
+          'endBalance': {'previous': previous, 'diff': diff, 'pct': previous > 0 ? (diff / previous * 100).round() : null},
+        };
+      }
+      if (m['months'] is List) m['months'] = [for (final x in m['months'] as List) flip(x)];
+      return m..['endBalance'] = now;
+    }
+
+    final json = Map<String, dynamic>.from(source as Map);
+    for (final key in ['months', 'years']) {
+      json[key] = [for (final x in json[key] as List? ?? const []) flip(x)];
+    }
+    return Breakdown.fromJson(json);
+  }
+
   /// Oldest first.
   final List<BreakdownPeriod> months, years;
 

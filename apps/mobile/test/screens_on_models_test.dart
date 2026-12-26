@@ -4,10 +4,11 @@ import 'package:budget_mobile/providers/budget_provider.dart';
 import 'package:budget_mobile/screens/accounts_screen.dart';
 import 'package:budget_mobile/screens/goals_screen.dart';
 import 'package:budget_mobile/screens/plan_screen.dart';
+import 'package:budget_mobile/models/breakdown.dart';
+import 'package:budget_mobile/screens/breakdown_screen.dart';
 import 'package:budget_mobile/widgets/card_plan.dart';
 import 'package:budget_mobile/widgets/plan_cards.dart';
 import 'package:budget_mobile/widgets/plan_glance.dart';
-import 'package:budget_mobile/widgets/timeline_list.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -325,7 +326,7 @@ void main() {
               if (sim[key] is List) sim[key] = [...sim[key] as List, ...events];
             }
           })))!;
-      // The card's own bills, months and entries
+      // The cards' own bills
       final amex = Map<String, dynamic>.from((fb.fixtures['cards'] as List).last as Map);
       final generated = Map<String, dynamic>.from((amex['statements'] as List).first as Map);
       fb.fixtures['cards'] = [
@@ -342,12 +343,6 @@ void main() {
         },
         {...amex, 'id': 'card-2', '_id': 'card-2', 'statements': [], 'openBill': null},
       ];
-      for (final month in (fb.fixtures['breakdown'] as Map)['months'] as List) {
-        fb.fixtures['/api/v1/reports/breakdown/${month['year']}/${month['month']}/entries'] = [
-          {'id': 'e0', 'date': '2026-11-01', 'name': 'From bank', 'category': 'Transfer', 'amount': 150000, 'isMove': true, 'isSpend': false},
-          {'id': 'e1', 'date': '2026-11-03', 'name': 'Headphones', 'category': 'Shopping', 'amount': -200000, 'isMove': false, 'isSpend': true},
-        ];
-      }
       await pump(tester, budget, const PlanScreen(), wide: true);
       await tester.pumpAndSettle();
       expect(find.byType(CardBills), findsNothing);
@@ -367,9 +362,6 @@ void main() {
       expect(find.text('Limit left'), findsOneWidget);
       expect(find.text('Headphones'), findsOneWidget);
       expect(find.text('Snacks'), findsNothing);
-      expect(find.text('Payment'), findsOneWidget);
-      expect(find.byType(TimelineListWidget), findsNothing);
-
       // Its bills: the one to pay and the paid one, not the empty one
       Finder inBills(Finder f) => find.descendant(of: find.byType(CardBills), matching: f);
       expect(inBills(find.text('₹40,000')), findsNWidgets(2));
@@ -377,20 +369,24 @@ void main() {
       expect(inBills(find.text('₹0')), findsNothing);
       expect(inBills(find.text('Pay bill')), findsOneWidget);
 
-      // Its months
+      // What it owes opens its Details
+      await tester.tap(find.byKey(const Key('plan-card-owed')));
+      await tester.pumpAndSettle();
+      expect(find.byType(BreakdownScreen), findsOneWidget);
       expect(fb.requests.any((r) => r.url.path.endsWith('/breakdown') && r.url.queryParameters['accountId'] == 'card-1'), isTrue);
       expect(find.text('Nov 2026'), findsOneWidget);
-      await tester.ensureVisible(find.byTooltip('Month before'));
-      await tester.tap(find.byTooltip('Month before'));
+      expect(find.text('Paid in'), findsWidgets);
+      expect(find.text('Balance'), findsNothing);
+      expect(find.text('Cashflow'), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('breakdown-back')));
       await tester.pumpAndSettle();
-      expect(find.text('Oct 2026'), findsOneWidget);
-      await tester.ensureVisible(find.text('Reset'));
 
       await tester.tap(find.text('Reset'));
       await tester.pumpAndSettle();
       expect(find.byType(MonthHealthHero), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('plan-card-card-2')));
       await tester.pumpAndSettle();
+      expect(find.text('Snacks'), findsOneWidget);
       expect(find.text('No bills yet'), findsOneWidget);
       expect(find.text('Limit left'), findsNothing);
     });
@@ -417,5 +413,17 @@ void main() {
       await tester.pump();
       expect(find.textContaining('Showing only', findRichText: true), findsNothing);
     });
+  });
+
+  test("a card's breakdown reads as what it owes", () {
+    final month = {
+      'key': '2026-11', 'year': 2026, 'month': 11, 'start': '2026-11-01', 'endBalance': -6000,
+      'comparison': {'key': '2026-10', 'endBalance': {'previous': -5000, 'diff': -1000, 'pct': null}},
+    };
+    final b = Breakdown.ofCard({'months': [month], 'years': [{'key': '2026', 'year': 2026, 'endBalance': -6000, 'months': [month]}]});
+    expect(b.months.single['endBalance'], 6000);
+    expect(b.years.single.months.single['endBalance'], 6000);
+    final change = b.months.single.comparison!['endBalance']!;
+    expect((change.previous, change.diff, change.pct), (5000, 1000, 20));
   });
 }

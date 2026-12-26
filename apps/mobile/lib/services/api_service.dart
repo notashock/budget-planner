@@ -612,9 +612,11 @@ class ApiService {
   }
 
   /// Every month and year next to the one before (web getBreakdown), for all accounts or one.
-  Future<Breakdown> getBreakdown({String? accountId}) async {
+  /// For a card, balances read as what it owes.
+  Future<Breakdown> getBreakdown({String? accountId, bool isCard = false}) async {
     final qs = accountId != null ? '?accountId=${Uri.encodeQueryComponent(accountId)}' : '';
-    return Breakdown.fromJson(await _request('GET', '$_v1/reports/breakdown$qs'));
+    final json = await _request('GET', '$_v1/reports/breakdown$qs');
+    return isCard ? Breakdown.ofCard(json) : Breakdown.fromJson(json);
   }
 
   /// The entries behind one month of the breakdown, or a whole year when [month] is null (web getBreakdownEntries).

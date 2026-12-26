@@ -176,6 +176,11 @@
 .pcard-bar.mid > span { background: var(--warn); }
 .pcard-bar.high > span { background: var(--bad); }
 
+.pcard-summary { position: relative; }
+.pcard-status { display: inline-flex; align-items: center; gap: 4px; }
+.pcard-hit { position: absolute; inset: 0; padding: 0; border: 0; border-radius: inherit; background: none; cursor: pointer; }
+.pcard-hit:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 2px; }
+
 .pcard-owed { align-items: baseline; }
 
 .pcard-facts {

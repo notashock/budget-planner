@@ -283,11 +283,6 @@ button.bd-date { cursor: pointer; }
 .bd-entry-amount { font-weight: 600; color: var(--text); }
 .bd-entry-amount.is-in { color: var(--good-ink); }
 
-/* A card's entries by day */
-.cplan-day + .cplan-day { margin-top: var(--space-2); }
-.cplan-day .bd-day-head { font-size: var(--fs-sm); }
-.cplan-day .bd-entries { max-height: none; font-size: var(--fs-sm); }
-
 /* Categories */
 .bd-rows,
 .bd-list { list-style: none; margin: 0; padding: 0; }

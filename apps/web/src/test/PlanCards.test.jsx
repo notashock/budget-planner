@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import React from 'react';
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import { PlanScreen } from '../screens/PlanScreen.jsx';
 import { cardHeadroom, cardStatus, isCardEvent } from '../components/PlanCards.jsx';
 import { billStatus } from '../components/CardPlan.jsx';
@@ -27,18 +27,13 @@ const monthOf = (key, over = {}) => ({
   key, year: 2026, month: Number(key.slice(5)), start: `${key}-01`, end: `${key}-28`, lengthDays: 28, isRunning: false,
   spent: 205000, everyday: 205000, bills: 0, moneyIn: 150000, moneyOut: 205000, transferIn: 150000, transferOut: 0, perDay: 7321,
   biggestDay: { date: `${key}-03`, amount: 200000 }, categories: [{ name: 'Shopping', amount: 205000, previous: null, count: 2 }],
-  everydayByDay: [0, 0, 205000], billsByDay: [0, 0, 0], comparison: null, ...over
+  everydayByDay: [0, 0, 205000], billsByDay: [0, 0, 0], endBalance: -6000000, comparison: null, ...over
 });
 const bill = (id, over) => ({ id, cycleStart: '2026-08-16', cycleEnd: '2026-09-15', dueDate: '2026-10-05', amount: 4000000, paid: 0, remaining: 4000000, state: 'overdue', ...over });
 const statements = [
   bill('s1'),
   bill('s2', { cycleStart: '2026-07-16', cycleEnd: '2026-08-15', amount: 1500000, paid: 1500000, remaining: 0, state: 'paid' }),
   bill('s3', { cycleStart: '2026-06-16', cycleEnd: '2026-07-15', amount: 0, remaining: 0, state: 'paid' })
-];
-const entries = [
-  { id: 'e0', date: '2026-10-01', name: 'Bill payment', category: 'Transfer', amount: 150000, isMove: true, isSpend: false },
-  { id: 'e1', date: '2026-10-03', name: 'Headphones', category: 'Shopping', amount: -200000, isMove: false, isSpend: true },
-  { id: 'e2', date: '2026-10-03', name: 'Cable', category: 'Shopping', amount: -5000, isMove: false, isSpend: true }
 ];
 const openEntry = vi.fn();
 const open = (sim = simulation) => render(
@@ -48,8 +43,7 @@ const open = (sim = simulation) => render(
 describe('Cards on Plan', () => {
   beforeEach(() => {
     openEntry.mockClear();
-    vi.spyOn(api, 'getBreakdown').mockResolvedValue({ months: [monthOf('2026-09', { spent: 90000 }), monthOf('2026-10')], years: [], recent: { today: 0, last7: 0, last7Change: null } });
-    vi.spyOn(api, 'getBreakdownEntries').mockResolvedValue(entries);
+    vi.spyOn(api, 'getBreakdown').mockResolvedValue({ months: [monthOf('2026-09', { spent: 90000 }), monthOf('2026-10', { comparison: { key: '2026-09', start: '2026-09-01', end: '2026-09-28', spentByDay: [0, 90000], endBalance: { previous: -5000000, diff: -1000000, pct: null } } })], years: [], recent: { today: 0, last7: 0, last7Change: null } });
     vi.spyOn(api, 'getCard').mockImplementation(async (id) => (id === 'card-1' ? { ...hdfc, statements } : { ...axis, statements: [] }));
   });
   afterEach(() => vi.restoreAllMocks());
@@ -84,7 +78,7 @@ describe('Cards on Plan', () => {
     expect(summary.getByText('Limit left').parentElement).toHaveTextContent('₹40,000');
     expect(document.querySelector('.mh-hit')).toBeNull();
     expect(screen.queryByTestId('plan-cards')).toBeNull();
-    expect(await screen.findByText('Headphones')).toBeInTheDocument();
+    expect(screen.getByText('Headphones')).toBeInTheDocument();
     expect(screen.queryByText('Snacks')).toBeNull();
     expect(screen.queryByText('Rent')).toBeNull();
 
@@ -98,6 +92,7 @@ describe('Cards on Plan', () => {
     fireEvent.click(within(screen.getByTestId('plan-cards')).getByRole('button', { name: /Axis Ace/ }));
     expect(screen.getByText(/Showing only/)).toHaveTextContent('Axis Ace');
     expect(screen.queryByText('Limit left')).toBeNull();
+    expect(screen.getByText('Snacks')).toBeInTheDocument();
     expect(await screen.findByText('No bills yet')).toBeInTheDocument();
   });
 
@@ -112,24 +107,25 @@ describe('Cards on Plan', () => {
     expect(openEntry).toHaveBeenCalledWith('transfer', { moveTarget: 'card', cardId: 'card-1' });
   });
 
-  it("shows the card's months and its entries by day", async () => {
+  it("opens the card's Details from what it owes", async () => {
     open();
     fireEvent.click(within(screen.getByTestId('plan-cards')).getByRole('button', { name: /HDFC/ }));
-    const months = within(await screen.findByTestId('card-months'));
+    fireEvent.click(screen.getByRole('button', { name: 'HDFC Millennia details' }));
+    const details = within(await screen.findByTestId('breakdown'));
+    expect(await details.findByText('Oct 2026')).toBeInTheDocument();
     expect(api.getBreakdown).toHaveBeenLastCalledWith('card-1');
-    expect(months.getByText('Oct 2026')).toBeInTheDocument();
-    expect(await months.findByText('Cable')).toBeInTheDocument();
-    expect(months.getByText('Payment')).toBeInTheDocument();
-    fireEvent.click(months.getByRole('button', { name: 'Month before' }));
-    expect(months.getByText('Sep 2026')).toBeInTheDocument();
-    await waitFor(() => expect(api.getBreakdownEntries).toHaveBeenLastCalledWith(2026, 9, 'card-1'));
+    const owed = details.getByText('Owed').closest('.bd-stat');
+    expect(owed).toHaveTextContent('₹60,000');
+    expect(owed).toHaveTextContent('vs ₹50,000');
+    expect(details.getAllByText('Paid in').length).toBeGreaterThan(0);
+    expect(details.queryByText('Balance')).toBeNull();
+    expect(details.queryByText('Cashflow')).toBeNull();
   });
 
   it('leaves a bank view as it was', () => {
     open();
     fireEvent.click([...document.querySelectorAll('.account-filter-pill')].find((b) => b.textContent.includes('Main')));
     expect(screen.queryByTestId('card-bills')).toBeNull();
-    expect(screen.queryByTestId('card-months')).toBeNull();
     expect(api.getCard).not.toHaveBeenCalled();
   });
 

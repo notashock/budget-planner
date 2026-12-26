@@ -14,7 +14,7 @@ import { UpcomingOutflows } from '../components/UpcomingOutflows.jsx';
 import { RunwayGauge } from '../components/RunwayGauge.jsx';
 import { BreakdownSheet } from '../components/breakdown/BreakdownSheet.jsx';
 import { TimelineList } from '../components/TimelineList.jsx';
-import { CardBills, CardMonths } from '../components/CardPlan.jsx';
+import { CardBills } from '../components/CardPlan.jsx';
 import { PlanCardsSection, PlanCardSummary, cardHeadroom, isCardEvent } from '../components/PlanCards.jsx';
 import { PlusIcon, BuildingLibraryIcon, CreditCardIcon, WalletIcon, ArrowRightLeftIcon, EyeIcon } from '../components/Icons.jsx';
 import { AccountPills } from '../components/AccountPills.jsx';
@@ -367,8 +367,6 @@ export function PlanScreen({
   // A card's own bills are listed with their payments, so Due soon holds only what will be charged to it
   const cardDueEvents = selectedCard ? activeEvents.filter((ev) => String(ev.cardPaymentFor || '') !== String(selectedCard.id)) : [];
   const cardHasDue = getUpcomingOutflows(cardDueEvents, upcomingTodayStr).items.length > 0;
-  // Nothing is settled in a month still to come, so a card shows its planned entries there
-  const isUpcomingMonth = Boolean(upcomingTodayStr) && !isCurrentCalendarMonth;
 
   const handlePayUpcoming = (evt) => {
     const targetId = evt.transactionId || evt.itemId || evt._id || evt.id;
@@ -737,7 +735,7 @@ export function PlanScreen({
 
       {/* At a glance: one number, then what's due. Everything else is one tap deeper. */}
       <div className="plan-glance">
-        {selectedCard ? <PlanCardSummary card={selectedCard} currencySymbol={month.currencySymbol} /> : (
+        {selectedCard ? <PlanCardSummary card={selectedCard} currencySymbol={month.currencySymbol} detailsOpen={detailsOpen} onOpenDetails={openDetails} /> : (
         <MonthHealthHero
           safeVelocity={activeSafeVelocity}
           daysLeft={daysLeft}
@@ -801,19 +799,20 @@ export function PlanScreen({
       <BreakdownSheet
         isOpen={detailsOpen}
         onClose={() => setDetailsOpen(false)}
-        accountId={isFilteringAccount ? selectedAccountId : null}
-        accountName={isFilteringAccount ? selectedAccount.name : null}
+        accountId={selectedCard?.id || (isFilteringAccount ? selectedAccountId : null)}
+        accountName={selectedCard?.name || (isFilteringAccount ? selectedAccount.name : null)}
+        isCard={Boolean(selectedCard)}
         monthKey={`${month.year}-${pad2(month.month)}`}
         currencySymbol={month.currencySymbol}
-        plan={upcomingTodayStr && {
+        plan={!selectedCard && upcomingTodayStr && {
           billsLeft: splitPaidAndPlanned(activeEvents).planned,
           lowestBalance: activeLowestBalance,
           lowestDate: activeLowestDate,
           safetyFloor: activeSafetyFloor,
           endBalance: activeDailyBalances[activeDailyBalances.length - 1]?.balance ?? activeTodayBalance
         }}
-        canExplain={settings?.aiAssistantEnabled === true}
-        allowance={(
+        canExplain={!selectedCard && settings?.aiAssistantEnabled === true}
+        allowance={!selectedCard && (
           <ErrorBoundary title="Allowance pace unavailable">
             <AllowancePaceMeter
               unplannedAllowance={activeSim?.unplannedAllowance ?? 0}
@@ -826,20 +825,7 @@ export function PlanScreen({
         )}
       />
 
-      {selectedCard && !isUpcomingMonth && (
-        <ErrorBoundary title="Card months unavailable">
-          <CardMonths
-            key={`${selectedCard.id}|${month.year}-${month.month}`}
-            card={selectedCard}
-            monthKey={`${month.year}-${pad2(month.month)}`}
-            version={simulation}
-            currencySymbol={month.currencySymbol}
-          />
-        </ErrorBoundary>
-      )}
-
-      {/* The day-by-day timeline stays on the page; a card's own entries are listed with its months */}
-      {(!selectedCard || isUpcomingMonth) && (
+      {/* The day-by-day timeline stays on the page */}
       <div className="dashboard-bottom-timeline">
         <ErrorBoundary title="Transactions timeline encountered an issue">
           <TimelineList
@@ -865,7 +851,6 @@ export function PlanScreen({
           />
         </ErrorBoundary>
       </div>
-      )}
     </div>
   );
 }

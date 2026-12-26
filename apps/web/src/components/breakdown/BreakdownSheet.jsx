@@ -24,6 +24,7 @@ const CHART_MONTHS = 12;
  *
  * plan: what is still to come this month, from the Plan page's simulation.
  * allowance: the Plan page's own meter, shown under Day for that month.
+ * isCard: the account is a credit card, so it has payments and an amount owed, not cash.
  * canExplain: the assistant is on, so it can be asked about a month.
  */
 export function BreakdownSheet({ isOpen, onClose, ...content }) {
@@ -34,7 +35,20 @@ export function BreakdownSheet({ isOpen, onClose, ...content }) {
   );
 }
 
-function Breakdown({ accountId = null, accountName = null, monthKey, currencySymbol = '₹', plan = null, allowance = null, canExplain = false }) {
+/** A card's balance is what it owes, so its figures read as an amount owed. */
+export function asOwed(data) {
+  const owed = (m) => ({
+    ...m,
+    endBalance: 0 - m.endBalance,
+    ...(m.months && { months: m.months.map(owed) }),
+    ...(m.comparison?.endBalance && {
+      comparison: { ...m.comparison, endBalance: getChange(0 - m.endBalance, 0 - m.comparison.endBalance.previous) }
+    })
+  });
+  return { ...data, months: data.months.map(owed), years: data.years.map(owed) };
+}
+
+function Breakdown({ accountId = null, isCard = false, accountName = null, monthKey, currencySymbol = '₹', plan = null, allowance = null, canExplain = false }) {
   const [data, setData] = useState(null);
   const [failed, setFailed] = useState(false);
   const [view, setView] = useState('month');
@@ -45,10 +59,10 @@ function Breakdown({ accountId = null, accountName = null, monthKey, currencySym
     let live = true;
     setFailed(false);
     api.getBreakdown(accountId)
-      .then((d) => { if (live) setData(d); })
+      .then((d) => { if (live) setData(isCard ? asOwed(d) : d); })
       .catch(() => { if (live) setFailed(true); });
     return () => { live = false; };
-  }, [accountId]);
+  }, [accountId, isCard]);
   useEffect(load, [load]);
 
   const months = data?.months || [];
@@ -61,7 +75,7 @@ function Breakdown({ accountId = null, accountName = null, monthKey, currencySym
   const pick = (key) => (isYear ? setPickedYear(key) : setPickedMonth(key));
   const isPlanMonth = month ? month.key === monthKey : true;
 
-  const shared = { currencySymbol, isAccount: Boolean(accountId) };
+  const shared = { currencySymbol, isAccount: Boolean(accountId), isCard };
   return (
     <div className="bd">
       <div className="bd-toolbar">
@@ -120,13 +134,25 @@ function savedChange({ saved, savedFrom }) {
 }
 
 /** The four headline figures, the same for a month and a year. */
-function Headline({ period, history, against, currencySymbol, isAccount }) {
+function Headline({ period, history, against, currencySymbol, isAccount, isCard }) {
   const money = (v) => formatCurrencyWhole(v, currencySymbol);
   const c = period.comparison;
   const trend = (key) => history.map((p) => p[key]);
   const shared = { against, currencySymbol };
   const from = period.savedFrom?.key;
   const closeName = from && `${period.month ? nameOf(from) : from.slice(0, 4)} close`;
+  if (isCard) {
+    return (
+      <div className="bd-stats">
+        <StatCard label="Spent" value={money(period.spent)} change={c?.spent} upIsGood={false} trend={trend('spent')} tone="out" {...shared} />
+        <StatCard label="Paid in" value={money(period.moneyIn)} change={c?.moneyIn} trend={trend('moneyIn')} tone="in" {...shared} />
+        <StatCard label="Owed" value={money(period.endBalance)} change={c?.endBalance} upIsGood={false} trend={trend('endBalance')} {...shared} />
+        {period.month
+          ? <StatCard label="Everyday per day" value={money(period.perDay)} change={c?.perDay} upIsGood={false} trend={trend('perDay')} tone="out" {...shared} />
+          : <StatCard label="Typical month" value={money(period.averageSpent || 0)} note="spent" {...shared} />}
+      </div>
+    );
+  }
   return (
     <div className="bd-stats">
       {isAccount ? (
@@ -155,11 +181,13 @@ function Headline({ period, history, against, currencySymbol, isAccount }) {
   );
 }
 
-const barsFor = (isAccount) => (isAccount
+const balanceName = (isAccount, isCard) => (isCard ? 'Owed' : isAccount ? 'Balance' : 'Net worth');
+
+const barsFor = (isAccount, isCard) => (isCard ? { inKey: 'moneyIn', outKey: 'spent', inLabel: 'Paid in', outLabel: 'Spent' } : isAccount
   ? { inKey: 'moneyIn', outKey: 'moneyOut', inLabel: 'Money in', outLabel: 'Money out' }
   : { inKey: 'income', outKey: 'spent', inLabel: 'Income', outLabel: 'Spent' });
 
-function MonthView({ month, months, onSelect, plan, accountId, currencySymbol, isAccount }) {
+function MonthView({ month, months, onSelect, plan, accountId, currencySymbol, isAccount, isCard }) {
   const at = months.indexOf(month);
   const history = months.slice(Math.max(0, at - CHART_MONTHS + 1), at + 1);
   // Later months stay in the chart, so stepping back does not take away the way forward
@@ -169,15 +197,15 @@ function MonthView({ month, months, onSelect, plan, accountId, currencySymbol, i
   const money = (v) => formatCurrencyWhole(v, currencySymbol);
   return (
     <>
-      <Headline period={month} history={history} against={against} currencySymbol={currencySymbol} isAccount={isAccount} />
+      <Headline period={month} history={history} against={against} currencySymbol={currencySymbol} isAccount={isAccount} isCard={isCard} />
       <div className="bd-grid-2">
-        <MonthBars months={charted} selectedKey={month.key} onSelect={onSelect} currencySymbol={currencySymbol} {...barsFor(isAccount)} />
+        <MonthBars months={charted} selectedKey={month.key} onSelect={onSelect} currencySymbol={currencySymbol} {...barsFor(isAccount, isCard)} />
         <PaceLines key={month.key} month={month} previousName={against} currencySymbol={currencySymbol} />
         <CategoryRows key={`${month.key}|${accountId}`} period={month} accountId={accountId} against={against} currencySymbol={currencySymbol} />
         <div className="bd-stack-col">
-          <IncomeSplit period={month} against={against} currencySymbol={currencySymbol} />
+          {!isCard && <IncomeSplit period={month} against={against} currencySymbol={currencySymbol} />}
           <RepeatingBills bills={month.repeating || []} currencySymbol={currencySymbol} />
-          {isAccount && (
+          {isAccount && !isCard && (
             <FactList
               title="Cashflow"
               facts={[
@@ -254,29 +282,29 @@ function DayView({ month, recent, accountId, currencySymbol }) {
   );
 }
 
-function YearView({ year, years, months, onSelect, accountId, currencySymbol, isAccount }) {
+function YearView({ year, years, months, onSelect, accountId, currencySymbol, isAccount, isCard }) {
   const money = (v) => formatCurrencyWhole(v, currencySymbol);
   const against = year.comparison?.key || null;
   const known = new Set(months.map((m) => m.key));
   return (
     <>
-      <Headline period={year} history={years.filter((y) => y.year <= year.year)} against={against} currencySymbol={currencySymbol} isAccount={isAccount} />
+      <Headline period={year} history={years.filter((y) => y.year <= year.year)} against={against} currencySymbol={currencySymbol} isAccount={isAccount} isCard={isCard} />
       <div className="bd-grid-2">
         <MonthBars
           months={year.months}
           selectedKey={null}
           onSelect={(key) => { if (known.has(key)) onSelect(key); }}
           currencySymbol={currencySymbol}
-          {...barsFor(isAccount)}
+          {...barsFor(isAccount, isCard)}
         />
-        <BalanceLine title={isAccount ? 'Balance' : 'Net worth'} months={year.months} currencySymbol={currencySymbol} />
+        <BalanceLine title={balanceName(isAccount, isCard)} months={year.months} currencySymbol={currencySymbol} />
         <CategoryRows key={`${year.key}|${accountId}`} period={year} accountId={accountId} against={against} currencySymbol={currencySymbol} />
         <div className="bd-stack-col">
-          <IncomeSplit period={year} against={against} currencySymbol={currencySymbol} />
+          {!isCard && <IncomeSplit period={year} against={against} currencySymbol={currencySymbol} />}
           <FactList
             title="Typical month"
             facts={year.wholeMonths > 0 ? [
-              { label: 'Spent', value: money(year.averageSpent) },
+              !isCard && { label: 'Spent', value: money(year.averageSpent) },
               !isAccount && { label: 'Left over', value: money(year.averageSaved) },
               !isAccount && year.bestMonth && { label: 'Most left over', value: nameOf(year.bestMonth) },
               year.costliestMonth && { label: 'Spent the most', value: nameOf(year.costliestMonth) }
@@ -284,13 +312,13 @@ function YearView({ year, years, months, onSelect, accountId, currencySymbol, is
           />
         </div>
       </div>
-      <MonthTable year={year} currencySymbol={currencySymbol} bars={barsFor(isAccount)} isAccount={isAccount} />
+      <MonthTable year={year} currencySymbol={currencySymbol} bars={barsFor(isAccount, isCard)} isAccount={isAccount} isCard={isCard} />
     </>
   );
 }
 
 /** The year's charts as numbers. */
-function MonthTable({ year, currencySymbol, bars, isAccount }) {
+function MonthTable({ year, currencySymbol, bars, isAccount, isCard }) {
   const money = (v) => formatCurrencyWhole(v, currencySymbol);
   return (
     <div className="card bd-card bd-table-wrap">
@@ -302,7 +330,7 @@ function MonthTable({ year, currencySymbol, bars, isAccount }) {
             <th scope="col">{bars.inLabel}</th>
             <th scope="col">{bars.outLabel}</th>
             {!isAccount && <th scope="col">Saved</th>}
-            <th scope="col">{isAccount ? 'Balance' : 'Net worth'}</th>
+            <th scope="col">{balanceName(isAccount, isCard)}</th>
           </tr>
         </thead>
         <tbody>

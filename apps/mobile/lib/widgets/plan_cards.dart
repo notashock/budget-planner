@@ -5,6 +5,7 @@ import '../engine/engine.dart';
 import '../models/account.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_typography.dart';
+import 'glass.dart';
 import 'plan_glance.dart';
 import 'springs.dart';
 import 'web_icons.dart';
@@ -122,11 +123,12 @@ class PlanCardsSection extends StatelessWidget {
   }
 }
 
-/// The top of Plan while it is filtered to one card, in place of safe to spend.
+/// The top of Plan while it is filtered to one card, in place of safe to spend. A tap opens its Details.
 class PlanCardSummary extends StatelessWidget {
-  const PlanCardSummary({super.key, required this.card, required this.currencySymbol});
+  const PlanCardSummary({super.key, required this.card, required this.currencySymbol, required this.onOpenDetails});
   final SimulatedCard card;
   final String currencySymbol;
+  final VoidCallback onOpenDetails;
 
   @override
   Widget build(BuildContext context) {
@@ -139,34 +141,50 @@ class PlanCardSummary extends StatelessWidget {
       ('Unbilled', card.unbilled),
       if (limit > 0) ('Limit left', limit > owed ? limit - owed : 0),
     ];
-    return PlanCard(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
-          Text('Owed', style: _inter(13, FontWeight.w600, p.text)),
-          const SizedBox(width: 12),
-          Expanded(child: Align(alignment: AlignmentDirectional.centerEnd, child: _status(p, card, currencySymbol))),
-        ]),
-        const SizedBox(height: 8),
-        Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-          Expanded(
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: RollingAmount(value: owed, format: money, style: _inter(32, FontWeight.w700, p.text).copyWith(height: 1.05, letterSpacing: -0.96)),
-            ),
-          ),
-          if (limit > 0) Text('of ${money(limit)}', style: _inter(12, FontWeight.w400, p.textMuted)),
-        ]),
-        if (limit > 0) ...[const SizedBox(height: 10), _UsedBar(card)],
-        const SizedBox(height: 12),
-        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-          for (final (i, (label, value)) in facts.indexed)
-            Column(crossAxisAlignment: i == facts.length - 1 ? CrossAxisAlignment.end : CrossAxisAlignment.start, children: [
-              Text(label, style: _inter(12, FontWeight.w400, p.textMuted)),
-              const SizedBox(height: 2),
-              Text(money(value), style: _inter(14, FontWeight.w600, p.text)),
+    return Material(
+      color: p.glassFill,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: p.glassEdge)),
+      clipBehavior: Clip.antiAlias,
+      child: Semantics(
+        button: true,
+        hint: 'Details',
+        child: InkWell(
+          key: const Key('plan-card-owed'),
+          onTap: onOpenDetails,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Row(children: [
+                Text('Owed', style: _inter(13, FontWeight.w600, p.text)),
+                const SizedBox(width: 12),
+                Expanded(child: Align(alignment: AlignmentDirectional.centerEnd, child: _status(p, card, currencySymbol))),
+                const SizedBox(width: 4),
+                WebIcon(WebIcons.chevronRight, size: 16, color: p.textMuted),
+              ]),
+              const SizedBox(height: 8),
+              Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+                Expanded(
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: RollingAmount(value: owed, format: money, style: _inter(32, FontWeight.w700, p.text).copyWith(height: 1.05, letterSpacing: -0.96)),
+                  ),
+                ),
+                if (limit > 0) Text('of ${money(limit)}', style: _inter(12, FontWeight.w400, p.textMuted)),
+              ]),
+              if (limit > 0) ...[const SizedBox(height: 10), _UsedBar(card)],
+              const SizedBox(height: 12),
+              Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                for (final (i, (label, value)) in facts.indexed)
+                  Column(crossAxisAlignment: i == facts.length - 1 ? CrossAxisAlignment.end : CrossAxisAlignment.start, children: [
+                    Text(label, style: _inter(12, FontWeight.w400, p.textMuted)),
+                    const SizedBox(height: 2),
+                    Text(money(value), style: _inter(14, FontWeight.w600, p.text)),
+                  ]),
+              ]),
             ]),
-        ]),
-      ]),
+          ),
+        ),
+      ),
     );
   }
 }

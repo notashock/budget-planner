@@ -122,9 +122,10 @@ class _PlanScreenState extends State<PlanScreen> {
           builder: (context) => BreakdownScreen(
             monthKey: '$monthYear-${monthNum.toString().padLeft(2, '0')}',
             currencySymbol: currencySymbol,
-            accountId: isFilteringAccount ? selectedAccount!.id : null,
-            accountName: isFilteringAccount ? selectedAccount!.name : null,
-            plan: upcomingToday == null
+            accountId: selectedCard?.account.id ?? (isFilteringAccount ? selectedAccount!.id : null),
+            accountName: selectedCard?.account.name ?? (isFilteringAccount ? selectedAccount!.name : null),
+            isCard: selectedCard != null,
+            plan: upcomingToday == null || selectedCard != null
                 ? null
                 : (
                     billsLeft: splitPaidAndPlanned(activeEvents ?? activeSimulation.allEvents).planned,
@@ -134,7 +135,7 @@ class _PlanScreenState extends State<PlanScreen> {
                     safetyFloor: activeSafetyFloor,
                     endBalance: activeSimulation.closingBalance,
                   ),
-            allowance: AllowancePaceMeter(
+            allowance: selectedCard != null ? null : AllowancePaceMeter(
               unplannedAllowance: activeSimulation.unplannedAllowance,
               totalUnplannedSpent: activeSimulation.totalUnplannedSpent,
               daysElapsed: activeSimulation.daysElapsed ?? _unifiedSimulation(budget).daysElapsed ?? 1,
@@ -183,7 +184,7 @@ class _PlanScreenState extends State<PlanScreen> {
               // 3. At a glance (web's .plan-glance): one number, where today's
               // money is promised, and what's due. Tapping the number opens Details.
               FadeSlideIn(key: const ValueKey('in-hero'), index: 0, child: selectedCard != null
-                  ? PlanCardSummary(card: selectedCard, currencySymbol: currencySymbol)
+                  ? PlanCardSummary(card: selectedCard, currencySymbol: currencySymbol, onOpenDetails: openDetails)
                   : MonthHealthHero(
                 rate: activeSimulation.safeVelocity.safeDailyAmount,
                 daysLeft: activeSimulation.safeVelocity.remainingDays,
@@ -236,15 +237,6 @@ class _PlanScreenState extends State<PlanScreen> {
               ],
               const SizedBox(height: 12),
 
-              // A card's own entries are listed with its months; nothing is settled in a month still to come
-              if (selectedCard != null && !isFutureMonth)
-                CardMonths(
-                  key: ValueKey('months-${selectedCard.account.id}-$monthYear-$monthNum'),
-                  cardId: selectedCard.account.id,
-                  monthKey: '$monthYear-${monthNum.toString().padLeft(2, '0')}',
-                  currencySymbol: currencySymbol,
-                )
-              else
               // 6. Interactive Timeline Card
               TimelineListWidget(
                 simulation: activeSimulation,
