@@ -381,6 +381,12 @@ class ApiService {
     return name is String && name.trim().isNotEmpty ? name.trim() : null;
   }
 
+  /// The user's own labelled spends, which their category model learns from.
+  Future<List<dynamic>> getCategoryEntries() async {
+    final data = await _request('GET', '$_v1/categories/entries');
+    return data is Map && data['entries'] is List ? data['entries'] as List : const [];
+  }
+
   // Budget periods (months)
   Future<List<dynamic>> getMonths() async {
     final data = await _request('GET', '$_v1/periods');

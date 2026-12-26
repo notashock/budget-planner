@@ -4,7 +4,9 @@ import { db, transactional } from '../db/index.js';
 import * as s from '../db/schema.js';
 import { isValidUuid } from '../middleware/auth.js';
 import { ValidationError, NotFoundError, AppError } from '../utils/errors.js';
+import { predictCategory } from '@budget/engine';
 import { BudgetExecution } from './budgetExecution.js';
+import { CategoryService } from './categoryService.js';
 import { redact, SENDERS } from '../capture/parser.js';
 import { serialize } from '../utils/serializer.js';
 import { reverseGeocode } from '../services/reverseGeocode.js';
@@ -159,32 +161,6 @@ async function learnedAccount(userId, d) {
     .orderBy(desc(s.detections.updatedAt))
     .limit(1);
   return row?.accountId || null;
-}
-
-/** Counterparty (lower case) -> the category the user logged it under last time. */
-async function learnedCategories(userId, rows) {
-  const names = [...new Set(rows.filter((r) => r.direction === 'debit' && r.counterparty).map((r) => r.counterparty.toLowerCase()))];
-  if (!names.length) return new Map();
-  const past = await db
-    .select({ counterparty: s.detections.counterparty, category: s.transactions.category })
-    .from(s.detections)
-    .innerJoin(s.transactions, eq(s.transactions.id, s.detections.transactionId))
-    .where(
-      and(
-        eq(s.detections.userId, userId),
-        eq(s.detections.status, 'confirmed'),
-        eq(s.detections.direction, 'debit'),
-        inArray(sql`lower(${s.detections.counterparty})`, names)
-      )
-    )
-    .orderBy(desc(s.detections.updatedAt))
-    .limit(500);
-  const out = new Map();
-  for (const p of past) {
-    const key = p.counterparty.toLowerCase();
-    if (!out.has(key) && p.category) out.set(key, p.category);
-  }
-  return out;
 }
 
 /** An earlier detection of the same transaction from another source (SMS vs email). */
@@ -429,11 +405,12 @@ export const DetectionService = {
       .where(and(eq(s.detections.userId, userId), inArray(s.detections.status, wanted)))
       .orderBy(desc(s.detections.receivedAt))
       .limit(200);
-    const pending = rows.filter((r) => r.status === 'pending');
-    const learned = await learnedCategories(userId, pending);
+    // The user's category model names a likely category for each payee waiting (ADR 0095)
+    const toName = (r) => r.status === 'pending' && r.direction === 'debit' && Boolean(r.counterparty);
+    const model = rows.some(toName) ? await CategoryService.model(userId) : null;
     return {
       detections: serialize(rows).map((r, i) => {
-        const category = rows[i].status === 'pending' ? learned.get((rows[i].counterparty || '').toLowerCase()) : null;
+        const category = toName(rows[i]) ? predictCategory(model, rows[i].counterparty)?.category : null;
         return category ? { ...r, suggestedCategory: category } : r;
       })
     };

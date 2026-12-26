@@ -176,6 +176,10 @@ _Avoid_: Default browser-rendered selects with OS-native chrome.
 A floating interactive item picker in the transaction logger featuring quick filter search, a clean continuous list with compact inline tags (`recurring`, `fixed`) without cumbersome group headers, and direct unexpected spending drawdown selection.
 _Avoid_: Dense unsearchable native select tags or cluttered category section headers.
 
+### Category Model
+What suggests a category for a description, learned only from the same user's own labelled spends (ADR 0095). A correction teaches it. It suggests nothing when it is not sure enough for that user.
+_Avoid_: A model shared between users, or stored weights.
+
 **Holistic Month Review**:
 An end-of-month audit popup integrating the **Dynamic Survival Cushion** (free surplus remaining and safe velocity burn pace), fixed and recurring commitments (rent, EMIs, recurring subscriptions), categorized spending breakdown, and projected next-month survival cushion recommendations.
 _Avoid_: Static allowance-only review that ignores recurring overhead or dynamic liquidity.
