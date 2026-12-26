@@ -8,6 +8,7 @@ import {
   SparklesIcon,
   LockIcon,
   MailIcon,
+  InboxIcon,
   UserIcon,
   BuildingLibraryIcon,
   ShieldAlertIcon
@@ -24,6 +25,7 @@ export function YouMenu({
   onLogout,
   onLogoutEverywhere,
   onOpenAccount,
+  onOpenDetected,
   themeMode = 'system',
   onCycleTheme,
   accentMode = 'mono',
@@ -74,6 +76,11 @@ export function YouMenu({
         {(currentMonth || canSetUpSalary) && (
           <MenuItem data-testid="link-salary-safeline-btn" icon={<SalaryIcon size={14} />} onClick={pick(onOpenSalarySafeline)}>
             Salary schedule
+          </MenuItem>
+        )}
+        {onOpenDetected && (
+          <MenuItem data-testid="open-detected-btn" icon={<InboxIcon size={14} />} onClick={pick(onOpenDetected)}>
+            Detected transactions
           </MenuItem>
         )}
         <MenuItem data-testid="open-assistant-btn" icon={<SparklesIcon size={14} />} onClick={pick(() => onSelectTab?.('assistant'))}>

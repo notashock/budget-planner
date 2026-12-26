@@ -409,6 +409,15 @@ export const api = {
   // "Use current location" on the entry sheet: a short place name for these coordinates
   reversePlace: (lat, lng) => request(`${V1}/places/reverse?lat=${encodeURIComponent(lat)}&lng=${encodeURIComponent(lng)}`, { cacheTtlMs: 10 * 60 * 1000 }),
 
+  // Payments read from bank SMS and emails, waiting for an answer (ADR 0078, 0095)
+  getDetections: () => request(`${V1}/detections?status=pending`, { bypassCache: true }),
+  confirmDetection: (id, data) => request(`${V1}/detections/${id}/confirm`, { method: 'POST', body: JSON.stringify(data) }),
+  ignoreDetection: (id) => request(`${V1}/detections/${id}/ignore`, { method: 'POST', body: '{}' }),
+  getGmail: () => request(`${V1}/gmail`, { bypassCache: true }),
+  connectGmail: () => request(`${V1}/gmail/connect`, { method: 'POST', body: JSON.stringify({ from: 'web' }) }),
+  syncGmail: () => request(`${V1}/gmail/sync`, { method: 'POST', body: '{}', timeoutMs: 45000 }),
+  disconnectGmail: () => request(`${V1}/gmail`, { method: 'DELETE' }),
+
   // Held & Lent money (ADR 0069): one record per person; entries never count as income or expense
   getPersonFunds: (query = {}) => {
     const params = new URLSearchParams();

@@ -63,6 +63,8 @@ abstract final class WebIcons {
   static const trendingUp = WebIconData('TrendingUp', '<polyline points="23 6 13.5 15.5 8.5 10.5 1 18" /> <polyline points="17 6 23 6 23 12" />');
   static const lock = WebIconData('Lock', '<rect x="3" y="11" width="18" height="11" rx="2" ry="2" /> <path d="M7 11V7a5 5 0 0 1 10 0v4" />');
   static const mail = WebIconData('Mail', '<rect x="2" y="4" width="20" height="16" rx="2" ry="2" /> <path d="m22 7-10 6L2 7" />');
+  static const inbox = WebIconData('Inbox', '<path d="M22 12h-6l-2 3h-4l-2-3H2" /> <path d="M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.8 4H7.2a2 2 0 0 0-1.7 1.1z" />');
+  static const smartphone = WebIconData('Smartphone', '<rect x="5" y="2" width="14" height="20" rx="2" ry="2" /> <path d="M12 18h.01" />');
   static const user = WebIconData('User', '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /> <circle cx="12" cy="7" r="4" />');
   static const monitor = WebIconData('Monitor', '<rect x="2" y="3" width="20" height="14" rx="2" ry="2" /> <line x1="8" y1="21" x2="16" y2="21" /> <line x1="12" y1="17" x2="12" y2="21" />');
   static const x = WebIconData('X', '<line x1="18" y1="6" x2="6" y2="18" /> <line x1="6" y1="6" x2="18" y2="18" />');
@@ -79,5 +81,5 @@ abstract final class WebIcons {
   static const send = WebIconData('Send', '<line x1="22" y1="2" x2="11" y2="13" /> <polygon points="22 2 15 22 11 13 2 9 22 2" />');
   static const eye = WebIconData('Eye', '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" /> <circle cx="12" cy="12" r="3" />');
 
-  static const all = [plus, zap, layoutDashboard, sortFilter, listOrdered, target, sparkles, refresh, alertTriangle, checkCircle, mapPin, sun, moon, trash, calendar, arrowRight, fuel, tag, logOut, buildingLibrary, wallet, creditCard, arrowRightLeft, edit, shieldAlert, trendingUp, lock, mail, user, monitor, x, chevronDown, chevronUp, check, chevronLeft, chevronRight, trendingDown, banknote, search, clock, messageRupee, send, eye];
+  static const all = [plus, zap, layoutDashboard, sortFilter, listOrdered, target, sparkles, refresh, alertTriangle, checkCircle, mapPin, sun, moon, trash, calendar, arrowRight, fuel, tag, logOut, buildingLibrary, wallet, creditCard, arrowRightLeft, edit, shieldAlert, trendingUp, lock, mail, inbox, smartphone, user, monitor, x, chevronDown, chevronUp, check, chevronLeft, chevronRight, trendingDown, banknote, search, clock, messageRupee, send, eye];
 }

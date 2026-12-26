@@ -32,7 +32,7 @@ missed. The full design, with every failure case, is in
    scanning their SMS inbox on the phone) are stored in `user_banks`.
 
 Not yet built (later phases of the plan): auto-log rules, matching to planned
-bills / transfers / refunds, Gmail sign-in, the Android side.
+bills / transfers / refunds, the Android side. Gmail sign-in: ADR 0095.
 
 ## Consequences
 - Two new tables (`detections`, `user_banks`) plus `capture_tokens`.

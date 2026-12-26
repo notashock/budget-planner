@@ -435,6 +435,17 @@ export const captureTokens = pgTable('capture_tokens', {
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull()
 });
 
+// Read-only Gmail access a user gave for bank emails (ADR 0095)
+export const gmailConnections = pgTable('gmail_connections', {
+  userId: uuid('user_id').primaryKey().references(() => users.id, { onDelete: 'cascade' }),
+  email: text('email').notNull(),
+  refreshTokenEnc: text('refresh_token_enc').notNull(), // encrypted (domain/gmailService.js)
+  status: text('status').default('active').notNull(), // 'active' | 'broken' (Google refuses the token)
+  connectedAt: timestamp('connected_at', { withTimezone: true }).defaultNow().notNull(),
+  checkedUntil: timestamp('checked_until', { withTimezone: true }).defaultNow().notNull(), // mail up to here is read
+  lastCheckedAt: timestamp('last_checked_at', { withTimezone: true })
+});
+
 // Codes sent by email, waiting to be typed back (ADR 0092). One per key, which names what it is for.
 export const emailCodes = pgTable('email_codes', {
   key: text('key').primaryKey(),

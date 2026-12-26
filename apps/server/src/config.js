@@ -113,6 +113,13 @@ export const config = {
   corsOrigin: resolveCorsOrigin(process.env.CORS_ORIGIN, { isProduction: isProd }),
   isProduction: isProd,
   geminiApiKey: process.env.GEMINI_API_KEY || '',
+  // Where the web app is served, for Google's return address. Empty: the address of the request.
+  appUrl: (process.env.APP_URL || '').trim().replace(/\/+$/, ''),
+  // Reads bank emails for people who connect Gmail (domain/gmailService.js). Off until both are set.
+  google: {
+    clientId: (process.env.GOOGLE_CLIENT_ID || '').trim(),
+    clientSecret: (process.env.GOOGLE_CLIENT_SECRET || '').trim()
+  },
   // Sends the email codes (services/mailer.js). Off until the user and password are set.
   mail: {
     host: process.env.SMTP_HOST || 'smtp.gmail.com',
