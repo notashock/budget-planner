@@ -8,6 +8,7 @@ import 'package:budget_mobile/screens/plan_screen.dart';
 import 'package:budget_mobile/models/breakdown.dart';
 import 'package:budget_mobile/screens/breakdown_screen.dart';
 import 'package:budget_mobile/theme/app_theme.dart';
+import 'package:budget_mobile/widgets/account_pills.dart';
 import 'package:budget_mobile/widgets/breakdown_charts.dart';
 import 'package:budget_mobile/widgets/card_plan.dart';
 import 'package:budget_mobile/widgets/plan_cards.dart';
@@ -392,6 +393,23 @@ void main() {
       expect(find.text('Snacks'), findsOneWidget);
       expect(find.text('No bills yet'), findsOneWidget);
       expect(find.text('Limit left'), findsNothing);
+
+      // A swipe steps through the pills in their order, and stops at the last
+      String chosen() => tester.widget<AccountPills>(find.byType(AccountPills)).selectedId;
+      Future<void> swipe(double dx) async {
+        await tester.drag(find.text('Snacks').hitTestable().evaluate().isEmpty ? find.text('Headphones') : find.text('Snacks'), Offset(dx, 0));
+        await tester.pumpAndSettle();
+      }
+      expect(chosen(), 'card-2');
+      await swipe(-400);
+      expect(chosen(), 'card-2');
+      await swipe(30); // too little
+      expect(chosen(), 'card-2');
+      await swipe(400);
+      expect(chosen(), 'card-1');
+      expect(find.text('Limit left'), findsOneWidget);
+      await swipe(-400);
+      expect(chosen(), 'card-2');
     });
 
     testWidgets("an account view uses that account's simulation and says so", (tester) async {

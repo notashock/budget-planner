@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:budget_mobile/modals/card_modals.dart';
 import 'package:budget_mobile/modals/edit_account_modal.dart';
 import 'package:budget_mobile/modals/unified_entry_modal.dart';
 import 'package:budget_mobile/providers/budget_provider.dart';
@@ -214,7 +215,7 @@ void main() {
     await settle(tester);
 
     expect(fb.writes.single, endsWith('/confirm'));
-    expect(find.text('Pay Amex bill'), findsOneWidget);
+    expect(find.byType(PayBillModal), findsOneWidget);
   });
 
   testWidgets('a user with no accounts sees Move my balance, and it creates the bank in one step', (tester) async {

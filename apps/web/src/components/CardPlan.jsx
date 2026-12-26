@@ -3,6 +3,7 @@ import { formatCurrencyWhole, formatDisplayDate } from '@budget/engine';
 import { api } from '../api.js';
 import { AnimatedModal } from './AnimatedModal.jsx';
 import { Button } from './ui/Button.jsx';
+import { PayBillForm } from './PayBillForm.jsx';
 
 const ConfirmBillForm = lazy(() => import('./CardsPanel.jsx').then((m) => ({ default: m.ConfirmBillForm })));
 
@@ -35,22 +36,23 @@ export function billStatus(bill) {
 }
 
 /** A card's bills, newest first: the one to pay with its action, then the ones before it. */
-export function CardBills({ card, version, currencySymbol = '₹', isReviewMode = false, onPayBill, onChanged }) {
+export function CardBills({ card, version, currencySymbol = '₹', isReviewMode = false, bankAccounts, wallets, simulation, onChanged }) {
   const load = useCallback(() => api.getCard(card.id), [card.id]);
   const { data, failed, retry } = useLoaded(load, version);
   const [showAll, setShowAll] = useState(false);
-  const [confirming, setConfirming] = useState(null);
+  const [sheet, setSheet] = useState(null); // { kind: 'confirm', statement } or { kind: 'pay', bill }
   const money = (v) => formatCurrencyWhole(v || 0, currencySymbol);
 
   const bills = (data?.statements || []).filter((b) => b.amount > 0);
   const shown = showAll ? bills : bills.slice(0, FIRST_BILLS);
   const due = data?.openBill;
 
-  const confirmed = ({ payNext } = {}) => {
-    setConfirming(null);
+  const saved = async ({ payNext } = {}) => {
+    // "Confirm & pay" goes straight to paying the bill just confirmed
+    const next = payNext ? await load().catch(() => null) : null;
+    setSheet(next?.openBill ? { kind: 'pay', bill: next.openBill } : null);
     retry();
     onChanged?.();
-    if (payNext) onPayBill?.(card);
   };
 
   return (
@@ -82,7 +84,7 @@ export function CardBills({ card, version, currencySymbol = '₹', isReviewMode 
                   {bill.paid > 0 && bill.remaining > 0 && <span className="upcoming-when">{money(bill.paid)} paid</span>}
                 </span>
                 {isDue && !isReviewMode && (
-                  <Button size="sm" variant="primary" onClick={() => (due.isDraft ? setConfirming(bill) : onPayBill?.(card))}>
+                  <Button size="sm" variant="primary" onClick={() => setSheet(due.isDraft ? { kind: 'confirm', statement: bill } : { kind: 'pay', bill: due })}>
                     {due.isDraft ? 'Confirm' : 'Pay bill'}
                   </Button>
                 )}
@@ -93,11 +95,14 @@ export function CardBills({ card, version, currencySymbol = '₹', isReviewMode 
       )}
       {bills.length > shown.length && <Button size="sm" onClick={() => setShowAll(true)}>{`Show all ${bills.length}`}</Button>}
 
-      <AnimatedModal isOpen={Boolean(confirming)} onClose={() => setConfirming(null)} dataTestId="card-bill-modal" title={`Confirm ${card.name} bill`}>
-        {confirming && (
+      <AnimatedModal isOpen={Boolean(sheet)} onClose={() => setSheet(null)} dataTestId="card-bill-modal" title={sheet?.kind === 'confirm' ? `Confirm ${card.name} bill` : 'Pay bill'}>
+        {sheet?.kind === 'confirm' && (
           <Suspense fallback={null}>
-            <ConfirmBillForm card={data} statement={confirming} currencySymbol={currencySymbol} onSaved={confirmed} />
+            <ConfirmBillForm card={data || card} statement={sheet.statement} currencySymbol={currencySymbol} onSaved={saved} />
           </Suspense>
+        )}
+        {sheet?.kind === 'pay' && (
+          <PayBillForm card={{ ...card, ...data }} bill={sheet.bill} bankAccounts={bankAccounts} wallets={wallets} currencySymbol={currencySymbol} simulation={simulation} onSaved={saved} />
         )}
       </AnimatedModal>
     </section>

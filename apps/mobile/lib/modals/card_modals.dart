@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/budget_provider.dart';
@@ -7,6 +9,7 @@ import '../models/account.dart';
 import '../theme/app_form.dart';
 import '../theme/app_tokens.dart';
 import '../theme/app_palette.dart';
+import '../theme/app_typography.dart';
 import '../widgets/sheet_header.dart';
 import '../widgets/floor_breach_notice.dart';
 import '../widgets/app_date_picker.dart';
@@ -14,6 +17,8 @@ import '../widgets/choice_rail.dart';
 import '../widgets/form_rows.dart';
 import '../widgets/glass.dart';
 import '../widgets/motion.dart';
+import '../widgets/springs.dart';
+import '../widgets/web_icons.dart';
 import '../widgets/haptics.dart';
 
 String _ymd(DateTime d) {
@@ -537,40 +542,159 @@ class _PayBillModalState extends State<PayBillModal> {
 
   @override
   Widget build(BuildContext context) {
-    final hasMinimum = (widget.bill.minimumDue ?? 0) > 0;
-    return AppSheet(title: 'Pay ${widget.card.account.name} bill', children: [
-      const Text('Paying moves money from your bank to the card. It isn\'t counted as spending again.', style: TextStyle(fontSize: 12)),
-      const SizedBox(height: 12),
-      ChoiceRail<String>(
-        label: 'How much',
-        value: _choice,
-        onSelected: (c) => setState(() => _choice = c),
-        options: [
-          RailOption('full', 'Full ${formatCurrency(widget.bill.remaining)}'),
-          if (hasMinimum) const RailOption('minimum', 'Minimum'),
-          const RailOption('custom', 'Other amount'),
-        ],
-      ),
-      if (_choice == 'custom') ...[
-        const SizedBox(height: 10),
-        TextField(
-          controller: _custom,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          onChanged: (_) => setState(() {}),
-          decoration: InputDecoration(labelText: 'Amount ($moneySymbol)'),
+    final p = context.palette, bill = widget.bill, amount = _amount;
+    final budget = context.budgetView();
+    final minimum = (bill.minimumDue ?? 0).clamp(0, bill.remaining);
+    final total = math.max(bill.amount, bill.remaining), paid = total - bill.remaining;
+    final left = math.max(0, bill.remaining - amount);
+    final payer = [...budget.bankAccountModels, ...budget.walletModels].where((a) => a.id == _payFrom).firstOrNull;
+    final balance = payer == null ? null : budget.getAccountSimulation(payer.id)?.todaysBalance ?? payer.currentBalance;
+    final after = balance == null ? null : balance - amount;
+
+    String money(num v) => formatCurrency(v, digits: MoneyDigits.auto);
+    TextStyle text(double size, Color color, [FontWeight weight = FontWeight.w400]) =>
+        AppTypography.inter(fontSize: size, fontWeight: weight, color: color).copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
+    final big = text(34, p.text, FontWeight.w700).copyWith(letterSpacing: -0.7, height: 1.2);
+    Widget line(Widget start, String end, {bool isLate = false}) => Row(children: [
+          Expanded(child: start),
+          const SizedBox(width: 12),
+          Text(end, style: text(13, isLate ? p.badInk : p.textSecondary)),
+        ]);
+
+    Widget option(String key, String label, String value) {
+      final isOn = _choice == key;
+      return Expanded(
+        child: Semantics(
+          inMutuallyExclusiveGroup: true,
+          checked: isOn,
+          child: Material(
+            color: isOn ? p.accent.withAlpha(24) : Colors.transparent,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+              side: BorderSide(color: isOn ? p.accent : p.border),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              key: ValueKey('pay-$key'),
+              onTap: () => setState(() => _choice = key),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(label, style: text(13, p.textSecondary)),
+                  const SizedBox(height: 2),
+                  FittedBox(fit: BoxFit.scaleDown, child: Text(value, style: text(14, p.text, FontWeight.w600))),
+                ]),
+              ),
+            ),
+          ),
         ),
-      ],
+      );
+    }
+
+    return AppSheet(title: 'Pay bill', children: [
+      Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(color: p.surfaceSubtle, borderRadius: BorderRadius.circular(16)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          line(
+            Row(children: [
+              WebIcon(WebIcons.creditCard, size: 14, color: p.text),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(widget.card.account.name,
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: text(13, p.text, FontWeight.w600)),
+              ),
+            ]),
+            '${bill.isOverdue ? 'Overdue since' : 'Due'} ${formatDisplayDate(bill.dueDate, includeWeekday: false)}',
+            isLate: bill.isOverdue,
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            height: 44,
+            child: _choice == 'custom'
+                ? Row(children: [
+                    Text(moneySymbol, style: big),
+                    Expanded(
+                      child: TextField(
+                        key: const ValueKey('pay-other-amount'),
+                        controller: _custom,
+                        autofocus: true,
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        onChanged: (_) => setState(() {}),
+                        style: big,
+                        decoration: InputDecoration.collapsed(hintText: '0', hintStyle: big.copyWith(color: p.textMuted)).copyWith(
+                          filled: false,
+                          focusedBorder: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                        ),
+                      ),
+                    ),
+                  ])
+                : FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text(money(amount), key: const ValueKey('pay-amount'), style: big),
+                  ),
+          ),
+          const SizedBox(height: 12),
+          // What was paid before, then this payment, of the whole bill
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: SizedBox(
+              height: 8,
+              child: SpringBuilder(
+                value: total > 0 ? math.min(amount, bill.remaining) / total : 0,
+                builder: (context, share, _) => LayoutBuilder(
+                  builder: (context, box) => ColoredBox(
+                    color: p.border,
+                    child: Row(children: [
+                      Container(width: total > 0 ? box.maxWidth * paid / total : 0, color: p.accent.withAlpha(115)),
+                      Container(
+                        width: (box.maxWidth * share).clamp(0.0, total > 0 ? box.maxWidth * bill.remaining / total : 0.0),
+                        color: p.accent,
+                      ),
+                    ]),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          line(Text(paid > 0 ? '${money(paid)} paid' : 'Bill ${money(total)}', style: text(13, p.textSecondary)),
+              '${money(left)} left'),
+        ]),
+      ),
       const SizedBox(height: 12),
-      _accountRail(context, label: 'From account', value: _payFrom, onSelected: (id) => setState(() => _payFrom = id)),
+      Row(children: [
+        option('full', 'Full', money(bill.remaining)),
+        if (minimum > 0 && minimum < bill.remaining) ...[
+          const SizedBox(width: 8),
+          option('minimum', 'Minimum', money(minimum)),
+        ],
+        const SizedBox(width: 8),
+        option('custom', 'Other', _choice == 'custom' && amount > 0 ? money(amount) : 'Amount'),
+      ]),
+      const SizedBox(height: 16),
+      _accountRail(context, label: 'Pay from', value: _payFrom, onSelected: (id) => setState(() => _payFrom = id)),
       const SizedBox(height: 12),
-      AppDatePickerField(label: 'Date', selectedDate: _date, onDateSelected: (d) => setState(() => _date = d)),
-      FloorBreachNotice(amountController: _custom, accountId: _payFrom, fixedAmount: _amount),
+      FormGroup(children: [
+        if (after != null)
+          FormRow(
+            label: 'Balance after',
+            child: Text(money(after), style: text(16, after < 0 ? p.badInk : p.text, FontWeight.w600)),
+          ),
+        FormRow(
+          label: 'Date',
+          child: RowDate(label: 'Date', value: _date, onChanged: (d) => setState(() => _date = d ?? _date)),
+        ),
+      ]),
+      FloorBreachNotice(amountController: _custom, accountId: _payFrom, fixedAmount: amount),
       if (_error != null) ...[
         const SizedBox(height: 10),
-        Text(_error!, style: TextStyle(color: context.palette.badInk, fontSize: 13)),
+        Text(_error!, style: TextStyle(color: p.badInk, fontSize: 13)),
       ],
       const SizedBox(height: 16),
-      _primaryButton(context, _saving ? 'Saving…' : 'Pay ${formatCurrency(_amount)}', _saving ? null : _save),
+      _primaryButton(context, _saving ? 'Saving…' : 'Pay ${money(amount)}', _saving ? null : _save),
     ]);
   }
 }

@@ -206,7 +206,16 @@ void main() {
       expect(find.descendant(of: action, matching: find.text('Pay bill')), findsOneWidget);
       await tester.tap(action);
       await tester.pumpAndSettle();
-      expect(find.text('Full ₹7,000.00'), findsOneWidget);
+      expect(find.descendant(of: find.byKey(const ValueKey('pay-full')), matching: find.text('₹7,000')), findsOneWidget);
+      expect(find.text('₹0 left'), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('pay-custom')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const ValueKey('pay-other-amount')), '3000');
+      await tester.pumpAndSettle();
+      expect(find.text('₹4,000 left'), findsOneWidget);
+      expect(find.text('Balance after'), findsOneWidget);
+      expect(find.text('Pay ₹3,000'), findsOneWidget);
     });
   });
 }

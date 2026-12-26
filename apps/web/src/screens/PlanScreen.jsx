@@ -18,6 +18,7 @@ import { CardBills } from '../components/CardPlan.jsx';
 import { PlanCardsSection, PlanCardSummary, cardHeadroom, isCardEvent } from '../components/PlanCards.jsx';
 import { PlusIcon, BuildingLibraryIcon, CreditCardIcon, WalletIcon, ArrowRightLeftIcon, EyeIcon } from '../components/Icons.jsx';
 import { AccountPills } from '../components/AccountPills.jsx';
+import { useSwipeSwitch } from '../components/motion/useSwipeSwitch.js';
 import { ScreenHeader } from '../components/ScreenHeader.jsx';
 import { ErrorBoundary } from '../components/ErrorBoundary.jsx';
 import { liveBalance } from '../utils/liveBalance.js';
@@ -384,8 +385,13 @@ export function PlanScreen({
     }
   };
 
+  const isSwiped = useRef(false);
   useGSAP(() => {
     if (!containerRef.current) return undefined;
+    if (isSwiped.current) { // it slides in already
+      isSwiped.current = false;
+      return undefined;
+    }
     return playEntrance(containerRef.current.querySelectorAll('.summary-card, .plan-insight-card'));
   }, { dependencies: [selectedAccountId, viewSubmode, timeframe], scope: containerRef });
 
@@ -425,6 +431,16 @@ export function PlanScreen({
       headroom: cardHeadroom(c)
     }))
   ];
+
+  // A swipe steps through the pills in their order
+  const pillAfter = (step) => accountPills[accountPills.findIndex((pill) => String(pill.id) === normSelectedId) + step];
+  useSwipeSwitch(containerRef, {
+    canGo: (step) => Boolean(pillAfter(step)),
+    go: (step) => {
+      isSwiped.current = true;
+      setSelectedAccountId(pillAfter(step).id);
+    }
+  });
 
   if (isIrregularDashboard) {
     // There is no simulation without a month: the planned payments themselves
@@ -734,7 +750,7 @@ export function PlanScreen({
       </div>
 
       {/* At a glance: one number, then what's due. Everything else is one tap deeper. */}
-      <div className="plan-glance">
+      <div className="plan-glance" data-swipe>
         {selectedCard ? <PlanCardSummary card={selectedCard} currencySymbol={month.currencySymbol} detailsOpen={detailsOpen} onOpenDetails={openDetails} /> : (
         <MonthHealthHero
           safeVelocity={activeSafeVelocity}
@@ -770,7 +786,9 @@ export function PlanScreen({
             version={simulation}
             currencySymbol={month.currencySymbol}
             isReviewMode={isReviewMode}
-            onPayBill={(card) => onOpenUnifiedEntry?.('transfer', { moveTarget: 'card', cardId: card.id })}
+            bankAccounts={bankAccounts}
+            wallets={wallets}
+            simulation={simulation}
             onChanged={onCardChanged}
           />
         </ErrorBoundary>
@@ -826,7 +844,7 @@ export function PlanScreen({
       />
 
       {/* The day-by-day timeline stays on the page */}
-      <div className="dashboard-bottom-timeline">
+      <div className="dashboard-bottom-timeline" data-swipe>
         <ErrorBoundary title="Transactions timeline encountered an issue">
           <TimelineList
             key={selectedCard?.id || 'accounts'}

@@ -1,0 +1,19 @@
+/* Paying a card's bill (components/PayBillForm.jsx) */
+.pay-bill-card { display: grid; gap: 12px; padding: 16px; border-radius: var(--radius-card); background: var(--surface-subtle); }
+.pay-bill-line { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: var(--fs-sm); color: var(--text-secondary); }
+.pay-bill-name { display: inline-flex; align-items: center; gap: 6px; min-width: 0; font-weight: 600; color: var(--text); }
+.pay-bill-late { color: var(--bad); }
+.pay-bill-amount { display: flex; align-items: baseline; height: 44px; font-size: var(--fs-large-title); font-weight: 700; line-height: 44px; letter-spacing: -0.02em; color: var(--text); }
+/* timeline-rows.css forces 16px on every phone input, with !important */
+.pay-bill-amount input { flex: 1; min-width: 0; height: 44px; padding: 0; border: 0; outline: 0; background: none; box-shadow: none; font: inherit; font-size: var(--fs-large-title) !important; letter-spacing: inherit; color: inherit; appearance: textfield; }
+.pay-bill-amount input::-webkit-inner-spin-button, .pay-bill-amount input::-webkit-outer-spin-button { appearance: none; margin: 0; }
+.pay-bill-bar { display: flex; height: 8px; overflow: hidden; border-radius: var(--radius-xs); background: var(--border); }
+.pay-bill-bar span { background: var(--brand); transition: width var(--dur-spring) var(--spring); }
+.pay-bill-bar .is-paid { opacity: 0.45; }
+
+.pay-bill-options { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+.pay-bill-options button { display: grid; justify-content: stretch; gap: 2px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-control); background: none; font-size: var(--fs-sm); text-align: left; color: var(--text-secondary); cursor: pointer; transition: border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out); }
+.pay-bill-options button strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--text); }
+.pay-bill-options button[aria-checked='true'] { border-color: var(--brand); background: var(--brand-subtle); }
+.pay-bill-after { justify-self: end; font-weight: 600; }
+.pay-bill .sheet-actions .ui-btn, .pay-bill .sheet-actions button { flex: 1; }
