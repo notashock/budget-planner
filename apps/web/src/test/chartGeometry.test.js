@@ -2,6 +2,10 @@ import { describe, it, expect } from 'vitest';
 import { formatChartTick, niceTicks } from '../components/chartGeometry.js';
 
 describe('niceTicks', () => {
+  it('never repeats a whole-rupee label when there is nothing to show', () => {
+    expect(niceTicks(0, 100, 3)).toEqual([0, 100]);
+  });
+
   it('picks round tick values that cover the data', () => {
     // ₹0 .. ₹17,940 -> ₹0, ₹5k, ₹10k, ₹15k, ₹20k
     expect(niceTicks(0, 1794000, 4)).toEqual([0, 500000, 1000000, 1500000, 2000000]);

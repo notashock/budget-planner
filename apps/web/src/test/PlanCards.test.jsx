@@ -129,6 +129,12 @@ describe('Cards on Plan', () => {
     expect(api.getCard).not.toHaveBeenCalled();
   });
 
+  it('counts a bill as billed in an earlier month, which has no open bill', () => {
+    open({ ...simulation, cards: [{ ...hdfc, outstanding: 350000, unbilled: 150000, openBill: null }] });
+    fireEvent.click(within(screen.getByTestId('plan-cards')).getByRole('button', { name: /HDFC/ }));
+    expect(within(screen.getByTestId('plan-card-summary')).getByText('Billed').parentElement).toHaveTextContent('₹2,000');
+  });
+
   it('says where a bill stands', () => {
     expect(billStatus(bill('x', { state: 'draft' }))).toMatchObject({ tone: 'warn' });
     expect(billStatus(bill('x', { state: 'paid', paidLate: true })).text).toBe('Paid late');

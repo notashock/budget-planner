@@ -137,7 +137,8 @@ class PlanCardSummary extends StatelessWidget {
     final owed = card.account.owed ?? 0;
     final limit = card.account.creditLimit ?? 0;
     final facts = [
-      ('Billed', card.openBill?.remaining ?? 0),
+      // An earlier month has no open bill, so billed is what is owed and not unbilled
+      ('Billed', owed > card.unbilled ? owed - card.unbilled : 0),
       ('Unbilled', card.unbilled),
       if (limit > 0) ('Limit left', limit > owed ? limit - owed : 0),
     ];

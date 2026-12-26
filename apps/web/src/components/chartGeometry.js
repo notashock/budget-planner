@@ -38,7 +38,8 @@ export function niceTicks(min, max, count = 4) {
   let hi = Number(max) || 0;
   if (hi < lo) [lo, hi] = [hi, lo];
   if (hi === lo) hi = lo + 100;
-  const step = niceStep((hi - lo) / Math.max(1, count));
+  // Labels are whole rupees, so a step under ₹1 would repeat them
+  const step = Math.max(100, niceStep((hi - lo) / Math.max(1, count)));
   const start = Math.floor(lo / step) * step;
   const end = Math.ceil(hi / step) * step;
   const ticks = [];

@@ -222,7 +222,8 @@ List<int> niceTicks(int min, int max) {
   final raw = (hi - lo) / 3;
   final base = math.pow(10, (math.log(raw) / math.ln10).floor()).toDouble();
   final f = raw / base;
-  final step = math.max(1, ((f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * base).round());
+  // Labels are whole rupees, so a step under ₹1 would repeat them
+  final step = math.max(100, ((f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * base).round());
   final first = (lo / step).floor(), last = (hi / step).ceil();
   return [for (var i = first; i <= last; i++) i * step];
 }
