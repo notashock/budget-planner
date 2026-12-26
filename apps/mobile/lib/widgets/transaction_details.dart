@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../engine/currency.dart';
+import '../engine/places.dart';
 import '../modals/cancel_with_undo.dart';
 import '../modals/mark_paid_modal.dart';
 import '../modals/unified_entry_modal.dart';
@@ -8,10 +9,14 @@ import '../models/account.dart';
 import '../models/simulation.dart';
 import '../models/transaction.dart';
 import '../providers/budget_provider.dart';
+import '../services/link_service.dart';
+import '../services/place_service.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_typography.dart';
 import 'confirm_dialog.dart';
 import 'haptics.dart';
+import 'min_tap.dart';
+import 'web_icons.dart';
 
 /// What a transaction's card opens to: the details its row has no room for,
 /// and what can be done to it.
@@ -32,6 +37,9 @@ class TransactionDetails extends StatelessWidget {
   /// Cancels a plan in place of the plain cancel, for a list that hides the row at once.
   final VoidCallback? onCancelPlan;
 
+  /// Moves the entry to Held & Lent; null where it can't be.
+  final VoidCallback? onMove;
+
   /// What the balance after a [timelineEvent] is of, and whether it is too low.
   final String balanceLabel;
   final bool belowMinimum;
@@ -43,6 +51,7 @@ class TransactionDetails extends StatelessWidget {
     this.currencySymbol = kDefaultCurrencySymbol,
     this.viewOnly = false,
     this.onCancelPlan,
+    this.onMove,
     this.balanceLabel = 'Balance after',
     this.belowMinimum = false,
   });
@@ -94,6 +103,7 @@ class TransactionDetails extends StatelessWidget {
         _action(
           key: const ValueKey('edit-transaction'),
           label: 'Edit',
+          icon: WebIcons.edit,
           ink: p.text,
           fill: p.surfaceSubtle,
           onPressed: () => openEditTransaction(context, v.editable!),
@@ -102,6 +112,7 @@ class TransactionDetails extends StatelessWidget {
         _action(
           key: const ValueKey('detail-mark-paid'),
           label: 'Mark as paid',
+          icon: WebIcons.check,
           ink: p.goodInk,
           fill: p.goodSubtle,
           onPressed: () => showModalBottomSheet<void>(
@@ -111,10 +122,20 @@ class TransactionDetails extends StatelessWidget {
             builder: (_) => MarkPaidModal(transaction: v.payable!),
           ),
         ),
+      if (onMove != null)
+        _action(
+          key: const ValueKey('detail-move'),
+          label: 'Move to Held & Lent',
+          icon: WebIcons.arrowRightLeft,
+          ink: p.text,
+          fill: p.surfaceSubtle,
+          onPressed: onMove,
+        ),
       if (v.remove != null)
         _action(
           key: const ValueKey('detail-remove'),
           label: v.isPlanned ? 'Cancel payment' : 'Delete',
+          icon: v.isPlanned ? WebIcons.x : WebIcons.trash,
           ink: p.badInk,
           fill: p.badSubtle,
           onPressed: budget.isSaving ? null : () => _remove(context, budget, v),
@@ -122,7 +143,8 @@ class TransactionDetails extends StatelessWidget {
     ];
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+      // The buttons' tap areas reach past their circles, into the padding
+      padding: EdgeInsets.fromLTRB(14, 0, 14, actions.isNotEmpty && !viewOnly ? 6 : 14),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         const SizedBox(height: 12),
         _row(p, 'Type', v.kindLabel, key: const ValueKey('detail-kind')),
@@ -134,20 +156,18 @@ class TransactionDetails extends StatelessWidget {
           _row(p, 'Category', v.category),
           _row(p, 'Account', v.accountLabel),
         ],
-        if (v.place != null) _row(p, 'Place', v.place!),
+        if (v.place case final place?)
+          place.hasCoordinates ? _rowOf(p, 'Place', _PlaceLink(place)) : _row(p, 'Place', place.name),
         if (v.note != null) _row(p, 'Note', v.note!),
         _row(p, 'Status', v.statusLabel, ink: v.isPlanned ? p.warnInk : p.goodInk),
         if (runningBalance != null && runningBalance != 0)
           _row(p, balanceLabel, '${formatCurrency(runningBalance, symbol: currencySymbol)}${belowMinimum ? ' · below minimum' : ''}',
               ink: belowMinimum ? p.badInk : null),
         if (actions.isNotEmpty && !viewOnly) ...[
-          const SizedBox(height: 6),
-          Row(children: [
-            for (final (i, a) in actions.indexed) ...[
-              if (i > 0) const SizedBox(width: 8),
-              Expanded(child: a),
-            ],
-          ]),
+          Transform.translate(
+            offset: const Offset((MinTap.size - 36) / 2, 0),
+            child: Row(mainAxisAlignment: MainAxisAlignment.end, children: actions),
+          ),
         ],
       ]),
     );
@@ -175,33 +195,131 @@ class TransactionDetails extends StatelessWidget {
     }
   }
 
-  Widget _action({required Key key, required String label, required Color ink, required Color fill, required VoidCallback? onPressed}) =>
-      TextButton(
-        key: key,
-        style: TextButton.styleFrom(
-          foregroundColor: ink,
-          backgroundColor: fill,
-          minimumSize: const Size.fromHeight(44),
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+  /// Only the icon is drawn, small to look at and full size to tap; [label] is
+  /// its name for screen readers and on a long press.
+  Widget _action({
+    required Key key,
+    required String label,
+    required WebIconData icon,
+    required Color ink,
+    required Color fill,
+    required VoidCallback? onPressed,
+  }) =>
+      Tooltip(
+        message: label,
+        child: Semantics(
+          button: true,
+          enabled: onPressed != null,
+          child: InkWell(
+            key: key,
+            customBorder: const CircleBorder(),
+            onTap: onPressed,
+            child: MinTap(
+              child: Container(
+                width: 36,
+                height: 36,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(shape: BoxShape.circle, color: fill),
+                child: WebIcon(icon, size: 17, color: ink),
+              ),
+            ),
+          ),
         ),
-        onPressed: onPressed,
-        child: Text(label, textAlign: TextAlign.center, style: AppTypography.inter(fontSize: 13, fontWeight: FontWeight.w600, color: ink)),
       );
 
-  Widget _row(AppPalette p, String label, String value, {Color? ink, Key? key}) => Padding(
+  Widget _row(AppPalette p, String label, String value, {Color? ink, Key? key}) => _rowOf(
+        p,
+        label,
+        Text(value,
+            key: key,
+            textAlign: TextAlign.right,
+            style: AppTypography.inter(fontSize: 13, fontWeight: FontWeight.w500, color: ink ?? p.text)),
+      );
+
+  Widget _rowOf(AppPalette p, String label, Widget value) => Padding(
         padding: const EdgeInsets.only(bottom: 8),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(label, style: AppTypography.inter(fontSize: 13, color: p.textMuted)),
           const SizedBox(width: 16),
-          Expanded(
-            child: Text(value,
-                key: key,
-                textAlign: TextAlign.right,
-                style: AppTypography.inter(fontSize: 13, fontWeight: FontWeight.w500, color: ink ?? p.text)),
-          ),
+          Expanded(child: value),
         ]),
       );
+}
+
+/// A place whose coordinates were saved, linked to Google Maps. An entry saved
+/// with bare coordinates for a name has the name looked up here.
+class _PlaceLink extends StatefulWidget {
+  const _PlaceLink(this.place);
+  final EntryPlace place;
+
+  @override
+  State<_PlaceLink> createState() => _PlaceLinkState();
+}
+
+class _PlaceLinkState extends State<_PlaceLink> {
+  late String _text;
+
+  @override
+  void initState() {
+    super.initState();
+    _name();
+  }
+
+  @override
+  void didUpdateWidget(_PlaceLink old) {
+    super.didUpdateWidget(old);
+    final a = old.place, b = widget.place;
+    if (a.name != b.name || a.lat != b.lat || a.lng != b.lng) _name();
+  }
+
+  void _name() {
+    final place = widget.place;
+    _text = place.name;
+    if (!isCoordsLabel(place.name)) return;
+    _text = 'Finding place…';
+    const PlaceService().nameOf(place.lat!, place.lng!).then((name) {
+      if (mounted && place.lat == widget.place.lat && place.lng == widget.place.lng) setState(() => _text = name ?? 'View on map');
+    });
+  }
+
+  Future<void> _open() async {
+    final messenger = ScaffoldMessenger.of(context);
+    if (!await openLink(mapLink(widget.place.lat!, widget.place.lng!))) {
+      messenger.showSnackBar(const SnackBar(content: Text('Could not open Google Maps.')));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Align(
+      alignment: Alignment.centerRight,
+      child: Tooltip(
+        message: 'Open in Google Maps',
+        child: Semantics(
+          link: true,
+          child: InkWell(
+            key: const ValueKey('detail-map'),
+            onTap: _open,
+            // As wide as its longest line, so the pin stays beside a name on two lines
+            child: Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 2, right: 5),
+                child: WebIcon(WebIcons.mapPin, size: 14, color: p.accent),
+              ),
+              Flexible(
+                child: Text(_text,
+                    textAlign: TextAlign.right,
+                    textWidthBasis: TextWidthBasis.longestLine,
+                    style: AppTypography.inter(fontSize: 13, fontWeight: FontWeight.w500, color: p.accent)
+                        .copyWith(decoration: TextDecoration.underline, decorationColor: p.accent)),
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// What the card shows, worked out once from whichever input it was given.
@@ -213,7 +331,7 @@ class _DetailView {
   final String category;
 
   /// Optional place tag, shown as its own row when set.
-  final String? place;
+  final EntryPlace? place;
   final String accountLabel;
   final String sourceLabel;
   final String destinationLabel;
@@ -275,7 +393,7 @@ class _DetailView {
         if (!t.isPlanned) formatEntryTime(t.date, t.loggedAt),
       ].where((s) => s.isNotEmpty).join(', '),
       category: t.category,
-      place: t.location,
+      place: t.location == null ? null : EntryPlace.of(t),
       accountLabel: TransactionDetails._accountLabel(budget.accountForEntry(t.accountId)),
       sourceLabel: TransactionDetails._accountLabel(budget.accountForEntry(t.accountId)),
       destinationLabel: TransactionDetails._accountLabel(budget.accountForEntry(t.destinationAccountId)),

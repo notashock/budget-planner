@@ -1,18 +1,20 @@
 import React, { useState, useMemo, useEffect, useRef, useDeferredValue } from 'react';
 import { formatCurrency, formatDisplayDate, formatEntryTime } from '@budget/engine';
-import { XIcon, SearchIcon, EyeIcon, CheckIcon } from '../components/Icons.jsx';
+import { XIcon, SearchIcon, EyeIcon, CheckIcon, EditIcon, TrashIcon, ArrowRightLeftIcon } from '../components/Icons.jsx';
 import { SortFilterMenu } from '../components/SortFilterMenu.jsx';
 import { ScreenHeader } from '../components/ScreenHeader.jsx';
 import { AnimatedModal } from '../components/AnimatedModal.jsx';
 import { ReclassifyHeldLentModal } from '../components/ReclassifyHeldLentModal.jsx';
 import { SettleSheet, needsPayDetails } from '../components/SettleSheet.jsx';
-import { ActionMenu } from '../components/ActionMenu.jsx';
 import { useGrowingList } from '../hooks/useGrowingList.jsx';
 import { SpendingCard } from '../components/SpendingCard.jsx';
 import { TransactionDetails } from '../components/TransactionDetails.jsx';
+import { placeRow } from '../components/PlaceLink.jsx';
 import { Fold } from '../components/motion/Fold.jsx';
 import { MotionList } from '../components/motion/MotionList.jsx';
 import { SlidingThumb } from '../components/motion/SlidingThumb.jsx';
+import { isStill } from '../components/motion/springs.js';
+import { holdView, releaseView } from '../utils/viewing.js';
 
 // Held & Lent money (ADR 0069): moves cash, never income or spending
 const PASS_THROUGH_IN = ['held_in', 'lent_repaid'];
@@ -101,6 +103,13 @@ export function TransactionsScreen({
   
   // Search & Filtering States
   const [searchQuery, setSearchQuery] = useState('');
+  // From the tap on the search box until it is empty and left: its card stays at the
+  // top and gives up the spending line, so the results have the room
+  const [searchFocused, setSearchFocused] = useState(false);
+  const searching = searchFocused || searchQuery !== '';
+  const panelRef = useRef(null);
+  const blurTimer = useRef(null);
+  useEffect(() => () => clearTimeout(blurTimer.current), []);
   const [loadingEarlier, setLoadingEarlier] = useState(false);
   const [originFilter, setOriginFilter] = useState('all'); // 'all' | 'spot' | 'planned' | 'goal'
   const [reclassifyTx, setReclassifyTx] = useState(null);
@@ -129,6 +138,23 @@ export function TransactionsScreen({
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [payingTx]);
+
+  const searched = useRef(false);
+  const resultsTop = useRef(0); // where the page is scrolled to for the first result
+  useEffect(() => {
+    const behavior = isStill() ? 'auto' : 'smooth';
+    if (!searching) {
+      if (searched.current && window.scrollY > 0) window.scrollTo({ top: 0, behavior });
+      return undefined;
+    }
+    searched.current = true;
+    holdView(panelRef, { firm: true });
+    // On a phone the title makes way too
+    const phone = window.matchMedia?.('(max-width: 767px)').matches;
+    resultsTop.current = phone ? panelRef.current.getBoundingClientRect().top + window.scrollY - 8 : 0;
+    if (phone) window.scrollTo({ top: resultsTop.current, behavior });
+    return () => releaseView(panelRef);
+  }, [searching]);
 
   // Combined accounts list
   const allAccounts = useMemo(() => {
@@ -189,6 +215,11 @@ export function TransactionsScreen({
 
   // React 18 useDeferredValue for 120fps responsive typing
   const deferredSearch = useDeferredValue(searchQuery);
+
+  // Other words, other results: from the first one
+  useEffect(() => {
+    if (deferredSearch && window.scrollY > resultsTop.current) window.scrollTo({ top: resultsTop.current, behavior: 'auto' });
+  }, [deferredSearch]);
 
   // Pre-tokenized search query (split once per search query change, not per transaction)
   const searchTokens = useMemo(() => {
@@ -399,14 +430,14 @@ export function TransactionsScreen({
       .filter(Boolean).join(' · ');
 
     const actions = isReviewMode ? [] : [
-      !isPassThrough && { label: 'Edit', ariaLabel: 'Edit transaction', onClick: () => onEditTransaction?.(tx) },
+      !isPassThrough && { label: 'Edit', icon: EditIcon, onClick: () => onEditTransaction?.(tx) },
       isPassThrough && onRelogHeldLent && {
         label: 'Change',
-        ariaLabel: 'Change held or lent entry',
+        icon: EditIcon,
         onClick: () => { setRelogError(''); setRelogTx(tx); },
       },
-      canReclassify && { label: 'Move to Held & Lent', ariaLabel: 'Move to Held and Lent', onClick: () => setReclassifyTx(tx) },
-      { label: 'Delete', ariaLabel: 'Delete transaction', danger: true, onClick: () => onDeleteTransaction?.(tx.id || tx._id) },
+      canReclassify && { label: 'Move to Held & Lent', icon: ArrowRightLeftIcon, onClick: () => setReclassifyTx(tx) },
+      { label: 'Delete', icon: TrashIcon, tone: 'bad', onClick: () => onDeleteTransaction?.(tx.id || tx._id) },
     ].filter(Boolean);
 
     return (
@@ -429,9 +460,6 @@ export function TransactionsScreen({
         <span className="tx-col tx-col-account">{accountText}</span>
         <span className="tx-col tx-col-date tabular-nums">{formatDisplayDate(tx.date, true)}</span>
         <span className={`tx-amount-display tabular-nums ${amountClass}`}>{formattedAmount}</span>
-        <div className="tx-row-actions">
-          {actions.length > 0 && <ActionMenu label={`Actions for ${title}`} items={actions} />}
-        </div>
         <Fold open={openId === idOf(tx)} reveal className="tx-row-fold">
           <TransactionDetails
             rows={[
@@ -439,11 +467,11 @@ export function TransactionsScreen({
               ['Date', [formatDisplayDate(tx.date, true), time].filter(Boolean).join(', ')],
               isTransfer ? ['From', accountName(tx.accountId) || 'Source'] : ['Category', tx.category || 'Uncategorised'],
               isTransfer ? ['To', accountName(tx.destinationAccountId) || 'Destination'] : ['Account', accountText],
-              ['Place', tx.location],
+              placeRow(tx),
               ['Note', tx.note !== tx.name && tx.note],
               ['Status', 'Paid', 'good']
             ]}
-            actions={actions.filter((a) => a.label !== 'Move to Held & Lent').map((a) => ({ ...a, tone: a.danger && 'bad' }))}
+            actions={actions}
           />
         </Fold>
       </div>
@@ -488,22 +516,11 @@ export function TransactionsScreen({
           {isSalary && plannedAmt === 0 ? '—' : formatCurrency(plannedAmt, currencySymbol)}
         </span>
         <div className="tx-row-actions">
-          {!isReviewMode && (
-            <>
-              {/* The planned salary is not a payment to call off by a slip of the finger: it stays in the menu */}
-              {!isSalary && (
-                <button type="button" className="tx-cancel" onClick={() => onCancelTransaction?.(tx)} title="Cancel" aria-label={`Cancel ${title}`}>
-                  <XIcon size={13} />
-                </button>
-              )}
-              <ActionMenu
-                label={`Actions for ${title}`}
-                items={[
-                  { label: 'Mark paid with details', ariaLabel: 'Mark paid with details', onClick: () => setPayingTx(tx) },
-                  isSalary && { label: 'Cancel', ariaLabel: `Cancel ${title}`, danger: true, onClick: () => onCancelTransaction?.(tx) }
-                ].filter(Boolean)}
-              />
-            </>
+          {/* The planned salary is not a payment to call off by a slip of the finger: only its open card can */}
+          {!isReviewMode && !isSalary && (
+            <button type="button" className="tx-cancel" onClick={() => onCancelTransaction?.(tx)} title="Cancel" aria-label={`Cancel ${title}`}>
+              <XIcon size={13} />
+            </button>
           )}
         </div>
         <Fold open={openId === idOf(tx)} reveal className="tx-row-fold">
@@ -513,14 +530,14 @@ export function TransactionsScreen({
               ['Date', formatDisplayDate(date, true)],
               ['Category', tx.category || 'Uncategorised'],
               ['Account', accountText],
-              ['Place', tx.location],
+              placeRow(tx),
               ['Note', tx.note !== tx.name && tx.note],
               ['Status', STATUS_TEXT[tx.derivedStatus] || 'Planned', 'warn']
             ]}
             actions={isReviewMode ? [] : [
-              { label: 'Edit', onClick: () => onEditTransaction?.(tx) },
-              { label: 'Mark as paid', tone: 'good', onClick: () => setPayingTx(tx) },
-              { label: 'Cancel payment', tone: 'bad', onClick: () => onCancelTransaction?.(tx) }
+              { label: 'Edit', icon: EditIcon, onClick: () => onEditTransaction?.(tx) },
+              { label: 'Mark as paid', icon: CheckIcon, tone: 'good', onClick: () => setPayingTx(tx) },
+              { label: 'Cancel payment', icon: XIcon, tone: 'bad', onClick: () => onCancelTransaction?.(tx) }
             ]}
           />
         </Fold>
@@ -537,7 +554,7 @@ export function TransactionsScreen({
       <div className="tx-col-head" aria-hidden="true">
         {planned && <span />}
         <span>Name</span><span>Account</span><span>Date</span>
-        <span className="tx-col-amount">Amount</span><span />
+        <span className="tx-col-amount">Amount</span>{planned && <span />}
       </div>
       {groupsFor(list, getDate, planned).map((group) => (
         <section key={group.key} className="tx-day" aria-label={group.label || 'Transactions'}>
@@ -550,7 +567,7 @@ export function TransactionsScreen({
   );
 
   return (
-    <div className="transactions-screen" style={{ paddingBottom: '90px' }}>
+    <div className={`transactions-screen${searching ? ' is-searching' : ''}`} style={{ paddingBottom: '90px' }}>
       <div className="apple-tx-header-row-1">
         <ScreenHeader
           className="apple-tx-title-group tx-desktop-header"
@@ -566,7 +583,7 @@ export function TransactionsScreen({
       </div>
 
       {/* One card, a line between its parts: search, Paid / Planned, the month's spending */}
-      <section className="tx-panel" aria-label="Search and sections">
+      <section ref={panelRef} className="tx-panel" aria-label="Search and sections">
         <label className="tx-panel-search">
           <SearchIcon size={14} />
           <input autoComplete="off"
@@ -574,6 +591,14 @@ export function TransactionsScreen({
             placeholder="Search"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
+            onFocus={() => {
+              clearTimeout(blurTimer.current);
+              setSearchFocused(true);
+            }}
+            onBlur={() => {
+              // After the tap that left the box has landed, or the row under it would move away
+              blurTimer.current = setTimeout(() => setSearchFocused(false), 250);
+            }}
             aria-label="Search transactions"
           />
           {searchQuery && (
@@ -623,7 +648,7 @@ export function TransactionsScreen({
           title={`Spending in ${monthName}`}
           events={spendEvents}
           currencySymbol={currencySymbol}
-          shown={activeSegment === 'transactions'}
+          shown={activeSegment === 'transactions' && !searching}
           open={showBreakdown}
           onToggle={() => setShowBreakdown((v) => !v)}
         />

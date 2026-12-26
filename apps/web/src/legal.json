@@ -1,6 +1,6 @@
 {
   "notice": "Shows your spending. Not financial advice.",
-  "updated": "25 December 2026",
+  "updated": "26 December 2026",
   "terms": {
     "title": "Terms of use",
     "sections": [
@@ -19,7 +19,7 @@
       { "heading": "In short", "body": ["Your entries are used to show you your own money. They are not sold, and the app has no ads and no tracking or analytics tools."] },
       { "heading": "What is stored", "body": ["Your email, and your password in a scrambled form that cannot be read back.", "What you enter: accounts, balances, transactions, notes, plans, goals, cards, salary, and the names of people you lend to or hold money for.", "A place on an entry, if you add one."] },
       { "heading": "Bank SMS (Android, off by default)", "body": ["If you turn this on, the phone reads bank messages on the phone itself. It looks through the last 90 days to find your banks.", "For a payment, the server gets the amount, date, bank, last 4 digits, merchant, reference and balance if shown, and the first 160 characters of the message with most digits hidden. The original message stays on the phone."] },
-      { "heading": "Location (optional)", "body": ["Location is used when you tap to add your current place. On Android, if you allowed location, it is also saved with a new bank SMS payment. If you chose \"Allow all the time\", that works while the app is closed. The app looks only at that moment and does not track you in between.", "To turn a location into a place name, the coordinates can be sent to your phone's own lookup service or to OpenStreetMap, without your name or email."] },
+      { "heading": "Location (optional)", "body": ["Location is used when you tap to add your current place. If you already allowed it, the app also looks it up when you open the form to add an entry, so it is ready; it is saved only if you tap. On Android, if you allowed location, it is also saved with a new bank SMS payment. If you chose \"Allow all the time\", that works while the app is closed. The app looks only at those moments and does not track you in between.", "To turn a location into a place name, the coordinates can be sent to your phone's own lookup service or to OpenStreetMap, without your name or email. Tapping a place in an entry opens its coordinates in Google Maps."] },
       { "heading": "Assistant (off by default)", "body": ["If you turn the assistant on, what you type to it, and the names, categories, amounts, dates and balances it needs, can be sent to Google Gemini. While it is off, nothing is sent to an AI service."] },
       { "heading": "Who handles the data", "body": ["The database is hosted by Supabase and the website by Vercel. They store or carry the data so the app can work. The Android app checks GitHub for new versions. Codes that confirm your email or reset your password are sent by email through Google Gmail."] },
       { "heading": "On your device", "body": ["The website uses one sign-in cookie. The website and the app also keep small settings on your device, such as the theme and your most used categories.", "To block repeated sign-in attempts, the server keeps the IP address or email used for a short time."] },

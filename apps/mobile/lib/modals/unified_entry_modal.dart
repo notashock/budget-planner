@@ -144,6 +144,8 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
   // Set when saving without a place; the field turns red until one is given
   bool _placeMissing = false;
 
+  static final EdgeInsets _sides = EdgeInsets.only(left: AppForm.sheetPadding.left, right: AppForm.sheetPadding.right);
+
   bool get _needsPlace => _activeType == EntryType.transaction || _activeType == EntryType.income;
 
   // Selected State
@@ -309,6 +311,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
     if (widget.initialGoal != null) _prefillFromGoal(widget.initialGoal!);
     if (widget.carry != null) _prefillFromCarry(budget, widget.carry!);
     if (_isEditing) _editSnapshot = _editValues(budget);
+    _placeAhead();
 
     // Remembered: the account used last time for this kind of entry
     EntryMemory.load().then((memory) {
@@ -724,12 +727,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
           shadow: false,
           rim: false,
           child: Padding(
-          padding: EdgeInsets.fromLTRB(
-            AppForm.sheetPadding.left,
-            8,
-            AppForm.sheetPadding.right,
-            12,
-          ),
+          padding: const EdgeInsets.only(top: 8, bottom: 12),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -744,13 +742,14 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
               ),
               const SizedBox(height: 4),
               // Pinned header: Top bar + mode tabs + move target selector
-              _buildTopBar(budget),
+              Padding(padding: _sides, child: _buildTopBar(budget)),
               const SizedBox(height: 12),
 
               if (_isEditing && _activeType != EntryType.goal)
-                _buildEditBadge()
+                Padding(padding: _sides, child: _buildEditBadge())
               else if (widget.initialType != EntryType.goal && !_isEditing)
                 Container(
+                  margin: _sides,
                   padding: const EdgeInsets.all(3),
                   decoration: BoxDecoration(color: context.palette.glassFill, borderRadius: BorderRadius.circular(14), border: Border.all(color: context.palette.glassEdge, width: 0.8)),
                   child: Row(
@@ -770,7 +769,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
 
               if (_sessionCount > 0)
                 Padding(
-                  padding: const EdgeInsets.only(top: 8),
+                  padding: _sides.copyWith(top: 8),
                   child: Text(
                     '$_sessionCount added · ${formatCurrency(_sessionTotal)}',
                     key: const ValueKey('entry-session'),
@@ -783,6 +782,8 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
               // Scrollable body
               Flexible(
                 child: SingleChildScrollView(
+                  // Inside the scroll view, which clips: a chip's glow fades out in it
+                  padding: _sides,
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -842,7 +843,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
               // Pinned footer with SafeArea
               if (!_isPersonMove)
                 Container(
-                  margin: const EdgeInsets.only(top: 8),
+                  margin: _sides.copyWith(top: 8),
                   padding: const EdgeInsets.only(top: 10),
                   decoration: BoxDecoration(
                     border: Border(
@@ -1342,6 +1343,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
     final incs = quickIncrements[_activeType] ?? quickAmounts;
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
+      clipBehavior: Clip.none,
       child: Row(
         children: [
           for (var i = 0; i < incs.length; i++) ...[
@@ -1552,6 +1554,11 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
     _placeCtrl.text = place.name;
   }
 
+  /// Looks the place up while the amount is typed, so "use current location" is ready.
+  void _placeAhead() {
+    if (_needsPlace && !_isEditing && _place.isEmpty) PlaceService.prefetch();
+  }
+
   Future<void> _useCurrentLocation() async {
     setState(() => _locating = true);
     try {
@@ -1569,7 +1576,8 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
   /// Place (required for spends and income): type it, tap "use current location", or tap a recent place.
   Widget _placeRows(BudgetProvider budget) {
     final p = context.palette;
-    final recent = recentPlaces(budget.transactionModels)
+    final known = recentPlaces(budget.transactionModels, limit: 50);
+    final recent = known
         .where((r) => r.name.toLowerCase() != _place.name.trim().toLowerCase())
         .take(5)
         .toList();
@@ -1580,10 +1588,15 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Flexible(
               child: _rowInput(_placeCtrl, 'Required', key: const ValueKey('entry-place'),
-                  // Typing over a GPS name drops its coordinates: they would no longer match
+                  // Typing over a GPS name drops its coordinates, unless it is a place used before
                   onChanged: (v) {
-                    _place = EntryPlace(v);
-                    if (_placeMissing && v.trim().isNotEmpty) setState(_placeGiven);
+                    final had = _place.hasCoordinates;
+                    _place = typedPlace(v, known);
+                    if (_placeMissing && v.trim().isNotEmpty) {
+                      setState(_placeGiven);
+                    } else if (had != _place.hasCoordinates) {
+                      setState(() {});
+                    }
                   }),
             ),
             const SizedBox(width: 4),
@@ -2217,6 +2230,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
                 }
               }
               _activeType = type;
+              _placeAhead();
               _formError = null;
             });
             if (type == EntryType.goal) _fetchGoalRecommendation();

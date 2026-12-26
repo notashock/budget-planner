@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 
 import '../theme/app_palette.dart';
+import 'add_button_scroll.dart';
 import 'motion.dart';
 
 /// The app's springs, as on web (components/motion/springs.js): damped just
@@ -109,7 +110,7 @@ class FoldOpen extends StatefulWidget {
   const FoldOpen({super.key, required this.child, this.reveal = false});
   final Widget? child;
 
-  /// Scroll the opened part into view, clear of the dock.
+  /// Scroll the opened part into view, clear of the dock, and keep the + away while it is open.
   final bool reveal;
 
   @override
@@ -127,7 +128,23 @@ class _FoldOpenState extends State<FoldOpen> {
     // At once, and again when the list has its full length (the last rows)
     if (widget.reveal && old.child == null && widget.child != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _reveal());
+      _add = AddButtonScroll.of(context)?..hold(this);
+    } else if (widget.child == null) {
+      _release();
     }
+  }
+
+  AddButtonScrollState? _add;
+
+  void _release() {
+    _add?.release(this);
+    _add = null;
+  }
+
+  @override
+  void dispose() {
+    _release();
+    super.dispose();
   }
 
   void _reveal() {

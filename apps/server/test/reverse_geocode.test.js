@@ -8,6 +8,8 @@ describe('reverse geocode', () => {
     expect(placeName({ name: 'Phoenix Marketcity', address: { suburb: 'Whitefield', city: 'Bengaluru' } }))
       .toBe('Phoenix Marketcity, Whitefield');
     expect(placeName({ name: '', address: { road: 'MG Road', city: 'Bengaluru' } })).toBe('MG Road, Bengaluru');
+    expect(placeName({ name: '', address: { county: 'Hoskote' } })).toBe('Hoskote');
+    expect(placeName({ address: {}, display_name: 'Plot 4, Layout Road, Karnataka, India' })).toBe('Plot 4, Layout Road');
     expect(placeName({ address: {} })).toBeNull();
     expect(placeName(null)).toBeNull();
   });
@@ -27,6 +29,14 @@ describe('reverse geocode', () => {
   it('returns the coordinates with no name when the lookup fails', async () => {
     const fetchImpl = vi.fn(async () => { throw new Error('offline'); });
     expect(await reverseGeocode(1, 2, { fetchImpl })).toEqual({ name: null, lat: 1, lng: 2 });
+  });
+
+  it('asks again after a refusal instead of remembering it', async () => {
+    const fetchImpl = vi.fn()
+      .mockResolvedValueOnce({ ok: false, status: 429 })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ name: 'Cafe', address: {} }) });
+    expect((await reverseGeocode(3, 4, { fetchImpl })).name).toBeNull();
+    expect((await reverseGeocode(3, 4, { fetchImpl })).name).toBe('Cafe');
   });
 
   it('rejects coordinates out of range', async () => {

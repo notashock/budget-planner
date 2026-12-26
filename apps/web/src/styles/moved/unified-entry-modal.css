@@ -1282,7 +1282,9 @@
 
 /* When: Today, Yesterday and the date on one line, no tall gap */
 .entry-when-row {
-  width: 100%;
+  width: calc(100% + 12px);
+  margin-inline: -6px;
+  padding: 4px 6px;
   flex-wrap: nowrap;
   overflow-x: auto;
   scrollbar-width: none;
@@ -1337,8 +1339,10 @@
   flex-wrap: nowrap;
   overflow-x: auto;
   scrollbar-width: none;
-  max-width: 100%;
-  padding-block: 2px;
+  /* Room for the picked chip's rise and its focus ring, which the strip would cut */
+  max-width: none;
+  margin-inline: -6px;
+  padding: 4px 6px;
 }
 .entry-account-chips::-webkit-scrollbar { display: none; }
 .entry-account-chip {

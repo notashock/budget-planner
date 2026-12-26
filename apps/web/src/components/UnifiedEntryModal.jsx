@@ -177,7 +177,7 @@ export function UnifiedEntryModal({
   const [date, setDate] = useState(todayStr);
   // Optional place tag: { name, lat, lng } (lat/lng only when it came from GPS)
   const [place, setPlace] = useState({ name: '', lat: null, lng: null });
-  const placeChips = useMemo(() => recentPlaces(transactions), [transactions]);
+  const placeChips = useMemo(() => recentPlaces(transactions, 50), [transactions]);
 
   // Contextual Modifiers & Classifications
   const [isRefund, setIsRefund] = useState(false);
@@ -2078,6 +2078,7 @@ export function UnifiedEntryModal({
                           value={place}
                           onChange={(v) => { setPlace(v); if (formError === PLACE_REQUIRED && v?.name?.trim()) setFormError(''); }}
                           recent={placeChips}
+                          prefetch={!initialItem}
                           required
                           missing={formError === PLACE_REQUIRED ? PLACE_REQUIRED : ''}
                         />

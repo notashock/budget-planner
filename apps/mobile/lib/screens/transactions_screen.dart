@@ -14,10 +14,9 @@ import '../modals/pay_with_undo.dart';
 import '../modals/reclassify_held_lent_sheet.dart';
 import '../models/transaction.dart';
 import '../models/transaction_lists.dart';
+import '../widgets/add_button_scroll.dart';
 import '../widgets/cancel_plan_button.dart';
-import '../widgets/confirm_dialog.dart';
 import '../widgets/expanding_card.dart';
-import '../widgets/haptics.dart';
 import '../widgets/min_tap.dart';
 import '../widgets/segmented_pill.dart';
 import '../widgets/springs.dart';
@@ -129,6 +128,14 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   final _searchFocus = FocusNode();
   bool _showBreakdown = false;
 
+  /// From the tap on the search box until it is empty and left. The card stays
+  /// at the top and gives up its spending line, so the results have the room.
+  bool _searching = false;
+  String _words = '';
+  final _panelKey = GlobalKey();
+  final _resultsScroll = ScrollController();
+  AddButtonScrollState? _add;
+
   /// The card that is open, one at a time.
   String? _open;
 
@@ -136,8 +143,40 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   void initState() {
     super.initState();
     _filters.addListener(_changed);
-    _search.addListener(_changed);
-    _searchFocus.addListener(_changed);
+    _search.addListener(_searchChanged);
+    _searchFocus.addListener(_searchChanged);
+  }
+
+  void _searchChanged() {
+    final searching = _searchFocus.hasFocus || _search.text.isNotEmpty;
+    if (searching != _searching) searching ? _startSearch() : _endSearch();
+    // Other words, other results: from the first one
+    if (_search.text != _words && _resultsScroll.hasClients) _resultsScroll.jumpTo(0);
+    _words = _search.text;
+    setState(() => _searching = searching);
+  }
+
+  void _startSearch() {
+    _add = AddButtonScroll.of(context)?..hold(this, firm: true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_searching) return;
+      // The page itself, whose header the card must not slide under
+      final page = context.findAncestorStateOfType<NestedScrollViewState>()?.outerController;
+      for (final c in [if (page != null) page, _resultsScroll]) {
+        if (c.hasClients && c.offset > 0) _toTop(c);
+      }
+    });
+  }
+
+  void _toTop(ScrollController c) {
+    final duration = AppMotion.of(context, AppTokens.durSlow);
+    duration == Duration.zero ? c.jumpTo(0) : c.animateTo(0, duration: duration, curve: Curves.easeOutCubic);
+  }
+
+  void _endSearch() {
+    if (_resultsScroll.hasClients) _resultsScroll.jumpTo(0);
+    _add?.release(this);
+    _add = null;
   }
 
   void _changed() => setState(() {});
@@ -150,6 +189,8 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     if (widget.filters == null) _filters.dispose();
     _search.dispose();
     _searchFocus.dispose();
+    _resultsScroll.dispose();
+    _add?.release(this);
     super.dispose();
   }
 
@@ -161,21 +202,6 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
       await cancelWithUndo(context, tx);
     } finally {
       if (mounted) setState(() => _leaving.remove(tx.id));
-    }
-  }
-
-  Future<void> _delete(BuildContext context, Transaction tx) async {
-    final budget = context.read<BudgetProvider>();
-    final messenger = ScaffoldMessenger.of(context);
-    final ok = await confirmDestructive(context,
-        title: 'Delete transaction', message: 'Delete "${tx.name.isEmpty ? 'this transaction' : tx.name}"?');
-    if (!ok) return;
-    try {
-      await budget.deleteTransaction(tx.id);
-      Haptics.confirm();
-    } catch (e) {
-      Haptics.reject();
-      messenger.showSnackBar(SnackBar(content: Text('Failed to delete: $e')));
     }
   }
 
@@ -194,15 +220,6 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     } finally {
       if (mounted) setState(() => _leaving.remove(tx.id));
     }
-  }
-
-  void _openMarkPaidModal(BuildContext context, Transaction tx) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => MarkPaidModal(transaction: tx),
-    );
   }
 
   static String _today() {
@@ -273,17 +290,31 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     final list = planned ? shownPlanned : paid;
     final bottom = MediaQuery.paddingOf(context).bottom + 16; // clears the dock
 
+    final panel = KeyedSubtree(
+      key: _panelKey, // the search box keeps its focus as the card is pinned
+      child: ColoredBox(
+        color: _searching ? Theme.of(context).scaffoldBackgroundColor : Colors.transparent,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(10, 0, 10, _searching ? 6 : 0),
+          child: _panel(p, [
+            _searchRow(p),
+            _tabs(p, paid.length, shownPlanned.length, overdue, due),
+          ], _spending(lists.recorded, month, currency, shown: !planned && !_searching)),
+        ),
+      ),
+    );
+
     return Scaffold(
       body: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
+        // While searching the results scroll on their own, under a card that stays
+        primary: !_searching,
+        controller: _searching ? _resultsScroll : null,
         slivers: [
+          if (_searching) PinnedHeaderSliver(child: panel) else SliverToBoxAdapter(child: panel),
           SliverPadding(
             padding: const EdgeInsets.symmetric(horizontal: 10),
             sliver: SliverList.list(children: [
-              _panel(p, [
-                _searchRow(p),
-                _tabs(p, paid.length, shownPlanned.length, overdue, due),
-              ], _spending(lists.recorded, month, currency, shown: !planned)),
               FoldOpen(
                 child: chips.isEmpty
                     ? null
@@ -299,7 +330,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                           ),
                       ]),
               ),
-              const SizedBox(height: 14),
+              SizedBox(height: _searching ? 8 : 14),
             ]),
           ),
           if (list.isEmpty)
@@ -345,6 +376,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                                   transaction: tx,
                                   currencySymbol: currency,
                                   onCancelPlan: () => _cancelPlanned(context, tx),
+                                  onMove: !planned && canMoveToHeldLent(tx) ? () => showReclassifyHeldLent(context, tx) : null,
                                 )
                               : null,
                           child: planned
@@ -560,7 +592,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
       );
 
   Widget _rowBody(AppPalette p, {Widget? leading, required String title, required List<Widget> tags, required String caption,
-      required Widget amount, required Widget menu, Color? titleColor, required bool open}) {
+      required Widget amount, Widget? trailing, Color? titleColor, required bool open}) {
     return Semantics(
       expanded: open,
       child: ConstrainedBox(
@@ -592,21 +624,9 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
         ),
         const SizedBox(width: 10),
         amount,
-        const SizedBox(width: 2),
-        menu,
+        trailing ?? const SizedBox(width: 14),
       ]),
       ),
-    );
-  }
-
-  Widget _rowMenu(AppPalette p, String title, List<(String, bool, VoidCallback)> items) {
-    if (items.isEmpty) return const SizedBox(width: MinTap.size);
-    return AppMenuButton(
-      tooltip: 'Actions for $title',
-      entries: () => [
-        for (final (label, danger, apply) in items) AppMenuItem(label, danger: danger, onTap: apply),
-      ],
-      child: MinTap(child: _Dots(color: p.textMuted)),
     );
   }
 
@@ -614,7 +634,6 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
       TransactionLists lists, bool grouped) {
     final kind = tx.kind;
     final isTransfer = kind == TxKind.transfer;
-    final isPassThrough = tx.isPassThrough;
     final isRefund = kind == TxKind.refund;
     final isCredit = tx.flow == MoneyFlow.moneyIn;
     final passTag = switch (tx.origin) {
@@ -667,11 +686,6 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                 fontWeight: FontWeight.w600,
                 color: isTransfer ? p.accent : (isCredit ? p.goodInk : p.text),
               )),
-          menu: _rowMenu(p, title, [
-            if (!isPassThrough && canEdit) ('Edit', false, () => openEditTransaction(context, tx)),
-            if (canMoveToHeldLent(tx)) ('Move to Held & Lent', false, () => showReclassifyHeldLent(context, tx)),
-            ('Delete', true, () => _delete(context, tx)),
-          ]),
         ),
       ),
     );
@@ -725,12 +739,13 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
         caption: caption,
         amount: Text(amount,
             style: AppTypography.inter(fontSize: 14, fontWeight: FontWeight.w600, color: isOverdue ? p.bad : p.text)),
-        menu: canCancelInOneTap(tx)
-            ? CancelPlanButton(name: title, onPressed: () => _cancelPlanned(context, tx))
-            : _rowMenu(p, title, [
-                ('Mark paid with details', false, () => _openMarkPaidModal(context, tx)),
-                ('Cancel', true, () => _cancelPlanned(context, tx)),
-              ]),
+        // The planned salary is only called off from its open card
+        trailing: canCancelInOneTap(tx)
+            ? Padding(
+                padding: const EdgeInsets.only(left: 2),
+                child: CancelPlanButton(name: title, onPressed: () => _cancelPlanned(context, tx)),
+              )
+            : const SizedBox(width: 2 + MinTap.size),
       ),
       ),
     );
@@ -865,19 +880,6 @@ class _Spending extends StatelessWidget {
 }
 
 /// Web's "⋯" trigger, drawn (the glyph is missing from some phone fonts).
-class _Dots extends StatelessWidget {
-  const _Dots({required this.color});
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
-        for (var i = 0; i < 3; i++) ...[
-          if (i > 0) const SizedBox(width: 3),
-          Container(width: 3.5, height: 3.5, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
-        ],
-      ]);
-}
-
 class _DayGroup {
   _DayGroup(this.label, this.overdue, this.items);
   final String? label;

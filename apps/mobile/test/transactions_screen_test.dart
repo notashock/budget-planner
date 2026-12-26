@@ -6,6 +6,8 @@ import 'package:budget_mobile/engine/currency.dart';
 import 'package:budget_mobile/models/transaction.dart';
 import 'package:budget_mobile/screens/transactions_screen.dart';
 import 'package:budget_mobile/theme/app_theme.dart';
+import 'package:budget_mobile/widgets/add_button_scroll.dart';
+import 'package:budget_mobile/widgets/screen_header.dart';
 import 'package:budget_mobile/widgets/swipe_row.dart';
 import 'package:budget_mobile/widgets/web_icons.dart';
 import 'package:budget_mobile/services/api_service.dart';
@@ -144,6 +146,60 @@ void main() {
     expect(find.text('Groceries refund'), findsOneWidget);
     expect(find.text('Coffee'), findsNothing);
     expect(find.descendant(of: find.byKey(const ValueKey('tab-paid')), matching: find.text('2')), findsOneWidget);
+  });
+
+  testWidgets('while searching the card stays on top, spending makes way and the + stays away', (tester) async {
+    final budget = (await tester.runAsync(load))!;
+    final add = ValueNotifier(true);
+    tester.view.physicalSize = const Size(400, 500);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(ChangeNotifierProvider<BudgetProvider>.value(
+      value: budget,
+      child: MaterialApp(
+        home: Scaffold(
+          body: AddButtonScroll(visible: add, child: const ScreenHeader(title: 'Transactions', child: TransactionsScreen())),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    final box = find.byKey(const ValueKey('tx-search'));
+    final top = tester.getTopLeft(box).dy;
+    await tester.drag(find.byType(CustomScrollView).last, const Offset(0, -30));
+    await tester.pumpAndSettle();
+
+    await tester.tap(box);
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(box).focusNode!.hasFocus, isTrue);
+    expect(find.byKey(const ValueKey('tx-spend-shelf')), findsNothing);
+    expect(add.value, isFalse);
+    expect(tester.getTopLeft(box).dy, top);
+
+    await tester.enterText(box, 'e');
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(CustomScrollView).last, const Offset(0, -200));
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(box).dy, top, reason: 'the results move, the card does not');
+    await tester.drag(find.byType(CustomScrollView).last, const Offset(0, 60));
+    await tester.pumpAndSettle();
+    expect(add.value, isFalse, reason: 'still searching');
+    await tester.enterText(box, 'groc');
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(find.text('Groceries')).dy, greaterThan(tester.getBottomLeft(find.byKey(const ValueKey('tx-panel'))).dy));
+
+    await tester.tap(find.byWidgetPredicate((w) => w is WebIcon && w.semanticLabel == 'Clear search'));
+    await tester.pumpAndSettle();
+    expect(add.value, isTrue);
+    expect(find.byKey(const ValueKey('tx-spend-shelf')), findsOneWidget);
+    expect(tester.getTopLeft(box).dy, top);
+
+    // An open entry keeps it away too, until it closes
+    await tester.tap(find.text('Groceries'));
+    await tester.pumpAndSettle();
+    expect(add.value, isFalse);
+    await tester.tap(find.text('Groceries').first);
+    await tester.pumpAndSettle();
+    expect(add.value, isTrue);
   });
 
   testWidgets('Spending shelf totals paid spends only (no income, transfer, held, refund)', (tester) async {

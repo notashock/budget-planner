@@ -140,6 +140,17 @@ class MainActivity : FlutterFragmentActivity() {
                 result.success(feel != null)
             }
 
+        // A place in Google Maps: its app when installed, else the browser (lib/services/link_service.dart).
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "budget_planner/links")
+            .setMethodCallHandler { call, result ->
+                val uri = (call.arguments as? String)?.let(Uri::parse)
+                if (call.method == "open" && uri != null && uri.scheme == "https") {
+                    result.success(open(Intent(Intent.ACTION_VIEW, uri)))
+                } else {
+                    result.notImplemented()
+                }
+            }
+
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "budget_planner/app_update")
             .setMethodCallHandler(AppUpdater(applicationContext))
 

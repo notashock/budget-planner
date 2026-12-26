@@ -11,6 +11,7 @@ import {
 } from './Icons.jsx';
 import { useGrowingList } from '../hooks/useGrowingList.jsx';
 import { TransactionDetails } from './TransactionDetails.jsx';
+import { placeRow } from './PlaceLink.jsx';
 import { Fold } from './motion/Fold.jsx';
 import { MotionList } from './motion/MotionList.jsx';
 
@@ -504,16 +505,16 @@ export function TimelineList({
                         ['Date', [formatDisplayDate((evt.isPending && evt.dueDate) || evt.date, true), entryTime].filter(Boolean).join(', ')],
                         !isTransfer && ['Category', evt.category || target?.category],
                         ['Account', isTransfer ? String(evt.transferDetail || '').replace(/^transfer • /, '') : accountName],
-                        ['Place', target?.location],
+                        placeRow(target),
                         ['Note', target?.note !== evt.label && target?.note],
                         ['Status', isOverdue ? 'Planned · Overdue' : isDue ? 'Planned · Due soon' : isPlanned ? 'Planned' : 'Paid', isPlanned ? 'warn' : 'good'],
                         evt.displayBalance != null && [isFilteringAccount ? 'Balance after' : 'Total after', `${formatCurrency(evt.displayBalance, currencySymbol)}${isBreached ? ' · below minimum' : ''}`, isBreached && 'bad']
                       ]}
                       // Today's list is for viewing; its planned rows can still be paid or cancelled
                       actions={[
-                        onEditTransaction && !isTransfer && target !== evt && (canEdit || canCancel) && { label: 'Edit', onClick: () => onEditTransaction(target) },
-                        isPlanned && { label: 'Mark as paid', tone: 'good', onClick: () => handleQuickPay(evt) },
-                        canCancel && { label: 'Cancel payment', tone: 'bad', onClick: () => onCancelTransaction(cancelTarget) }
+                        onEditTransaction && !isTransfer && target !== evt && (canEdit || canCancel) && { label: 'Edit', icon: EditIcon, onClick: () => onEditTransaction(target) },
+                        isPlanned && { label: 'Mark as paid', icon: CheckIcon, tone: 'good', onClick: () => handleQuickPay(evt) },
+                        canCancel && { label: 'Cancel payment', icon: XIcon, tone: 'bad', onClick: () => onCancelTransaction(cancelTarget) }
                       ].filter(Boolean)}
                     />
                   </Fold>

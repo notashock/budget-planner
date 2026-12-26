@@ -32,10 +32,13 @@ export function placeName(result) {
   const spot = result.name
     || a.amenity || a.shop || a.building || a.tourism || a.leisure || a.office
     || a.road || a.pedestrian;
-  const area = a.suburb || a.neighbourhood || a.quarter || a.village || a.town || a.city_district || a.city;
+  const area = a.suburb || a.neighbourhood || a.quarter || a.residential || a.hamlet || a.village || a.town
+    || a.city_district || a.city || a.municipality || a.county || a.state_district;
   const parts = [spot, area].filter(Boolean);
   const unique = parts.filter((p, i) => parts.indexOf(p) === i);
-  const name = unique.join(', ').trim();
+  // An address with none of these still has its full text: its two nearest parts say enough
+  const name = unique.join(', ').trim()
+    || String(result.display_name || '').split(',').map((p) => p.trim()).filter(Boolean).slice(0, 2).join(', ');
   return name ? name.slice(0, 80) : null;
 }
 
@@ -63,7 +66,9 @@ export async function reverseGeocode(latIn, lngIn, { fetchImpl = globalThis.fetc
       headers: { 'User-Agent': USER_AGENT, 'Accept-Language': 'en' },
       signal: AbortSignal.timeout(TIMEOUT_MS)
     });
-    if (res.ok) name = placeName(await res.json());
+    // Refused or busy is not an answer: don't remember it, so the next lookup can succeed
+    if (!res.ok) return { name: null, lat, lng };
+    name = placeName(await res.json());
   } catch {
     // Offline or slow: the client keeps the coordinates and lets the person type a name
     return { name: null, lat, lng };

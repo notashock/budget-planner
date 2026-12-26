@@ -35,6 +35,12 @@ class _PlacePickerSheetState extends State<PlacePickerSheet> {
   String? _error;
 
   @override
+  void initState() {
+    super.initState();
+    if (_place.isEmpty) PlaceService.prefetch();
+  }
+
+  @override
   void dispose() {
     _ctrl.dispose();
     super.dispose();
@@ -70,9 +76,8 @@ class _PlacePickerSheetState extends State<PlacePickerSheet> {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final recent = recentPlaces(
-      context.read<BudgetProvider>().transactionModels,
-    ).where((r) => r.name.toLowerCase() != _place.name.trim().toLowerCase()).take(6).toList();
+    final known = recentPlaces(context.read<BudgetProvider>().transactionModels, limit: 50);
+    final recent = known.where((r) => r.name.toLowerCase() != _place.name.trim().toLowerCase()).take(6).toList();
     return Padding(
       padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.viewInsetsOf(context).bottom),
       child: Column(
@@ -96,7 +101,7 @@ class _PlacePickerSheetState extends State<PlacePickerSheet> {
             textCapitalization: TextCapitalization.words,
             // Typing over a GPS name drops its coordinates: they would no longer match
             onChanged: (v) => setState(() {
-              _place = EntryPlace(v);
+              _place = typedPlace(v, known);
               _error = null;
             }),
             onSubmitted: (_) => _done(),

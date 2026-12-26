@@ -1,32 +1,28 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { MapPinIcon, XIcon } from './Icons.jsx';
-import { api } from '../api.js';
-import { coordsLabel, currentPosition } from '../utils/places.js';
+import { currentPlace, prefetchPlace, typedPlace } from '../utils/places.js';
 
 /**
  * Place tag for an entry (required on spends and income): type it, tap a recent place, or use the
  * current location (browser GPS, then a short name from the server).
  *
- * value: { name, lat, lng }  (lat/lng null when typed)
+ * value: { name, lat, lng }  (lat/lng null when typed, unless the name was used before)
+ * prefetch: look the location up at once, so that the button answers without a wait
  */
-export function PlaceField({ value, onChange, recent = [], required = false, missing = '' }) {
+export function PlaceField({ value, onChange, recent = [], required = false, missing = '', prefetch = false }) {
   const [locating, setLocating] = useState(false);
   const [error, setError] = useState('');
   const name = value?.name || '';
+
+  useEffect(() => {
+    if (prefetch) prefetchPlace();
+  }, [prefetch]);
 
   const useCurrent = async () => {
     setError('');
     setLocating(true);
     try {
-      const { lat, lng } = await currentPosition();
-      let label = '';
-      try {
-        const res = await api.reversePlace(lat, lng);
-        label = res?.name || '';
-      } catch {
-        // Offline or the lookup failed: keep the spot, name it by its coordinates
-      }
-      onChange({ name: label || coordsLabel(lat, lng), lat, lng });
+      onChange(await currentPlace());
     } catch (err) {
       setError(err?.message || 'Could not get your location.');
     } finally {
@@ -49,8 +45,8 @@ export function PlaceField({ value, onChange, recent = [], required = false, mis
           aria-invalid={Boolean(missing) || undefined}
           maxLength={80}
           value={name}
-          // Typing over a GPS name drops its coordinates: they would no longer match
-          onChange={(e) => onChange({ name: e.target.value, lat: null, lng: null })}
+          // Typing over a GPS name drops its coordinates, unless it is a place used before
+          onChange={(e) => onChange(typedPlace(e.target.value, recent))}
         />
         {name && (
           <button type="button" className="place-field-clear" aria-label="Clear place" onClick={() => onChange({ name: '', lat: null, lng: null })}>

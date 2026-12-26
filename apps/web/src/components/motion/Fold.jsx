@@ -1,9 +1,11 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { SPRINGS, isStill } from './springs.js';
+import { holdView, releaseView } from '../../utils/viewing.js';
 
 /**
  * Unfolds its children in place and folds them away again. They are only
- * mounted while some of them shows. `reveal` scrolls the opened part into view.
+ * mounted while some of them shows. `reveal` scrolls the opened part into view
+ * and keeps the floating + away while it is open.
  */
 export function Fold({ open, reveal = false, className = '', id, children }) {
   const [mounted, setMounted] = useState(open);
@@ -34,6 +36,16 @@ export function Fold({ open, reveal = false, className = '', id, children }) {
     const t = setTimeout(done, SPRINGS.spatial.ms);
     return () => clearTimeout(t);
   }, [open, mounted, reveal]);
+
+  // Only what the user opens: a part that starts open is not being viewed yet
+  const wasOpen = useRef(open);
+  useEffect(() => {
+    const opened = open && !wasOpen.current;
+    wasOpen.current = open;
+    if (!opened || !reveal) return undefined;
+    holdView(ref);
+    return () => releaseView(ref);
+  }, [open, reveal]);
 
   if (!mounted || (!open && isStill())) return null;
   return (
