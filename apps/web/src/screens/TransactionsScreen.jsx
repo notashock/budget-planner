@@ -16,6 +16,7 @@ import { MotionList } from '../components/motion/MotionList.jsx';
 import { SlidingThumb } from '../components/motion/SlidingThumb.jsx';
 import { isStill } from '../components/motion/springs.js';
 import { holdView, releaseView } from '../utils/viewing.js';
+import { localTodayIso } from '../utils/localDate.js';
 
 // Held & Lent money (ADR 0069): moves cash, never income or spending
 const PASS_THROUGH_IN = ['held_in', 'lent_repaid'];
@@ -26,10 +27,6 @@ const STATUS_TEXT = { due: 'Planned · Due soon', overdue: 'Planned · Overdue' 
 const idOf = (tx) => String(tx.id || tx._id);
 /** What a row shows: when it changes, the entry was edited. */
 const rowValue = (tx) => [tx.name, tx.amount, tx.plannedAmount, tx.category, tx.accountId, tx.note, tx.location].join('~');
-
-function pad(n) {
-  return String(n).padStart(2, '0');
-}
 
 const SORT_OPTIONS = [
   { value: 'recent', label: 'Most recent' },
@@ -82,7 +79,6 @@ export function TransactionsScreen({
   bankAccounts = [],
   wallets = [],
   isReviewMode = false,
-  onOpenUnifiedEntry,
   onEditTransaction,
   onPayTransaction,
   onQuickPay,
@@ -112,7 +108,6 @@ export function TransactionsScreen({
   const blurTimer = useRef(null);
   useEffect(() => () => clearTimeout(blurTimer.current), []);
   const [loadingEarlier, setLoadingEarlier] = useState(false);
-  const [originFilter, setOriginFilter] = useState('all'); // 'all' | 'spot' | 'planned' | 'goal'
   const [reclassifyTx, setReclassifyTx] = useState(null);
   const [relogTx, setRelogTx] = useState(null);
   const [relogging, setRelogging] = useState(false);
@@ -127,7 +122,7 @@ export function TransactionsScreen({
   const [payingTx, setPayingTx] = useState(null);
 
   const now = new Date();
-  const todayStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  const todayStr = localTodayIso(now);
 
   // Close modals on Escape
   useEffect(() => {
@@ -268,7 +263,6 @@ export function TransactionsScreen({
     const list = [];
     for (let i = 0; i < successfulTransactions.length; i++) {
       const tx = successfulTransactions[i];
-      if (originFilter !== 'all' && tx.origin !== originFilter) continue;
       if (selectedAccountFilter !== 'all') {
         if (tx.origin === 'transfer') {
           if (tx.accountId !== selectedAccountFilter && tx.destinationAccountId !== selectedAccountFilter) continue;
@@ -285,7 +279,7 @@ export function TransactionsScreen({
       list.push(tx);
     }
     return list.sort((a, b) => compareTransactions(a, b, sortBy, false));
-  }, [successfulTransactions, originFilter, selectedAccountFilter, searchTokens, accountLookupMap, sortBy]);
+  }, [successfulTransactions, selectedAccountFilter, searchTokens, accountLookupMap, sortBy]);
 
   // Fast single-pass filtered and sorted planned transactions
   const displayedPlanned = useMemo(() => {
@@ -293,7 +287,6 @@ export function TransactionsScreen({
     const list = [];
     for (let i = 0; i < plannedTransactions.length; i++) {
       const tx = plannedTransactions[i];
-      if (originFilter !== 'all' && tx.origin !== originFilter) continue;
       if (selectedAccountFilter !== 'all') {
         if (tx.origin === 'transfer') {
           if (tx.accountId !== selectedAccountFilter && tx.destinationAccountId !== selectedAccountFilter) continue;
@@ -315,12 +308,12 @@ export function TransactionsScreen({
       list.push(tx);
     }
     return list.sort((a, b) => compareTransactions(a, b, sortBy, true));
-  }, [plannedTransactions, originFilter, selectedAccountFilter, plannedFilter, searchTokens, accountLookupMap, sortBy]);
+  }, [plannedTransactions, selectedAccountFilter, plannedFilter, searchTokens, accountLookupMap, sortBy]);
 
   const hasUrgentCommitments = overdueCount > 0 || dueCount > 0;
 
   // Only the open tab is drawn, and a long one in steps
-  const listKey = [activeSegment, originFilter, selectedAccountFilter, plannedFilter, sortBy, deferredSearch].join('|');
+  const listKey = [activeSegment, selectedAccountFilter, plannedFilter, sortBy, deferredSearch].join('|');
   const [shownRows, listEnd] = useGrowingList(activeSegment === 'planned' ? displayedPlanned : displayedSuccessful, listKey);
 
   // Without a month the list is the whole history, loaded a part at a time

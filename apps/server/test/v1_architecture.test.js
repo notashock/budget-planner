@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
-import { runMigrations, pool } from '../src/db/index.js';
+import { runMigrations } from '../src/db/index.js';
 
 describe('V1 Domain Architecture & Idempotence Verification Suite', () => {
   // Fixtures assume late November 2026; pin the clock so the suite does not depend on the real date.

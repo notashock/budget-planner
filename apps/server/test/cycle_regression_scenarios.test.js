@@ -319,7 +319,7 @@ describe('Cycle carryover, safetyFloor, held/goals, and cross-year regression sc
 
   it('returns cycle-specific card paidInCycle, person-funds carryForward vs in-cycle lent, and cycle netWorth', async () => {
     vi.setSystemTime(new Date('2030-11-30T06:00:00Z'));
-    const { auth, userId, salaryAcc, nov } = await setupUser(100000);
+    const { auth, salaryAcc, nov } = await setupUser(100000);
 
     const card = (await request(app).post('/api/v1/accounts').set('Authorization', auth).send({
       name: 'Cycle Card', type: 'credit_card', creditLimit: 5000000, statementDay: 1, dueDay: 21,

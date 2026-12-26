@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
-import { db, runMigrations } from '../src/db/index.js';
+import { db } from '../src/db/index.js';
 import * as s from '../src/db/schema.js';
 import { eq, and } from 'drizzle-orm';
 import { MonthLifecycle } from '../src/domain/monthLifecycle.js';

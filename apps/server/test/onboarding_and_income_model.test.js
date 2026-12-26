@@ -1,14 +1,11 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
-import { db, ensureDatabaseInitialized } from '../src/db/index.js';
-import * as s from '../src/db/schema.js';
-import { eq } from 'drizzle-orm';
+import { ensureDatabaseInitialized } from '../src/db/index.js';
 import { migrateMonthDecouplingAndIncomeModel } from '../src/scripts/migrate_month_decoupling_and_income_model.js';
 
 describe('Onboarding & Dual-Income Model Integration Suite', () => {
   let app;
-  let testUser;
   let authToken;
 
   beforeAll(async () => {
@@ -25,7 +22,6 @@ describe('Onboarding & Dual-Income Model Integration Suite', () => {
     expect(regRes.status).toBe(201);
     expect(regRes.body.status).toBe('success');
     authToken = regRes.body.data.token;
-    testUser = regRes.body.data.user;
   });
 
   it('1. Mandatory account creation with openingBalanceDate and cash/bank types', async () => {

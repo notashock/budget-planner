@@ -13,19 +13,15 @@ import {
   DEFAULT_SPEND_CATEGORIES
 } from '@budget/engine';
 import {
-  XIcon,
   ZapIcon,
   PlusIcon,
   ArrowRightLeftIcon,
   TrendingUpIcon,
   SparklesIcon,
   CheckCircleIcon,
-  BuildingLibraryIcon,
-  WalletIcon,
   AlertTriangleIcon,
   CalendarIcon,
   LockIcon,
-  ChevronLeftIcon,
   ChevronRightIcon
 } from './Icons.jsx';
 import { DatePicker } from './DatePicker.jsx';
@@ -60,6 +56,7 @@ import { recentPlaces } from '../utils/places.js';
 import { clearEntryDraft, readEntryDraft, releaseEntryDraft, rememberEntryDraft } from '../utils/entryDraft.js';
 import { useBackLayer } from '../hooks/useBackLayer.js';
 import { api } from '../api.js';
+import { localTodayIso, pad2 } from '../utils/localDate.js';
 
 /** Spend and plan categories (the pills; also what suggestions may pick). */
 export const SPEND_CATEGORIES = [...DEFAULT_SPEND_CATEGORIES, 'Other'];
@@ -155,14 +152,12 @@ export function UnifiedEntryModal({
   // Today & yesterday strings for date defaults / quick chips
   const now = new Date();
   const todayStr = useMemo(() => {
-    const pad = (n) => String(n).padStart(2, '0');
-    return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+    return localTodayIso(now);
   }, []);
   const yesterdayStr = useMemo(() => {
     const y = new Date(now);
     y.setDate(y.getDate() - 1);
-    const pad = (n) => String(n).padStart(2, '0');
-    return `${y.getFullYear()}-${pad(y.getMonth() + 1)}-${pad(y.getDate())}`;
+    return localTodayIso(y);
   }, []);
 
   // =========================================================================
@@ -267,7 +262,7 @@ export function UnifiedEntryModal({
 
   // Earliest date a planned item may use: today, or the 1st of a later month being planned
   const planMonthStart = month?.year && month?.month
-    ? `${month.year}-${String(month.month).padStart(2, '0')}-01`
+    ? `${month.year}-${pad2(month.month)}-01`
     : `${todayStr.slice(0, 7)}-01`;
   const planMinDate = isPaid ? null : (planMonthStart > todayStr ? planMonthStart : todayStr);
   const futureDateError = (d) => (d && d > todayStr ? "A spend or income can't be dated in the future." : '');
@@ -936,16 +931,6 @@ export function UnifiedEntryModal({
     };
   }, []);
 
-  // Tactile micro-press feedback
-  const handleMicroPress = contextSafe((e, callback) => {
-    if (e?.currentTarget) {
-      gsap.timeline()
-        .to(e.currentTarget, { scale: 0.95, duration: 0.05, ease: 'power1.in' })
-        .to(e.currentTarget, { scale: 1, duration: 0.12, ease: 'power2.out' });
-    }
-    if (callback) callback();
-  });
-
   // Mode switch without wiping shared input state
   // Move cycles on each tap: between my accounts -> pay a card -> a person -> …
   const moveOptions = useMemo(() => [
@@ -1384,17 +1369,15 @@ export function UnifiedEntryModal({
           finalDate = rec.recommendedDate;
         } else {
           const nowObj = new Date();
-          const pad = (n) => String(n).padStart(2, '0');
           const isCurrentMonth = Number(year) === nowObj.getFullYear() && Number(monthNum) === (nowObj.getMonth() + 1);
           const safeFutureDay = isCurrentMonth ? Math.min(nowObj.getDate() + 1, 28) : 1;
-          finalDate = `${year}-${pad(monthNum)}-${pad(safeFutureDay)}`;
+          finalDate = `${year}-${pad2(monthNum)}-${pad2(safeFutureDay)}`;
         }
       } catch {
         const nowObj = new Date();
-        const pad = (n) => String(n).padStart(2, '0');
         const isCurrentMonth = Number(year) === nowObj.getFullYear() && Number(monthNum) === (nowObj.getMonth() + 1);
         const safeFutureDay = isCurrentMonth ? Math.min(nowObj.getDate() + 1, 28) : 1;
-        finalDate = `${year}-${pad(monthNum)}-${pad(safeFutureDay)}`;
+        finalDate = `${year}-${pad2(monthNum)}-${pad2(safeFutureDay)}`;
       }
     }
 
@@ -1551,7 +1534,6 @@ export function UnifiedEntryModal({
     : mode === 'income' ? `${initialItem ? 'Edit' : 'New'} income`
     : mode === 'plan' ? (initialItem ? 'Edit plan' : (itemType === 'recurring' ? 'New recurring bill' : 'New plan'))
     : initialItem ? 'Edit transfer' : (moveTarget === 'card' ? 'Pay a card' : 'Move money');
-  const showFormAction = !settleItem && !(mode === 'transfer' && moveTarget === 'person');
   const sheetAction = isSubmitting
     ? (initialItem ? 'Saving…' : 'Adding…')
     : floorBreach ? (initialItem ? 'Save anyway' : 'Add anyway')

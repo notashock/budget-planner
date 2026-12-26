@@ -195,7 +195,7 @@ export default function App() {
     // Requirement: The review should strictly only be applicable for previous months and not the active months.
     // If any active month is ongoing, it should not offer the read-only review.
     const now = new Date();
-    const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const todayIso = localTodayIso(now);
     const isOngoingOrFuture = currentMonth.endDate
       ? currentMonth.endDate >= todayIso
       : (currentMonth.year > now.getFullYear() || (currentMonth.year === now.getFullYear() && currentMonth.month >= (now.getMonth() + 1)));
@@ -209,7 +209,7 @@ export default function App() {
 
   const activePlanningMonth = useMemo(() => {
     const now = new Date();
-    const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const todayIso = localTodayIso(now);
     const currentYear = now.getFullYear();
     const currentMonthNum = now.getMonth() + 1;
 
@@ -303,7 +303,7 @@ export default function App() {
           target = list.find((m) => m.year === selectYear && m.month === selectMonth);
         }
         const now = new Date();
-        const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        const todayIso = localTodayIso(now);
         const currentYear = now.getFullYear();
         const currentMonthNum = now.getMonth() + 1;
         const isFutureCycle = (m) => {
@@ -562,7 +562,7 @@ export default function App() {
     const currentYearMonth = now.getFullYear() * 12 + now.getMonth() + 1;
     const viewingYearMonth = Number(currentMonth.year) * 12 + Number(currentMonth.month);
 
-    const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const todayIso = localTodayIso(now);
     let currentDay = null;
     if (currentMonth.startDate && currentMonth.endDate) {
       // By the period's dates, as the server does: a salary cycle can be named after the next month
@@ -757,47 +757,43 @@ export default function App() {
   const handleLogTransaction = async (txData, options = {}) => {
     const wasEditing = Boolean(editingItem);
     const replaces = wasEditing ? undefined : replacedEntry();
-    try {
-      let created;
-      if (editingItem) {
-        const editingId = editingItem.id || editingItem._id;
-        created = await api.updateTransaction(editingId, txData);
-        setTransactions((prev) => prev.map((t) => ((t.id || t._id) === editingId ? { ...t, ...created } : t)));
-        setItems((prev) => prev.map((i) => ((i.id || i._id) === editingId ? { ...i, ...created } : i)));
-      } else if (currentMonth) {
-        created = await api.createTransaction(currentMonth.year, currentMonth.month, { ...txData, replaces });
-        setTransactions((prev) => [...prev, created]);
-      } else {
-        created = await api.createGlobalTransaction({ ...txData, replaces });
-        setTransactions((prev) => [...prev, created]);
-      }
-
-      if (txData.plannedItemId && currentMonth) {
-        setItems((prev) => prev.map((i) => (i._id === txData.plannedItemId ? { ...i, isPaid: true } : i)));
-      }
-
-      if (replaces) setUnifiedEntryPreset(null);
-      if (!options.keepOpen) {
-        setUnifiedEntryOpen(false);
-        setEditingItem(null);
-      }
-      await refreshAfterEntry();
-      const createdId = created?.id || created?._id;
-      if (replaces) {
-        showSavedToast(`Changed to ${txData.isIncome ? 'income' : 'spend'}`);
-      } else if (wasEditing) {
-        showSavedToast('Changes saved');
-      } else {
-        const what = txData.isIncome ? 'Income' : (Number(txData.amount) < 0 ? 'Refund' : 'Spend');
-        showSavedToast(
-          `${what} saved: ${entryMoney(txData.amount)} · ${txData.title || txData.category || ''}`.trim(),
-          createdId ? () => api.deleteTransaction(createdId) : null
-        );
-      }
-      return created;
-    } catch (err) {
-      throw err;
+    let created;
+    if (editingItem) {
+      const editingId = editingItem.id || editingItem._id;
+      created = await api.updateTransaction(editingId, txData);
+      setTransactions((prev) => prev.map((t) => ((t.id || t._id) === editingId ? { ...t, ...created } : t)));
+      setItems((prev) => prev.map((i) => ((i.id || i._id) === editingId ? { ...i, ...created } : i)));
+    } else if (currentMonth) {
+      created = await api.createTransaction(currentMonth.year, currentMonth.month, { ...txData, replaces });
+      setTransactions((prev) => [...prev, created]);
+    } else {
+      created = await api.createGlobalTransaction({ ...txData, replaces });
+      setTransactions((prev) => [...prev, created]);
     }
+
+    if (txData.plannedItemId && currentMonth) {
+      setItems((prev) => prev.map((i) => (i._id === txData.plannedItemId ? { ...i, isPaid: true } : i)));
+    }
+
+    if (replaces) setUnifiedEntryPreset(null);
+    if (!options.keepOpen) {
+      setUnifiedEntryOpen(false);
+      setEditingItem(null);
+    }
+    await refreshAfterEntry();
+    const createdId = created?.id || created?._id;
+    if (replaces) {
+      showSavedToast(`Changed to ${txData.isIncome ? 'income' : 'spend'}`);
+    } else if (wasEditing) {
+      showSavedToast('Changes saved');
+    } else {
+      const what = txData.isIncome ? 'Income' : (Number(txData.amount) < 0 ? 'Refund' : 'Spend');
+      showSavedToast(
+        `${what} saved: ${entryMoney(txData.amount)} · ${txData.title || txData.category || ''}`.trim(),
+        createdId ? () => api.deleteTransaction(createdId) : null
+      );
+    }
+    return created;
   };
 
   // Held & Lent money changed: balances and Safe-to-Spend come from the server simulation
@@ -836,29 +832,25 @@ export default function App() {
   };
 
   const handlePayTransaction = async (txId, payData) => {
-    try {
-      // payData.remainder is what is still owed: the server keeps it planned in the same step
-      const res = await api.payTransaction(txId, payData || {});
+    // payData.remainder is what is still owed: the server keeps it planned in the same step
+    const res = await api.payTransaction(txId, payData || {});
 
-      // Reload months to reflect any cycle advancement
-      const list = await api.getMonths();
-      setMonths(list || []);
+    // Reload months to reflect any cycle advancement
+    const list = await api.getMonths();
+    setMonths(list || []);
 
-      // Stay on the month being viewed, unless paying the salary opened a new cycle
-      const targetMonth = res?.advancedMonth || res?.data?.advancedMonth || currentMonth;
+    // Stay on the month being viewed, unless paying the salary opened a new cycle
+    const targetMonth = res?.advancedMonth || res?.data?.advancedMonth || currentMonth;
 
-      if (targetMonth) {
-        await Promise.all([
-          loadMonthDetails(targetMonth.year, targetMonth.month),
-          loadAccounts()
-        ]);
-      } else {
-        await Promise.all([loadHistory(), loadAccounts()]);
-      }
-      return res;
-    } catch (err) {
-      throw err;
+    if (targetMonth) {
+      await Promise.all([
+        loadMonthDetails(targetMonth.year, targetMonth.month),
+        loadAccounts()
+      ]);
+    } else {
+      await Promise.all([loadHistory(), loadAccounts()]);
     }
+    return res;
   };
 
   // One tap pays a plan on every screen, with Undo and Details in the message.
@@ -926,75 +918,48 @@ export default function App() {
   const handleSaveItem = async (itemData, options = {}) => {
     const wasEditing = Boolean(editingItem);
     const replaces = wasEditing ? undefined : replacedEntry();
-    try {
-      let result;
-      if (editingItem) {
-        const editingId = editingItem.id || editingItem._id;
-        result = await api.updateTransaction(editingId, itemData);
-        setTransactions((prev) => prev.map((t) => ((t.id || t._id) === editingId ? { ...t, ...result } : t)));
-        setItems((prev) => prev.map((i) => ((i.id || i._id) === editingId ? { ...i, ...result } : i)));
-        await loadAccounts();
-      } else if (currentMonth) {
-        result = await api.createItem(currentMonth.year, currentMonth.month, { ...itemData, replaces });
-      } else {
-        const txData = {
-          ...itemData,
-          status: 'planned'
-        };
-        result = await api.createGlobalTransaction({ ...txData, replaces });
-        await loadHistory();
-      }
-      if (!options.keepOpen) {
-        setUnifiedEntryOpen(false);
-        setEditingItem(null);
-      }
-      if (currentMonth) {
-        await loadMonthDetails(currentMonth.year, currentMonth.month);
-      }
-      const resultId = result?.id || result?._id;
-      if (replaces) {
-        setUnifiedEntryPreset(null);
-        showSavedToast('Changed to a plan');
-      } else if (wasEditing) {
-        showSavedToast('Changes saved');
-      } else {
-        showSavedToast(
-          `Planned: ${entryMoney(itemData.amount)} · ${itemData.name || itemData.title || ''}`.trim(),
-          resultId ? () => api.deleteItem(resultId) : null
-        );
-      }
-      return result;
-    } catch (err) {
-      throw err;
+    let result;
+    if (editingItem) {
+      const editingId = editingItem.id || editingItem._id;
+      result = await api.updateTransaction(editingId, itemData);
+      setTransactions((prev) => prev.map((t) => ((t.id || t._id) === editingId ? { ...t, ...result } : t)));
+      setItems((prev) => prev.map((i) => ((i.id || i._id) === editingId ? { ...i, ...result } : i)));
+      await loadAccounts();
+    } else if (currentMonth) {
+      result = await api.createItem(currentMonth.year, currentMonth.month, { ...itemData, replaces });
+    } else {
+      const txData = {
+        ...itemData,
+        status: 'planned'
+      };
+      result = await api.createGlobalTransaction({ ...txData, replaces });
+      await loadHistory();
     }
-  };
-
-  const handleDeleteItem = async (id) => {
-    if (!(await confirm({ title: 'Delete this item from the month?', confirmLabel: 'Delete', danger: true }))) return;
-    try {
-      // Optimistically evict from both items and transactions states
-      setItems((prev) => prev.filter((i) => (i.id || i._id) !== id));
-      setTransactions((prev) => prev.filter((t) => (t.id || t._id) !== id && t.plannedItemId !== id && t.legacyItemId !== id));
-      await api.deleteItem(id);
-      haptics.confirm();
-      if (currentMonth) {
-        await Promise.all([
-          loadMonthDetails(currentMonth.year, currentMonth.month),
-          loadAccounts()
-        ]);
-      }
-    } catch (err) {
-      haptics.reject();
-      alert(err.message || 'Failed to delete item');
-      if (currentMonth) {
-        await loadMonthDetails(currentMonth.year, currentMonth.month);
-      }
+    if (!options.keepOpen) {
+      setUnifiedEntryOpen(false);
+      setEditingItem(null);
     }
+    if (currentMonth) {
+      await loadMonthDetails(currentMonth.year, currentMonth.month);
+    }
+    const resultId = result?.id || result?._id;
+    if (replaces) {
+      setUnifiedEntryPreset(null);
+      showSavedToast('Changed to a plan');
+    } else if (wasEditing) {
+      showSavedToast('Changes saved');
+    } else {
+      showSavedToast(
+        `Planned: ${entryMoney(itemData.amount)} · ${itemData.name || itemData.title || ''}`.trim(),
+        resultId ? () => api.deleteItem(resultId) : null
+      );
+    }
+    return result;
   };
 
   const handleTogglePaid = async (id, isPaid) => {
     try {
-      const updated = await api.updateItem(id, { isPaid });
+      await api.updateItem(id, { isPaid });
       await loadMonthDetails(currentMonth.year, currentMonth.month);
     } catch (err) {
       alert(err.message || 'Failed to update payment status');
@@ -1024,10 +989,6 @@ export default function App() {
       alert(err.message || 'Failed to schedule goal');
       throw err;
     }
-  };
-
-  const handleConvertGoalToItem = async (goalId) => {
-    return handleScheduleGoal(goalId);
   };
 
   const handleDeferGoal = async (goalId) => {
@@ -1066,21 +1027,17 @@ export default function App() {
 
   // Bank Account handlers
   const handleSaveBankAccount = async (data) => {
-    try {
-      let createdOrUpdated;
-      if (data.id) {
-        createdOrUpdated = await api.updateBankAccount(data.id, data);
-      } else {
-        createdOrUpdated = await api.createBankAccount(data);
-      }
-      await loadAccounts();
-      if (currentMonth) {
-        await loadMonthDetails(currentMonth.year, currentMonth.month);
-      }
-      return createdOrUpdated;
-    } catch (err) {
-      throw err;
+    let createdOrUpdated;
+    if (data.id) {
+      createdOrUpdated = await api.updateBankAccount(data.id, data);
+    } else {
+      createdOrUpdated = await api.createBankAccount(data);
     }
+    await loadAccounts();
+    if (currentMonth) {
+      await loadMonthDetails(currentMonth.year, currentMonth.month);
+    }
+    return createdOrUpdated;
   };
 
   // Archiving takes an account out of Plan and the totals, so the money in it is moved first.
@@ -1112,21 +1069,17 @@ export default function App() {
 
   // Wallet handlers
   const handleSaveWallet = async (data) => {
-    try {
-      let createdOrUpdated;
-      if (data.id) {
-        createdOrUpdated = await api.updateWallet(data.id, data);
-      } else {
-        createdOrUpdated = await api.createWallet(data);
-      }
-      await loadAccounts();
-      if (currentMonth) {
-        await loadMonthDetails(currentMonth.year, currentMonth.month);
-      }
-      return createdOrUpdated;
-    } catch (err) {
-      throw err;
+    let createdOrUpdated;
+    if (data.id) {
+      createdOrUpdated = await api.updateWallet(data.id, data);
+    } else {
+      createdOrUpdated = await api.createWallet(data);
     }
+    await loadAccounts();
+    if (currentMonth) {
+      await loadMonthDetails(currentMonth.year, currentMonth.month);
+    }
+    return createdOrUpdated;
   };
 
   const handleArchiveWallet = async (id) => {
@@ -1147,44 +1100,40 @@ export default function App() {
   const handleCreateTransfer = async (transferData) => {
     const wasEditing = Boolean(editingItem);
     const replaces = wasEditing ? undefined : replacedEntry();
-    try {
-      let res;
-      if (editingItem) {
-        const transferId = editingItem.transferId || editingItem.id || editingItem._id;
-        res = await api.updateTransfer(transferId, {
-          ...transferData,
-          monthId: currentMonth?._id || currentMonth?.id
-        });
-        setEditingItem(null);
-      } else {
-        res = await api.createTransfer({
-          ...transferData,
-          replaces,
-          monthId: currentMonth?._id || currentMonth?.id
-        });
-      }
-      if (replaces) setUnifiedEntryPreset(null);
-      setUnifiedEntryOpen(false);
+    let res;
+    if (editingItem) {
+      const transferId = editingItem.transferId || editingItem.id || editingItem._id;
+      res = await api.updateTransfer(transferId, {
+        ...transferData,
+        monthId: currentMonth?._id || currentMonth?.id
+      });
       setEditingItem(null);
-      await loadAccounts();
-      if (currentMonth) {
-        await loadMonthDetails(currentMonth.year, currentMonth.month);
-      }
-      const transferId = res?.transfer?.id || res?.transfer?._id || res?.id || res?._id;
-      if (replaces) {
-        showSavedToast('Changed to a transfer');
-      } else if (wasEditing) {
-        showSavedToast('Changes saved');
-      } else {
-        showSavedToast(
-          `Moved ${entryMoney(transferData.amount)}${transferData.note ? ` · ${transferData.note}` : ''}`,
-          transferId ? () => api.deleteTransfer(transferId) : null
-        );
-      }
-      return res;
-    } catch (err) {
-      throw err;
+    } else {
+      res = await api.createTransfer({
+        ...transferData,
+        replaces,
+        monthId: currentMonth?._id || currentMonth?.id
+      });
     }
+    if (replaces) setUnifiedEntryPreset(null);
+    setUnifiedEntryOpen(false);
+    setEditingItem(null);
+    await loadAccounts();
+    if (currentMonth) {
+      await loadMonthDetails(currentMonth.year, currentMonth.month);
+    }
+    const transferId = res?.transfer?.id || res?.transfer?._id || res?.id || res?._id;
+    if (replaces) {
+      showSavedToast('Changed to a transfer');
+    } else if (wasEditing) {
+      showSavedToast('Changes saved');
+    } else {
+      showSavedToast(
+        `Moved ${entryMoney(transferData.amount)}${transferData.note ? ` · ${transferData.note}` : ''}`,
+        transferId ? () => api.deleteTransfer(transferId) : null
+      );
+    }
+    return res;
   };
 
   // Delete from inside the edit form (the form asks to confirm inline, so no confirm sheet here)
@@ -1350,7 +1299,7 @@ export default function App() {
   // migration-status gate), so the check is skipped for everyone else.
   useEffect(() => {
     if (user && accountsLoaded && !hasAccounts) checkMigrationEligibility();
-  }, [user, accountsLoaded, hasAccounts]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [user, accountsLoaded, hasAccounts]);
   const showOnboarding = user && accountsLoaded && !hasAccounts;
 
   const isInitialApiWaiting = user && (!accountsLoaded || (dataLoading && !currentMonth && months.length > 0));
@@ -1601,7 +1550,6 @@ export default function App() {
               archivedAccounts={archivedAccounts}
               isReviewMode={isReviewMode}
               onLoadEarlier={!currentMonth && hasEarlier ? loadEarlier : undefined}
-              onOpenUnifiedEntry={handleOpenUnifiedEntry}
               onEditTransaction={handleEditItem}
               onPayTransaction={handlePayTransaction}
               onQuickPay={handleQuickPay}
@@ -1649,7 +1597,6 @@ export default function App() {
               onSaveWallet={handleSaveWallet}
               onArchiveBankAccount={handleArchiveBankAccount}
               onArchiveWallet={handleArchiveWallet}
-              onCreateTransfer={handleCreateTransfer}
               onOpenUnifiedEntry={handleOpenUnifiedEntry}
               onDeleteTransfer={handleDeleteTransfer}
               month={currentMonth}

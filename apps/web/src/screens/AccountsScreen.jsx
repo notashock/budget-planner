@@ -21,6 +21,7 @@ import { CardsPanel } from '../components/CardsPanel.jsx';
 import { liveBalance } from '../utils/liveBalance.js';
 import { useBackLayer } from '../hooks/useBackLayer.js';
 import { RollingAmount } from '../components/motion/RollingAmount.jsx';
+import { localTodayIso } from '../utils/localDate.js';
 
 
 const walletLabel = (type) => ({ digital: 'Digital wallet', other: 'Wallet' })[type] || 'Cash wallet';
@@ -37,15 +38,11 @@ export function AccountsScreen({
   onSaveWallet,
   onArchiveBankAccount,
   onArchiveWallet,
-  onCreateTransfer,
   // Opens the entry sheet: ('transfer', { sourceAccountId }) for the Move tab
   onOpenUnifiedEntry,
   isMigrationEligible = false,
-  migrationStats = null,
-  onMigrateLegacyData,
   month = null,
   isReviewMode = false,
-  onSaveMonthSettings,
   initialOpenBankModal = false,
   onResetBankModalTrigger,
   onHeldLentChanged,
@@ -60,7 +57,6 @@ export function AccountsScreen({
   const [editingBank, setEditingBank] = useState(null);
   const [walletModalOpen, setWalletModalOpen] = useState(false);
   const [editingWallet, setEditingWallet] = useState(null);
-  const [preselectedSource, setPreselectedSource] = useState(null);
 
   // Net worth is computed by the server per selected cycle (bank + wallets + lent − cards − held)
   const balancesKey = [...bankAccounts, ...wallets].map((a) => a.currentBalance).join(',');
@@ -84,7 +80,6 @@ export function AccountsScreen({
       setBankOpeningBalance('');
       setBankMinimumBalance('');
       setBankIsPrimary(bankAccounts.length === 0);
-      setLinkLegacyData(false);
       setBankModalOpen(true);
       onResetBankModalTrigger?.();
     }
@@ -98,7 +93,6 @@ export function AccountsScreen({
   const [bankOpeningBalance, setBankOpeningBalance] = useState('');
   const [bankMinimumBalance, setBankMinimumBalance] = useState('');
   const [bankIsPrimary, setBankIsPrimary] = useState(false);
-  const [linkLegacyData, setLinkLegacyData] = useState(false);
 
   // Form states for Wallet Modal
   const [walletName, setWalletName] = useState('');
@@ -347,7 +341,7 @@ export function AccountsScreen({
     const isBank = r.kind === 'bank';
     const daily = accountSimulations?.[r.id]?.dailyBalances || simulation?.accountDailyBalances?.[r.id] || [];
     const now = new Date();
-    const todayLocal = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const todayLocal = localTodayIso(now);
     const todayIdx = daily.findIndex((p) => p.date === todayLocal);
     const endingBal = r.simAcc ? r.simAcc.endingBalance : (r.acc.openingBalance || 0);
     const recent = recentFor(r.id);

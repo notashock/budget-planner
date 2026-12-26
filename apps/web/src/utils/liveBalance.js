@@ -1,6 +1,7 @@
+import { localTodayIso } from './localDate.js';
 export const isCurrentCalendarMonth = (month, now = new Date()) => {
   if (!month || month.isClosed) return false;
-  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const today = localTodayIso(now);
   if (month.endDate && today > month.endDate) return false;
   if (month.startDate && today < month.startDate) return false;
   if (month.startDate && month.endDate) return true;

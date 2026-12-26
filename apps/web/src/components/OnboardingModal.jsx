@@ -12,11 +12,7 @@ import {
   ChevronLeftIcon,
   CheckCircleIcon
 } from './Icons.jsx';
-
-function getTodayIso() {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-}
+import { localTodayIso } from '../utils/localDate.js';
 
 const FEATURES = [
   { icon: WalletIcon, title: 'What’s safe to spend', desc: 'One number for today, after bills' },
@@ -44,7 +40,7 @@ const ACCOUNT_KINDS = [
  * Same pages and API calls as the mobile app's OnboardingScreen.
  */
 export function OnboardingModal({ currencySymbol = '₹', onCompleted }) {
-  const todayIso = useMemo(() => getTodayIso(), []);
+  const todayIso = useMemo(() => localTodayIso(), []);
   const [step, setStep] = useState('welcome');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
