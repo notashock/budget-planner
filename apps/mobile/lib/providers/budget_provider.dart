@@ -410,18 +410,12 @@ class BudgetProvider with ChangeNotifier {
       _months = monthsList;
       _dataVersion++;
 
-      // A restored cache only stands in until the server answers: the start
-      // month is chosen from today, as without a cache.
-      final hasCurrent = !restored && _months.any((m) =>
-          m is Map &&
-          '${m['year']}' == '$_currentYear' &&
-          '${m['month']}' == '$_currentMonth');
-      if (!hasCurrent) {
-        final pick = pickInitialMonth(_months, DateTime.now());
-        if (pick != null) {
-          _currentYear = pick.year;
-          _currentMonth = pick.month;
-        }
+      // The start month is the cycle today falls in, which after payday is not
+      // the calendar month. A restored cache only stands in until now.
+      final pick = pickInitialMonth(_months, DateTime.now());
+      if (pick != null) {
+        _currentYear = pick.year;
+        _currentMonth = pick.month;
       }
       _homeMonth = (year: _currentYear, month: _currentMonth);
 

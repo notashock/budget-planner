@@ -67,6 +67,20 @@ void main() {
     budget = BudgetProvider(api: api);
   });
 
+  test('a first sign-in opens the salary cycle today is in, not the calendar month', () async {
+    String day(int offset) => DateTime(now.year, now.month, now.day + offset).toIso8601String().substring(0, 10);
+    final next = DateTime(now.year, now.month + 1);
+    periods = [
+      {'year': now.year, 'month': now.month, 'startDate': day(-31), 'endDate': day(-1)},
+      {
+        'year': next.year, 'month': next.month, 'startDate': day(0), 'endDate': day(29),
+        'isSalaryCredited': true, 'salaryCreditedDate': day(0),
+      },
+    ];
+    await budget.loadInitialData();
+    expect((budget.currentYear, budget.currentMonth), (next.year, next.month));
+  });
+
   group('error tiers', () {
     test('a 404 month is "missing", not an error', () async {
       monthDetail = (_) => fail(404, 'Month not found');

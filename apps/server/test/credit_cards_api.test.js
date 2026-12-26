@@ -192,6 +192,16 @@ describe('Credit cards API', () => {
     expect(res.status).toBe(400);
   });
 
+  it('refuses a payment larger than what the card owes', async () => {
+    const before = await balanceOf(bankId);
+    const res = await request(app)
+      .post(`/api/v1/cards/statements/${statementId}/pay`)
+      .set(auth)
+      .send({ amount: 210000 + 50000 + 1, date: today });
+    expect(res.status).toBe(400);
+    expect(await balanceOf(bankId)).toBe(before);
+  });
+
   it('paying the bill moves cash once and is never a second expense', async () => {
     const before = await sim();
     const res = await request(app)

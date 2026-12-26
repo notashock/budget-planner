@@ -74,12 +74,14 @@ class _DetectionsScreenState extends State<DetectionsScreen> {
   void initState() {
     super.initState();
     DetectionsScreen.reopened.addListener(_reload);
+    CaptureService.instance.changed.addListener(_reload);
     _load();
   }
 
   @override
   void dispose() {
     DetectionsScreen.reopened.removeListener(_reload);
+    CaptureService.instance.changed.removeListener(_reload);
     super.dispose();
   }
 

@@ -218,7 +218,9 @@ class _BreakdownScreenState extends State<BreakdownScreen> {
         if (period.month > 0)
           stat('Everyday per day', 'perDay', tone: Tone.out, upIsGood: false)
         else
-          StatCard(label: 'Typical month', value: _money(period['averageSpent']), note: 'spent'),
+          period.wholeMonths > 0
+              ? StatCard(label: 'Typical month', value: _money(period['averageSpent']), note: 'spent')
+              : const StatCard(label: 'Typical month', value: '–', note: 'No full month yet'),
       ] else if (_isAccount) ...[
         stat('Money in', 'moneyIn', tone: Tone.moneyIn),
         stat('Money out', 'moneyOut', tone: Tone.out, upIsGood: false),

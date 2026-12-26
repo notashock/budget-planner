@@ -76,6 +76,7 @@ class CaptureSendWorker(context: Context, params: WorkerParameters) : Worker(con
                         val id = saved.optJSONObject(i)?.optString("id").orEmpty()
                         if (id.isNotEmpty()) store.markSent(item.id, id) else store.markRejected(item.id)
                     }
+                    onSent?.invoke()
                 }
                 res.code == 400 || res.code == 422 -> {
                     // One bad item fails the whole batch on the server: find it by sending one at a time.
@@ -83,7 +84,10 @@ class CaptureSendWorker(context: Context, params: WorkerParameters) : Worker(con
                         val one = post(config, token, "/api/v1/detections", item.payload, keyFor("one", listOf(item.id)))
                         val id = one.body?.optJSONObject("data")?.optJSONArray("detections")?.optJSONObject(0)?.optString("id").orEmpty()
                         when {
-                            one.code in 200..299 && id.isNotEmpty() -> store.markSent(item.id, id)
+                            one.code in 200..299 && id.isNotEmpty() -> {
+                                store.markSent(item.id, id)
+                                onSent?.invoke()
+                            }
                             one.code in 400..499 -> store.markRejected(item.id)
                             else -> throw IOException("Server error ${one.code}")
                         }
@@ -153,6 +157,10 @@ class CaptureSendWorker(context: Context, params: WorkerParameters) : Worker(con
         private const val SEND = "capture_send"
         private const val BACKSTOP = "capture_send_backstop"
         private const val SCAN = "capture_catch_up"
+
+        /** Tells an open app that detections reached the server; runs off the main thread. */
+        @Volatile
+        var onSent: (() -> Unit)? = null
 
         fun enqueue(context: Context) {
             val request = OneTimeWorkRequestBuilder<CaptureSendWorker>()

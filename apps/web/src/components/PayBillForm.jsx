@@ -39,7 +39,7 @@ export function PayBillForm({ card, bill, bankAccounts = [], wallets = [], curre
 
   const money = (minor) => formatCurrency(minor || 0, currencySymbol, 100, { decimals: 'auto' });
   const minimum = Math.min(bill.remaining, bill.minimumDue || 0);
-  const amounts = { full: bill.remaining, minimum, custom: toMinorUnits(custom || 0, 100) };
+  const amounts = { full: bill.remaining, minimum, custom: Math.max(0, toMinorUnits(custom || 0, 100)) };
   const amount = amounts[choice];
   const options = [
     { key: 'full', label: 'Full', value: money(bill.remaining) },
@@ -50,6 +50,7 @@ export function PayBillForm({ card, bill, bankAccounts = [], wallets = [], curre
   const total = Math.max(bill.amount || 0, bill.remaining);
   const paid = total - bill.remaining;
   const left = Math.max(0, bill.remaining - amount);
+  const owed = Math.max(bill.remaining, card.outstanding || 0);
   const share = (v) => `${total > 0 ? Math.min(100, (v / total) * 100) : 0}%`;
 
   const payer = findCashAccount(payFrom, bankAccounts, wallets);
@@ -60,6 +61,7 @@ export function PayBillForm({ card, bill, bankAccounts = [], wallets = [], curre
     e?.preventDefault?.();
     setError('');
     if (!amount || amount <= 0) return setError('Enter an amount to pay.');
+    if (amount > owed) return setError(`You owe ${money(owed)} on this card.`);
     if (!payFrom) return setError('Choose the account to pay from.');
     setSaving(true);
     try {
@@ -84,7 +86,7 @@ export function PayBillForm({ card, bill, bankAccounts = [], wallets = [], curre
         {choice === 'custom' ? (
           <label className="pay-bill-amount tabular-nums">
             <span aria-hidden="true">{currencySymbol}</span>
-            <input autoFocus autoComplete="off" aria-label="Other amount" type="number" min="0" step="0.01" inputMode="decimal" placeholder="0" value={custom} onChange={(e) => setCustom(e.target.value)} />
+            <input autoFocus autoComplete="off" aria-label="Other amount" type="number" min="0" step="0.01" inputMode="decimal" placeholder="0" value={custom} onChange={(e) => { setCustom(e.target.value); setError(''); }} />
           </label>
         ) : (
           <output className="pay-bill-amount tabular-nums">{money(amount)}</output>
@@ -101,7 +103,7 @@ export function PayBillForm({ card, bill, bankAccounts = [], wallets = [], curre
 
       <div className="pay-bill-options" role="radiogroup" aria-label="How much to pay">
         {options.map((o) => (
-          <button key={o.key} type="button" role="radio" aria-checked={choice === o.key} onClick={() => setChoice(o.key)}>
+          <button key={o.key} type="button" role="radio" aria-checked={choice === o.key} onClick={() => { setChoice(o.key); setError(''); }}>
             <span>{o.label}</span>{' '}
             <strong className="tabular-nums">{o.value}</strong>
           </button>
@@ -140,6 +142,7 @@ export function PayBillForm({ card, bill, bankAccounts = [], wallets = [], curre
           </div>
         </div>
       </div>
+      {after < 0 && !floorCheck?.breaches && <p className="pay-bill-late" role="status">{payer.name} doesn’t hold that much.</p>}
       <FloorBreachNotice check={floorCheck} currencySymbol={currencySymbol} />
       {error && <div className="hl-error" role="alert">{error}</div>}
       <div className="sheet-actions">

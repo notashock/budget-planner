@@ -216,6 +216,21 @@ void main() {
 
     expect(fb.writes.single, endsWith('/confirm'));
     expect(find.byType(PayBillModal), findsOneWidget);
+
+    // More than the card owes is refused here, and typing again clears the message
+    await tester.tap(find.text('Other'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('pay-other-amount')), '9999999');
+    await tester.pump();
+    final pay = find.textContaining(RegExp(r'^Pay .*99,99,999'));
+    await tester.ensureVisible(pay);
+    await tester.tap(pay);
+    await settle(tester);
+    expect(find.textContaining('You owe '), findsOneWidget);
+    expect(fb.writes, hasLength(1));
+    await tester.enterText(find.byKey(const ValueKey('pay-other-amount')), '1');
+    await tester.pump();
+    expect(find.textContaining('You owe '), findsNothing);
   });
 
   testWidgets('a user with no accounts sees Move my balance, and it creates the bank in one step', (tester) async {

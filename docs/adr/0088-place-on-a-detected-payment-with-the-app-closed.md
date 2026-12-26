@@ -20,5 +20,5 @@ app closed got no place.
 ## Consequences
 
 - Without "Allow all the time", a payment detected with the app closed still has no place and the app asks for one.
-- A phone maker's own battery saver or autostart setting can still stop the SMS from waking the app; the catch-up scan finds it later, without a place if more than 15 minutes have passed.
+- A phone maker's own battery saver or autostart setting can still stop the SMS from waking the app; the catch-up scan finds it later, without a place if more than 15 minutes have passed. On Xiaomi, Redmi and POCO phones the Bank SMS screen asks for Autostart while it is off and opens the maker's page.
 - A Play release with SMS would need Google's background location declaration.

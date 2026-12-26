@@ -51,6 +51,20 @@ void main() {
     expect(battery, findsOneWidget);
   });
 
+  testWidgets('a Xiaomi phone without Autostart is asked for it, others are not', (tester) async {
+    final autostart = find.byKey(const ValueKey('capture-autostart'));
+    await tester.pumpWidget(const MaterialApp(home: SmsCaptureScreen()));
+    await tester.pumpAndSettle();
+    expect(autostart, findsNothing);
+    native['autostartOff'] = true;
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(autostart);
+    await tester.tap(autostart);
+    expect(calls, contains('openAutostart'));
+  });
+
   testWidgets('opens the battery question, and drops the row when back with it allowed', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: SmsCaptureScreen()));
     await tester.pumpAndSettle();

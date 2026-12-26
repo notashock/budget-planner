@@ -13,8 +13,10 @@ import android.view.HapticFeedbackConstants
 import android.view.WindowManager
 import androidx.activity.result.contract.ActivityResultContracts
 import com.budgetplanner.budget_mobile.capture.AlertLocation
+import com.budgetplanner.budget_mobile.capture.Autostart
 import com.budgetplanner.budget_mobile.capture.CaptureChannel
 import com.budgetplanner.budget_mobile.capture.CaptureNotifier
+import com.budgetplanner.budget_mobile.capture.CaptureSendWorker
 import com.budgetplanner.budget_mobile.capture.SmsSource
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -76,6 +78,15 @@ class MainActivity : FlutterFragmentActivity() {
         if (!open(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.fromParts("package", packageName, null)))) {
             open(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
         }
+    }
+
+    private fun openAutostart() {
+        val opened = try {
+            open(Autostart.page)
+        } catch (_: SecurityException) {
+            false // some versions keep the page to themselves
+        }
+        if (!opened) open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
     }
 
     private fun open(intent: Intent): Boolean = try {
@@ -155,16 +166,24 @@ class MainActivity : FlutterFragmentActivity() {
             .setMethodCallHandler(AppUpdater(applicationContext))
 
         // SMS capture (docs/SMS_EMAIL_CAPTURE_PLAN.md, lib/services/capture_service.dart)
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "budget_planner/capture")
+        val capture = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "budget_planner/capture")
+        CaptureSendWorker.onSent = { runOnUiThread { capture.invokeMethod("changed", null) } }
+        capture
             .setMethodCallHandler(
                 CaptureChannel(
                     applicationContext,
                     requestPermissions = { callback -> askCapturePermissions(callback) },
                     requestLocation = { callback -> askLocationAlways(callback) },
                     requestBattery = { askBatteryUnrestricted() },
+                    openAutostart = { openAutostart() },
                     takeLaunchTarget = { launchTarget.also { launchTarget = null } },
                 ),
             )
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        CaptureSendWorker.onSent = null
+        super.cleanUpFlutterEngine(flutterEngine)
     }
 
     private fun askCapturePermissions(callback: (Boolean) -> Unit) {

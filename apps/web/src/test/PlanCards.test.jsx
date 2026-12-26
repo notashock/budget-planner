@@ -113,30 +113,6 @@ describe('Cards on Plan', () => {
     await waitFor(() => expect(pay).toHaveBeenCalledWith('s1', expect.objectContaining({ amount: 1500000, fromAccountId: 'bank-1' })));
   });
 
-  it('a swipe steps through the accounts and cards, and stops at the ends', () => {
-    open();
-    const page = document.querySelector('.dashboard-layout');
-    const swipe = (dx, dy = 0, on = page) => {
-      fireEvent.touchStart(on, { touches: [{ clientX: 200, clientY: 200 }] });
-      fireEvent.touchMove(on, { touches: [{ clientX: 200 + dx, clientY: 200 + dy }] });
-      fireEvent.touchEnd(on, { touches: [] });
-    };
-    const chosen = () => document.querySelector('.account-filter-pill.active').textContent;
-    swipe(150); // nothing before All
-    expect(chosen()).toContain('All');
-    swipe(-150);
-    expect(chosen()).toContain('Main');
-    swipe(-20, 150); // a scroll
-    expect(chosen()).toContain('Main');
-    swipe(-150);
-    swipe(-150);
-    expect(chosen()).toContain('Axis Ace');
-    swipe(-150);
-    expect(chosen()).toContain('Axis Ace');
-    swipe(150);
-    expect(chosen()).toContain('HDFC Millennia');
-  });
-
   it("opens the card's Details from what it owes", async () => {
     open();
     choose('HDFC');

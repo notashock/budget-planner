@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef, useDeferredValue } from 'react';
+import { matchesSearch } from '../utils/searchText.js';
 import { formatCurrency, formatDisplayDate, formatEntryTime } from '@budget/engine';
 import { XIcon, SearchIcon, EyeIcon, CheckIcon, EditIcon, TrashIcon, ArrowRightLeftIcon } from '../components/Icons.jsx';
 import { SortFilterMenu } from '../components/SortFilterMenu.jsx';
@@ -279,14 +280,7 @@ export function TransactionsScreen({
         const acc = accountLookupMap.get(String(tx.accountId));
         const destAcc = accountLookupMap.get(String(tx.destinationAccountId));
         const haystack = `${tx.name || ''} ${tx.note || ''} ${tx.location || ''} ${tx.category || ''} ${acc?.nameLower || ''} ${destAcc?.nameLower || ''}`.toLowerCase();
-        let matches = true;
-        for (let t = 0; t < searchTokens.length; t++) {
-          if (!haystack.includes(searchTokens[t])) {
-            matches = false;
-            break;
-          }
-        }
-        if (!matches) continue;
+        if (!matchesSearch(searchTokens, haystack, tx.amount)) continue;
       }
       list.push(tx);
     }
@@ -316,14 +310,7 @@ export function TransactionsScreen({
         const acc = accountLookupMap.get(String(tx.accountId));
         const destAcc = accountLookupMap.get(String(tx.destinationAccountId));
         const haystack = `${tx.name || ''} ${tx.note || ''} ${tx.location || ''} ${tx.category || ''} ${acc?.nameLower || ''} ${destAcc?.nameLower || ''}`.toLowerCase();
-        let matches = true;
-        for (let t = 0; t < searchTokens.length; t++) {
-          if (!haystack.includes(searchTokens[t])) {
-            matches = false;
-            break;
-          }
-        }
-        if (!matches) continue;
+        if (!matchesSearch(searchTokens, haystack, tx.plannedAmount || tx.amount)) continue;
       }
       list.push(tx);
     }
@@ -417,7 +404,9 @@ export function TransactionsScreen({
     const amount = formatCurrency(Math.abs(tx.amount), currencySymbol);
     const formattedAmount = isTransfer ? amount : `${isCredit ? '+' : '−'}${amount}`;
     const amountClass = isTransfer ? 'amount-neutral' : (isCredit ? 'amount-credit' : 'amount-debit');
-    const title = isTransfer ? (tx.name || 'Inter-Account Transfer') : (tx.name || tx.note || tx.category || 'Transaction');
+    // A transfer nobody named goes by its note, such as 'Visa bill'
+    const name = isTransfer && tx.note && (!tx.name || tx.name === 'Inter-Account Transfer') ? tx.note : tx.name;
+    const title = name || (isTransfer ? 'Inter-Account Transfer' : tx.note || tx.category || 'Transaction');
     const accountText = isTransfer
       ? `${accountName(tx.accountId) || 'Source'} → ${accountName(tx.destinationAccountId) || 'Destination'}`
       : (accountName(tx.accountId) || 'Default Account');
@@ -426,7 +415,7 @@ export function TransactionsScreen({
       : undefined;
     const time = formatEntryTime(tx);
     // Time, category and place are inside the card
-    const caption = [!isGrouped && formatDisplayDate(tx.date, true), accountText, tx.note && tx.note !== tx.name && tx.note]
+    const caption = [!isGrouped && formatDisplayDate(tx.date, true), accountText, tx.note && tx.note !== title && tx.note]
       .filter(Boolean).join(' · ');
 
     const actions = isReviewMode ? [] : [

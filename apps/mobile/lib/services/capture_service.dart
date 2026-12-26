@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show Platform;
 
-import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
+import 'package:flutter/foundation.dart' show ValueNotifier, kIsWeb, visibleForTesting;
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -16,6 +16,7 @@ class CaptureStatus {
     this.notificationPermission = false,
     this.locationAlways = false,
     this.batteryUnrestricted = false,
+    this.autostartOff = false,
     this.enabled = false,
     this.hasToken = false,
     this.tokenRejected = false,
@@ -32,6 +33,7 @@ class CaptureStatus {
     notificationPermission: j['notificationPermission'] == true,
     locationAlways: j['locationAlways'] == true,
     batteryUnrestricted: j['batteryUnrestricted'] == true,
+    autostartOff: j['autostartOff'] == true,
     enabled: j['enabled'] == true,
     hasToken: j['hasToken'] == true,
     tokenRejected: j['tokenRejected'] == true,
@@ -52,6 +54,9 @@ class CaptureStatus {
 
   /// Android's battery saver leaves the app alone.
   final bool batteryUnrestricted;
+
+  /// A Xiaomi phone that will not let a bank SMS wake the closed app.
+  final bool autostartOff;
   final bool enabled;
   final bool hasToken;
   final bool tokenRejected;
@@ -110,7 +115,15 @@ class DiscoveredBank {
 /// channel: permissions, the capture token, the user's quick categories, bank
 /// discovery, and the catch-up scan when the app opens.
 class CaptureService {
-  CaptureService._();
+  CaptureService._() {
+    _channel.setMethodCallHandler((call) async {
+      if (call.method == 'changed') changed.value++;
+    });
+  }
+
+  /// Goes up each time a payment detected on this phone reached the server.
+  final changed = ValueNotifier<int>(0);
+
   static final CaptureService instance = CaptureService._();
 
   static const _channel = MethodChannel('budget_planner/capture');
@@ -149,6 +162,9 @@ class CaptureService {
 
   /// Opens Android's "run in the background?" question; read [status] for the answer.
   Future<void> requestBattery() => _channel.invokeMethod('requestBattery');
+
+  /// Opens the phone maker's Autostart page (see [CaptureStatus.autostartOff]).
+  Future<void> openAutostart() => _channel.invokeMethod('openAutostart');
 
   /// Turns capture on for [userId]: issues a capture token and hands it, the
   /// server address and the quick categories to the native side.

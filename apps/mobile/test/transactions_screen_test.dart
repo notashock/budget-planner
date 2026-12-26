@@ -148,6 +148,21 @@ void main() {
     expect(find.descendant(of: find.byKey(const ValueKey('tab-paid')), matching: find.text('2')), findsOneWidget);
   });
 
+  testWidgets('search finds a payment by its amount, however it is typed', (tester) async {
+    final budget = (await tester.runAsync(load))!;
+    await pump(tester, budget);
+    for (final typed in ['180', '₹180.00', 'coffee 18']) {
+      await tester.enterText(find.byKey(const ValueKey('tx-search')), typed);
+      await tester.pump();
+      expect(find.text('Coffee'), findsOneWidget, reason: typed);
+      expect(find.text('Shoes'), findsNothing, reason: typed);
+    }
+    await tester.enterText(find.byKey(const ValueKey('tx-search')), '3,500');
+    await tester.pump();
+    expect(find.text('Shoes'), findsOneWidget);
+    expect(find.text('Coffee'), findsNothing);
+  });
+
   testWidgets('while searching the card stays on top, spending makes way and the + stays away', (tester) async {
     final budget = (await tester.runAsync(load))!;
     final add = ValueNotifier(true);
