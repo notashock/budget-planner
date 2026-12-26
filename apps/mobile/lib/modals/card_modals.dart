@@ -518,6 +518,10 @@ class _PayBillModalState extends State<PayBillModal> {
 
   Future<void> _save() async {
     if (_amount <= 0) return setState(() => _error = 'Enter an amount to pay.');
+    final owed = math.max(widget.bill.remaining, widget.card.outstanding);
+    if (_amount > owed) {
+      return setState(() => _error = 'You owe ${formatCurrency(owed, digits: MoneyDigits.auto)} on this card.');
+    }
     if (_payFrom == null) return setState(() => _error = 'Choose the account to pay from.');
     setState(() {
       _saving = true;
@@ -576,7 +580,10 @@ class _PayBillModalState extends State<PayBillModal> {
             clipBehavior: Clip.antiAlias,
             child: InkWell(
               key: ValueKey('pay-$key'),
-              onTap: () => setState(() => _choice = key),
+              onTap: () => setState(() {
+                _choice = key;
+                _error = null;
+              }),
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -620,7 +627,7 @@ class _PayBillModalState extends State<PayBillModal> {
                         controller: _custom,
                         autofocus: true,
                         keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                        onChanged: (_) => setState(() {}),
+                        onChanged: (_) => setState(() => _error = null),
                         style: big,
                         decoration: InputDecoration.collapsed(hintText: '0', hintStyle: big.copyWith(color: p.textMuted)).copyWith(
                           filled: false,
@@ -688,6 +695,10 @@ class _PayBillModalState extends State<PayBillModal> {
           child: RowDate(label: 'Date', value: _date, onChanged: (d) => setState(() => _date = d ?? _date)),
         ),
       ]),
+      if (after != null && after < 0 && payer!.minimumBalance <= 0) ...[
+        const SizedBox(height: 10),
+        Text("${payer.name} doesn't hold that much.", style: text(13, p.badInk)),
+      ],
       FloorBreachNotice(amountController: _custom, accountId: _payFrom, fixedAmount: amount),
       if (_error != null) ...[
         const SizedBox(height: 10),

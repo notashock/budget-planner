@@ -244,6 +244,15 @@ class _SmsCaptureScreenState extends State<SmsCaptureScreen> with WidgetsBinding
                             trailing: const Icon(Icons.chevron_right),
                             onTap: _capture.requestBattery,
                           ),
+                        if (s.autostartOff)
+                          ListTile(
+                            key: const ValueKey('capture-autostart'),
+                            leading: Icon(Icons.restart_alt, color: p.warnInk),
+                            title: const Text('Turn on Autostart'),
+                            subtitle: const Text('Without it, this phone misses bank SMS and their place while the app is closed.'),
+                            trailing: const Icon(Icons.chevron_right),
+                            onTap: _capture.openAutostart,
+                          ),
                         if (s.tokenRejected)
                           ListTile(
                             leading: Icon(Icons.sync_problem, color: p.warnInk),

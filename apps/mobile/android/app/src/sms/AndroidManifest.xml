@@ -3,6 +3,10 @@
          asks for these, so a Play build can drop them by switching to `nosms`. -->
     <uses-permission android:name="android.permission.RECEIVE_SMS"/>
     <uses-permission android:name="android.permission.READ_SMS"/>
+    <!-- Xiaomi's Autostart page (capture/Autostart.kt) -->
+    <queries>
+        <package android:name="com.miui.securitycenter"/>
+    </queries>
     <!-- Android 13+: the "log this debit?" prompt needs permission to show. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <!-- The place on a detected payment while the app is closed ("Allow all the time"),

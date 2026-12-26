@@ -548,6 +548,7 @@ export const CardService = {
       ? remaining
       : Math.round(Number(body.amount));
     if (!Number.isFinite(amount) || amount <= 0) throw new ValidationError('Enter an amount to pay');
+    if (amount > Math.max(remaining, before.outstanding)) throw new ValidationError('That is more than you owe on this card');
 
     const fromId = body.fromAccountId || card.payFromAccountId;
     if (!fromId) throw new ValidationError('Choose the account to pay from');

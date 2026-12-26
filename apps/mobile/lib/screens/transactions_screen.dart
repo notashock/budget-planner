@@ -227,7 +227,11 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     return '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
   }
 
-  /// Account filter, then every search word in name, note, category or account names.
+  /// A search word that looks like money, without currency sign or commas: '₹6,102' gives '6102'.
+  static final _amountWord = RegExp(r'^[^\p{L}\d]*\d[\d,]*(\.\d{0,2})?$', unicode: true);
+
+  /// Account filter, then every search word in name, note, place, category or
+  /// account names, or as the start of the amount.
   List<Transaction> _filter(List<Transaction> list, Map<String, String> names) {
     final tokens = _search.text.trim().toLowerCase().split(RegExp(r'\s+')).where((t) => t.isNotEmpty).toList();
     final account = _filters.accountId;
@@ -238,7 +242,9 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
       if (tokens.isEmpty) return true;
       final hay = '${t.name} ${t.note} ${t.location ?? ''} ${t.category} ${names[t.accountId] ?? ''} ${names[t.destinationAccountId] ?? ''}'
           .toLowerCase();
-      return tokens.every(hay.contains);
+      final amount = (t.displayAmount.abs() / 100).toStringAsFixed(2);
+      return tokens.every((w) =>
+          hay.contains(w) || (_amountWord.hasMatch(w) && amount.startsWith(w.replaceAll(RegExp(r'[^\d.]'), ''))));
     }).toList();
   }
 
@@ -644,8 +650,10 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
       _ => null,
     };
     final amount = formatCurrency(tx.displayAmount, symbol: currency);
+    // A transfer nobody named goes by its note, such as 'Visa bill'
+    const unnamed = 'Inter-Account Transfer';
     final title = isTransfer
-        ? (tx.name.isEmpty ? 'Inter-Account Transfer' : tx.name)
+        ? [if (tx.name != unnamed) tx.name, tx.note].firstWhere((s) => s.isNotEmpty, orElse: () => unnamed)
         : [tx.name, tx.note, tx.category].firstWhere((s) => s.isNotEmpty, orElse: () => 'Transaction');
     final accountText = isTransfer
         ? '${names[tx.accountId] ?? 'Source'} → ${names[tx.destinationAccountId] ?? 'Destination'}'
@@ -654,7 +662,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     final caption = [
       if (!grouped) formatDisplayDate(tx.date),
       accountText,
-      if (tx.note.isNotEmpty && tx.note != tx.name) tx.note,
+      if (tx.note.isNotEmpty && tx.note != title) tx.note,
     ].join(' · ');
     Transaction? original;
     if (isRefund && tx.refundTargetTransactionId != null) {

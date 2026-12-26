@@ -47,6 +47,11 @@ class CaptureConfig private constructor(private val context: Context) {
         set(v) = prefs.edit().putBoolean("tokenRejected", v).apply()
 
     /** Quiet notifications (no sound) for people who pay at a counter in a hurry. */
+    /** The user has been to the phone maker's Autostart page. */
+    var autostartOpened: Boolean
+        get() = prefs.getBoolean("autostartOpened", false)
+        set(v) = prefs.edit().putBoolean("autostartOpened", v).apply()
+
     var silent: Boolean
         get() = prefs.getBoolean("silent", false)
         set(v) = prefs.edit().putBoolean("silent", v).apply()

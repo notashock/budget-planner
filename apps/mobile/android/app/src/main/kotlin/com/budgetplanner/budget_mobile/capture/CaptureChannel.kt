@@ -20,6 +20,7 @@ class CaptureChannel(
     private val requestPermissions: (callback: (Boolean) -> Unit) -> Unit,
     private val requestLocation: (callback: (Boolean) -> Unit) -> Unit,
     private val requestBattery: () -> Unit,
+    private val openAutostart: () -> Unit,
     private val takeLaunchTarget: () -> String?,
 ) : MethodChannel.MethodCallHandler {
     private val main = Handler(Looper.getMainLooper())
@@ -104,6 +105,12 @@ class CaptureChannel(
                 result.success(null)
             }
 
+            "openAutostart" -> {
+                config.autostartOpened = true
+                openAutostart()
+                result.success(null)
+            }
+
             "discover" -> async(result) { SmsSource.discover(context).toString() }
 
             "catchUp" -> async(result) {
@@ -183,6 +190,7 @@ class CaptureChannel(
             .put("notificationPermission", CaptureNotifier.canNotify(context))
             .put("locationAlways", AlertLocation.hasPrecise(context) && AlertLocation.hasAlways(context))
             .put("batteryUnrestricted", batteryUnrestricted())
+            .put("autostartOff", Autostart.isOff(context, config.autostartOpened))
             .put("enabled", config.enabled)
             .put("hasToken", config.token != null)
             .put("tokenRejected", config.tokenRejected)

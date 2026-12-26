@@ -149,7 +149,7 @@ function Headline({ period, history, against, currencySymbol, isAccount, isCard 
         <StatCard label="Owed" value={money(period.endBalance)} change={c?.endBalance} upIsGood={false} trend={trend('endBalance')} {...shared} />
         {period.month
           ? <StatCard label="Everyday per day" value={money(period.perDay)} change={c?.perDay} upIsGood={false} trend={trend('perDay')} tone="out" {...shared} />
-          : <StatCard label="Typical month" value={money(period.averageSpent || 0)} note="spent" {...shared} />}
+          : <StatCard label="Typical month" value={period.wholeMonths > 0 ? money(period.averageSpent) : '–'} note={period.wholeMonths > 0 ? 'spent' : 'No full month yet'} {...shared} />}
       </div>
     );
   }
