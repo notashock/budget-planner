@@ -7,20 +7,20 @@ import { assertEntryDate, assertTransferDate } from './entryDateRules.js';
 import { SalaryTemplateService } from '../services/salaryTemplateService.js';
 import { serialize } from '../utils/serializer.js';
 import { NotFoundError, ValidationError } from '../utils/errors.js';
-import { LedgerService } from './ledgerService.js';
-import { assertRefundTargetExists, assertEditKeepsRefunds, assertDeleteKeepsRefunds, assertKeepsAccount } from './entryGuards.js';
+import { assertRefundTargetExists, assertEditKeepsRefunds, assertDeleteKeepsRefunds, assertKeepsAccount, assertMonthOpen } from './entryGuards.js';
 import { isValidUuid } from '../middleware/auth.js';
 import { GoalExecution } from './goalExecution.js';
 import { ReportsExecution } from './reportsExecution.js';
 import { PersonFundService, resolveCoveringMonth } from './personFundService.js';
-import { CardService, todayIso } from './cardService.js';
+import { CardService } from './cardService.js';
 import { TransferService } from './transferService.js';
 import { newRecurringPlan } from './recurringPlans.js';
-import { localNow } from '../utils/clock.js';
 import { locationFields } from './entryLocation.js';
 import { monthAfterSalary, salaryTxCondition } from './monthHelpers.js';
 import { grownMinimumBalance } from './minimumBalance.js';
 import { loadRecommenderInputs } from './simulationService.js';
+import { localNow, pad, dateIso, todayIso } from '../utils/clock.js';
+import { findMonth, findMonthById, assertNotClosed } from './monthLookup.js';
 
 /** The goal, transfer and month an entry names must be the user's own. Returns the month, if named. */
 async function assertOwnedLinks(userId, { goalId, transferId, monthId }) {
@@ -108,10 +108,6 @@ function recordPassThrough(userId, payload) {
   });
 }
 
-function pad(n) {
-  return String(n).padStart(2, '0');
-}
-
 /**
  * BudgetExecution Domain Service
  * Consolidates transaction recording, refund verification, and purchase goal evaluation.
@@ -158,13 +154,7 @@ export const BudgetExecution = {
    * Lists transactions for a specific month with status/origin filtering and derived status attribution.
    */
   async listTransactions(userId, year, monthNum, query = {}) {
-    const month = await db.query.months.findFirst({
-      where: and(
-        eq(s.months.userId, userId),
-        eq(s.months.year, year),
-        eq(s.months.month, monthNum)
-      )
-    });
+    const month = await findMonth(userId, year, monthNum);
 
     if (!month) {
       throw new NotFoundError(`Month ${year}-${monthNum} not found`);
@@ -176,7 +166,7 @@ export const BudgetExecution = {
     const dueWindowDays = userSettings?.dueWindowDays ?? 3;
 
     const now = localNow();
-    const defaultToday = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+    const defaultToday = dateIso(now);
     const todayStr = query.today && typeof query.today === 'string' ? query.today : defaultToday;
 
     const conditions = [
@@ -243,28 +233,20 @@ export const BudgetExecution = {
       throw new ValidationError('Valid amount is required');
     }
 
-    const viewedMonth = await db.query.months.findFirst({
-      where: and(
-        eq(s.months.userId, userId),
-        eq(s.months.year, year),
-        eq(s.months.month, monthNum)
-      )
-    });
+    const viewedMonth = await findMonth(userId, year, monthNum);
 
     if (!viewedMonth) {
       throw new NotFoundError(`Month ${year}-${monthNum} not found`);
     }
 
-    if (viewedMonth.isClosed) {
-      throw new ValidationError('Cannot create transactions in a closed review period. Review periods are strictly read-only.');
-    }
+    assertNotClosed(viewedMonth, 'create transactions');
 
     await assertOwnedLinks(userId, { goalId: payload.goalId, transferId: payload.transferId });
 
     // Around payday, the salary decides which cycle it belongs to
     const todayDate = localNow();
     const month = await monthAfterSalary(userId, viewedMonth,
-      date || plannedDate || `${todayDate.getFullYear()}-${pad(todayDate.getMonth() + 1)}-${pad(todayDate.getDate())}`,
+      date || plannedDate || dateIso(todayDate),
       { settled: isSettledEntry(payload) });
     year = month.year;
     monthNum = month.month;
@@ -350,7 +332,7 @@ export const BudgetExecution = {
     // A monthly plan keeps its day; undated, it starts on that day's next date after today
     const now0 = localNow();
     const recurring = resolvedOrigin === 'planned' || resolvedOrigin === 'goal'
-      ? newRecurringPlan(payload, { todayIso: `${now0.getFullYear()}-${pad(now0.getMonth() + 1)}-${pad(now0.getDate())}`, month })
+      ? newRecurringPlan(payload, { todayIso: dateIso(now0), month })
       : null;
     const heldForLaterCycle = Boolean(recurring && resolvedStatus === 'planned' && !txDate && recurring.held);
     if (recurring && resolvedStatus === 'planned' && !txDate) txDate = recurring.date;
@@ -475,14 +457,6 @@ export const BudgetExecution = {
       }).where(and(eq(s.goals.id, payload.goalId), eq(s.goals.userId, userId)));
     }
 
-    if (transaction.status === 'successful') {
-      try {
-        await LedgerService.applyTransactionBalance(transaction, 1);
-      } catch (balErr) {
-        console.error('Failed to update materialized account balance:', balErr);
-      }
-    }
-
     // Auto goal deferral if spending committed
     if (resolvedStatus === 'successful' && transaction.amount > 0 && !transaction.isIncome) {
       await this._reEvaluateAndDeferGoals(userId, month);
@@ -552,12 +526,7 @@ export const BudgetExecution = {
         throw new NotFoundError('Transaction not found');
       }
 
-      if (item.monthId) {
-        const month = await db.query.months.findFirst({ where: eq(s.months.id, item.monthId) });
-        if (month && month.isClosed) {
-          throw new ValidationError('Cannot modify transactions in a closed review period. Review periods are strictly read-only.');
-        }
-      }
+      await assertMonthOpen(userId, item.monthId, 'modify transactions');
 
       const actualAmount = rawAmt !== undefined ? Math.round(Number(rawAmt)) : item.amount;
       const actualDate = rawDate ? String(rawDate).trim() : item.date;
@@ -589,13 +558,7 @@ export const BudgetExecution = {
         updatedAt: new Date()
       }).where(eq(s.items.id, item.id));
 
-      try {
-        await LedgerService.applyTransactionBalance(insertedTx, 1);
-      } catch (balErr) {
-        console.error('Failed to update materialized account balance:', balErr);
-      }
-
-      const month = item.monthId ? await db.query.months.findFirst({ where: eq(s.months.id, item.monthId) }) : null;
+      const month = item.monthId ? await findMonthById(item.monthId) : null;
       if (month && insertedTx.amount > 0 && !insertedTx.isIncome) {
         await this._reEvaluateAndDeferGoals(userId, month);
       }
@@ -604,12 +567,7 @@ export const BudgetExecution = {
     }
 
     // Found existing transaction record
-    if (tx.monthId) {
-      const month = await db.query.months.findFirst({ where: eq(s.months.id, tx.monthId) });
-      if (month && month.isClosed) {
-        throw new ValidationError('Cannot modify transactions in a closed review period. Review periods are strictly read-only.');
-      }
-    }
+    await assertMonthOpen(userId, tx.monthId, 'modify transactions');
 
     if (tx.status !== 'planned') {
       throw new ValidationError(`Only planned transactions can be marked as paid. Current status: ${tx.status}`);
@@ -625,7 +583,7 @@ export const BudgetExecution = {
 
     // Confirming a planned salary logs it, so the minimum balance grows as for any other (ADR 0084)
     if (tx.isIncome && tx.origin === 'salary' && tx.monthId) {
-      const paidMonth = await db.query.months.findFirst({ where: eq(s.months.id, tx.monthId) });
+      const paidMonth = await findMonthById(tx.monthId);
       if (paidMonth && !paidMonth.isSalaryCredited) {
         await db.update(s.months)
           .set({ safetyFloor: await grownMinimumBalance(userId, paidMonth) })
@@ -660,12 +618,6 @@ export const BudgetExecution = {
       }).where(and(eq(s.goals.id, tx.goalId), eq(s.goals.userId, userId)));
     }
 
-    try {
-      await LedgerService.applyTransactionBalance(updatedTx, 1);
-    } catch (balErr) {
-      console.error('Failed to update materialized account balance:', balErr);
-    }
-
     let advancedMonth = null;
     // When a salary transaction is settled, advance the cycle and snapshot closed period
     if ((updatedTx.origin === 'salary' || updatedTx.category === 'Salary') && updatedTx.isIncome) {
@@ -675,7 +627,7 @@ export const BudgetExecution = {
       }
     }
 
-    const month = await db.query.months.findFirst({ where: eq(s.months.id, tx.monthId) });
+    const month = await findMonthById(tx.monthId);
     if (month && updatedTx.amount > 0 && !updatedTx.isIncome) {
       await this._reEvaluateAndDeferGoals(userId, month);
     }
@@ -708,7 +660,7 @@ export const BudgetExecution = {
       status: 'planned',
       isIncome: Boolean(paid.isIncome)
     };
-    const month = paid.monthId ? await db.query.months.findFirst({ where: eq(s.months.id, paid.monthId) }) : null;
+    const month = paid.monthId ? await findMonthById(paid.monthId) : null;
     const kept = month
       ? await this.recordTransaction(userId, month.year, month.month, rest)
       : await this.recordGlobalTransaction(userId, rest);
@@ -791,23 +743,13 @@ export const BudgetExecution = {
         throw new NotFoundError('Transaction not found');
       }
 
-      if (item.monthId) {
-        const month = await db.query.months.findFirst({ where: eq(s.months.id, item.monthId) });
-        if (month && month.isClosed) {
-          throw new ValidationError('Cannot cancel transactions in a closed review period. Review periods are strictly read-only.');
-        }
-      }
+      await assertMonthOpen(userId, item.monthId, 'cancel transactions');
 
       await db.delete(s.items).where(eq(s.items.id, item.id));
       return serialize({ id: item.id, status: 'cancelled', message: 'Planned item cancelled successfully' });
     }
 
-    if (tx.monthId) {
-      const month = await db.query.months.findFirst({ where: eq(s.months.id, tx.monthId) });
-      if (month && month.isClosed) {
-        throw new ValidationError('Cannot cancel transactions in a closed review period. Review periods are strictly read-only.');
-      }
-    }
+    await assertMonthOpen(userId, tx.monthId, 'cancel transactions');
 
     if (tx.status !== 'planned') {
       throw new ValidationError(`Only planned transactions can be cancelled. Current status: ${tx.status}`);
@@ -846,10 +788,8 @@ export const BudgetExecution = {
     });
     if (!tx) throw new NotFoundError('Transaction not found');
 
-    const month = tx.monthId ? await db.query.months.findFirst({ where: eq(s.months.id, tx.monthId) }) : null;
-    if (month?.isClosed) {
-      throw new ValidationError('Cannot modify transactions in a closed review period. Review periods are strictly read-only.');
-    }
+    const month = tx.monthId ? await findMonthById(tx.monthId) : null;
+    assertNotClosed(month, 'modify transactions');
     if (tx.status !== 'cancelled') {
       throw new ValidationError('This entry is not a cancelled plan.');
     }
@@ -896,10 +836,8 @@ export const BudgetExecution = {
     });
     if (!tx) throw new NotFoundError('Transaction not found');
 
-    const month = tx.monthId ? await db.query.months.findFirst({ where: eq(s.months.id, tx.monthId) }) : null;
-    if (month?.isClosed) {
-      throw new ValidationError('Cannot modify transactions in a closed review period. Review periods are strictly read-only.');
-    }
+    const month = tx.monthId ? await findMonthById(tx.monthId) : null;
+    assertNotClosed(month, 'modify transactions');
     if (tx.status !== 'successful' || tx.plannedAmount === null) {
       throw new ValidationError('This entry is not a planned payment that was marked as paid.');
     }
@@ -969,12 +907,7 @@ export const BudgetExecution = {
     });
 
     if (tx) {
-      if (tx.monthId) {
-        const month = await db.query.months.findFirst({ where: eq(s.months.id, tx.monthId) });
-        if (month && month.isClosed) {
-          throw new ValidationError('Cannot modify transactions in a closed review period. Review periods are strictly read-only.');
-        }
-      }
+      await assertMonthOpen(userId, tx.monthId, 'modify transactions');
 
       assertKeepsAccount(tx, payload);
       await assertEditKeepsRefunds(userId, tx, payload);
@@ -1047,13 +980,6 @@ export const BudgetExecution = {
         .where(eq(s.transactions.id, tx.id))
         .returning();
 
-      // Synchronize ledger account balance if this transaction is settled
-      try {
-        await LedgerService.handleTransactionUpdateBalance(tx, updated);
-      } catch (balErr) {
-        console.error('Failed to update materialized account balance:', balErr);
-      }
-
       // If linked to a transfer, update the transfer record
       if (tx.transferId) {
         await db.update(s.transfers).set({
@@ -1115,7 +1041,7 @@ export const BudgetExecution = {
         await PersonFundService.refreshStatus(tx.personFundId);
       }
 
-      const month = updated.monthId ? await db.query.months.findFirst({ where: eq(s.months.id, updated.monthId) }) : null;
+      const month = updated.monthId ? await findMonthById(updated.monthId) : null;
       if (month) {
         if (updated.isIncome || (tx.amount > updated.amount)) {
           await this._reEvaluateAndReviveGoals(userId, month);
@@ -1139,12 +1065,7 @@ export const BudgetExecution = {
       throw new NotFoundError('Transaction not found');
     }
 
-    if (item.monthId) {
-      const month = await db.query.months.findFirst({ where: eq(s.months.id, item.monthId) });
-      if (month && month.isClosed) {
-        throw new ValidationError('Cannot modify transactions in a closed review period. Review periods are strictly read-only.');
-      }
-    }
+    await assertMonthOpen(userId, item.monthId, 'modify transactions');
 
     const itemUpdates = { updatedAt: new Date() };
     const effectiveName = payload.name !== undefined ? payload.name : payload.title;
@@ -1180,7 +1101,7 @@ export const BudgetExecution = {
     });
 
     for (const ltx of linkedTxs) {
-      const [uTx] = await db.update(s.transactions).set({
+      await db.update(s.transactions).set({
         name: updatedItem.name,
         amount: updatedItem.amount,
         ...(ltx.status === 'planned' ? { plannedAmount: updatedItem.amount } : {}),
@@ -1189,9 +1110,7 @@ export const BudgetExecution = {
         category: updatedItem.category,
         accountId: updatedItem.accountId,
         updatedAt: new Date()
-      }).where(eq(s.transactions.id, ltx.id)).returning();
-
-      await LedgerService.handleTransactionUpdateBalance(ltx, uTx);
+      }).where(eq(s.transactions.id, ltx.id));
     }
 
     if (payload.cascadeScope === 'all_future') {
@@ -1213,7 +1132,7 @@ export const BudgetExecution = {
       }
     }
 
-    const month = updatedItem.monthId ? await db.query.months.findFirst({ where: eq(s.months.id, updatedItem.monthId) }) : null;
+    const month = updatedItem.monthId ? await findMonthById(updatedItem.monthId) : null;
     if (month && !updatedItem.isIncome && updatedItem.amount > item.amount) {
       await this._reEvaluateAndDeferGoals(userId, month);
     }
@@ -1338,12 +1257,7 @@ export const BudgetExecution = {
     });
 
     if (existing) {
-      if (existing.monthId) {
-        const month = await db.query.months.findFirst({ where: eq(s.months.id, existing.monthId) });
-        if (month && month.isClosed) {
-          throw new ValidationError('Cannot delete transactions in a closed review period. Review periods are strictly read-only.');
-        }
-      }
+      await assertMonthOpen(userId, existing.monthId, 'delete transactions');
 
       await assertDeleteKeepsRefunds(userId, existing);
 
@@ -1358,14 +1272,6 @@ export const BudgetExecution = {
             eq(s.transfers.date, existing.date)
           )
         );
-      }
-
-      if (existing.status === 'successful') {
-        try {
-          await LedgerService.applyTransactionBalance(existing, -1);
-        } catch (balErr) {
-          console.error('Failed to reverse materialized account balance on delete:', balErr);
-        }
       }
 
       // Delete the transaction
@@ -1387,7 +1293,7 @@ export const BudgetExecution = {
       }
 
       if (existing.monthId && !existing.isIncome && existing.amount > 0) {
-        const month = await db.query.months.findFirst({ where: eq(s.months.id, existing.monthId) });
+        const month = await findMonthById(existing.monthId);
         if (month) {
           await this._reEvaluateAndReviveGoals(userId, month);
         }
@@ -1402,12 +1308,7 @@ export const BudgetExecution = {
     });
 
     if (item) {
-      if (item.monthId) {
-        const month = await db.query.months.findFirst({ where: eq(s.months.id, item.monthId) });
-        if (month && month.isClosed) {
-          throw new ValidationError('Cannot delete transactions in a closed review period. Review periods are strictly read-only.');
-        }
-      }
+      await assertMonthOpen(userId, item.monthId, 'delete transactions');
 
       // Find any linked transactions in transactions table
       const linkedTransactions = await db.query.transactions.findMany({
@@ -1425,13 +1326,6 @@ export const BudgetExecution = {
         if (linkedTx.transferId) {
           await db.delete(s.transfers).where(and(eq(s.transfers.id, linkedTx.transferId), eq(s.transfers.userId, userId)));
         }
-        if (linkedTx.status === 'successful') {
-          try {
-            await LedgerService.applyTransactionBalance(linkedTx, -1);
-          } catch (balErr) {
-            console.error('Failed to reverse materialized account balance on delete (linked item):', balErr);
-          }
-        }
         await db.delete(s.transactions).where(eq(s.transactions.id, linkedTx.id));
         if (linkedTx.monthId) await this._uncreditDeletedSalary(userId, linkedTx);
       }
@@ -1440,7 +1334,7 @@ export const BudgetExecution = {
       await db.delete(s.items).where(eq(s.items.id, item.id));
 
       if (item.monthId && !item.isIncome && item.amount > 0) {
-        const month = await db.query.months.findFirst({ where: eq(s.months.id, item.monthId) });
+        const month = await findMonthById(item.monthId);
         if (month) {
           await this._reEvaluateAndReviveGoals(userId, month);
         }
@@ -1487,7 +1381,7 @@ export const BudgetExecution = {
     const dueWindowDays = userSettings?.dueWindowDays ?? 3;
 
     const now = localNow();
-    const defaultToday = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+    const defaultToday = dateIso(now);
     const todayStr = query.today && typeof query.today === 'string' ? query.today : defaultToday;
 
     const conditions = [eq(s.transactions.userId, userId)];
@@ -1584,7 +1478,7 @@ export const BudgetExecution = {
     }
 
     const now = localNow();
-    const defaultToday = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+    const defaultToday = dateIso(now);
     if (resolvedOrigin !== 'transfer') assertEntryDate({ status: resolvedStatus, date: date || plannedDate });
     else assertTransferDate(date || plannedDate);
     const txDate = date || plannedDate || defaultToday;
@@ -1605,9 +1499,7 @@ export const BudgetExecution = {
       // Calendar months created without explicit period dates: match on year and month
       const [txYr, txMo] = String(txDate).split('-').map(Number);
       const calendarMonth = !coveringMonth && txYr && txMo
-        ? await db.query.months.findFirst({
-            where: and(eq(s.months.userId, userId), eq(s.months.year, txYr), eq(s.months.month, txMo))
-          })
+        ? await findMonth(userId, txYr, txMo)
         : null;
       const linkedMonth = await monthAfterSalary(userId, coveringMonth || calendarMonth, txDate, { settled: isSettledEntry(payload) });
       if (linkedMonth) {
@@ -1674,12 +1566,6 @@ export const BudgetExecution = {
         isIncome: false
       }).returning();
 
-      try {
-        await LedgerService.applyTransactionBalance(transaction, 1);
-      } catch (balErr) {
-        console.error('Failed to update balance on transfer transaction:', balErr);
-      }
-
       return serialize(transaction);
     }
 
@@ -1710,28 +1596,20 @@ export const BudgetExecution = {
       userId,
       monthId: linkedMonthId,
       refundTargetTransactionId: refundTargetId,
-      name: (name || note || (Boolean(isIncome) ? 'Income' : 'Expense')).trim(),
+      name: (name || note || (isIncome ? 'Income' : 'Expense')).trim(),
       status: resolvedStatus,
       origin: resolvedOrigin,
       date: txDate,
       amount: numAmount,
       plannedAmount: payload.plannedAmount !== undefined ? Math.round(Number(payload.plannedAmount)) : (resolvedStatus === 'planned' ? numAmount : null),
       plannedDate: plannedDate || (resolvedStatus === 'planned' ? txDate : null),
-      category: category || (Boolean(isIncome) ? 'Income' : 'Other'),
+      category: category || (isIncome ? 'Income' : 'Other'),
       note: (note || '').trim(),
       ...entryLocation,
       accountId: resolvedAccountId,
       isIncome: Boolean(isIncome),
       goalId: payload.goalId || null
     }).returning();
-
-    if (transaction.status === 'successful') {
-      try {
-        await LedgerService.applyTransactionBalance(transaction, 1);
-      } catch (balErr) {
-        console.error('Failed to update balance on global transaction:', balErr);
-      }
-    }
 
     return serialize(transaction);
   },

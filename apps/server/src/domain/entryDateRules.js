@@ -1,5 +1,5 @@
 import { ValidationError } from '../utils/errors.js';
-import { todayIso } from './cardService.js';
+import { todayIso } from '../utils/clock.js';
 
 function shiftDays(iso, days) {
   const d = new Date(`${iso}T00:00:00Z`);

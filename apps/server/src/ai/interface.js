@@ -4,20 +4,20 @@
 export class AIAssistantProvider {
   /**
    * Parses natural text into a structured draft item.
-   * @param {string} text
+   * @param {string} _text
    * @returns {Promise<object>}
    */
-  async parseText(text) {
+  async parseText(_text) {
     throw new Error('parseText not implemented');
   }
 
   /**
    * Explains deterministic simulation results and suggests breach fixes.
-   * @param {object} timelineSummary
-   * @param {number} safetyFloor
+   * @param {object} _timelineSummary
+   * @param {number} _safetyFloor
    * @returns {Promise<object>}
    */
-  async explainTimeline(timelineSummary, safetyFloor) {
+  async explainTimeline(_timelineSummary, _safetyFloor) {
     throw new Error('explainTimeline not implemented');
   }
 }

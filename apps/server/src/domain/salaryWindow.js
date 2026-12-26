@@ -1,16 +1,15 @@
 import { eq, and, desc, inArray } from 'drizzle-orm';
 import { db } from '../db/index.js';
 import * as s from '../db/schema.js';
-import { localNow } from '../utils/clock.js';
 import { ValidationError } from '../utils/errors.js';
 import { dayInMonth } from './recurringPlans.js';
 import { grownMinimumBalance } from './minimumBalance.js';
 import { SalaryTemplateService } from '../services/salaryTemplateService.js';
+import { pad, todayIso } from '../utils/clock.js';
 
 /** Payouts land up to this many days either side of the payday. */
 export const SALARY_WINDOW_DAYS = 5;
 
-const pad = (n) => String(n).padStart(2, '0');
 const iso = (d) => `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
 const parts = (dateIso) => dateIso.split('-').map(Number);
 export const addDays = (dateIso, n) => { const [y, m, d] = parts(dateIso); return iso(new Date(Date.UTC(y, m - 1, d + n))); };
@@ -42,11 +41,6 @@ export function windowFor(expectedDate, todayIso) {
   const closesOn = addDays(expectedDate, SALARY_WINDOW_DAYS);
   const state = todayIso < opensOn ? 'before' : (todayIso > closesOn ? 'late' : 'open');
   return { expectedDate, opensOn, closesOn, state };
-}
-
-export function todayIso() {
-  const now = localNow();
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
 
 /**

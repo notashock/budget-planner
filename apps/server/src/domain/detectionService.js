@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { and, eq, ne, desc, inArray, gte, lte, isNull, isNotNull, sql } from 'drizzle-orm';
+import { and, eq, ne, desc, inArray, gte, lte, isNull, isNotNull } from 'drizzle-orm';
 import { db, transactional } from '../db/index.js';
 import * as s from '../db/schema.js';
 import { isValidUuid } from '../middleware/auth.js';

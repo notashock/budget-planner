@@ -2,13 +2,13 @@ import { eq, and, asc, lte, gte } from 'drizzle-orm';
 import { db, transactional } from '../db/index.js';
 import * as s from '../db/schema.js';
 import { validateUserAccount } from '../services/accountValidation.js';
-import { LedgerService } from './ledgerService.js';
-import { assertMonthOpen } from './entryGuards.js';
 import { assertTransferDate } from './entryDateRules.js';
 import { NotFoundError, ValidationError } from '../utils/errors.js';
 import { serialize } from '../utils/serializer.js';
 import { loadAccountTypeMap, attachAccountTypes } from '../utils/accountTypes.js';
 import { monthAfterSalary } from './monthHelpers.js';
+import { findMonth } from './monthLookup.js';
+import { assertMonthOpen } from './entryGuards.js';
 
 // Clients have sent the account ids under several names over time
 function sourceIdFrom(body) {
@@ -46,15 +46,11 @@ async function resolveMonth(userId, body) {
     // Calendar months created without explicit period dates
     const [yr, mo] = String(date).split('-').map(Number);
     if (yr && mo) {
-      month = await db.query.months.findFirst({
-        where: and(eq(s.months.userId, userId), eq(s.months.year, yr), eq(s.months.month, mo))
-      });
+      month = await findMonth(userId, yr, mo);
     }
   }
   if (!month && body.year && body.month) {
-    month = await db.query.months.findFirst({
-      where: and(eq(s.months.userId, userId), eq(s.months.year, Number(body.year)), eq(s.months.month, Number(body.month)))
-    });
+    month = await findMonth(userId, Number(body.year), Number(body.month));
   }
   if (month?.isClosed) {
     throw new ValidationError(`Cannot record a transfer in closed review period ${month.year}-${month.month}. Review periods are strictly read-only.`);
@@ -151,7 +147,6 @@ export const TransferService = {
       return { transfer, transaction };
     });
 
-    await LedgerService.applyTransactionBalance(transaction, 1);
     return { transfer: serialize(transfer), transaction: serialize(transaction) };
   },
 
@@ -203,7 +198,7 @@ export const TransferService = {
       where: and(eq(s.transactions.userId, userId), eq(s.transactions.transferId, existing.id))
     });
     if (existingTx) {
-      const [updatedTx] = await db.update(s.transactions).set({
+      await db.update(s.transactions).set({
         monthId,
         accountId: sourceAccountId,
         destinationAccountId,
@@ -211,9 +206,7 @@ export const TransferService = {
         date: effectiveDate,
         note: effectiveNote,
         updatedAt: new Date()
-      }).where(eq(s.transactions.id, existingTx.id)).returning();
-
-      await LedgerService.handleTransactionUpdateBalance(existingTx, updatedTx);
+      }).where(eq(s.transactions.id, existingTx.id));
     }
 
     return serialize(updated);
@@ -223,12 +216,8 @@ export const TransferService = {
   async deleteTransfer(userId, transferId) {
     const existing = await findOwnedTransfer(userId, transferId);
     await assertMonthOpen(userId, existing.monthId, 'delete a transfer');
-    const mirrors = await db.delete(s.transactions)
-      .where(and(eq(s.transactions.userId, userId), eq(s.transactions.transferId, existing.id)))
-      .returning();
-    for (const tx of mirrors) {
-      await LedgerService.applyTransactionBalance(tx, -1);
-    }
+    await db.delete(s.transactions)
+      .where(and(eq(s.transactions.userId, userId), eq(s.transactions.transferId, existing.id)));
     await db.delete(s.transfers).where(eq(s.transfers.id, existing.id));
     return serialize(existing);
   }

@@ -9,18 +9,15 @@ import {
   formatDate
 } from '@budget/engine';
 import { validateUserAccount } from './accountValidation.js';
-import { AppError, ValidationError, NotFoundError } from '../utils/errors.js';
+import { AppError, ValidationError } from '../utils/errors.js';
 import { serialize } from '../utils/serializer.js';
 import { isHistoricalPastMonth } from '../domain/monthLifecycle.js';
 import { adoptEntriesWithoutMonth } from '../domain/monthHelpers.js';
 import { inheritedMinimumBalance } from '../domain/minimumBalance.js';
 import { LedgerService } from '../domain/ledgerService.js';
 import { carryPlansIntoCycle } from '../domain/recurringPlans.js';
-import { localNow } from '../utils/clock.js';
-
-function pad(n) {
-  return String(n).padStart(2, '0');
-}
+import { pad, todayIso } from '../utils/clock.js';
+import { findMonth, findMonthById } from '../domain/monthLookup.js';
 
 /**
  * The (year, month) a period is filed under. A salary cycle is named after the
@@ -33,11 +30,6 @@ export function periodMonthKey(bounds, periodType) {
   if (periodType !== 'salary_cycle') return { year: y, month: m };
   const mid = new Date(Date.UTC(y, m - 1, d + 15));
   return { year: mid.getUTCFullYear(), month: mid.getUTCMonth() + 1 };
-}
-
-function getTodayIso() {
-  const now = localNow();
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
 
 /** Sets a month's stored openings to what every entry before it, and not in it, left. */
@@ -127,7 +119,7 @@ export const SalaryTemplateService = {
     }
 
     const validPeriodType = periodType === 'salary_cycle' ? 'salary_cycle' : 'calendar_month';
-    const effDate = effectiveDate && typeof effectiveDate === 'string' ? effectiveDate : getTodayIso();
+    const effDate = effectiveDate && typeof effectiveDate === 'string' ? effectiveDate : todayIso();
 
     const existingActive = await db.query.salaryTemplates.findFirst({
       where: and(
@@ -177,7 +169,7 @@ export const SalaryTemplateService = {
 
     // Provision rolling 2-period horizon
     // The current cycle: a last salary further back would otherwise give only a finished month
-    const today = getTodayIso();
+    const today = todayIso();
     const { p1Month } = (await this.ensureRollingPeriods(userId, effDate > today ? effDate : today)) || {};
 
     // First-run setup logs the last salary as already paid: record it for the cycle it opens
@@ -258,7 +250,7 @@ export const SalaryTemplateService = {
     }
     if (!template || !template.isActive) return;
 
-    const targetDate = asOfDate || getTodayIso();
+    const targetDate = asOfDate || todayIso();
 
     // Lookup receiving account's openingBalanceDate
     const receivingAccount = template.receivingAccountId ? await db.query.accounts.findFirst({
@@ -290,19 +282,13 @@ export const SalaryTemplateService = {
     // (before periodMonthKey) must not get a second copy under the new name.
     let month = await db.query.months.findFirst({
       where: and(eq(s.months.userId, userId), eq(s.months.endDate, bounds.endDate))
-    }) || await db.query.months.findFirst({
-      where: and(
-        eq(s.months.userId, userId),
-        eq(s.months.year, year),
-        eq(s.months.month, monthNum)
-      )
-    });
+    }) || await findMonth(userId, year, monthNum);
 
     if (month && month.isClosed) {
-      const todayIso = getTodayIso();
+      const todayStr = todayIso();
       // If the period endDate has actually elapsed in the past, provision the succeeding period.
-      // But if the month is ongoing (todayIso <= bounds.endDate), it must NOT be closed! Auto-heal it.
-      if (bounds.endDate < todayIso) {
+      // But if the month is ongoing (todayStr <= bounds.endDate), it must NOT be closed! Auto-heal it.
+      if (bounds.endDate < todayStr) {
         const nextBounds = getNextPeriodBoundaries({
           periodType: template.periodType,
           creditDay: template.expectedCreditDay,
@@ -515,24 +501,22 @@ export const SalaryTemplateService = {
       };
     }
 
-    const todayIso = getTodayIso();
+    const todayStr = todayIso();
     const shouldAdvance = Boolean(options.advance);
-    const isOngoingCycle = !shouldAdvance && (month.endDate ? todayIso <= month.endDate : !isHistoricalPastMonth(month));
+    const isOngoingCycle = !shouldAdvance && (month.endDate ? todayStr <= month.endDate : !isHistoricalPastMonth(month));
 
     if (isOngoingCycle) {
       // In-cycle salary fulfillment: Mark salary credited on the current active month, but keep it open!
       await db.update(s.months)
         .set({
           isSalaryCredited: true,
-          salaryCreditedDate: actualDate || todayIso,
+          salaryCreditedDate: actualDate || todayStr,
           incomeAmount: salaryTx.amount || month.incomeAmount,
           updatedAt: new Date()
         })
         .where(eq(s.months.id, month.id));
 
-      const updatedMonth = await db.query.months.findFirst({
-        where: eq(s.months.id, month.id)
-      });
+      const updatedMonth = await findMonthById(month.id);
 
       return {
         month: updatedMonth,
@@ -563,7 +547,7 @@ export const SalaryTemplateService = {
         closingBalances: closingBalancesSnapshot,
         isSalaryCredited: true,
         // A cycle whose own salary is in keeps that date; the next salary belongs to the next cycle
-        salaryCreditedDate: month.salaryCreditedDate || actualDate || getTodayIso(),
+        salaryCreditedDate: month.salaryCreditedDate || actualDate || todayIso(),
         incomeAmount: salaryTx.amount || month.incomeAmount,
         endDate: effectiveEndDate,
         updatedAt: new Date()

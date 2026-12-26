@@ -1,21 +1,12 @@
-import { eq, and, or, desc } from 'drizzle-orm';
+import { eq, and, desc } from 'drizzle-orm';
 import pg from 'pg';
 import { db, connectionOptions, withUserTransaction } from '../db/index.js';
 import * as s from '../db/schema.js';
 import { SalaryTemplateService } from './salaryTemplateService.js';
 import { isHistoricalPastMonth } from '../domain/monthLifecycle.js';
 import { salaryTxCondition } from '../domain/monthHelpers.js';
-import { localNow } from '../utils/clock.js';
 import { safeError } from '../utils/safeError.js';
-
-function pad(n) {
-  return String(n).padStart(2, '0');
-}
-
-function getTodayIso() {
-  const d = localNow();
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
+import { todayIso } from '../utils/clock.js';
 
 export const SalaryCycleJob = {
   /**
@@ -24,7 +15,7 @@ export const SalaryCycleJob = {
    * (Ashok, 22 Dec 2026): until the salary is logged, the month stays open.
    */
   async processUserSalaryCycles(userId) {
-    const todayIso = getTodayIso();
+    const todayStr = todayIso();
 
     // 1. Get all active (unclosed) months for user
     const openMonths = await db.query.months.findMany({
@@ -38,8 +29,8 @@ export const SalaryCycleJob = {
         where: and(eq(s.months.userId, userId), eq(s.months.isClosed, true)),
         orderBy: [desc(s.months.year), desc(s.months.month)]
       });
-      if (latestClosed && (latestClosed.endDate ? latestClosed.endDate < todayIso : isHistoricalPastMonth(latestClosed))) {
-        const nextStartDate = todayIso;
+      if (latestClosed && (latestClosed.endDate ? latestClosed.endDate < todayStr : isHistoricalPastMonth(latestClosed))) {
+        const nextStartDate = todayStr;
         const res = await SalaryTemplateService.ensureRollingPeriods(userId, nextStartDate);
         if (res?.p1Month) {
           return res.p1Month;
@@ -75,7 +66,7 @@ export const SalaryCycleJob = {
       const salaryLinkedDate = month.salaryCreditedDate || month.incomeCreditDate || month.endDate || null;
 
       // 1. In-cycle salary arrival fulfillment (Does NOT close ongoing month)
-      const isDateArrived = salaryLinkedDate && (salaryLinkedDate <= todayIso || Boolean(month.isSalaryCredited));
+      const isDateArrived = salaryLinkedDate && (salaryLinkedDate <= todayStr || Boolean(month.isSalaryCredited));
 
       if (isDateArrived && !month.isSalaryCredited) {
         const salaryTx = await db.query.transactions.findFirst({
@@ -100,8 +91,8 @@ export const SalaryCycleJob = {
         }
       }
 
-      // 2. Period Expiration & Rollover: ONLY when cycle period has elapsed (todayIso > month.endDate)
-      if (month.endDate && todayIso > month.endDate) {
+      // 2. Period Expiration & Rollover: ONLY when cycle period has elapsed (todayStr > month.endDate)
+      if (month.endDate && todayStr > month.endDate) {
         const salaryTx = await db.query.transactions.findFirst({
           where: and(
             eq(s.transactions.userId, userId),
@@ -113,7 +104,7 @@ export const SalaryCycleJob = {
         });
         if (!salaryTx) continue; // waits for the user to log it
 
-        const advanceRes = await SalaryTemplateService.onSalaryCredited(userId, salaryTx, todayIso);
+        const advanceRes = await SalaryTemplateService.onSalaryCredited(userId, salaryTx, todayStr);
         // An elapsed period returns the newly opened one as nextMonth
         if (advanceRes?.nextMonth || advanceRes?.month) {
           advancedAny = advanceRes.nextMonth || advanceRes.month;
