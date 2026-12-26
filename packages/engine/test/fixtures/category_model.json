@@ -1,0 +1,320 @@
+{
+ "note": "Made-up entries. Shared by the engine test and the Android test (apps/mobile/test/category_model_test.dart).",
+ "now": "2026-06-30T00:00:00Z",
+ "entries": [
+  {
+   "name": "Biryani",
+   "category": "Food",
+   "at": "2026-06-01"
+  },
+  {
+   "name": "Petrol",
+   "category": "Travel",
+   "at": "2026-06-02"
+  },
+  {
+   "name": "Room rent",
+   "category": "Utilities",
+   "at": "2026-06-03"
+  },
+  {
+   "name": "Turf booking",
+   "category": "Hangout",
+   "at": "2026-06-04"
+  },
+  {
+   "name": "Movie tickets",
+   "category": "Entertainment",
+   "at": "2026-06-05"
+  },
+  {
+   "name": "Turf with friends",
+   "category": "Hangout",
+   "at": "2026-06-06"
+  },
+  {
+   "name": "Green Mart",
+   "category": "Food",
+   "at": "2026-06-07"
+  },
+  {
+   "name": "Phone case",
+   "category": "Shopping",
+   "at": "2026-06-08"
+  },
+  {
+   "name": "Cat food",
+   "category": "Pets",
+   "at": "2026-06-09"
+  },
+  {
+   "name": "Cat litter",
+   "category": "Pets",
+   "at": "2026-06-10"
+  },
+  {
+   "name": "Petrol",
+   "category": "Bike",
+   "at": "2026-06-11"
+  },
+  {
+   "name": "Green Mart",
+   "category": "Shopping",
+   "at": "2026-06-12"
+  },
+  {
+   "name": "Vet visit for cat",
+   "category": "Pets",
+   "at": "2026-06-13"
+  },
+  {
+   "name": "Something",
+   "category": "Other",
+   "at": "2026-06-14"
+  },
+  {
+   "name": "Bus ticket",
+   "category": "Travel",
+   "at": "2026-06-15"
+  },
+  {
+   "name": "Paneer roll",
+   "category": "Food",
+   "at": "2026-06-16"
+  },
+  {
+   "name": "Bowling",
+   "category": "Hangout",
+   "at": "2026-06-17"
+  },
+  {
+   "name": "Tea stall",
+   "category": "Food",
+   "at": "2026-06-18"
+  },
+  {
+   "name": "Notebook",
+   "category": "Shopping",
+   "at": "2026-06-19"
+  },
+  {
+   "name": "Train to Chennai",
+   "category": "Travel",
+   "at": "2026-06-20"
+  },
+  {
+   "name": "Cat toys",
+   "category": "pets",
+   "at": "2026-06-21"
+  },
+  {
+   "name": "చాయ్",
+   "category": "Food",
+   "at": "2026-06-22"
+  }
+ ],
+ "learned": {
+  "needed": 0.4,
+  "checks": 18,
+  "answers": [
+   {
+    "name": "petrol",
+    "category": "Bike",
+    "confidence": 1,
+    "from": "remembered"
+   },
+   {
+    "name": "PETROL ",
+    "category": "Bike",
+    "confidence": 1,
+    "from": "remembered"
+   },
+   {
+    "name": "green  mart",
+    "category": "Shopping",
+    "confidence": 1,
+    "from": "remembered"
+   },
+   {
+    "name": "biriyani",
+    "category": "Food",
+    "confidence": 0.614822,
+    "from": "learned"
+   },
+   {
+    "name": "Turf",
+    "category": "Hangout",
+    "confidence": 0.926801,
+    "from": "learned"
+   },
+   {
+    "name": "cat collar",
+    "category": "Pets",
+    "confidence": 0.955101,
+    "from": "learned"
+   },
+   {
+    "name": "Uber to office",
+    "category": "Travel",
+    "confidence": 0.946997,
+    "from": "learned"
+   },
+   {
+    "name": "something",
+    "category": null,
+    "confidence": null,
+    "from": null
+   },
+   {
+    "name": "xyzzy",
+    "category": null,
+    "confidence": null,
+    "from": null
+   },
+   {
+    "name": "Paid to Meera",
+    "category": "Travel",
+    "confidence": 0.869388,
+    "from": "learned"
+   },
+   {
+    "name": "bowling night",
+    "category": "Hangout",
+    "confidence": 0.941525,
+    "from": "learned"
+   },
+   {
+    "name": "చాయ్",
+    "category": "Food",
+    "confidence": 1,
+    "from": "remembered"
+   },
+   {
+    "name": "500",
+    "category": null,
+    "confidence": null,
+    "from": null
+   },
+   {
+    "name": "train ticket",
+    "category": "Travel",
+    "confidence": 0.992803,
+    "from": "learned"
+   },
+   {
+    "name": "momos@okbank",
+    "category": null,
+    "confidence": null,
+    "from": null
+   },
+   {
+    "name": "Notebooks",
+    "category": "Shopping",
+    "confidence": 0.529611,
+    "from": "learned"
+   }
+  ]
+ },
+ "wordsOnly": {
+  "needed": 0.5,
+  "checks": 0,
+  "answers": [
+   {
+    "name": "petrol",
+    "category": "Travel",
+    "confidence": 0.916936,
+    "from": "learned"
+   },
+   {
+    "name": "PETROL ",
+    "category": "Travel",
+    "confidence": 0.916936,
+    "from": "learned"
+   },
+   {
+    "name": "green  mart",
+    "category": "Food",
+    "confidence": 0.55405,
+    "from": "learned"
+   },
+   {
+    "name": "biriyani",
+    "category": null,
+    "confidence": null,
+    "from": null
+   },
+   {
+    "name": "Turf",
+    "category": null,
+    "confidence": null,
+    "from": null
+   },
+   {
+    "name": "cat collar",
+    "category": null,
+    "confidence": null,
+    "from": null
+   },
+   {
+    "name": "Uber to office",
+    "category": "Travel",
+    "confidence": 0.822729,
+    "from": "learned"
+   },
+   {
+    "name": "something",
+    "category": null,
+    "confidence": null,
+    "from": null
+   },
+   {
+    "name": "xyzzy",
+    "category": null,
+    "confidence": null,
+    "from": null
+   },
+   {
+    "name": "Paid to Meera",
+    "category": null,
+    "confidence": null,
+    "from": null
+   },
+   {
+    "name": "bowling night",
+    "category": null,
+    "confidence": null,
+    "from": null
+   },
+   {
+    "name": "చాయ్",
+    "category": null,
+    "confidence": null,
+    "from": null
+   },
+   {
+    "name": "500",
+    "category": null,
+    "confidence": null,
+    "from": null
+   },
+   {
+    "name": "train ticket",
+    "category": "Travel",
+    "confidence": 0.870773,
+    "from": "learned"
+   },
+   {
+    "name": "momos@okbank",
+    "category": null,
+    "confidence": null,
+    "from": null
+   },
+   {
+    "name": "Notebooks",
+    "category": null,
+    "confidence": null,
+    "from": null
+   }
+  ]
+ }
+}

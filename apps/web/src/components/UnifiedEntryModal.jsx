@@ -9,7 +9,8 @@ import {
   formatDisplayDate,
   getRelativeDay,
   getDateFromRelativeDay,
-  getRefundableRemaining
+  getRefundableRemaining,
+  DEFAULT_SPEND_CATEGORIES
 } from '@budget/engine';
 import {
   XIcon,
@@ -32,6 +33,7 @@ import { HeldLentForm } from './HeldLentForm.jsx';
 import { SettleForm } from './SettleForm.jsx';
 import { ConsequenceLine } from './ConsequenceLine.jsx';
 import { suggestCategory } from '../utils/categorySuggest.js';
+import { learnedUses, refreshCategoryModel, teachCategory } from '../utils/categoryLearner.js';
 import { recommendationNotes } from '../utils/recommendationNotes.js';
 import { findBillMatch, detectDuplicateSalary, detectPersonHint } from '../utils/entryAssists.js';
 import {
@@ -60,7 +62,7 @@ import { useBackLayer } from '../hooks/useBackLayer.js';
 import { api } from '../api.js';
 
 /** Spend and plan categories (the pills; also what suggestions may pick). */
-export const SPEND_CATEGORIES = ['Food', 'Travel', 'Utilities', 'Health', 'Other'];
+export const SPEND_CATEGORIES = [...DEFAULT_SPEND_CATEGORIES, 'Other'];
 
 /**
  * Quick amounts per mode. Tapping one sets the amount (it no longer adds to it).
@@ -955,11 +957,16 @@ export function UnifiedEntryModal({
 
   // Learned categories: most used first (recent uses count more), the rest under Other
   const spendCategories = useMemo(() => rankCategories({
-    uses: [...usesFromTransactions(transactions, 'expense'), ...localCategoryUses('spend')],
+    // The whole history once it has loaded, else this month and what this browser saw
+    uses: learnedUses() || [...usesFromTransactions(transactions, 'expense'), ...localCategoryUses('spend')],
     defaults: SPEND_CATEGORIES
   }), [transactions, isOpen]); // eslint-disable-line react-hooks/exhaustive-deps
   const knownSpendCategories = useMemo(() => [...spendCategories.top, ...spendCategories.rest], [spendCategories]);
   const firstSpendCategory = spendCategories.top[0] || 'Food';
+
+  useEffect(() => {
+    if (isOpen) refreshCategoryModel();
+  }, [isOpen]);
 
   const handleSwitchMode = contextSafe((newMode) => {
     if (newMode === mode) return;
@@ -1005,7 +1012,7 @@ export function UnifiedEntryModal({
   const handleDescriptionChange = (value) => {
     setDescription(value);
     if ((mode === 'log' || mode === 'plan') && !categoryTouched) {
-      const suggested = suggestCategory(value, { allowed: [...knownSpendCategories, ...SPEND_CATEGORIES] });
+      const suggested = suggestCategory(value);
       if (suggested) {
         setTag(suggested);
         setTagSuggested(true);
@@ -1025,7 +1032,10 @@ export function UnifiedEntryModal({
     rememberAccount(entryMode, accountType, accountId);
     if (entryMode === 'log' || entryMode === 'plan') {
       rememberCategoryUse('spend', tag);
-      if (description.trim()) rememberCategory(description, tag);
+      if (description.trim()) {
+        rememberCategory(description, tag);
+        if (!isRefund) teachCategory(description, tag);
+      }
     }
     if (entryMode === 'plan') {
       rememberChoice('repeat', itemType);

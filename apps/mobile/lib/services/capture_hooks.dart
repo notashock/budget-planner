@@ -2,19 +2,22 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../engine/category_book.dart';
+import '../engine/category_model.dart';
 import '../providers/auth_provider.dart';
 import '../providers/budget_provider.dart';
 import '../screens/detections_screen.dart';
 import 'capture_service.dart';
+import 'category_learner.dart';
 import 'entry_memory.dart';
 
 /// The categories the capture notification offers: the user's two most used
 /// for the buttons, and every known one to read a typed reply.
 Future<({List<String> quick, List<String> known})> captureCategories(BudgetProvider budget) async {
   final memory = await EntryMemory.load();
+  CategoryLearner.refresh(budget.api); // ready for the next open; this one must not wait for it
   final ranked = CategoryBook.rank(
-    uses: [...CategoryBook.usesFrom(budget.transactionModels), ...memory.categoryUses()],
-    defaults: const ['Food', 'Shopping', 'Travel', 'Utilities', 'Health'],
+    uses: CategoryLearner.uses ?? [...CategoryBook.usesFrom(budget.transactionModels), ...memory.categoryUses()],
+    defaults: defaultSpendCategories,
   );
   return (quick: ranked.top.take(2).toList(), known: [...ranked.top, ...ranked.rest]);
 }

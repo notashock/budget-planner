@@ -330,6 +330,9 @@ export const api = {
   updateItem: (id, updates) => request(`${V1}/transactions/${id}`, { method: 'PATCH', body: JSON.stringify(updates) }),
   deleteItem: (id) => request(`${V1}/transactions/${id}`, { method: 'DELETE' }),
 
+  // What the user's category model learns from (utils/categoryLearner.js)
+  getCategoryEntries: () => request(`${V1}/categories/entries`),
+
   // Transactions (Unified Financial Entity & Lifecycle)
   getTransactions: (year, month, query = {}) => {
     const params = new URLSearchParams();

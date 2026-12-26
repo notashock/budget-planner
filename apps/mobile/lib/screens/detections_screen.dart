@@ -53,7 +53,7 @@ class _DetectionsScreenState extends State<DetectionsScreen> {
 
   /// Server id -> "possible repeat" note the phone attached when it captured it.
   Map<String, String> _repeatNotes = const {};
-  List<String> _categories = const ['Food', 'Shopping', 'Travel', 'Utilities'];
+  List<String> _categories = const ['Food', 'Travel', 'Shopping', 'Utilities'];
 
   /// Places picked on a card before choosing a category.
   final Map<String, EntryPlace> _places = {};
