@@ -14,6 +14,7 @@ import '../engine/plan_insights.dart';
 import '../modals/pay_with_undo.dart';
 import '../modals/cancel_with_undo.dart';
 import '../widgets/plan_glance.dart';
+import '../widgets/plan_cards.dart';
 import '../widgets/irregular_dashboard.dart';
 import '../engine/income_engine.dart';
 import '../widgets/web_icons.dart';
@@ -103,6 +104,11 @@ class _PlanScreenState extends State<PlanScreen> {
           )
         : null;
 
+    // A card holds no cash, so it has no safe to spend of its own: its view shows what it owes
+    final cards = budget.simulatedCards;
+    final selectedCard = cards.where((c) => c.account.id == _selectedAccountId).firstOrNull;
+    final shownEvents = selectedCard == null ? activeEvents : eventsForCard(_unifiedSimulation(budget), selectedCard.account.id);
+
     void openDetails() => Navigator.of(context).push(MaterialPageRoute(
           builder: (context) => BreakdownScreen(
             monthKey: '$monthYear-${monthNum.toString().padLeft(2, '0')}',
@@ -131,7 +137,7 @@ class _PlanScreenState extends State<PlanScreen> {
           ),
         ));
 
-    final unbilled = isFilteringAccount ? null : activeSimulation.unbilledCards;
+    final unbilled = isFilteringAccount || selectedCard != null ? null : activeSimulation.unbilledCards;
 
     return Scaffold(
       body: SingleChildScrollView(
@@ -149,11 +155,9 @@ class _PlanScreenState extends State<PlanScreen> {
 
               // 2. Isolated Account Notification Banner (if filtered)
               if (isFilteringAccount) ...[
-                _buildIsolatedAccountBanner(
-                  selectedAccount!,
-                  activeSafetyFloor,
-                  activeSimulation.closingBalance,
-                  currencySymbol,
+                _showingOnly(
+                  selectedAccount!.name,
+                  selectedAccount.kind == AccountKind.wallet ? WebIcons.wallet : WebIcons.buildingLibrary,
                   isDark,
                   border,
                   text,
@@ -162,9 +166,16 @@ class _PlanScreenState extends State<PlanScreen> {
                 const SizedBox(height: 12),
               ],
 
+              if (selectedCard != null) ...[
+                _showingOnly(selectedCard.account.name, WebIcons.creditCard, isDark, border, text, textSecondary),
+                const SizedBox(height: 12),
+              ],
+
               // 3. At a glance (web's .plan-glance): one number, where today's
               // money is promised, and what's due. Tapping the number opens Details.
-              FadeSlideIn(key: const ValueKey('in-hero'), index: 0, child: MonthHealthHero(
+              FadeSlideIn(key: const ValueKey('in-hero'), index: 0, child: selectedCard != null
+                  ? PlanCardSummary(card: selectedCard, currencySymbol: currencySymbol)
+                  : MonthHealthHero(
                 rate: activeSimulation.safeVelocity.safeDailyAmount,
                 daysLeft: activeSimulation.safeVelocity.remainingDays,
                 verdict: verdict,
@@ -190,11 +201,19 @@ class _PlanScreenState extends State<PlanScreen> {
               if (upcomingToday != null || unbilled != null) ...[
                 const SizedBox(height: 12),
                 FadeSlideIn(key: const ValueKey('in-due'), index: 1, child: DueSoonCard(
-                  events: activeSimulation.allEvents,
+                  events: selectedCard == null ? activeSimulation.allEvents : shownEvents!,
                   today: upcomingToday,
                   currencySymbol: currencySymbol,
                   onPay: (e) => _payUpcoming(context, e, realToday, selectedAccount?.id),
                   unbilled: unbilled,
+                )),
+              ],
+              if (cards.isNotEmpty && !isFilteringAccount && selectedCard == null) ...[
+                const SizedBox(height: 12),
+                FadeSlideIn(key: const ValueKey('in-cards'), index: 2, child: PlanCardsSection(
+                  cards: cards,
+                  currencySymbol: currencySymbol,
+                  onSelected: (id) => setState(() => _selectedAccountId = id),
                 )),
               ],
               const SizedBox(height: 12),
@@ -207,7 +226,7 @@ class _PlanScreenState extends State<PlanScreen> {
                 currencySymbol: currencySymbol,
                 periodStart: periodStart,
                 periodEnd: periodEnd,
-                events: activeEvents,
+                events: shownEvents,
                 accountNames: {
                   ...budget.accountNamesById,
                   for (final c in budget.simulatedCards) c.account.id: c.account.name,
@@ -299,7 +318,9 @@ class _PlanScreenState extends State<PlanScreen> {
       for (final b in budget.bankAccountModels) (b, WebIcons.buildingLibrary, 'Bank'),
       for (final w in budget.walletModels) (w, WebIcons.wallet, 'Wallet'),
     ];
-    if (accounts.isEmpty) return const SizedBox.shrink();
+    // Cards show on the monthly plan only; the runway view has nothing to filter by them
+    final cards = budget.monthInfo == null || budget.userSettings['incomeMode'] == 'irregular' ? const <SimulatedCard>[] : budget.simulatedCards;
+    if (accounts.isEmpty && cards.isEmpty) return const SizedBox.shrink();
 
     // web's liveBalance(): this cycle, the account's own balance; other cycles,
     // the simulation's. Never the opening balance in place of today's.
@@ -341,15 +362,21 @@ class _PlanScreenState extends State<PlanScreen> {
               hasBreach: bal != null && bal < a.minimumBalance,
               headroom: a.minimumBalance > 0 && bal != null ? getHeadroom(bal, a.minimumBalance) : null,
             ),
+        for (final c in cards)
+          AccountPill(
+            id: c.account.id,
+            label: c.account.name.isEmpty ? 'Card' : c.account.name,
+            amount: '${(c.account.owed ?? 0) > 0 ? '−' : ''}${money(c.account.owed ?? 0)}',
+            icon: WebIcons.creditCard,
+            hasBreach: c.openBill?.isOverdue ?? false,
+          ),
       ],
     );
   }
 
-  Widget _buildIsolatedAccountBanner(
-    Account account,
-    int safetyFloor,
-    int endingBalance,
-    String currencySymbol,
+  Widget _showingOnly(
+    String name,
+    WebIconData icon,
     bool isDark,
     Color border,
     Color text,
@@ -369,7 +396,7 @@ class _PlanScreenState extends State<PlanScreen> {
             child: Row(
               children: [
                 WebIcon(
-                  account.kind == AccountKind.wallet ? WebIcons.wallet : WebIcons.buildingLibrary,
+                  icon,
                   size: 13,
                   color: textSecondary,
                 ),
@@ -383,7 +410,7 @@ class _PlanScreenState extends State<PlanScreen> {
                       children: [
                         const TextSpan(text: 'Showing only '),
                         TextSpan(
-                          text: account.name,
+                          text: name,
                           style: AppTypography.inter(fontSize: 11, fontWeight: FontWeight.w700, color: text),
                         ),
                       ],

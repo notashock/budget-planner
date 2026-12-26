@@ -245,3 +245,10 @@ List<TimelineEvent> eventsForAccount(
   }
   return out;
 }
+
+/// The events of one credit card: spending on it, and payments to or from it
+/// (web's isCardEvent).
+List<TimelineEvent> eventsForCard(SimulationResult sim, String cardId) => [
+      for (final e in sim.allEvents)
+        if (const ['cardAccountId', 'cardPaymentFor', 'cardSourceId', 'cardDestinationId'].any((k) => '${e.raw[k]}' == cardId)) e,
+    ];

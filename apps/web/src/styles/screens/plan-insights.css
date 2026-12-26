@@ -123,6 +123,71 @@
 .unbilled-notice.is-warn .unbilled-message { background: var(--warn-subtle); color: var(--warn-ink); }
 .unbilled-notice.is-warn .unbilled-message svg { color: inherit; }
 
+/* ---- Cards: what each owes; a row filters the page to it ---- */
+.pcard-item + .pcard-item { border-top: 1px solid var(--border); }
+
+.pcard-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  width: 100%;
+  min-height: 58px;
+  padding: 10px 14px 12px;
+  border: 0;
+  background: none;
+  color: var(--text-secondary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pcard-row:hover { background: var(--surface-hover, transparent); }
+.pcard-row:focus-visible { outline: 2px solid var(--border-focus); outline-offset: -2px; }
+
+.pcard-figures {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.upcoming-when.pcard-warn { color: var(--warn-ink); font-weight: 600; }
+.upcoming-when.pcard-bad { color: var(--bad-ink); font-weight: 600; }
+
+.pcard-bar {
+  display: block;
+  flex: none;
+  width: 100%;
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--border);
+  overflow: hidden;
+}
+
+.pcard-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--brand);
+}
+
+.pcard-bar.mid > span { background: var(--warn); }
+.pcard-bar.high > span { background: var(--bad); }
+
+.pcard-owed { align-items: baseline; }
+
+.pcard-facts {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+}
+
+.pcard-facts dt { font-size: var(--fs-caption); color: var(--text-muted); }
+.pcard-facts dd { margin: 2px 0 0; font-size: var(--fs-base); font-weight: 600; color: var(--text); }
+.pcard-facts > :last-child:not(:first-child) { text-align: right; }
+
 /* ---- Cash allocation: thin segmented bar + legend ---- */
 .alloc {
   display: flex;

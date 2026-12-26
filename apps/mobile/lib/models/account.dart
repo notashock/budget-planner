@@ -302,7 +302,17 @@ class SimulatedCard {
   /// Owed but not on a bill yet.
   final int unbilled;
 
-  const SimulatedCard({required this.account, this.payability, this.openBill, this.paidInCycle = 0, this.unbilled = 0});
+  /// The day the next bill is made.
+  final String? nextStatementDate;
+
+  const SimulatedCard({
+    required this.account,
+    this.payability,
+    this.openBill,
+    this.paidInCycle = 0,
+    this.unbilled = 0,
+    this.nextStatementDate,
+  });
 
   factory SimulatedCard.fromJson(Object? source) {
     final r = JsonReader('SimulatedCard', source);
@@ -314,6 +324,7 @@ class SimulatedCard {
       openBill: bill == null ? null : CardBill.fromJson(bill),
       paidInCycle: r.optMoney('paidInCycle') ?? 0,
       unbilled: r.optMoney('unbilled') ?? r.optMoney('unbilledSoFar') ?? 0,
+      nextStatementDate: r.optDate('nextStatementDate') ?? r.optDate('cycleEnd'),
     );
   }
 }

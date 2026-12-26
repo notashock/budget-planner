@@ -198,7 +198,7 @@ export function TimelineList({
 
   const [openId, setOpenId] = useState(null); // the card that is open, one at a time
 
-  if (!processedEvents || processedEvents.length === 0) {
+  if (!todayOnly && processedEvents.length === 0) {
     return (
       <div className="apple-timeline-section">
         <div className="apple-tx-empty-state tx-empty-state">

@@ -4,6 +4,7 @@ import 'package:budget_mobile/providers/budget_provider.dart';
 import 'package:budget_mobile/screens/accounts_screen.dart';
 import 'package:budget_mobile/screens/goals_screen.dart';
 import 'package:budget_mobile/screens/plan_screen.dart';
+import 'package:budget_mobile/widgets/plan_cards.dart';
 import 'package:budget_mobile/widgets/plan_glance.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -295,6 +296,59 @@ void main() {
       await tester.tap(find.text('Day'));
       await tester.pumpAndSettle();
       expect(find.text('Spending calendar'), findsOneWidget);
+    });
+
+    testWidgets('cards have a section and a pill, and each shows only that card', (tester) async {
+      final fb = FixtureBudget();
+      final budget = (await tester.runAsync(() => fb.load(edit: (f) {
+            final month = (f['month_detail'] as Map)['month'] as Map;
+            month['endDate'] = '2000-01-31'; // a past month lists every day
+            final sim = (f['month_detail'] as Map)['simulation'] as Map;
+            sim['cards'] = [
+              {
+                'id': 'card-1',
+                'name': 'HDFC Millennia',
+                'creditLimit': 10000000,
+                'outstanding': 6000000,
+                'unbilled': 2000000,
+                'openBill': {'statementId': 's1', 'amount': 4000000, 'remaining': 4000000, 'dueDate': '2026-11-05', 'isOverdue': true},
+              },
+              {'id': 'card-2', 'name': 'Axis Ace', 'creditLimit': 0, 'outstanding': 50000, 'unbilled': 50000, 'nextStatementDate': '2026-11-28'},
+            ];
+            final events = [
+              for (final (id, name) in [('card-1', 'Headphones'), ('card-2', 'Snacks')])
+                {'transactionId': id, 'label': name, 'name': name, 'date': '2026-11-03', 'day': 3, 'amount': -5000, 'isActual': true, 'isCardSpend': true, 'cardAccountId': id},
+            ];
+            for (final key in ['events', 'allEvents']) {
+              if (sim[key] is List) sim[key] = [...sim[key] as List, ...events];
+            }
+          })))!;
+      await pump(tester, budget, const PlanScreen(), wide: true);
+      await tester.pumpAndSettle();
+
+      final section = find.byType(PlanCardsSection);
+      Finder inSection(String text) => find.descendant(of: section, matching: find.text(text));
+      expect(inSection('₹60,500'), findsOneWidget);
+      expect(inSection('of ₹1,00,000'), findsOneWidget);
+      expect(find.descendant(of: section, matching: find.textContaining('Overdue since')), findsOneWidget);
+      expect(find.descendant(of: section, matching: find.byType(LinearProgressIndicator)), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('account-pill-card-1')));
+      await tester.pumpAndSettle();
+      expect(find.byType(PlanCardSummary), findsOneWidget);
+      expect(find.byType(MonthHealthHero), findsNothing);
+      expect(section, findsNothing);
+      expect(find.text('Limit left'), findsOneWidget);
+      expect(find.text('Headphones'), findsOneWidget);
+      expect(find.text('Snacks'), findsNothing);
+
+      await tester.tap(find.text('Reset'));
+      await tester.pumpAndSettle();
+      expect(find.byType(MonthHealthHero), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('plan-card-card-2')));
+      await tester.pumpAndSettle();
+      expect(find.text('Snacks'), findsOneWidget);
+      expect(find.text('Limit left'), findsNothing);
     });
 
     testWidgets("an account view uses that account's simulation and says so", (tester) async {
