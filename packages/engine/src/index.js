@@ -6,7 +6,7 @@ export { growMinimumBalance, MINIMUM_BALANCE_STEP } from './minimumBalance.js';
 export { buildBreakdown, getChange, listEntries } from './breakdown.js';
 export { DEFAULT_SPEND_CATEGORIES, trainCategoryModel, learnCategory, predictCategory } from './categoryModel.js';
 export { getNetWorth } from './netWorth.js';
-export { getRefundedAmount, getRefundableRemaining } from './refunds.js';
+export { getRefundedAmount, getRefundableRemaining, isLinkedRefund, linkRefunds, nestRefunds } from './refunds.js';
 export { recommendPurchaseDate, evaluateGoalsWithReservation, unplannedDailyRate } from './recommender.js';
 export { getDaysInMonth, clampDayToMonth, formatDate, getRelativeDay, getDateFromRelativeDay, getSalaryWindowStatus, formatPeriodLabel } from './calendar.js';
 export { calculateIrregularMetrics, calculatePeriodBoundaries, getNextPeriodBoundaries, isPeriodExpired, isFuturePeriod } from './incomeEngine.js';

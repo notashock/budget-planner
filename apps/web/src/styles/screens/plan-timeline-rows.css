@@ -45,6 +45,11 @@
 }
 .timeline-grouped :is(.timeline-day-header, .timeline-today-divider) + .timeline-event-row.tx-card:is(:last-child, :has(+ .list-more), :has(+ .timeline-day-header), :has(+ .timeline-today-divider)) { border-radius: var(--radius-lg); }
 
+/* A refund sits under its spend, as on Transactions */
+.timeline-grouped .apple-tx-row.tx-card.timeline-event-row.is-refund { padding-left: 30px; }
+.timeline-grouped .apple-tx-row.tx-card.timeline-event-row:has(+ .is-refund) { border-bottom-color: transparent; }
+.timeline-grouped .is-refund .timeline-event-label { color: var(--text-secondary); font-size: var(--fs-sm); }
+
 /* No lift under the pointer: it hid the line above */
 .timeline-grouped .timeline-event-row.tx-card:hover { transform: none; }
 .timeline-grouped .tx-row-fold { flex: 0 0 100%; }

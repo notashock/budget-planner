@@ -199,6 +199,10 @@
 .tx-day .tx-row:first-of-type { border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
 .tx-day .tx-row:last-of-type { border-bottom: none; border-radius: 0 0 var(--radius-lg) var(--radius-lg); }
 .tx-day .tx-row:first-of-type:last-of-type { border-radius: var(--radius-lg); }
+/* A refund sits under its spend, set in and without a line between them */
+.tx-day .tx-row.is-refund { padding-left: 30px; }
+.tx-day .tx-row:has(+ .is-refund) { border-bottom-color: transparent; }
+.tx-row.is-refund .tx-card-title { color: var(--text-secondary); font-size: var(--fs-sm); }
 /* A row opens inside its group: same corners, same line below as when closed.
    Shared with Plan's timeline rows. */
 :is(.tx-row, .timeline-event-row) { position: relative; }

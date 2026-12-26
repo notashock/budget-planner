@@ -56,8 +56,11 @@ class AcctLabel extends StatelessWidget {
 
 /// The rounded surface list (`.acct-inset`): hairlines between children.
 class AcctInset extends StatelessWidget {
-  const AcctInset({super.key, required this.children});
+  const AcctInset({super.key, required this.children, this.joined = const {}});
   final List<Widget> children;
+
+  /// Rows that belong to the one above, so no line is drawn between them.
+  final Set<int> joined;
 
   @override
   Widget build(BuildContext context) {
@@ -73,7 +76,7 @@ class AcctInset extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (i > 0) Divider(height: 1, thickness: 1, color: p.border),
+              if (i > 0 && !joined.contains(i)) Divider(height: 1, thickness: 1, color: p.border),
               c,
             ],
           ),

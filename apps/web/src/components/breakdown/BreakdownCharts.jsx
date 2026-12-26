@@ -27,10 +27,18 @@ export function EntryRows({ entries, noteOf, currencySymbol }) {
         const note = noteOf(t);
         const isIn = t.amount > 0 && !t.isMove;
         return (
-          <li key={t.id}>
-            <span className="bd-entry-name">{t.name}{note && <small>{note}</small>}</span>
-            <span className={`bd-entry-amount tabular-nums ${isIn ? 'is-in' : ''}`}>{isIn ? '+' : ''}{formatCurrency(Math.abs(t.amount), currencySymbol)}</span>
-          </li>
+          <React.Fragment key={t.id}>
+            <li>
+              <span className="bd-entry-name">{t.name}{note && <small>{note}</small>}</span>
+              <span className={`bd-entry-amount tabular-nums ${isIn ? 'is-in' : ''}`}>{isIn ? '+' : ''}{formatCurrency(Math.abs(t.amount), currencySymbol)}</span>
+            </li>
+            {t.refunds?.map((r) => (
+              <li key={r.id} className="is-refund">
+                <span className="bd-entry-name">{r.name}<small>{formatDisplayDate(r.date, true)}</small></span>
+                <span className="bd-entry-amount tabular-nums is-in">+{formatCurrency(r.amount, currencySymbol)}</span>
+              </li>
+            ))}
+          </React.Fragment>
         );
       })}
     </ul>

@@ -86,6 +86,39 @@ describe('GET /api/v1/reports/breakdown', () => {
     expect((await list(`?accountId=${bank.id}`, other.token)).status).toBe(404);
   });
 
+  it('takes a linked refund off its spend, in the reports and on the entries, and off no balance twice', async () => {
+    const user = await signUp('breakdown_refund');
+    const as = user.token;
+    const post = async (path, body) => (await request(app).post(path).set('Authorization', `Bearer ${as}`).send(body)).body.data;
+    const main = await post('/api/v1/accounts', { name: 'Main', type: 'bank', openingBalance: 100000, isPrimary: true });
+    const cash = await post('/api/v1/accounts', { name: 'Cash', type: 'wallet', openingBalance: 0 });
+    const row = { userId: user.user.id, status: 'successful', origin: 'spot', category: 'Clothes', isIncome: false, accountId: main.id };
+    const [shoes] = await db.insert(s.transactions).values({ ...row, name: 'Shoes', date: iso(40), amount: 9000 }).returning();
+    await db.insert(s.transactions).values([
+      { ...row, name: 'Shoes back', date: iso(0), amount: -2000, category: 'Refund', accountId: cash.id, refundTargetTransactionId: shoes.id },
+      { ...row, name: 'Loose', date: iso(0), amount: -100, category: 'Refund' }
+    ]);
+
+    const months = async (query = '') => (await get(`/api/v1/reports/breakdown${query}`, as)).body.data.months;
+    const key = (daysAgo) => iso(daysAgo).slice(0, 7);
+    const then = (list) => list.find((m) => m.key === key(40));
+    const all = await months();
+    expect(then(all)).toMatchObject({ spent: 7000, endBalance: 91000, categories: [{ name: 'Clothes', amount: 7000, count: 1 }] });
+    expect(all.at(-1)).toMatchObject({ spent: -100, endBalance: 93100 });
+    expect(then(await months(`?accountId=${main.id}`)).spent).toBe(7000);
+    expect((await months(`?accountId=${cash.id}`)).at(-1)).toMatchObject({ spent: 0, endBalance: 2000 });
+
+    const entries = async (day) => (await get(`/api/v1/reports/breakdown/${key(day).slice(0, 4)}/${Number(key(day).slice(5))}/entries`, as)).body.data;
+    expect(await entries(40)).toMatchObject([{ name: 'Shoes', amount: -7000, isSpend: true, refunds: [{ name: 'Shoes back', amount: 2000, date: iso(0) }] }]);
+    expect((await entries(0)).find((t) => t.name === 'Shoes back')).toMatchObject({ amount: 2000, isSpend: false });
+
+    const listed = (await get('/api/v1/transactions', as)).body.data;
+    const spend = listed.find((t) => t.name === 'Shoes');
+    expect(spend.amount).toBe(9000);
+    expect(spend.refunds).toMatchObject([{ name: 'Shoes back', amount: -2000, accountId: cash.id }]);
+    expect(listed.find((t) => t.name === 'Loose')).not.toHaveProperty('refunds');
+  });
+
   it("does not open another user's account, and shows a new user nothing", async () => {
     expect((await get(`/api/v1/reports/breakdown?accountId=${bank.id}`, other.token)).status).toBe(404);
     expect((await get('/api/v1/reports/breakdown', other.token)).body.data).toMatchObject({ months: [], years: [], recent: null });

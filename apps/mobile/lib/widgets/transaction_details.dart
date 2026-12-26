@@ -21,8 +21,8 @@ import 'web_icons.dart';
 /// What a transaction's card opens to: the details its row has no room for,
 /// and what can be done to it.
 ///
-/// Given a [transaction] (Transactions tab) or a [timelineEvent] (Plan
-/// timeline). A timeline event is resolved to its transaction through
+/// Given a [transaction] (Transactions tab), a [timelineEvent] (Plan
+/// timeline) or both. A timeline event is resolved to its transaction through
 /// `transactionId`, so it gets the same labels and actions; only events with no
 /// transaction behind them (the planned salary) are shown from the event
 /// alone, read-only.
@@ -156,6 +156,7 @@ class TransactionDetails extends StatelessWidget {
           _row(p, 'Category', v.category),
           _row(p, 'Account', v.accountLabel),
         ],
+        if (v.amountPaid case final paid?) _row(p, 'Amount paid', formatCurrency(paid, symbol: currencySymbol)),
         if (v.place case final place?)
           place.hasCoordinates ? _rowOf(p, 'Place', _PlaceLink(place)) : _row(p, 'Place', place.name),
         if (v.note != null) _row(p, 'Note', v.note!),
@@ -336,6 +337,9 @@ class _DetailView {
   final String sourceLabel;
   final String destinationLabel;
   final String statusLabel;
+
+  /// What a spend came to before its refunds; null when it has none.
+  final int? amountPaid;
   final bool isPlanned;
 
   /// Set when the transaction can be edited in the entry sheet.
@@ -358,6 +362,7 @@ class _DetailView {
     this.sourceLabel = 'Source Account',
     this.destinationLabel = 'Destination Account',
     required this.statusLabel,
+    this.amountPaid,
     this.isPlanned = false,
     this.editable,
     this.payable,
@@ -398,6 +403,7 @@ class _DetailView {
       sourceLabel: TransactionDetails._accountLabel(budget.accountForEntry(t.accountId)),
       destinationLabel: TransactionDetails._accountLabel(budget.accountForEntry(t.destinationAccountId)),
       statusLabel: status,
+      amountPaid: budget.transactionLists.refunds.refundsOf(t).isEmpty ? null : t.amount,
       isPlanned: t.isPlanned,
       editable: canEdit ? t : null,
       payable: t.isPlanned ? t : null,

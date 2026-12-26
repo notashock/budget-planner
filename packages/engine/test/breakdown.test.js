@@ -279,3 +279,44 @@ describe('listEntries', () => {
     expect(listed).toEqual(spent);
   });
 });
+
+describe('refunds linked to a spend', () => {
+  const periods = [{ id: 'nov', year: 2026, month: 11 }, { id: 'dec', year: 2026, month: 12 }];
+  const shoes = e('2026-11-20', 1000, { id: 'shoes', monthId: 'nov', name: 'Shoes', category: 'Clothes', accountId: 'a' });
+  const back = e('2026-12-03', -300, { id: 'back', monthId: 'dec', name: 'Shoes refund', category: 'Refund', accountId: 'b', refundTargetTransactionId: 'shoes' });
+  const refundOf = { date: shoes.date, monthId: 'nov', category: 'Clothes', origin: shoes.origin, goalId: null, isBill: false, accountId: 'a' };
+  const first = e('2026-11-01', 10, { id: 'tea', monthId: 'nov', accountId: 'a' });
+  const build = (accountId = null) => buildBreakdown({ entries: [first, shoes, { ...back, refundOf }], periods, today: '2026-12-10', balanceNow: 500, accountId });
+
+  it("comes off the spend's day, month and category, while balances move on its own day", () => {
+    const b = build();
+    const [nov, dec] = [month(b, '2026-11'), month(b, '2026-12')];
+    expect(nov.spent).toBe(710);
+    expect(nov.categories.find((c) => c.name === 'Clothes')).toMatchObject({ amount: 700, count: 1 });
+    expect(nov.everydayByDay[19]).toBe(700);
+    expect(dec.spent).toBe(0);
+    expect(dec.endBalance).toBe(500);
+    expect(nov.endBalance).toBe(200);
+    expect(b.years[0].categories.some((c) => c.name === 'Refund')).toBe(false);
+  });
+
+  it("lowers the spending of the spend's account, and is only money back on the account it was paid to", () => {
+    expect(month(build('a'), '2026-11')).toMatchObject({ spent: 710, endBalance: 500 });
+    const onB = month(build('b'), '2026-12');
+    expect(onB).toMatchObject({ spent: 0, moneyOut: -300, endBalance: 500 });
+  });
+
+  it('lists the spend at its net amount with the refund under it', () => {
+    const list = (m) => listEntries({ entries: [first, { ...shoes, refunds: [back] }, back], periods, today: '2026-12-10', year: 2026, month: m });
+    const spend = list(11).find((t) => t.id === 'shoes');
+    expect(spend).toMatchObject({ amount: -700, isSpend: true, isMove: false, refunds: [{ id: 'back', date: '2026-12-03', name: 'Shoes refund', amount: 300 }] });
+    // Its spend is in another month: listed as money in, and not as spending
+    expect(list(12)).toEqual([{ id: 'back', date: '2026-12-03', name: 'Shoes refund', category: 'Refund', amount: 300, isMove: false, isSpend: false }]);
+    expect(list(null).map((t) => t.id)).toEqual(['tea', 'shoes']);
+  });
+
+  it('a spend refunded in full stays listed at zero', () => {
+    const [t] = listEntries({ entries: [shoes, { ...back, amount: -1000 }], periods, today: '2026-12-10', year: 2026, month: 11 });
+    expect(t).toMatchObject({ id: 'shoes', amount: 0, isMove: false, isSpend: true });
+  });
+});

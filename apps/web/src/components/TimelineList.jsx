@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { formatCurrency, formatDisplayDate, formatEntryTime } from '@budget/engine';
+import { formatCurrency, formatDisplayDate, formatEntryTime, isLinkedRefund, linkRefunds } from '@budget/engine';
 import {
   MapPinIcon,
   CalendarIcon,
@@ -16,6 +16,47 @@ import { Fold } from './motion/Fold.jsx';
 import { isCardSpending } from './PlanCards.jsx';
 import { MotionList } from './motion/MotionList.jsx';
 import { localTodayIso } from '../utils/localDate.js';
+
+/**
+ * Events with each spend at its net amount and its refunds right under it, on the spend's day, whichever
+ * day or month they came on. A refund whose spend is not listed keeps its own place.
+ */
+function nestRefundEvents(shown, all, transactions) {
+  const byId = new Map(transactions.map((t) => [String(t.id || t._id), t]));
+  const links = linkRefunds(transactions);
+  const listed = new Set(shown.map((evt) => String(evt.transactionId)));
+  return shown.flatMap((evt) => {
+    const tx = evt.transactionId && byId.get(String(evt.transactionId));
+    if (!tx) return [evt];
+    if (isLinkedRefund(tx) && listed.has(String(tx.refundTargetTransactionId))) return [];
+    const refunds = links.refundsOf(tx);
+    if (refunds.length === 0) return [evt];
+    return [{ ...evt, displayAmount: 0 - links.netAmount(tx), paidAmount: tx.amount }, ...refunds.map((refund) => {
+      const id = String(refund.id || refund._id);
+      const own = all.find((e) => String(e.transactionId) === id);
+      // One from another month has no event here: the account it was paid to is all its row needs
+      const { cardAccountId, bankAccountId, walletId } = own || { cardAccountId: refund.accountId, bankAccountId: refund.accountId };
+      return {
+        ...own,
+        transactionId: id,
+        transaction: refund,
+        itemType: 'actual-refund',
+        isActual: true,
+        isCardSpend: own ? own.isCardSpend : refund.accountType === 'credit_card',
+        cardAccountId,
+        bankAccountId,
+        walletId,
+        label: refund.name || 'Refund',
+        category: refund.category,
+        displayAmount: Math.abs(refund.amount),
+        loggedAt: refund.loggedAt,
+        date: evt.date,
+        day: evt.day,
+        refundDate: refund.date
+      };
+    })];
+  });
+}
 
 export function TimelineList({
   events = [],
@@ -194,7 +235,11 @@ export function TimelineList({
   const now = new Date();
   const todayStr = localTodayIso(now);
   // The month that holds today lists only today's entries; other months list every day
-  const filteredEvents = todayOnly ? processedEvents.filter((evt) => evt.date === todayStr) : processedEvents;
+  const filteredEvents = useMemo(() => nestRefundEvents(
+    todayOnly ? processedEvents.filter((evt) => evt.date === todayStr) : processedEvents,
+    processedEvents,
+    transactions || []
+  ), [processedEvents, transactions, todayOnly, todayStr]);
 
   const [shownEvents, listEnd] = useGrowingList(filteredEvents, `${normSelectedId}|${todayOnly}`);
 
@@ -230,8 +275,11 @@ export function TimelineList({
   filteredEvents.forEach((evt) => {
     const g = dayGroups.get(evt.date) || { net: 0, count: 0 };
     const amt = cardId && !isCardSpending(evt, cardId) ? 0 : Number(evt.displayAmount);
-    g.net += Number.isFinite(amt) ? amt : 0;
-    g.count += 1;
+    // A refund under its spend is already in the spend's net amount
+    if (!evt.refundDate) {
+      g.net += Number.isFinite(amt) ? amt : 0;
+      g.count += 1;
+    }
     dayGroups.set(evt.date, g);
   });
 
@@ -315,7 +363,7 @@ export function TimelineList({
             const bId = evt.bankAccountId ? String(evt.bankAccountId._id || evt.bankAccountId.id || evt.bankAccountId) : '';
             const wId = evt.walletId ? String(evt.walletId._id || evt.walletId.id || evt.walletId) : '';
             const isWallet = Boolean(wId || evt.walletId || evt.accountType === 'wallet' || evt.sourceType === 'wallet');
-            const accountName = isFilteringAccount && selectedAccount
+            const accountName = isFilteringAccount && selectedAccount && !evt.refundDate
               ? selectedAccount.name
               : evt.isCardSpend
                 ? (accountMap.get(String(evt.cardAccountId || '')) || 'Credit card')
@@ -366,15 +414,15 @@ export function TimelineList({
             // the card now. A transfer names both accounts, so no single balance fits it.
             const card = evt.isCardSpend ? (creditCards || []).find((c) => String(c.id || c._id) === String(evt.cardAccountId)) : null;
             const ownBalance = !isFilteringAccount && !isTransfer && evt.accountBalanceAfter != null;
-            const shownBalance = evt.isCardSpend
+            const shownBalance = evt.refundDate ? null : evt.isCardSpend
               ? card && (card.unbilled ?? card.unbilledSoFar)
               : isTransfer && !isFilteringAccount ? null : ownBalance ? evt.accountBalanceAfter : evt.displayBalance;
 
             const isOpen = openId === rowIds[idx];
             const target = isOpen ? resolveTargetItem(evt) : null;
-            const entryTime = formatEntryTime(evt);
+            const entryTime = formatEntryTime(evt.refundDate ? evt.transaction : evt);
             const floorVal = safetyFloor || 0;
-            const isBreached = evt.isBreach || (floorVal > 0 && evt.displayBalance < floorVal);
+            const isBreached = !evt.refundDate && (evt.isBreach || (floorVal > 0 && evt.displayBalance < floorVal));
             const isNearFloor = !isBreached && floorVal > 0 && evt.displayBalance <= floorVal * 1.15;
             const healthClass = isBreached ? 'balance-breached' : (isNearFloor ? 'balance-warning' : 'balance-healthy');
 
@@ -409,7 +457,7 @@ export function TimelineList({
                 <div
                   data-row={rowIds[idx]}
                   data-value={rowValue(evt)}
-                  className={`apple-tx-row tx-card timeline-card timeline-event-row ${isOpen ? 'is-open ' : ''}${isBreached ? 'row-breached' : ''} ${isPlanned ? 'planned' : 'settled'} ${cardTypeClass}`}
+                  className={`apple-tx-row tx-card timeline-card timeline-event-row ${evt.refundDate ? 'is-refund ' : ''}${isOpen ? 'is-open ' : ''}${isBreached ? 'row-breached' : ''} ${isPlanned ? 'planned' : 'settled'} ${cardTypeClass}`}
                 >
                   {/* Same round button as the Planned list on Transactions */}
                   {isPlanned && (
@@ -443,6 +491,7 @@ export function TimelineList({
                     <div className="tx-card-account">
                       <span className="tx-account-name timeline-event-type">
                         {isTransfer ? String(evt.transferDetail || 'Transfer').replace(/^transfer • /, '') : accountName}
+                        {evt.refundDate && ` · ${formatDisplayDate(evt.refundDate, true)}`}
                       </span>
                     </div>
                     {shownBalance != null && (
@@ -488,11 +537,12 @@ export function TimelineList({
                   <Fold open={isOpen} reveal className="tx-row-fold">
                     <TransactionDetails
                       rows={[
-                        ['Type', isTransfer ? 'Transfer' : isCredit ? 'Income' : 'Spend'],
+                        ['Type', isTransfer ? 'Transfer' : evt.refundDate || isLinkedRefund(target) ? 'Refund' : isCredit ? 'Income' : 'Spend'],
                         // An overdue payment sits on the day the forecast expects it: say when it was due
-                        ['Date', [formatDisplayDate((evt.isPending && evt.dueDate) || evt.date, true), entryTime].filter(Boolean).join(', ')],
+                        ['Date', [formatDisplayDate((evt.isPending && evt.dueDate) || evt.refundDate || evt.date, true), entryTime].filter(Boolean).join(', ')],
                         !isTransfer && ['Category', evt.category || target?.category],
                         ['Account', isTransfer ? String(evt.transferDetail || '').replace(/^transfer • /, '') : accountName],
+                        evt.paidAmount && ['Amount paid', formatCurrency(evt.paidAmount, currencySymbol)],
                         placeRow(target),
                         ['Note', target?.note !== evt.label && target?.note],
                         ['Status', isOverdue ? 'Planned · Overdue' : isDue ? 'Planned · Due soon' : isPlanned ? 'Planned' : 'Paid', isPlanned ? 'warn' : 'good'],

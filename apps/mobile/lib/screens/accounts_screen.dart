@@ -224,6 +224,9 @@ class AccountPage extends StatelessWidget {
         .where((t) => t.isSuccessful && (t.accountId == acc.id || t.destinationAccountId == acc.id))
         .toList()
       ..sort((a, b) => b.date.compareTo(a.date));
+    // A refund counts with its spend, not as one of the eight
+    final links = budget.transactionLists.refunds;
+    final recentRows = links.nest(recent.where((t) => !recent.contains(links.spendOf(t))).take(8).toList());
 
     void openTransfer({int? amount}) => showModalBottomSheet(
           context: context,
@@ -361,14 +364,18 @@ class AccountPage extends StatelessWidget {
               title: 'Recent activity',
               child: recent.isEmpty
                   ? const AcctEmpty(label: 'Nothing paid in or out this month yet.')
-                  : AcctInset(children: [
-                      for (final t in recent.take(8))
+                  : AcctInset(joined: {
+                      for (final (i, row) in recentRows.indexed)
+                        if (row.of != null) i,
+                    }, children: [
+                      for (final (tx: t, :of) in recentRows)
                         () {
                           final incoming = t.destinationAccountId == acc.id ||
                               (t.accountId == acc.id &&
-                                  (t.isIncome || t.origin == TxOrigin.heldIn || t.origin == TxOrigin.lentRepaid));
+                                  (t.isIncome || t.amount < 0 || t.origin == TxOrigin.heldIn || t.origin == TxOrigin.lentRepaid));
                           return _kv(
                             p,
+                            indent: of == null ? 0 : 16,
                             Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                               Text([t.name, t.category].firstWhere((s) => s.isNotEmpty, orElse: () => 'Transaction'),
                                   maxLines: 1,
@@ -377,7 +384,7 @@ class AccountPage extends StatelessWidget {
                               const SizedBox(height: 2),
                               Text(formatEntryDate(t.date, t.loggedAt), style: AppTypography.inter(fontSize: 12, color: p.textMuted)),
                             ]),
-                            Text('${incoming ? '+' : '−'}${formatCurrency(t.amount.abs())}',
+                            Text('${incoming ? '+' : '−'}${formatCurrency(links.netAmount(t).abs())}',
                                 style: AppTypography.inter(fontSize: 15, fontWeight: FontWeight.w600, color: incoming ? p.good : p.text)),
                           );
                         }(),
@@ -390,8 +397,8 @@ class AccountPage extends StatelessWidget {
   }
 
   /// `.acct-kv`: label left, value right.
-  Widget _kv(AppPalette p, Widget left, Widget right) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+  Widget _kv(AppPalette p, Widget left, Widget right, {double indent = 0}) => Padding(
+        padding: EdgeInsets.fromLTRB(14 + indent, 12, 14, 12),
         child: DefaultTextStyle.merge(
           style: AppTypography.inter(fontSize: 15, color: p.text),
           child: Row(children: [Expanded(child: left), const SizedBox(width: 12), right]),

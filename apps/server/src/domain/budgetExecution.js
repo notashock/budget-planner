@@ -15,6 +15,7 @@ import { PersonFundService, resolveCoveringMonth } from './personFundService.js'
 import { CardService } from './cardService.js';
 import { TransferService } from './transferService.js';
 import { newRecurringPlan } from './recurringPlans.js';
+import { attachRefunds, loadLinkedRefunds } from './refundLinks.js';
 import { locationFields } from './entryLocation.js';
 import { monthAfterSalary, salaryTxCondition } from './monthHelpers.js';
 import { grownMinimumBalance } from './minimumBalance.js';
@@ -160,9 +161,10 @@ export const BudgetExecution = {
       throw new NotFoundError(`Month ${year}-${monthNum} not found`);
     }
 
-    const userSettings = await db.query.settings.findFirst({
-      where: eq(s.settings.userId, userId)
-    });
+    const [userSettings, linkedRefunds] = await Promise.all([
+      db.query.settings.findFirst({ where: eq(s.settings.userId, userId) }),
+      loadLinkedRefunds(userId)
+    ]);
     const dueWindowDays = userSettings?.dueWindowDays ?? 3;
 
     const now = localNow();
@@ -200,7 +202,7 @@ export const BudgetExecution = {
       orderBy: [asc(s.transactions.date), asc(s.transactions.createdAt)]
     });
 
-    const withDerived = transactions.map((tx) => {
+    const withDerived = attachRefunds(transactions, linkedRefunds).map((tx) => {
       const derivedStatus = deriveTransactionState(tx, todayStr, dueWindowDays);
       return {
         ...tx,
@@ -1375,9 +1377,10 @@ export const BudgetExecution = {
    * Lists all transactions across dates/periods (for irregular earners or global ledger view).
    */
   async listAllTransactions(userId, query = {}) {
-    const userSettings = await db.query.settings.findFirst({
-      where: eq(s.settings.userId, userId)
-    });
+    const [userSettings, linkedRefunds] = await Promise.all([
+      db.query.settings.findFirst({ where: eq(s.settings.userId, userId) }),
+      loadLinkedRefunds(userId)
+    ]);
     const dueWindowDays = userSettings?.dueWindowDays ?? 3;
 
     const now = localNow();
@@ -1428,7 +1431,7 @@ export const BudgetExecution = {
         ])).flat().sort((a, b) => String(b.date).localeCompare(String(a.date)) || b.createdAt - a.createdAt)
       : await fetchRows();
 
-    const withDerived = transactions.map((tx) => {
+    const withDerived = attachRefunds(transactions, linkedRefunds).map((tx) => {
       const derivedStatus = deriveTransactionState(tx, todayStr, dueWindowDays);
       return {
         ...tx,

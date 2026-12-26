@@ -12,6 +12,7 @@ import '../modals/cancel_with_undo.dart';
 import '../modals/mark_paid_modal.dart';
 import '../modals/pay_with_undo.dart';
 import '../modals/reclassify_held_lent_sheet.dart';
+import '../models/refund_links.dart';
 import '../models/transaction.dart';
 import '../models/transaction_lists.dart';
 import '../widgets/add_button_scroll.dart';
@@ -232,28 +233,40 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
 
   /// Account filter, then every search word in name, note, place, category or
   /// account names, or as the start of the amount.
-  List<Transaction> _filter(List<Transaction> list, Map<String, String> names) {
+  ///
+  /// A refund comes with its spend, and finds it.
+  List<Transaction> _filter(List<Transaction> list, Map<String, String> names, RefundLinks links) {
     final tokens = _search.text.trim().toLowerCase().split(RegExp(r'\s+')).where((t) => t.isNotEmpty).toList();
     final account = _filters.accountId;
-    return list.where((t) {
-      if (account != null && t.accountId != account && !(t.kind == TxKind.transfer && t.destinationAccountId == account)) {
-        return false;
-      }
-      if (tokens.isEmpty) return true;
+    bool inAccount(Transaction t) =>
+        account == null || t.accountId == account || (t.kind == TxKind.transfer && t.destinationAccountId == account);
+    bool found(Transaction t) {
       final hay = '${t.name} ${t.note} ${t.location ?? ''} ${t.category} ${names[t.accountId] ?? ''} ${names[t.destinationAccountId] ?? ''}'
           .toLowerCase();
-      final amount = (t.displayAmount.abs() / 100).toStringAsFixed(2);
-      return tokens.every((w) =>
-          hay.contains(w) || (_amountWord.hasMatch(w) && amount.startsWith(w.replaceAll(RegExp(r'[^\d.]'), ''))));
+      bool matches(int minor) {
+        final amount = (minor.abs() / 100).toStringAsFixed(2);
+        return tokens.every((w) =>
+            hay.contains(w) || (_amountWord.hasMatch(w) && amount.startsWith(w.replaceAll(RegExp(r'[^\d.]'), ''))));
+      }
+
+      return matches(t.displayAmount) || (!t.isPlanned && matches(links.netAmount(t)));
+    }
+
+    return list.where((t) {
+      if (!inAccount(t)) return false;
+      final spend = links.spendOf(t);
+      if (spend != null && inAccount(spend)) return false;
+      return tokens.isEmpty || found(t) || links.refundsOf(t).any(found);
     }).toList();
   }
 
-  void _sortList(List<Transaction> list, {required bool planned}) {
+  void _sortList(List<Transaction> list, RefundLinks links, {required bool planned}) {
     int rank(Transaction t) => switch (t.schedule) { TxSchedule.overdue => 0, TxSchedule.due => 1, _ => 2 };
     String date(Transaction t) => planned ? t.dueDate : t.date;
+    int size(Transaction t) => planned ? t.displayAmount : links.netAmount(t).abs();
     list.sort((a, b) => switch (_filters.sort) {
-          TxSort.amountDesc => b.displayAmount - a.displayAmount,
-          TxSort.amountAsc => a.displayAmount - b.displayAmount,
+          TxSort.amountDesc => size(b) - size(a),
+          TxSort.amountAsc => size(a) - size(b),
           TxSort.oldest => date(a) != date(b) ? date(a).compareTo(date(b)) : compareLoggedAt(a, b),
           TxSort.recent when planned => rank(a) != rank(b) ? rank(a) - rank(b) : date(a).compareTo(date(b)),
           TxSort.recent => date(a) != date(b) ? date(b).compareTo(date(a)) : compareLoggedAt(b, a),
@@ -272,15 +285,17 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     final p = context.palette;
     final planned = _filters.planned;
 
-    final paid = _filter(lists.recorded, names);
-    _sortList(paid, planned: false);
+    // A spend shows what it came to after its refunds, which sit under it
+    final links = lists.refunds;
+    final paid = _filter(lists.recorded, names, links);
+    _sortList(paid, links, planned: false);
     // A payment waiting on this phone for a connection is no longer "to pay"
     final waiting = context.select<BudgetProvider, String>(
         (b) => [for (final t in lists.planned) if (b.isPaymentPending(t.id)) t.id].join(','));
     final plannedAll = lists.planned.where((t) => !_leaving.contains(t.id) && !waiting.contains(t.id)).toList();
     final status = _filters.status;
-    final shownPlanned = _filter(plannedAll, names).where((t) => status == null || t.schedule == status).toList();
-    _sortList(shownPlanned, planned: true);
+    final shownPlanned = _filter(plannedAll, names, links).where((t) => status == null || t.schedule == status).toList();
+    _sortList(shownPlanned, links, planned: true);
     final overdue = plannedAll.where((t) => t.schedule == TxSchedule.overdue).length;
     final due = plannedAll.where((t) => t.schedule == TxSchedule.due).length;
 
@@ -305,7 +320,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
           child: _panel(p, [
             _searchRow(p),
             _tabs(p, paid.length, shownPlanned.length, overdue, due),
-          ], _spending(lists.recorded, month, currency, shown: !planned && !_searching)),
+          ], _spending(lists, month, currency, shown: !planned && !_searching)),
         ),
       ),
     );
@@ -362,21 +377,22 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                 key: ValueKey((planned, _filters.sort, _filters.accountId, status, year, month)),
                 still: _search.text, // typing finds rows, it doesn't add or remove them
                 children: [
-                  for (final (i, g) in _groups(list, planned: planned, grouped: grouped).indexed) ...[
+                  for (final (i, g) in _groups(list, links, planned: planned, grouped: grouped).indexed) ...[
                     if (g.label != null)
                       Padding(
                         key: ValueKey('day-${g.label}'),
                         padding: EdgeInsets.only(top: i > 0 ? 6 : 0),
                         child: _dayHeader(p, g.label!, g.overdue),
                       ),
-                    for (final (j, tx) in g.items.indexed)
+                    for (final (j, (:tx, of: spend)) in g.rows.indexed)
                       FadeSlideIn(
                         // With its day: an entry moved to another date folds out here and in there
                         key: ValueKey('${tx.id}@${g.label}'),
                         child: ExpandingCard(
                           first: j == 0,
-                          last: j == g.items.length - 1,
-                          glow: Object.hash(tx.name, tx.note, tx.category, tx.displayAmount, tx.accountId, tx.location, tx.loggedAt),
+                          last: j == g.rows.length - 1,
+                          joined: j + 1 < g.rows.length && g.rows[j + 1].of != null,
+                          glow: Object.hash(tx.name, tx.note, tx.category, planned ? tx.displayAmount : links.netAmount(tx), tx.accountId, tx.location, tx.loggedAt),
                           details: tx.id == _open
                               ? TransactionDetails(
                                   transaction: tx,
@@ -387,7 +403,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                               : null,
                           child: planned
                               ? _plannedRow(context, p, tx, currency, names, grouped)
-                              : _paidRow(context, p, tx, currency, names, lists, grouped),
+                              : _paidRow(context, p, tx, currency, names, links, grouped, underSpend: spend != null),
                         ),
                       ),
                   ],
@@ -535,8 +551,8 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
       );
 
   // ---- "Spending in November ▇▅▃ ₹X" (web SpendingCard) ---------------------
-  Widget _spending(List<Transaction> recorded, int? month, String currency, {required bool shown}) {
-    final spend = spendByCategory(recorded);
+  Widget _spending(TransactionLists lists, int? month, String currency, {required bool shown}) {
+    final spend = spendByCategory(lists);
     const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
     final monthName = month != null && month >= 1 && month <= 12 ? monthNames[month - 1] : 'this month';
     return FoldOpen(
@@ -553,12 +569,13 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   }
 
   // ---- Day-grouped list ---------------------------------------------------
-  List<_DayGroup> _groups(List<Transaction> list, {required bool planned, required bool grouped}) {
-    if (!grouped) return [_DayGroup(null, false, list)];
+  List<_DayGroup> _groups(List<Transaction> list, RefundLinks links, {required bool planned, required bool grouped}) {
+    if (!grouped) return [_DayGroup(null, false, links.nest(list))];
     final today = _today();
     final groups = <_DayGroup>[];
     final byKey = <String, _DayGroup>{};
-    for (final tx in list) {
+    for (final row in links.nest(list)) {
+      final tx = row.of ?? row.tx; // a refund is listed on its spend's day
       final overdue = planned && tx.schedule == TxSchedule.overdue;
       final raw = planned ? tx.dueDate : tx.date;
       final day = raw.length >= 10 ? raw.substring(0, 10) : raw;
@@ -569,7 +586,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
         byKey[key] = g;
         overdue ? groups.insert(0, g) : groups.add(g);
       }
-      g.items.add(tx);
+      g.rows.add(row);
     }
     return groups;
   }
@@ -598,14 +615,14 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
       );
 
   Widget _rowBody(AppPalette p, {Widget? leading, required String title, required List<Widget> tags, required String caption,
-      required Widget amount, Widget? trailing, Color? titleColor, required bool open}) {
+      required Widget amount, Widget? trailing, Color? titleColor, required bool open, bool nested = false}) {
     return Semantics(
       expanded: open,
       child: ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 58),
       child: Row(children: [
         // The 48 dp tap areas of the leading and trailing buttons sit where web's padding is.
-        leading ?? const SizedBox(width: 14),
+        leading ?? SizedBox(width: nested ? 30 : 14),
         Expanded(
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 10),
@@ -616,7 +633,10 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                   child: Text(title,
                       maxLines: open ? 4 : 1,
                       overflow: TextOverflow.ellipsis,
-                      style: AppTypography.inter(fontSize: 15, fontWeight: FontWeight.w500, color: titleColor ?? p.text)),
+                      style: AppTypography.inter(
+                          fontSize: nested ? 14 : 15,
+                          fontWeight: FontWeight.w500,
+                          color: titleColor ?? (nested ? p.textSecondary : p.text))),
                 ),
                 for (final t in tags) ...[const SizedBox(width: 6), Flexible(child: t)],
               ]),
@@ -637,10 +657,9 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   }
 
   Widget _paidRow(BuildContext context, AppPalette p, Transaction tx, String currency, Map<String, String> names,
-      TransactionLists lists, bool grouped) {
+      RefundLinks links, bool grouped, {required bool underSpend}) {
     final kind = tx.kind;
     final isTransfer = kind == TxKind.transfer;
-    final isRefund = kind == TxKind.refund;
     final isCredit = tx.flow == MoneyFlow.moneyIn;
     final passTag = switch (tx.origin) {
       TxOrigin.heldIn => 'Held',
@@ -649,7 +668,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
       TxOrigin.lentRepaid => 'Repaid',
       _ => null,
     };
-    final amount = formatCurrency(tx.displayAmount, symbol: currency);
+    final amount = formatCurrency(links.netAmount(tx).abs(), symbol: currency);
     // A transfer nobody named goes by its note, such as 'Visa bill'
     const unnamed = 'Inter-Account Transfer';
     final title = isTransfer
@@ -660,16 +679,10 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
         : (names[tx.accountId] ?? 'Default Account');
     // Time, category and place are inside the card
     final caption = [
-      if (!grouped) formatDisplayDate(tx.date),
+      if (!grouped || underSpend) formatDisplayDate(tx.date),
       accountText,
       if (tx.note.isNotEmpty && tx.note != title) tx.note,
     ].join(' · ');
-    Transaction? original;
-    if (isRefund && tx.refundTargetTransactionId != null) {
-      for (final o in lists.recorded) {
-        if (o.id == tx.refundTargetTransactionId) original = o;
-      }
-    }
     final canEdit = canEditTransaction(tx);
 
     return SwipeRow(
@@ -680,12 +693,13 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
         child: _rowBody(
           p,
           open: tx.id == _open,
+          nested: underSpend,
           title: title,
           tags: [
             if (tx.origin == TxOrigin.goal) _tag('Goal', const Color(0xFF8B5CF6), const Color(0x1A8B5CF6)),
             if (passTag != null) _tag(passTag, p.indigo, p.indigo.withValues(alpha: 0.1)),
-            if (isRefund && tx.refundTargetTransactionId != null)
-              _tag('Refund for ${original?.name ?? 'an earlier spend'}', p.textMuted, p.surfaceSubtle),
+            if (RefundLinks.isLinked(tx) && !underSpend)
+              _tag('Refund for ${links.spendOf(tx)?.name ?? 'an earlier spend'}', p.textMuted, p.surfaceSubtle),
           ],
           caption: caption,
           amount: Text(isTransfer ? amount : '${isCredit ? '+' : '−'}$amount',
@@ -889,10 +903,10 @@ class _Spending extends StatelessWidget {
 
 /// Web's "⋯" trigger, drawn (the glyph is missing from some phone fonts).
 class _DayGroup {
-  _DayGroup(this.label, this.overdue, this.items);
+  _DayGroup(this.label, this.overdue, this.rows);
   final String? label;
   final bool overdue;
-  final List<Transaction> items;
+  final List<({Transaction tx, Transaction? of})> rows;
 }
 
 const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -927,17 +941,18 @@ class SpendByCategory {
   final List<SpendCategory> categories;
 }
 
-/// Web's "Spending in {Month}": paid spends (no income, transfers, held/lent
-/// or refunds) by category, largest first, top 5 plus "Other"
+/// Web's "Spending in {Month}": paid spends less their refunds (no income,
+/// transfers or held/lent) by category, largest first, top 5 plus "Other"
 /// (engine groupSpendByCategory).
-SpendByCategory spendByCategory(List<Transaction> recorded, {int topN = 5}) {
+SpendByCategory spendByCategory(TransactionLists lists, {int topN = 5}) {
   final byKey = <String, (String, int)>{};
-  for (final t in recorded) {
-    if (t.kind != TxKind.expense || t.amount <= 0) continue;
+  for (final t in lists.recorded) {
+    final amount = lists.refunds.netAmount(t);
+    if (t.kind != TxKind.expense || amount <= 0) continue;
     final name = t.category.trim().isEmpty ? 'Uncategorised' : t.category.trim();
     final key = name.toLowerCase();
     final prev = byKey[key];
-    byKey[key] = (prev?.$1 ?? name, (prev?.$2 ?? 0) + t.amount);
+    byKey[key] = (prev?.$1 ?? name, (prev?.$2 ?? 0) + amount);
   }
   var cats = byKey.values.map((e) => SpendCategory(e.$1, e.$2)).toList()
     ..sort((a, b) => b.total != a.total ? b.total - a.total : a.name.compareTo(b.name));

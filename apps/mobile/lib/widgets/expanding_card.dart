@@ -12,12 +12,16 @@ class ExpandingCard extends StatelessWidget {
     super.key,
     required this.first,
     required this.last,
+    this.joined = false,
     this.details,
     this.glow = 0,
     required this.child,
   });
 
   final bool first, last;
+
+  /// The next row belongs to this one (a refund under its spend): no line between.
+  final bool joined;
 
   /// What it opens to; null while closed.
   final Widget? details;
@@ -35,7 +39,7 @@ class ExpandingCard extends StatelessWidget {
       borderRadius: BorderRadius.vertical(top: first ? r : Radius.zero, bottom: last ? r : Radius.zero),
       clipBehavior: Clip.antiAlias,
       child: DecoratedBox(
-        decoration: BoxDecoration(border: last ? null : Border(bottom: BorderSide(color: p.border))),
+        decoration: BoxDecoration(border: last || joined ? null : Border(bottom: BorderSide(color: p.border))),
         child: UpdateGlow(
           value: glow,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [

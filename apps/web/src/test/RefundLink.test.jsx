@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { UnifiedEntryModal } from '../components/UnifiedEntryModal.jsx';
 import { TransactionsScreen } from '../screens/TransactionsScreen.jsx';
+import { TimelineList } from '../components/TimelineList.jsx';
 import { api } from '../api.js';
 import { fillPlace } from './placeHelper.js';
 
@@ -112,10 +113,43 @@ describe('Refunds can be linked to the spend they reverse', () => {
     expect(screen.queryByRole('button', { name: /Refund for/ })).not.toBeInTheDocument();
   });
 
-  it('the Transactions list says which spend a refund is for', () => {
-    const refund = { _id: 'r1', id: 'r1', name: 'Shoe refund', amount: -150000, date: '2026-11-16', status: 'successful', origin: 'spot', category: 'Health', accountId: 'w1', refundTargetTransactionId: 't1' };
-    render(<TransactionsScreen transactions={[shoes, refund]} bankAccounts={[bank]} wallets={[wallet]} currencySymbol="₹" onDeleteTransaction={vi.fn()} />);
-    expect(screen.getByTestId('refund-for-tag')).toHaveTextContent('Refund for Running shoes');
+  const refund = { _id: 'r1', id: 'r1', name: 'Shoe refund', amount: -150000, date: '2026-11-16', status: 'successful', origin: 'spot', category: 'Refund', accountId: 'b1', refundTargetTransactionId: 't1' };
+  const named = { ...shoes, name: 'Running shoes' };
+  const list = (transactions) => render(<TransactionsScreen transactions={transactions} bankAccounts={[bank]} wallets={[wallet]} currencySymbol="₹" month={{ year: 2026, month: 11 }} onDeleteTransaction={vi.fn()} />);
+  const rows = (container) => [...container.querySelectorAll('.tx-row')].map((r) => [r.dataset.row, r.querySelector('.tx-amount-display').textContent, r.classList.contains('is-refund')]);
+
+  it('Transactions shows the spend at its net amount with the refund under it, on the spend\'s day', () => {
+    const { container } = list([named, tea, refund]);
+    expect(rows(container)).toEqual([['t2', '−₹20.00', false], ['t1', '−₹3,000.00', false], ['r1', '+₹1,500.00', true]]);
+    expect(container.querySelector('[data-row="r1"] .tx-row-caption')).toHaveTextContent(/16 Nov.*Main Bank/);
+    expect(screen.queryByTestId('refund-for-tag')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Spending in November/ })).toHaveTextContent('₹3,020');
+    fireEvent.click(screen.getByRole('button', { name: 'Running shoes' }));
+    expect(screen.getByText('Amount paid').nextSibling).toHaveTextContent('₹4,500.00');
+  });
+
+  it('a search that finds the refund shows it with its spend', () => {
+    const { container } = list([named, tea, refund]);
+    fireEvent.change(screen.getByLabelText('Search transactions'), { target: { value: 'shoe refund' } });
+    expect(rows(container).map((r) => r[0])).toEqual(['t1', 'r1']);
+  });
+
+  it('a refund from another month still counts, and there keeps its own row', () => {
+    const later = { ...refund, date: '2026-12-02' };
+    const first = list([{ ...named, refunds: [later] }]);
+    expect(rows(first.container)).toEqual([['t1', '−₹3,000.00', false], ['r1', '+₹1,500.00', true]]);
+    first.unmount();
+    const second = list([later]);
+    expect(rows(second.container)).toEqual([['r1', '+₹1,500.00', false]]);
+    expect(screen.getByTestId('refund-for-tag')).toHaveTextContent('Refund for an earlier spend');
+  });
+
+  it("Plan's timeline shows it the same way", () => {
+    const event = (tx, over) => ({ date: tx.date, day: Number(tx.date.slice(8)), label: tx.title || tx.name, amount: -tx.amount, balanceAfter: 1000000, itemType: 'unplanned-transaction', isActual: true, transactionId: tx.id, walletId: 'w1', ...over });
+    const { container } = render(<TimelineList transactions={[shoes, tea, refund]} events={[event(shoes), event(tea), event(refund, { bankAccountId: 'b1', walletId: null })]} month={{ year: 2026, month: 11 }} bankAccounts={[bank]} wallets={[wallet]} />);
+    expect([...container.querySelectorAll('.timeline-event-row')].map((r) => [r.querySelector('.timeline-event-label').textContent, r.querySelector('.timeline-event-amount').textContent, r.classList.contains('is-refund')]))
+      .toEqual([['Running shoes', '−₹3,000.00', false], ['Shoe refund', '+₹1,500.00', true], ['Tea', '−₹20.00', false]]);
+    expect([...container.querySelectorAll('.tdh-meta')].map((m) => m.textContent)).toEqual(['1 entry−₹3,000.00', '1 entry−₹20.00']);
   });
 });
 
