@@ -286,13 +286,14 @@ button.bd-date { cursor: pointer; }
 /* Categories */
 .bd-rows,
 .bd-list { list-style: none; margin: 0; padding: 0; }
-.bd-rows { display: flex; flex-direction: column; gap: 2px; margin: -6px 0; }
+.bd-rows { display: flex; flex-direction: column; margin: -10px 0; }
+.bd-category + .bd-category { border-top: 1px solid var(--border); }
 .bd-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 6px var(--space-3);
   width: 100%;
-  padding: 6px 0;
+  padding: 12px 0;
   align-items: baseline;
   font: inherit;
   font-size: var(--fs-sm);
@@ -309,11 +310,14 @@ button.bd-row { cursor: pointer; }
 .bd-row-name small { margin-left: 8px; font-size: var(--fs-xs); color: var(--text-muted); }
 .bd-row-name > small { margin-left: 0; white-space: nowrap; }
 .bd-row-value { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--text); }
-.bd-row-chevron { display: inline-flex; width: 14px; color: var(--text-muted); transition: transform var(--dur-fast) var(--ease-out); }
+.bd-row-chevron { display: inline-flex; width: 14px; color: var(--text-muted); transition: transform var(--dur-spring-fast) var(--spring-fast); }
 .bd-row[aria-expanded='true'] .bd-row-chevron { transform: rotate(180deg); }
-.bd-row-entries { padding: 0 0 8px; font-size: var(--fs-sm); }
+/* The open category's entries, set into its row */
+.bd-row-entries { margin-bottom: 14px; padding: 2px 12px; border-radius: var(--radius-control); background: var(--surface-subtle); font-size: var(--fs-sm); }
+.bd-row-entries > .ui-btn, .bd-row-entries > button { margin: 4px 0 10px; }
+.bd-more-entries .bd-entries { border-top: 1px solid var(--border-subtle); }
 .bd-row-entries .bd-entries { max-height: none; }
-.bd-rows .bd-day-note { padding: 4px 0 10px; font-size: var(--fs-sm); }
+.bd-rows .bd-day-note { padding: 8px 0; font-size: var(--fs-sm); }
 .bd-row-track { grid-column: 1 / -1; position: relative; height: 8px; border-radius: var(--radius-xs); background: var(--surface-subtle); }
 .bd-row-track > span { display: block; height: 100%; border-radius: var(--radius-xs); }
 .bd-row-track > i { position: absolute; top: -2px; bottom: -2px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--text); box-shadow: 0 0 0 1px var(--surface); }

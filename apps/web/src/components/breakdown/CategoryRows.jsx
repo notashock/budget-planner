@@ -3,6 +3,7 @@ import { formatCurrencyWhole, formatDisplayDate } from '@budget/engine';
 import { api } from '../../api.js';
 import { Button } from '../ui/Button.jsx';
 import { ChevronDownIcon } from '../Icons.jsx';
+import { Fold } from '../motion/Fold.jsx';
 import { ChartCard, Delta, EntryRows } from './BreakdownCharts.jsx';
 
 const FIRST_ENTRIES = 10;
@@ -54,13 +55,15 @@ export function CategoryRows({ period, against, accountId = null, currencySymbol
       <ul className="bd-rows">
         {categories.map((c) => {
           const isOpen = openName === c.name;
+          // It unfolds once there is something in it, so it opens at its full height
+          const isLoading = isOpen && !failed && !entries;
           const Row = c.count > 0 ? 'button' : 'div';
           return (
-            <li key={c.name}>
+            <li key={c.name} className="bd-category">
               <Row className="bd-row" {...(c.count > 0 && { type: 'button', 'aria-expanded': isOpen, onClick: () => toggle(c.name) })}>
                 <span className="bd-row-name">
                   <span>{c.name}</span>
-                  {c.count > 0 && <small>{`${c.count} ${c.count === 1 ? 'entry' : 'entries'} · ${c.share}%`}</small>}
+                  {c.count > 0 && <small role={isLoading ? 'status' : undefined}>{isLoading ? 'Loading' : `${c.count} ${c.count === 1 ? 'entry' : 'entries'} · ${c.share}%`}</small>}
                   <Delta change={c.change} upIsGood={false} against={`its share in ${against}`} />
                 </span>
                 <span className="bd-row-value tabular-nums">
@@ -72,14 +75,17 @@ export function CategoryRows({ period, against, accountId = null, currencySymbol
                   {c.previousShare > 0 && <i style={{ left: width(c.previousShare) }} />}
                 </span>
               </Row>
-              {isOpen && failed && (
-                <div className="bd-day-note" role="alert">
-                  Could not load entries.
-                  <Button size="sm" onClick={load}>Retry</Button>
+              <Fold open={isOpen && !isLoading}>
+                <div className="bd-row-entries">
+                  {failed && (
+                    <div className="bd-day-note" role="alert">
+                      Could not load entries.
+                      <Button size="sm" onClick={load}>Retry</Button>
+                    </div>
+                  )}
+                  {!failed && entries && <CategoryEntries category={c} entries={entriesOf(c)} currencySymbol={currencySymbol} />}
                 </div>
-              )}
-              {isOpen && !failed && !entries && <div className="bd-day-note" role="status">Loading</div>}
-              {isOpen && !failed && entries && <CategoryEntries category={c} entries={entriesOf(c)} currencySymbol={currencySymbol} />}
+              </Fold>
             </li>
           );
         })}
@@ -91,15 +97,18 @@ export function CategoryRows({ period, against, accountId = null, currencySymbol
 /** Newest first, the first few until asked for the rest. */
 function CategoryEntries({ category, entries, currencySymbol }) {
   const [showAll, setShowAll] = useState(false);
-  const shown = showAll ? entries : entries.slice(0, FIRST_ENTRIES);
+  const rows = (list) => (
+    <EntryRows
+      entries={list}
+      noteOf={(t) => [formatDisplayDate(t.date, true), category.isRest && t.category !== t.name && t.category].filter(Boolean).join(' · ')}
+      currencySymbol={currencySymbol}
+    />
+  );
   return (
-    <div className="bd-row-entries">
-      <EntryRows
-        entries={shown}
-        noteOf={(t) => [formatDisplayDate(t.date, true), category.isRest && t.category !== t.name && t.category].filter(Boolean).join(' · ')}
-        currencySymbol={currencySymbol}
-      />
-      {shown.length < entries.length && <Button size="sm" onClick={() => setShowAll(true)}>{`Show all ${entries.length}`}</Button>}
-    </div>
+    <>
+      {rows(entries.slice(0, FIRST_ENTRIES))}
+      <Fold open={showAll} className="bd-more-entries">{rows(entries.slice(FIRST_ENTRIES))}</Fold>
+      {!showAll && entries.length > FIRST_ENTRIES && <Button size="sm" onClick={() => setShowAll(true)}>{`Show all ${entries.length}`}</Button>}
+    </>
   );
 }

@@ -595,10 +595,13 @@ class _BalanceLineState extends State<BalanceLine> {
 
 /// One entry: its name, a small note and what it did to your money.
 class EntryRow extends StatelessWidget {
-  const EntryRow({super.key, required this.entry, required this.note, required this.symbol});
+  const EntryRow({super.key, required this.entry, required this.note, required this.symbol, this.divider = true});
   final BreakdownEntry entry;
   final String? note;
   final String symbol;
+
+  /// A line above it.
+  final bool divider;
 
   @override
   Widget build(BuildContext context) {
@@ -607,7 +610,7 @@ class EntryRow extends StatelessWidget {
     return MergeSemantics(
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 9),
-        decoration: BoxDecoration(border: Border(top: BorderSide(color: p.borderSubtle))),
+        decoration: divider ? BoxDecoration(border: Border(top: BorderSide(color: p.borderSubtle))) : null,
         child: Row(children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
