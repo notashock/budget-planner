@@ -426,6 +426,15 @@ export const api = {
   addPersonFundEntry: (id, data) => request(`${V1}/person-funds/${id}/entries`, { method: 'POST', body: JSON.stringify(data) }),
   reclassifyTransaction: (id, data) => request(`${V1}/transactions/${id}/reclassify`, { method: 'POST', body: JSON.stringify(data) }),
 
+  // Profiles and following (ADR 0094). Each call answers the whole page: { profile, following, followers }
+  getProfile: () => request(`${V1}/profile`, { bypassCache: true }),
+  saveProfile: (data) => request(`${V1}/profile`, { method: 'PUT', body: JSON.stringify(data) }),
+  deleteProfile: () => request(`${V1}/profile`, { method: 'DELETE' }),
+  follow: (handle) => request(`${V1}/follows`, { method: 'POST', body: JSON.stringify({ handle }) }),
+  acceptFollow: (id) => request(`${V1}/follows/${id}/accept`, { method: 'POST' }),
+  endFollow: (id) => request(`${V1}/follows/${id}`, { method: 'DELETE' }),
+  setFollowRecords: (id, personFundIds) => request(`${V1}/follows/${id}/records`, { method: 'PUT', body: JSON.stringify({ personFundIds }) }),
+
   // Credit cards (ADR 0070): created and edited as accounts with type 'credit_card'
   getCards: ({ year, month } = {}) => {
     const qs = year && month ? `?year=${encodeURIComponent(year)}&month=${encodeURIComponent(month)}` : '';

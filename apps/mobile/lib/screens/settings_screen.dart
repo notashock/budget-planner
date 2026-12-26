@@ -3,11 +3,13 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../modals/salary_safeline_modal.dart';
+import '../models/social.dart';
 import '../providers/app_lock_provider.dart';
 import '../providers/auth_provider.dart';
 import '../providers/notification_provider.dart';
 import '../providers/theme_provider.dart';
 import '../providers/update_provider.dart';
+import '../services/api_service.dart';
 import '../services/capture_service.dart';
 import '../theme/app_accent.dart';
 import '../theme/app_palette.dart';
@@ -21,6 +23,7 @@ import '../widgets/server_settings_dialog.dart';
 import 'account_security_screen.dart';
 import 'assistant_screen.dart';
 import 'legal_screen.dart';
+import 'profile_screen.dart';
 import 'sms_capture_screen.dart';
 
 /// Everything behind the profile button, as one page of grouped rows (the
@@ -38,11 +41,27 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObserver {
+  Social? _social;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _refreshNotifications();
+    _loadProfile();
+  }
+
+  // Only names the card and counts requests; the profile page reports its own errors.
+  Future<void> _loadProfile() async {
+    try {
+      final social = await ApiService().getProfile();
+      if (mounted) setState(() => _social = social);
+    } catch (_) {}
+  }
+
+  Future<void> _openProfile() async {
+    await Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => const ProfileScreen()));
+    if (mounted) await _loadProfile();
   }
 
   @override
@@ -116,7 +135,7 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
     final updates = context.watch<UpdateProvider?>();
     final notify = context.watch<NotificationProvider?>();
     final user = context.watch<AuthProvider>().user;
-    final name = '${user?['name'] ?? ''}'.trim(), email = '${user?['email'] ?? ''}'.trim();
+    final name = _social?.profile?.name ?? '${user?['name'] ?? ''}'.trim(), email = '${user?['email'] ?? ''}'.trim();
     final updateReady = updates?.status == UpdateStatus.available;
 
     return SubPage(
@@ -125,7 +144,7 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
         padding: EdgeInsets.fromLTRB(16, 8, 16, 24 + MediaQuery.paddingOf(context).bottom),
         children: [
           if (name.isNotEmpty || email.isNotEmpty)
-            Padding(padding: const EdgeInsets.only(bottom: 20), child: _Profile(name: name, email: email)),
+            Padding(padding: const EdgeInsets.only(bottom: 20), child: _Profile(name: name, email: email, requests: _social?.requests.length ?? 0, onTap: _openProfile)),
           AcctSection(
             title: 'Money',
             child: AcctInset(children: [
@@ -322,47 +341,55 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
   }
 }
 
-/// Who is signed in.
+/// Who is signed in; opens the profile, with new follow requests counted.
 class _Profile extends StatelessWidget {
-  const _Profile({required this.name, required this.email});
+  const _Profile({required this.name, required this.email, required this.requests, required this.onTap});
   final String name;
   final String email;
+  final int requests;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
     final title = name.isEmpty ? email : name;
     return AcctInset(children: [
-      Padding(
+      InkWell(
         key: const ValueKey('settings-user'),
-        padding: const EdgeInsets.all(14),
-        child: Row(children: [
-          ExcludeSemantics(
-            child: CircleAvatar(
-              radius: 24,
-              backgroundColor: p.accent.withValues(alpha: 0.14),
-              child: Text(title.characters.first.toUpperCase(),
-                  textScaler: TextScaler.noScaling,
-                  style: AppTypography.inter(fontSize: 20, fontWeight: FontWeight.w700, color: p.accent)),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(children: [
+            ExcludeSemantics(
+              child: CircleAvatar(
+                radius: 24,
+                backgroundColor: p.accent.withValues(alpha: 0.14),
+                child: Text(title.characters.first.toUpperCase(),
+                    textScaler: TextScaler.noScaling,
+                    style: AppTypography.inter(fontSize: 20, fontWeight: FontWeight.w700, color: p.accent)),
+              ),
             ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTypography.inter(fontSize: 17, fontWeight: FontWeight.w600, color: p.text)),
-              if (name.isNotEmpty && email.isNotEmpty) ...[
-                const SizedBox(height: 2),
-                Text(email,
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: AppTypography.inter(fontSize: 13, color: p.textMuted)),
-              ],
-            ]),
-          ),
-        ]),
+                    style: AppTypography.inter(fontSize: 17, fontWeight: FontWeight.w600, color: p.text)),
+                if (name.isNotEmpty && email.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(email,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.inter(fontSize: 13, color: p.textMuted)),
+                ],
+              ]),
+            ),
+            if (requests > 0) ...[const SizedBox(width: 12), AcctTag('$requests new')],
+            const SizedBox(width: 12),
+            Text('›', semanticsLabel: '', style: TextStyle(fontSize: 18, height: 1, color: p.textMuted)),
+          ]),
+        ),
       ),
     ]);
   }

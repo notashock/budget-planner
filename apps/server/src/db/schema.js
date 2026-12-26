@@ -444,6 +444,41 @@ export const emailCodes = pgTable('email_codes', {
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull()
 });
 
+// 12. Profiles and following (ADR 0094): only a person who made a profile can follow or be followed.
+export const profiles = pgTable('profiles', {
+  userId: uuid('user_id').primaryKey().references(() => users.id, { onDelete: 'cascade' }),
+  handle: text('handle').notNull().unique(), // lower case, without the @
+  name: text('name').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull()
+});
+
+export const follows = pgTable(
+  'follows',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    followerId: uuid('follower_id').references(() => profiles.userId, { onDelete: 'cascade' }).notNull(),
+    followedId: uuid('followed_id').references(() => profiles.userId, { onDelete: 'cascade' }).notNull(),
+    status: text('status').default('pending').notNull(), // 'pending' | 'accepted' (by the followed person)
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull()
+  },
+  (table) => [
+    uniqueIndex('uq_follows_pair').on(table.followerId, table.followedId),
+    index('idx_follows_followed').on(table.followedId)
+  ]
+);
+
+// Which of the followed person's Held & Lent records are about this follower. The follower sees
+// what is outstanding on them and nothing else. Goes away with the follow.
+export const followRecords = pgTable(
+  'follow_records',
+  {
+    personFundId: uuid('person_fund_id').primaryKey().references(() => personFunds.id, { onDelete: 'cascade' }),
+    followId: uuid('follow_id').references(() => follows.id, { onDelete: 'cascade' }).notNull()
+  },
+  (table) => [index('idx_follow_records_follow').on(table.followId)]
+);
+
 // Relations Definitions
 export const usersRelations = relations(users, ({ many, one }) => ({
   accounts: many(accounts),

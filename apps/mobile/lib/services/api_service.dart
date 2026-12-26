@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:http/http.dart' as http;
 import '../models/breakdown.dart';
+import '../models/social.dart';
 import 'storage_service.dart';
 
 /// What went wrong with a request, so callers can react without parsing text.
@@ -679,6 +680,24 @@ class ApiService {
     final data = await _request('POST', '$_v1/cards/statements/$statementId/pay', body: body);
     return Map<String, dynamic>.from(data);
   }
+
+  // Profiles and following (ADR 0094). Each call answers the whole page.
+  Future<Social> _social(String method, String path, {Map<String, dynamic>? body}) async =>
+      Social.fromJson(await _request(method, '$_v1/$path', body: body));
+
+  Future<Social> getProfile() => _social('GET', 'profile');
+  Future<Social> saveProfile(String name, String handle) =>
+      _social('PUT', 'profile', body: {'name': name, 'handle': handle});
+  Future<Social> deleteProfile() => _social('DELETE', 'profile');
+  Future<Social> follow(String handle) => _social('POST', 'follows', body: {'handle': handle});
+  Future<Social> acceptFollow(String id) => _social('POST', 'follows/$id/accept');
+
+  /// Cancels or declines a request, unfollows, or removes a follower.
+  Future<Social> endFollow(String id) => _social('DELETE', 'follows/$id');
+
+  /// Which Held & Lent records are about this follower: they see what is outstanding on those.
+  Future<Social> setFollowRecords(String id, List<String> personFundIds) =>
+      _social('PUT', 'follows/$id/records', body: {'personFundIds': personFundIds});
 
   // Held & Lent money (ADR 0069): never income or expense
   Future<Map<String, dynamic>> getPersonFunds({int? year, int? month}) async {
