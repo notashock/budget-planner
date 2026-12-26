@@ -1,6 +1,6 @@
 import React from 'react';
 import { formatCurrencyWhole, formatDisplayDate } from '@budget/engine';
-import { ChevronRightIcon, CreditCardIcon } from './Icons.jsx';
+import { ChevronRightIcon } from './Icons.jsx';
 
 const day = (iso) => formatDisplayDate(iso, false);
 
@@ -41,41 +41,6 @@ function UsedBar({ card }) {
     <span className={`pcard-bar ${used > 0.8 ? 'high' : used > 0.5 ? 'mid' : ''}`} role="img" aria-label={`${percent}% of the limit used`}>
       <span style={{ width: `${percent}%` }} />
     </span>
-  );
-}
-
-/** Plan's "Cards": what each card owes and its bill. A row filters the page to that card. */
-export function PlanCardsSection({ cards = [], currencySymbol = '₹', onSelect }) {
-  if (cards.length === 0) return null;
-  const money = (v) => formatCurrencyWhole(v || 0, currencySymbol);
-  return (
-    <section className="summary-card plan-insight-card" aria-labelledby="plan-cards-title" data-testid="plan-cards">
-      <div className="pic-head">
-        <h3 id="plan-cards-title" className="pic-title">Cards</h3>
-        <span className="pic-total tabular-nums">{money(cards.reduce((sum, c) => sum + (c.outstanding || 0), 0))}</span>
-      </div>
-      <ul className="upcoming-list">
-        {cards.map((card) => {
-          const status = cardStatus(card, currencySymbol);
-          return (
-            <li key={card.id} className="pcard-item">
-              <button type="button" className="pcard-row" onClick={() => onSelect(card.id)}>
-                <CreditCardIcon size={16} />
-                <span className="upcoming-main">
-                  <span className="upcoming-name">{card.name}</span>
-                  <span className={`upcoming-when ${status.tone ? `pcard-${status.tone}` : ''}`}>{status.text}</span>
-                </span>
-                <span className="pcard-figures tabular-nums">
-                  <span className="upcoming-amount">{money(card.outstanding)}</span>
-                  {card.creditLimit > 0 && <span className="upcoming-when">of {money(card.creditLimit)}</span>}
-                </span>
-                <UsedBar card={card} />
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-    </section>
   );
 }
 

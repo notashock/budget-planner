@@ -39,6 +39,7 @@ const openEntry = vi.fn();
 const open = (sim = simulation) => render(
   <PlanScreen month={month} items={[]} simulation={sim} bankAccounts={[{ _id: 'bank-1', name: 'Main', openingBalance: 5000000 }]} onOpenUnifiedEntry={openEntry} />
 );
+const choose = (name) => fireEvent.click([...document.querySelectorAll('.account-filter-pill')].find((b) => b.textContent.includes(name)));
 
 describe('Cards on Plan', () => {
   beforeEach(() => {
@@ -48,20 +49,15 @@ describe('Cards on Plan', () => {
   });
   afterEach(() => vi.restoreAllMocks());
 
-  it('lists each card with what it owes, its limit and its bill', () => {
+  it('has cards only as pills, with nothing listing them again below', () => {
     open();
-    const section = within(screen.getByTestId('plan-cards'));
-    expect(section.getByText('₹60,500')).toBeInTheDocument();
-    expect(section.getByText('₹60,000')).toBeInTheDocument();
-    expect(section.getByText('of ₹1,00,000')).toBeInTheDocument();
-    expect(section.getByText(/Overdue since/)).toHaveClass('pcard-bad');
-    expect(section.getByText(/Next bill/)).toBeInTheDocument();
-    expect(section.getAllByRole('img')).toHaveLength(1); // no bar without a limit
+    expect(document.querySelectorAll('.account-filter-pill')).toHaveLength(4);
+    expect(screen.getAllByText('HDFC Millennia', { selector: '.account-pill-body *' })).toHaveLength(1);
+    expect(screen.queryByRole('heading', { name: 'Cards' })).toBeNull();
   });
 
-  it('has no Cards section or card pills without cards', () => {
+  it('has no card pills without cards', () => {
     open({ ...simulation, cards: [] });
-    expect(screen.queryByTestId('plan-cards')).toBeNull();
     expect(document.querySelectorAll('.account-filter-pill')).toHaveLength(2);
   });
 
@@ -75,9 +71,10 @@ describe('Cards on Plan', () => {
     const summary = within(screen.getByTestId('plan-card-summary'));
     expect(summary.getByText('Billed').parentElement).toHaveTextContent('₹40,000');
     expect(summary.getByText('Unbilled').parentElement).toHaveTextContent('₹20,000');
+    expect(summary.getByText(/Overdue since/)).toHaveClass('pcard-bad');
+    expect(summary.getByText('of ₹1,00,000')).toBeInTheDocument();
     expect(summary.getByText('Limit left').parentElement).toHaveTextContent('₹40,000');
     expect(document.querySelector('.mh-hit')).toBeNull();
-    expect(screen.queryByTestId('plan-cards')).toBeNull();
     expect(screen.getByText('Headphones')).toBeInTheDocument();
     expect(screen.queryByText('Snacks')).toBeNull();
     expect(screen.queryByText('Rent')).toBeNull();
@@ -87,9 +84,9 @@ describe('Cards on Plan', () => {
     expect(screen.getByText('Rent')).toBeInTheDocument();
   });
 
-  it('a row in Cards opens the same view', async () => {
+  it('a card without a limit or a bill says so', async () => {
     open();
-    fireEvent.click(within(screen.getByTestId('plan-cards')).getByRole('button', { name: /Axis Ace/ }));
+    choose('Axis Ace');
     expect(screen.getByText(/Showing only/)).toHaveTextContent('Axis Ace');
     expect(screen.queryByText('Limit left')).toBeNull();
     expect(screen.getByText('Snacks')).toBeInTheDocument();
@@ -98,7 +95,7 @@ describe('Cards on Plan', () => {
 
   it("lists the card's bills, and pays the one that is due", async () => {
     open();
-    fireEvent.click(within(screen.getByTestId('plan-cards')).getByRole('button', { name: /HDFC/ }));
+    choose('HDFC');
     const bills = within(screen.getByTestId('card-bills'));
     await bills.findByText('Paid');
     expect(bills.getAllByRole('listitem')).toHaveLength(2); // an empty bill says nothing
@@ -142,7 +139,7 @@ describe('Cards on Plan', () => {
 
   it("opens the card's Details from what it owes", async () => {
     open();
-    fireEvent.click(within(screen.getByTestId('plan-cards')).getByRole('button', { name: /HDFC/ }));
+    choose('HDFC');
     fireEvent.click(screen.getByRole('button', { name: 'HDFC Millennia details' }));
     const details = within(await screen.findByTestId('breakdown'));
     expect(await details.findByText('Oct 2026')).toBeInTheDocument();
@@ -164,7 +161,7 @@ describe('Cards on Plan', () => {
 
   it('counts a bill as billed in an earlier month, which has no open bill', () => {
     open({ ...simulation, cards: [{ ...hdfc, outstanding: 350000, unbilled: 150000, openBill: null }] });
-    fireEvent.click(within(screen.getByTestId('plan-cards')).getByRole('button', { name: /HDFC/ }));
+    choose('HDFC');
     expect(within(screen.getByTestId('plan-card-summary')).getByText('Billed').parentElement).toHaveTextContent('₹2,000');
   });
 

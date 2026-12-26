@@ -6,7 +6,6 @@ import '../models/account.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_typography.dart';
 import 'glass.dart';
-import 'plan_glance.dart';
 import 'springs.dart';
 import 'web_icons.dart';
 
@@ -54,71 +53,6 @@ class _UsedBar extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-/// "Cards": what each card owes and its bill. A row filters the page to that card.
-class PlanCardsSection extends StatelessWidget {
-  const PlanCardsSection({super.key, required this.cards, required this.currencySymbol, required this.onSelected});
-  final List<SimulatedCard> cards;
-  final String currencySymbol;
-  final ValueChanged<String> onSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    String money(int v) => formatCurrencyWhole(v, symbol: currencySymbol);
-    return PlanCard(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
-          Expanded(child: Semantics(header: true, child: Text('Cards', style: _inter(13, FontWeight.w600, p.text)))),
-          RollingAmount(
-              value: cards.fold(0, (sum, c) => sum + (c.account.owed ?? 0)),
-              format: money,
-              style: _inter(15, FontWeight.w700, p.text)),
-        ]),
-        const SizedBox(height: 10),
-        Material(
-          color: p.surfaceSubtle,
-          borderRadius: BorderRadius.circular(14),
-          clipBehavior: Clip.antiAlias,
-          child: Column(children: [
-            for (final (i, card) in cards.indexed)
-              InkWell(
-                key: ValueKey('plan-card-${card.account.id}'),
-                onTap: () => onSelected(card.account.id),
-                child: Container(
-                  decoration: BoxDecoration(border: i > 0 ? Border(top: BorderSide(color: p.border)) : null),
-                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    Row(children: [
-                      WebIcon(WebIcons.creditCard, size: 16, color: p.textSecondary),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text(card.account.name.isEmpty ? 'Card' : card.account.name,
-                              maxLines: 1, overflow: TextOverflow.ellipsis, style: _inter(15, FontWeight.w500, p.text)),
-                          const SizedBox(height: 2),
-                          _status(p, card, currencySymbol),
-                        ]),
-                      ),
-                      const SizedBox(width: 10),
-                      Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                        Text(money(card.account.owed ?? 0), style: _inter(14, FontWeight.w600, p.text)),
-                        if ((card.account.creditLimit ?? 0) > 0) ...[
-                          const SizedBox(height: 2),
-                          Text('of ${money(card.account.creditLimit!)}', style: _inter(12, FontWeight.w400, p.textMuted)),
-                        ],
-                      ]),
-                    ]),
-                    if ((card.account.creditLimit ?? 0) > 0) ...[const SizedBox(height: 8), _UsedBar(card)],
-                  ]),
-                ),
-              ),
-          ]),
-        ),
-      ]),
     );
   }
 }
