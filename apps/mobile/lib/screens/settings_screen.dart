@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -11,6 +10,7 @@ import '../providers/theme_provider.dart';
 import '../providers/update_provider.dart';
 import '../services/api_service.dart';
 import '../services/capture_service.dart';
+import '../services/server_address.dart';
 import '../theme/app_accent.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_tokens.dart';
@@ -257,7 +257,7 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
                 ),
               ]),
             ),
-          if (!kReleaseMode || (updates != null && updates.isSupported && updates.installed != null))
+          if (isTestBuild || (updates != null && updates.isSupported && updates.installed != null))
             AcctSection(
               title: 'App',
               child: AcctInset(children: [
@@ -270,8 +270,7 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
                     valueColor: updateReady ? p.accent : null,
                     onTap: () => AppUpdateSheet.show(context),
                   ),
-                // A developer tool; on a released app the sign-in screen's Advanced has it
-                if (!kReleaseMode)
+                if (isTestBuild)
                   _Row(
                     key: const ValueKey('settings-server'),
                     icon: Icons.settings_ethernet,

@@ -4,6 +4,7 @@ import '../providers/auth_provider.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_typography.dart';
 import '../services/api_service.dart';
+import '../services/server_address.dart';
 import '../widgets/server_settings_dialog.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/auth_field.dart';
@@ -14,7 +15,10 @@ enum _Mode { login, register, forgot }
 
 /// Sign in, create account and reset password (the last two confirm an emailed code), in the grouped style of first-run setup (web's AuthScreen).
 class AuthScreen extends StatefulWidget {
-  const AuthScreen({super.key});
+  const AuthScreen({super.key, this.testBuild = isTestBuild});
+
+  /// Shows "Advanced", where the server can be changed.
+  final bool testBuild;
 
   @override
   State<AuthScreen> createState() => _AuthScreenState();
@@ -153,10 +157,9 @@ class _AuthScreenState extends State<AuthScreen> {
                                   controller: _passwordCtrl, key: const ValueKey('auth-password')),
                             ),
                         ]),
-                        const SizedBox(height: 8),
-                        // The server is set per build; changing it is for testing, so it
-                        // sits behind "Advanced" (upgrade plan 3.8).
-                        if (!_showAdvanced)
+                        // The server is set per build; only a test build can change it.
+                        if (widget.testBuild) const SizedBox(height: 8),
+                        if (widget.testBuild && !_showAdvanced)
                           Center(
                             child: TextButton(
                               key: const ValueKey('auth-advanced'),
@@ -164,7 +167,7 @@ class _AuthScreenState extends State<AuthScreen> {
                               child: Text('Advanced', style: AppTypography.inter(fontSize: 13, color: p.textMuted)),
                             ),
                           )
-                        else ...[
+                        else if (widget.testBuild) ...[
                           Text(
                             'Server: ${ApiService().baseUrl}',
                             key: const ValueKey('auth-server'),

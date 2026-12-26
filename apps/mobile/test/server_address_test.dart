@@ -20,7 +20,13 @@ void main() {
     expect(isAllowedServer('http://192.168.1.5:4000', release: false), isTrue);
   });
 
-  test('a released app ignores an http address saved by an older version', () async {
+  test('only a test build uses a server picked in the app', () async {
+    SharedPreferences.setMockInitialValues({StorageService.keyBaseUrl: 'https://example.com'});
+    expect(await StorageService.getBaseUrl(testBuild: false, release: true), StorageService.defaultBaseUrl);
+    expect(await StorageService.getBaseUrl(testBuild: true, release: true), 'https://example.com');
+  });
+
+  test('a released test build ignores an http address saved by an older version', () async {
     SharedPreferences.setMockInitialValues({StorageService.keyBaseUrl: 'http://192.168.1.5:4000'});
     expect(await StorageService.getBaseUrl(release: true), StorageService.defaultBaseUrl);
     expect(await StorageService.getBaseUrl(release: false), 'http://192.168.1.5:4000');
