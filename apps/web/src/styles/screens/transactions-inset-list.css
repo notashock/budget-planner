@@ -52,60 +52,6 @@
   background: var(--surface-subtle);
 }
 
-/* Apple Icon Box */
-.apple-tx-icon-box {
-  width: 38px;
-  height: 38px;
-  border-radius: var(--radius-md);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  transition: transform 0.15s ease;
-}
-
-.apple-tx-icon-box.credit,
-.apple-tx-icon-box.income {
-  background: rgba(16, 185, 129, 0.12);
-  color: var(--good-ink);
-}
-
-.apple-tx-icon-box.transfer {
-  background: rgba(99, 102, 241, 0.12);
-  color: var(--indigo-ink);
-}
-
-.apple-tx-icon-box.goal {
-  background: rgba(139, 92, 246, 0.12);
-  color: #8b5cf6;
-}
-
-.apple-tx-icon-box.wallet {
-  background: rgba(245, 158, 11, 0.12);
-  color: var(--warn-ink);
-}
-
-.apple-tx-icon-box.bank,
-.apple-tx-icon-box.debit {
-  background: rgba(59, 130, 246, 0.12);
-  color: #3b82f6;
-}
-
-.apple-tx-icon-box.overdue {
-  background: rgba(239, 68, 68, 0.12);
-  color: var(--bad-ink);
-}
-
-.apple-tx-icon-box.due {
-  background: rgba(245, 158, 11, 0.12);
-  color: var(--warn-ink);
-}
-
-.apple-tx-icon-box.upcoming {
-  background: rgba(99, 102, 241, 0.12);
-  color: var(--indigo-ink);
-}
-
 /* Content (Middle) */
 .apple-tx-group .tx-card-left {
   flex: 1;
@@ -144,15 +90,6 @@
   white-space: nowrap;
   text-overflow: ellipsis;
   margin-top: 0;
-}
-
-/* Center Zone: Date Badge */
-.apple-tx-group .tx-card-center {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  white-space: nowrap;
-  flex-shrink: 0;
 }
 
 /* End Zone (Right) */

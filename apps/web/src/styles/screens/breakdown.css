@@ -314,7 +314,7 @@ button.bd-row { cursor: pointer; }
 .bd-row[aria-expanded='true'] .bd-row-chevron { transform: rotate(180deg); }
 /* The open category's entries, set into its row */
 .bd-row-entries { margin-bottom: 14px; padding: 2px 12px; border-radius: var(--radius-control); background: var(--surface-subtle); font-size: var(--fs-sm); }
-.bd-row-entries > .ui-btn, .bd-row-entries > button { margin: 4px 0 10px; }
+.bd-row-entries > button { margin: 4px 0 10px; }
 .bd-more-entries .bd-entries { border-top: 1px solid var(--border-subtle); }
 .bd-row-entries .bd-entries { max-height: none; }
 .bd-rows .bd-day-note { padding: 8px 0; font-size: var(--fs-sm); }

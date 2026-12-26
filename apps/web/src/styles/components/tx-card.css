@@ -113,38 +113,10 @@
   flex-shrink: 0;
 }
 
-.tag-settled {
-  background: rgba(16, 185, 129, 0.09);
-  border: 1px solid rgba(16, 185, 129, 0.25);
-  color: var(--good-ink);
-  font-weight: 600;
-}
-
 .tag-due {
   background: rgba(245, 158, 11, 0.12);
   border: 1px solid rgba(245, 158, 11, 0.28);
   color: var(--warn-ink);
-  font-weight: 600;
-}
-
-.tag-overdue {
-  background: rgba(239, 68, 68, 0.12);
-  border: 1px solid rgba(239, 68, 68, 0.28);
-  color: var(--bad-ink);
-  font-weight: 700;
-}
-
-.tag-upcoming {
-  background: var(--surface-subtle);
-  border: 1px solid var(--border);
-  color: var(--text-secondary);
-  font-weight: 500;
-}
-
-.tag-transfer {
-  background: rgba(99, 102, 241, 0.1);
-  border: 1px solid rgba(99, 102, 241, 0.25);
-  color: var(--indigo-ink);
   font-weight: 600;
 }
 
@@ -177,55 +149,6 @@
   font-weight: 500;
   color: var(--text-secondary);
   flex-shrink: 0;
-}
-
-.tx-meta-dot {
-  opacity: 0.5;
-  font-size: var(--fs-2xs);
-  flex-shrink: 0;
-  display: none;
-}
-
-.tx-date-inline {
-  display: none;
-}
-
-/* Zone 2: Center (Date Badge) */
-.tx-card-center {
-  flex-shrink: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  white-space: nowrap;
-}
-
-.tx-date-badge {
-  font-size: var(--fs-xs);
-  font-weight: 500;
-  padding: 4px 10px;
-  border-radius: var(--radius-sm);
-  background: var(--surface-subtle);
-  border: 1px solid var(--border);
-  color: var(--text-secondary);
-  white-space: nowrap;
-  transition: all 0.14s ease;
-  font-variant-numeric: tabular-nums;
-}
-
-.tx-date-badge.date-due {
-  border-color: rgba(245, 158, 11, 0.2);
-  background: rgba(245, 158, 11, 0.1);
-  color: var(--warn-ink);
-  font-weight: 600;
-}
-
-.tx-date-badge.date-overdue {
-  border-color: rgba(239, 68, 68, 0.2);
-  background: rgba(239, 68, 68, 0.1);
-  color: var(--bad-ink);
-  font-weight: 700;
 }
 
 /* Zone 3: Right (Amounts & Actions) */
@@ -337,54 +260,14 @@
   transform: scale(0.96);
 }
 
-.tx-btn-settle {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px 10px;
-  height: 24px;
-  font-size: var(--fs-2xs);
-  font-weight: 600;
-  background: var(--text);
-  color: var(--bg);
-  border: 1px solid var(--text);
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  transition: opacity 0.15s ease, transform 0.15s ease;
-  white-space: nowrap;
-}
-
-.tx-btn-settle:hover {
-  background: #10b981;
-  border-color: #10b981;
-  color: #ffffff;
-  transform: translateY(-1px);
-  box-shadow: 0 2px 8px rgba(16, 185, 129, 0.3);
-  opacity: 0.9;
-}
-
-.tx-btn-settle:active {
-  transform: scale(0.96);
-}
-
 /* Responsive adjustments for mobile */
 @media (max-width: 767px) {
   .tx-card {
     padding: 10px 12px;
     gap: 10px;
   }
-  .tx-card-center {
-    display: none;
-  }
-  .tx-date-inline {
-    display: inline;
-  }
   .tx-amount-display {
     font-size: var(--fs-sm);
-  }
-  .tx-btn-settle {
-    padding: 3px 8px;
-    font-size: var(--fs-2xs);
   }
 }
 
@@ -407,20 +290,6 @@
   color: var(--text-muted);
 }
 
-.tx-arrow {
-  color: var(--text-muted);
-  font-size: var(--fs-2xs);
-}
-
-.tx-note-snippet {
-  color: var(--text-muted);
-  font-size: var(--fs-xs);
-  max-width: 220px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .tx-amount-display.amount-credit {
   color: var(--good-ink);
 }
@@ -429,24 +298,6 @@
   background: rgba(239, 68, 68, 0.1);
   border-color: rgba(239, 68, 68, 0.2);
   color: var(--bad-ink);
-}
-
-.tx-tag.tag-transfer {
-  background: rgba(99, 102, 241, 0.12);
-  color: var(--brand);
-  border: 1px solid rgba(99, 102, 241, 0.25);
-}
-
-.tx-tag.tag-settled {
-  background: var(--surface-subtle);
-  color: var(--text-muted);
-  border: 1px solid var(--border);
-}
-
-.tx-tag.tag-upcoming {
-  background: var(--surface-subtle);
-  color: var(--text-muted);
-  border: 1px solid var(--border);
 }
 
 .tx-empty-state {

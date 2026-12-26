@@ -230,14 +230,6 @@
   padding: 5px 10px;
 }
 
-.plan-btn-5 {
-  padding: 6px 12px;
-  font-size: var(--fs-xs);
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-
 .plan-row-10 {
   display: flex;
   align-items: center;

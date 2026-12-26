@@ -16,4 +16,4 @@
 .pay-bill-options button strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--text); }
 .pay-bill-options button[aria-checked='true'] { border-color: var(--brand); background: var(--brand-subtle); }
 .pay-bill-after { justify-self: end; font-weight: 600; }
-.pay-bill .sheet-actions .ui-btn, .pay-bill .sheet-actions button { flex: 1; }
+.pay-bill .sheet-actions button { flex: 1; }

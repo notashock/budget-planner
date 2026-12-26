@@ -53,26 +53,6 @@
   justify-content: center;
 }
 
-.entry-btn-2 {
-  width: 36px;
-  height: 36px;
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--radius-sm);
-}
-
-.entry-note-2 {
-  padding: 8px 12px;
-  border-radius: var(--radius-sm);
-  background: var(--text);
-  color: var(--bg);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  margin-bottom: 10px;
-}
-
 .entry-stack {
   display: flex;
   flex-direction: column;
@@ -93,46 +73,9 @@
   margin-bottom: 6px;
 }
 
-.entry-row-4 {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
 .entry-btn-3 {
   font-size: var(--fs-2xs);
   padding: 1px 6px;
-}
-
-.entry-row-5 {
-  font-size: var(--fs-2xs);
-  font-weight: 600;
-  padding: 3px 8px;
-  border-radius: var(--radius-xs);
-  background: var(--good-subtle, rgba(34, 197, 94, 0.12));
-  color: var(--good-ink);
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.entry-row-6 {
-  display: inline-flex;
-  border-radius: var(--radius-xs);
-  border: 1px solid var(--border);
-  overflow: hidden;
-}
-
-.entry-row-7 {
-  font-size: var(--fs-2xs);
-  font-weight: 600;
-  padding: 3px 8px;
-  border-radius: var(--radius-xs);
-  background: var(--surface-subtle);
-  color: var(--text-secondary);
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
 }
 
 .entry-text {
@@ -168,132 +111,12 @@
   font-size: var(--fs-2xs);
 }
 
-.entry-note-5 {
-  font-size: var(--fs-2xs);
-  color: var(--text-secondary);
-  display: block;
-  margin-top: 6px;
-}
-
-.entry-row-8 {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 4px;
-}
-
 .entry-btn-5 {
   font-size: var(--fs-2xs);
   padding: 2px 8px;
   display: inline-flex;
   align-items: center;
   gap: 4px;
-}
-
-.entry-box-5 {
-  width: 100%;
-}
-
-.entry-box-6 {
-  margin-top: 8px;
-}
-
-.entry-row-9 {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 8px 12px;
-  margin-bottom: 8px;
-  background: var(--brand-subtle);
-  border: 1px solid color-mix(in srgb, var(--brand) 25%, transparent);
-  border-radius: var(--radius);
-  font-size: var(--fs-xs);
-  gap: 8px;
-}
-
-.entry-row-10 {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  overflow: hidden;
-}
-
-.entry-text-2 {
-  color: var(--text);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.entry-btn-6 {
-  font-size: var(--fs-2xs);
-  padding: 4px 8px;
-  height: auto;
-  color: var(--brand);
-  border-color: color-mix(in srgb, var(--brand) 25%, transparent);
-  font-weight: 600;
-  flex-shrink: 0;
-}
-
-.entry-stack-2 {
-  padding: 10px 12px;
-  border-radius: var(--radius-control);
-  background: var(--surface-subtle);
-  border: 1px solid var(--border);
-  margin-top: 8px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.entry-row-11 {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.entry-note-6 {
-  font-size: var(--fs-2xs);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--text-secondary);
-  font-weight: 600;
-}
-
-.entry-text-3 {
-  font-size: var(--fs-sm);
-  font-weight: 700;
-  color: var(--good);
-  font-variant-numeric: tabular-nums;
-}
-
-.entry-row-12 {
-  font-size: var(--fs-xs);
-  color: var(--text-secondary);
-  display: flex;
-  justify-content: space-between;
-}
-
-.entry-text-4 {
-  color: var(--text);
-}
-
-.entry-stack-3 {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: 8px;
-}
-
-.entry-label {
-  margin-bottom: 4px;
-}
-
-.entry-note-7 {
-  font-size: var(--fs-2xs);
-  color: var(--text-secondary);
-  margin-top: 4px;
 }
 
 .entry-box-7 {
@@ -308,18 +131,6 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
-}
-
-.entry-note-8 {
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  color: var(--text);
-}
-
-.entry-note-9 {
-  font-size: var(--fs-2xs);
-  color: var(--text-secondary);
-  margin-top: 2px;
 }
 
 .entry-label-3 {
@@ -339,172 +150,6 @@
   width: 18px;
   height: 18px;
   cursor: pointer;
-}
-
-.entry-row-13 {
-  display: flex;
-  gap: 8px;
-}
-
-.entry-btn-7 {
-  padding: 10px 20px;
-  background: var(--good);
-  border-color: var(--good);
-}
-
-.entry-btn-8 {
-  padding: 10px 20px;
-}
-
-.entry-row-14 {
-  position: fixed;
-  inset: 0;
-  background-color: var(--scrim);
-  backdrop-filter: var(--blur-scrim);
-  -webkit-backdrop-filter: var(--blur-scrim);
-  z-index: var(--z-modal-nested);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
-}
-
-.entry-box-9 {
-  max-width: 440px;
-  width: 100%;
-  background: var(--surface);
-  border: 1px solid var(--bad-border);
-  border-radius: var(--radius-card);
-  padding: 20px;
-  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5);
-}
-
-.entry-row-15 {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 12px;
-}
-
-.entry-heading {
-  margin: 0;
-  font-size: var(--fs-input);
-  font-weight: 600;
-  color: var(--text);
-}
-
-.entry-text-5 {
-  margin: 0 0 16px 0;
-  font-size: var(--fs-sm);
-  color: var(--text-secondary);
-  line-height: 1.5;
-}
-
-.entry-text-6 {
-  color: var(--bad-ink);
-}
-
-.entry-row-16 {
-  display: flex;
-  gap: 10px;
-  justify-content: flex-end;
-}
-
-.entry-btn-9 {
-  padding: 8px 16px;
-  font-size: var(--fs-sm);
-}
-
-.entry-btn-10 {
-  padding: 8px 16px;
-  font-size: var(--fs-sm);
-  background: var(--bad);
-  border-color: var(--bad);
-}
-
-.entry-box-10 {
-  max-width: 440px;
-  width: 100%;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-card);
-  padding: 20px;
-  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5);
-}
-
-.entry-box-11 {
-  margin-bottom: 16px;
-}
-
-.entry-row-17 {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 8px;
-}
-
-.entry-heading-2 {
-  margin: 0;
-  font-size: var(--fs-input);
-  font-weight: 600;
-}
-
-.entry-text-7 {
-  margin: 0;
-  font-size: var(--fs-sm);
-  color: var(--text-secondary);
-  line-height: 1.5;
-}
-
-.entry-text-8 {
-  color: var(--good-ink);
-}
-
-.entry-stack-4 {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.entry-btn-11 {
-  padding: 12px 14px;
-  text-align: left;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  background: var(--good);
-  border-color: var(--good);
-}
-
-.entry-text-9 {
-  font-weight: 600;
-  font-size: var(--fs-sm);
-}
-
-.entry-note-11 {
-  font-size: var(--fs-2xs);
-  opacity: 0.85;
-  font-weight: 400;
-}
-
-.entry-btn-12 {
-  padding: 12px 14px;
-  text-align: left;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.entry-note-12 {
-  font-size: var(--fs-2xs);
-  color: var(--text-secondary);
-  font-weight: 400;
-}
-
-.entry-btn-13 {
-  font-size: var(--fs-xs);
-  padding: 6px 12px;
-  margin-top: 4px;
 }
 
 /* Five entry tabs on a phone: drop the icons so every label fits on one row.
@@ -564,15 +209,7 @@
   gap: var(--space-2);
 }
 
-.entry-row-4 {
-  flex-wrap: wrap;
-  row-gap: 0;
-}
-
-.entry-row-4 .form-label,
 .entry-btn-3,
-.entry-segment-btn,
-.entry-toggle,
 .modal-footer-row button {
   white-space: nowrap;
 }
@@ -590,43 +227,8 @@
   row-gap: var(--space-2);
 }
 
-.entry-row-13 {
-  margin-left: auto;
-}
-
-/* Move tab: "My accounts / Pay a card / A person" under the tabs */
-.move-target-row {
-  margin-top: var(--space-3);
-}
-
-.move-target {
-  display: flex;
-  width: 100%;
-}
-
-.move-target .entry-segment-btn {
-  flex: 1;
-}
-
 .settle-intro {
   margin: 0 0 var(--space-1);
-}
-
-/* Narrow sheets: the primary action gets its own full-width row, Cancel and
-   "Save & add another" share the row under it, so nothing runs off the edge */
-@container (max-width: 440px) {
-  .modal-footer-row .entry-row-13 {
-    flex-wrap: wrap;
-    width: 100%;
-    margin-left: 0;
-  }
-  .modal-footer-row .entry-row-13 > .btn-primary {
-    order: -1;
-    flex: 1 1 100%;
-  }
-  .modal-footer-row .entry-row-13 > .btn-subtle {
-    flex: 1 1 0;
-  }
 }
 
 /* Sheet top bar (Phase E): Cancel · title · Add, replacing the ✕ and the footer buttons */
@@ -685,11 +287,6 @@
 /* Footer now holds only the paid toggle and "Add & log another" */
 .modal-footer-row .entry-add-another {
   margin-left: auto;
-}
-
-/* Grouped rows (Phase E §5.1): one inset list, label left and value right */
-.modal-amount-date-grid {
-  grid-template-columns: minmax(0, 1fr);
 }
 
 .sheet-group {
@@ -792,78 +389,6 @@
   color: var(--warn-ink);
 }
 
-/* A picker pushed inside the sheet (plan §5.1): it replaces the form, which stays mounted */
-.entry-box.has-picker > :not(.sheet-picker):not(.modal-drag-zone) {
-  display: none;
-}
-
-.sheet-picker {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
-.sheet-back-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-}
-
-/* A row that opens a picker: the whole row is the button, value and chevron on the right */
-.sheet-row-button {
-  width: 100%;
-  border: 0;
-  border-radius: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.sheet-row-button .sheet-row-value {
-  align-items: center;
-  gap: var(--space-1);
-  color: var(--text-secondary);
-}
-
-.sheet-row-button:focus-visible {
-  outline: 2px solid var(--brand);
-  outline-offset: -2px;
-}
-
-/* A pushed list of choices (category, source) */
-.sheet-choice-list {
-  display: flex;
-  flex-direction: column;
-  border: 1px solid var(--border);
-  border-radius: var(--field-radius);
-  overflow: hidden;
-}
-
-.sheet-choice {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 48px;
-  padding: 0 14px;
-  border: 0;
-  background: none;
-  color: var(--text);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.sheet-choice + .sheet-choice {
-  border-top: 1px solid var(--border);
-}
-
-.sheet-choice.is-selected {
-  font-weight: 600;
-  color: var(--brand);
-}
-
 /* =========================================================================
    Phase 1 Responsive Upgrade: Mobile Bottom Sheet & Desktop 2-Column Grid
    ========================================================================= */
@@ -883,65 +408,6 @@
   padding-bottom: var(--space-3);
 }
 
-.entry-two-col {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
-.entry-col-primary,
-.entry-col-secondary {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  min-width: 0;
-}
-
-.entry-col-secondary:empty {
-  display: none;
-}
-
-.entry-secondary-card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-3);
-  border: 1px solid var(--border);
-  border-radius: var(--field-radius);
-  background: color-mix(in srgb, var(--surface-subtle) 65%, transparent);
-}
-
-.entry-secondary-toggle {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  min-height: 36px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--text-secondary);
-  font: inherit;
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-  cursor: pointer;
-}
-
-.entry-secondary-toggle-summary {
-  font-weight: 500;
-  text-transform: none;
-  letter-spacing: 0;
-  color: var(--text-muted, var(--text-secondary));
-  margin-left: auto;
-  margin-right: var(--space-2);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 55%;
-}
-
 .entry-secondary-chevron {
   transition: transform 0.18s ease;
   flex-shrink: 0;
@@ -949,42 +415,6 @@
 
 .entry-secondary-chevron.is-open {
   transform: rotate(180deg);
-}
-
-.entry-secondary-body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
-.entry-secondary-body.is-collapsed {
-  display: none;
-}
-
-@media (min-width: 768px) {
-  .entry-two-col {
-    display: grid;
-    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
-    gap: var(--space-4);
-    align-items: start;
-  }
-
-  .entry-two-col:has(> .entry-col-secondary:empty) {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .entry-secondary-toggle {
-    display: none;
-  }
-
-  .entry-secondary-body.is-collapsed {
-    display: flex;
-  }
-
-  .entry-col-secondary {
-    position: sticky;
-    top: 0;
-  }
 }
 
 @media (max-width: 639px) {
@@ -1092,13 +522,6 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-}
-
-.sheet-close-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: flex-end;
-  color: var(--text-secondary);
 }
 
 .entry-pill-strip {
@@ -1417,4 +840,3 @@
   color: var(--bad-ink);
   text-align: right;
 }
-
