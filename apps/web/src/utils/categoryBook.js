@@ -83,10 +83,13 @@ export function resolveCategory(typed, known = []) {
   return known.find((n) => categoryKey(n) === k) || tidyCategory(typed);
 }
 
+// Money between own accounts isn't spending, so its category isn't offered
+const isOwnTransfer = (t) => Boolean(t?.isTransfer || t?.origin === 'transfer' || t?.transferId || t?.destinationAccountId);
+
 /** Spends (or incomes) in the loaded transactions, as uses. */
 export function usesFromTransactions(transactions = [], kind = 'expense') {
   return transactions
-    .filter((t) => (t?.type || 'expense') === kind && Boolean(t?.isIncome) === (kind === 'income') && !t?.isTransfer && (t?.category || t?.tag))
+    .filter((t) => (t?.type || 'expense') === kind && Boolean(t?.isIncome) === (kind === 'income') && !isOwnTransfer(t) && (t?.category || t?.tag))
     .map((t) => ({ name: t.category || t.tag, at: t.date || t.createdAt }));
 }
 
