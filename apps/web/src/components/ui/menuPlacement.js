@@ -10,10 +10,10 @@ export const MENU_MAX_HEIGHT = 420;
  * `side` keeps a menu that is already open on the side it opened on.
  * The result is a fixed-position style, the side, and the point it grows from.
  */
-export function placeMenu({ anchor, width, height, view, align = 'start', side }) {
+export function placeMenu({ anchor, width, height, view, align = 'start', side, maxHeight = MENU_MAX_HEIGHT }) {
   const below = view.bottom - anchor.bottom - MENU_GAP - MENU_MARGIN;
   const above = anchor.top - view.top - MENU_GAP - MENU_MARGIN;
-  const wanted = Math.min(height, MENU_MAX_HEIGHT);
+  const wanted = Math.min(height, maxHeight);
   const opens = side || (wanted > below && above > below ? 'up' : 'down');
 
   const fitted = Math.min(width, view.right - view.left - MENU_MARGIN * 2);
@@ -30,7 +30,7 @@ export function placeMenu({ anchor, width, height, view, align = 'start', side }
       ...(opens === 'up'
         ? { bottom: view.layoutHeight - anchor.top + MENU_GAP }
         : { top: anchor.bottom + MENU_GAP }),
-      maxHeight: Math.max(120, Math.min(MENU_MAX_HEIGHT, opens === 'up' ? above : below)),
+      maxHeight: Math.max(120, Math.min(maxHeight, opens === 'up' ? above : below)),
       transformOrigin: `${growsFrom}px ${opens === 'up' ? '100%' : '0%'}`
     }
   };

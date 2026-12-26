@@ -7,6 +7,7 @@ import '../engine/places.dart';
 import '../engine/category_book.dart';
 import '../models/account.dart';
 import '../modals/unified_entry_modal.dart';
+import '../providers/auth_provider.dart';
 import '../providers/budget_provider.dart';
 import '../services/api_service.dart';
 import '../services/capture_hooks.dart';
@@ -93,10 +94,11 @@ class _DetectionsScreenState extends State<DetectionsScreen> {
     });
     final capture = CaptureService.instance;
     final budget = context.read<BudgetProvider>();
+    final userId = context.read<AuthProvider>().user?['id']?.toString();
     await capture.flush();
     try {
       final cats = await captureCategories(budget);
-      final results = await Future.wait([_api.getDetections(), capture.localQueue()]);
+      final results = await Future.wait([_api.getDetections(), capture.localQueue(userId)]);
       if (!mounted) return;
       final local = results[1];
       setState(() {
@@ -117,7 +119,7 @@ class _DetectionsScreenState extends State<DetectionsScreen> {
         _loaded = true;
       });
     } on ApiException catch (e) {
-      final local = await capture.localQueue();
+      final local = await capture.localQueue(userId);
       if (!mounted) return;
       setState(() {
         _error = e.message;

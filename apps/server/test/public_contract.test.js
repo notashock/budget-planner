@@ -62,7 +62,7 @@ describe('Public API contract', () => {
 
   it('core resources keep their exact key sets', () => {
     const sorted = (o) => Object.keys(o).sort();
-    expect(sorted(bodies.me.user)).toEqual(['_id', 'email', 'id']);
+    expect(sorted(bodies.me.user)).toEqual(['_id', 'email', 'emailVerified', 'id']);
     expect(sorted(bodies.accounts.find((a) => a.name === 'Main'))).toEqual([
       '_id', 'accountNumberMasked', 'accountType', 'bankAccountId', 'color', 'creditLimit',
       'currentBalance', 'dueDay', 'id', 'institution', 'isArchived', 'isPrimary', 'minimumBalance',

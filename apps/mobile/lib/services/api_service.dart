@@ -299,27 +299,42 @@ class ApiService {
   }
 
   // Auth Endpoints
-  Future<Map<String, dynamic>> register(String email, String password) async {
-    final data = await _request('POST', '/api/auth/register', body: {
-      'email': email.trim().toLowerCase(),
-      'password': password,
-    });
+  /// A POST to an account route; a new login in the answer replaces the saved one.
+  Future<Map<String, dynamic>> _authPost(String path, Map<String, dynamic> body) async {
+    final data = await _request('POST', '/api/auth/$path', body: body);
     if (data is Map && data['token'] != null) {
       await StorageService.setToken(data['token'].toString());
     }
     return Map<String, dynamic>.from(data);
   }
 
-  Future<Map<String, dynamic>> login(String email, String password) async {
-    final data = await _request('POST', '/api/auth/login', body: {
-      'email': email.trim().toLowerCase(),
-      'password': password,
-    });
-    if (data is Map && data['token'] != null) {
-      await StorageService.setToken(data['token'].toString());
-    }
-    return Map<String, dynamic>.from(data);
-  }
+  static String _email(String email) => email.trim().toLowerCase();
+
+  /// Answers `codeSent` when the server confirms emails ([confirmRegister]
+  /// then signs in), or the new user when it doesn't.
+  Future<Map<String, dynamic>> register(String email, String password) =>
+      _authPost('register', {'email': _email(email), 'password': password, 'emailCode': true});
+
+  Future<Map<String, dynamic>> confirmRegister(String email, String password, String code) =>
+      _authPost('register/confirm', {'email': _email(email), 'password': password, 'code': code});
+
+  Future<Map<String, dynamic>> login(String email, String password) =>
+      _authPost('login', {'email': _email(email), 'password': password});
+
+  Future<Map<String, dynamic>> forgotPassword(String email) => _authPost('password/forgot', {'email': _email(email)});
+
+  Future<Map<String, dynamic>> resetPassword(String email, String password, String code) =>
+      _authPost('password/reset', {'email': _email(email), 'password': password, 'code': code});
+
+  /// Signs out every other device and stops their SMS capture; this one gets a
+  /// new login and keeps its own capture, [captureTokenId].
+  Future<Map<String, dynamic>> changePassword(String current, String next, {String? captureTokenId}) =>
+      _authPost('password/change', {'currentPassword': current, 'newPassword': next, 'captureTokenId': ?captureTokenId});
+
+  Future<Map<String, dynamic>> requestEmailChange(String newEmail, String password) =>
+      _authPost('email/change', {'newEmail': _email(newEmail), 'password': password});
+
+  Future<Map<String, dynamic>> confirmEmailChange(String code) => _authPost('email/confirm', {'code': code});
 
   Future<void> logout() async {
     try {

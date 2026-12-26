@@ -6,10 +6,13 @@ import '../theme/app_typography.dart';
 import '../services/api_service.dart';
 import '../widgets/server_settings_dialog.dart';
 import '../widgets/app_icon.dart';
+import '../widgets/auth_field.dart';
 import 'legal_screen.dart';
 import 'onboarding_screen.dart' show SetupGroup, SetupPage, SetupRow, SetupSegmented;
 
-/// Sign in / create account, in the grouped style of first-run setup (web's AuthScreen).
+enum _Mode { login, register, forgot }
+
+/// Sign in, create account and reset password (the last two confirm an emailed code), in the grouped style of first-run setup (web's AuthScreen).
 class AuthScreen extends StatefulWidget {
   const AuthScreen({super.key});
 
@@ -18,25 +21,50 @@ class AuthScreen extends StatefulWidget {
 }
 
 class _AuthScreenState extends State<AuthScreen> {
-  bool _isRegister = false;
+  _Mode _mode = _Mode.login;
+  bool _codeSent = false;
   bool _showAdvanced = false;
   final _emailCtrl = TextEditingController();
   final _passwordCtrl = TextEditingController();
+  final _codeCtrl = TextEditingController();
 
   @override
   void dispose() {
     _emailCtrl.dispose();
     _passwordCtrl.dispose();
+    _codeCtrl.dispose();
     super.dispose();
   }
 
+  void _goTo(_Mode next) {
+    context.read<AuthProvider>().clearError();
+    if (next == _Mode.forgot || _mode == _Mode.forgot) _passwordCtrl.clear();
+    _codeCtrl.clear();
+    setState(() {
+      _mode = next;
+      _codeSent = false;
+    });
+  }
+
+  Future<void> _sendCode(AuthProvider auth) async {
+    final sent = _mode == _Mode.register
+        ? await auth.register(_emailCtrl.text, _passwordCtrl.text)
+        : await auth.forgotPassword(_emailCtrl.text);
+    if (!mounted || !sent || auth.isAuthenticated) return;
+    _codeCtrl.clear();
+    setState(() => _codeSent = true);
+  }
+
   Future<void> _submit(AuthProvider auth) async {
-    final email = _emailCtrl.text.trim();
-    final pass = _passwordCtrl.text;
-    if (_isRegister) {
-      await auth.register(email, pass);
-    } else {
+    final (email, pass, code) = (_emailCtrl.text, _passwordCtrl.text, _codeCtrl.text);
+    if (_mode == _Mode.login) {
       await auth.login(email, pass);
+    } else if (!_codeSent) {
+      await _sendCode(auth);
+    } else if (_mode == _Mode.register) {
+      await auth.confirmRegister(email, pass, code);
+    } else {
+      await auth.resetPassword(email, pass, code);
     }
   }
 
@@ -44,18 +72,19 @@ class _AuthScreenState extends State<AuthScreen> {
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
     final p = context.palette;
+    final askPassword = _mode == _Mode.forgot ? _codeSent : !_codeSent;
+    final submitLabel = switch (_mode) {
+      _Mode.login => 'Sign in',
+      _Mode.register => _codeSent ? 'Confirm' : 'Create account',
+      _Mode.forgot => _codeSent ? 'Set password' : 'Send code',
+    };
 
-    Widget field(TextEditingController c, String hint, {bool secret = false, Key? key}) => TextField(
-          key: key,
-          controller: c,
-          obscureText: secret,
-          keyboardType: secret ? TextInputType.visiblePassword : TextInputType.emailAddress,
-          autofillHints: secret ? [_isRegister ? AutofillHints.newPassword : AutofillHints.password] : const [AutofillHints.email],
-          style: AppTypography.inter(fontSize: 16, color: p.text),
-          decoration: InputDecoration.collapsed(
-            hintText: hint,
-            hintStyle: AppTypography.inter(fontSize: 16, color: p.textMuted),
-          ).copyWith(constraints: const BoxConstraints(minHeight: 44), contentPadding: const EdgeInsets.symmetric(vertical: 12), enabledBorder: InputBorder.none, focusedBorder: InputBorder.none),
+    Widget link(String key, String label, VoidCallback onPressed) => Center(
+          child: TextButton(
+            key: ValueKey(key),
+            onPressed: auth.isLoading ? null : onPressed,
+            child: Text(label, style: AppTypography.inter(fontSize: 15, color: p.text)),
+          ),
         );
 
     return Scaffold(
@@ -72,33 +101,57 @@ class _AuthScreenState extends State<AuthScreen> {
                   child: AutofillGroup(
                     child: SetupPage(
                       mark: const AppIcon(),
-                      title: _isRegister ? 'Create your account' : 'Budget Planner',
-                      subtitle: 'See where your money goes.',
+                      title: switch (_mode) {
+                        _Mode.login => 'Budget Planner',
+                        _Mode.register => 'Create your account',
+                        _Mode.forgot => 'Reset password',
+                      },
+                      subtitle: _codeSent ? 'Code sent to ${_emailCtrl.text.trim()}' : 'See where your money goes.',
                       error: auth.error,
                       button: (
-                        auth.isLoading ? 'Please wait…' : (_isRegister ? 'Create account' : 'Sign in'),
+                        auth.isLoading ? 'Please wait…' : submitLabel,
                         auth.isLoading ? null : () => _submit(auth),
                       ),
                       buttonKey: 'auth-submit',
                       footer: [
-                        _isRegister ? const LegalLinks(prefix: 'Signing up accepts the', joiner: 'and') : const LegalLinks(),
+                        if (_mode == _Mode.login) link('auth-forgot', 'Forgot password?', () => _goTo(_Mode.forgot)),
+                        if (_codeSent) link('auth-resend', 'Send a new code', () => _sendCode(auth)),
+                        if (_codeSent || _mode == _Mode.forgot)
+                          link('auth-back', 'Back', () => _goTo(_mode == _Mode.register ? _Mode.register : _Mode.login)),
+                        _mode == _Mode.register
+                            ? const LegalLinks(prefix: 'Signing up accepts the', joiner: 'and')
+                            : const LegalLinks(),
                         const LegalNotice(),
                       ],
                       children: [
-                        SetupSegmented(
-                          value: _isRegister ? 'register' : 'login',
-                          options: const [('login', 'Sign in', null), ('register', 'Create account', null)],
-                          onChanged: (v) => setState(() => _isRegister = v == 'register'),
-                        ),
-                        const SizedBox(height: 16),
-                        SetupGroup(children: [
-                          SetupRow(label: 'Email', labelWidth: 88, child: field(_emailCtrl, 'you@example.com', key: const ValueKey('auth-email'))),
-                          SetupRow(
-                            label: 'Password',
-                            labelWidth: 88,
-                            child: field(_passwordCtrl, _isRegister ? 'At least 8 characters' : 'Required',
-                                secret: true, key: const ValueKey('auth-password')),
+                        if (_mode != _Mode.forgot && !_codeSent) ...[
+                          SetupSegmented(
+                            value: _mode.name,
+                            options: const [('login', 'Sign in', null), ('register', 'Create account', null)],
+                            onChanged: (v) => _goTo(_Mode.values.byName(v)),
                           ),
+                          const SizedBox(height: 16),
+                        ],
+                        SetupGroup(children: [
+                          if (!_codeSent)
+                            SetupRow(
+                              label: 'Email',
+                              labelWidth: 88,
+                              child: AuthField(AuthFieldKind.email, controller: _emailCtrl, key: const ValueKey('auth-email')),
+                            )
+                          else
+                            SetupRow(
+                              label: 'Code',
+                              labelWidth: _mode == _Mode.forgot ? 128 : 88,
+                              child: AuthField(AuthFieldKind.code, controller: _codeCtrl, key: const ValueKey('auth-code')),
+                            ),
+                          if (askPassword)
+                            SetupRow(
+                              label: _mode == _Mode.forgot ? 'New password' : 'Password',
+                              labelWidth: _mode == _Mode.forgot ? 128 : 88,
+                              child: AuthField(_mode == _Mode.login ? AuthFieldKind.password : AuthFieldKind.newPassword,
+                                  controller: _passwordCtrl, key: const ValueKey('auth-password')),
+                            ),
                         ]),
                         const SizedBox(height: 8),
                         // The server is set per build; changing it is for testing, so it

@@ -18,6 +18,7 @@ import '../widgets/app_update_sheet.dart';
 import '../widgets/cycle_button.dart';
 import '../widgets/screen_header.dart';
 import '../widgets/server_settings_dialog.dart';
+import 'account_security_screen.dart';
 import 'assistant_screen.dart';
 import 'legal_screen.dart';
 import 'sms_capture_screen.dart';
@@ -279,6 +280,25 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
           AcctSection(
             title: 'Account',
             child: AcctInset(children: [
+              if (context.select<AuthProvider, bool>((a) => a.user?['emailVerified'] == false))
+                _Row(
+                  key: const ValueKey('settings-confirmEmail'),
+                  icon: Icons.mark_email_unread_outlined,
+                  label: 'Confirm email',
+                  onTap: () => _push(const AccountSecurityScreen(AccountChange.confirmEmail)),
+                ),
+              _Row(
+                key: const ValueKey('settings-changeEmail'),
+                icon: Icons.mail_outline,
+                label: 'Change email',
+                onTap: () => _push(const AccountSecurityScreen(AccountChange.email)),
+              ),
+              _Row(
+                key: const ValueKey('settings-changePassword'),
+                icon: Icons.password_outlined,
+                label: 'Change password',
+                onTap: () => _push(const AccountSecurityScreen(AccountChange.password)),
+              ),
               _Row(
                 key: const ValueKey('settings-signOutEverywhere'),
                 icon: Icons.phonelink_erase_outlined,

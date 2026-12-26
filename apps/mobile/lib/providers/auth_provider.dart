@@ -6,12 +6,18 @@ import '../services/storage_service.dart';
 class AuthProvider with ChangeNotifier {
   final ApiService _api = ApiService();
 
+  bool _isStarting = true;
   bool _isLoading = true;
   bool _isAuthenticated = false;
   Map<String, dynamic>? _user;
   Map<String, dynamic>? _settings;
   String? _error;
 
+  /// The app has only just opened and doesn't know yet whether someone is signed in.
+  bool get isStarting => _isStarting;
+
+  /// A sign-in step, sign-out or restore is running. The sign-in screen stays
+  /// open through it, keeping what was typed.
   bool get isLoading => _isLoading;
   bool get isAuthenticated => _isAuthenticated;
   Map<String, dynamic>? get user => _user;
@@ -55,6 +61,7 @@ class AuthProvider with ChangeNotifier {
     } catch (_) {
       _isAuthenticated = false;
     } finally {
+      _isStarting = false;
       _isLoading = false;
       notifyListeners();
     }
@@ -100,46 +107,66 @@ class AuthProvider with ChangeNotifier {
     if (wasSignedIn) _error = 'Your session expired. Please sign in again.';
   }
 
-  Future<bool> login(String email, String password) async {
+  Future<bool> login(String email, String password) => _signIn(() => _api.login(email, password));
+
+  /// True once the server took it. Still signed out then means it emailed a code
+  /// for [confirmRegister].
+  Future<bool> register(String email, String password) => _signIn(() => _api.register(email, password));
+
+  Future<bool> confirmRegister(String email, String password, String code) =>
+      _signIn(() => _api.confirmRegister(email, password, code));
+
+  /// Emails a code for [resetPassword].
+  Future<bool> forgotPassword(String email) => _signIn(() => _api.forgotPassword(email));
+
+  Future<bool> resetPassword(String email, String password, String code) =>
+      _signIn(() => _api.resetPassword(email, password, code));
+
+  /// Runs a step of signing in; the step that answers a user signs in as them.
+  Future<bool> _signIn(Future<Map<String, dynamic>> Function() step) async {
     _isLoading = true;
     _error = null;
     notifyListeners();
-
     try {
-      final res = await _api.login(email, password);
-      _user = res['user'] as Map<String, dynamic>;
-      await StorageService.setUser(_user);
-      _isAuthenticated = true;
-      _isLoading = false;
-      notifyListeners();
+      final res = await step();
+      if (res['user'] is Map) {
+        await _keepUser(res);
+        _isAuthenticated = true;
+      }
       return true;
     } catch (e) {
       _error = e.toString();
+      return false;
+    } finally {
       _isLoading = false;
       notifyListeners();
-      return false;
     }
   }
 
-  Future<bool> register(String email, String password) async {
-    _isLoading = true;
+  Future<void> _keepUser(Map<String, dynamic> res) async {
+    _user = Map<String, dynamic>.from(res['user'] as Map);
+    await StorageService.setUser(_user);
+  }
+
+  void clearError() {
+    if (_error == null) return;
     _error = null;
     notifyListeners();
+  }
 
-    try {
-      final res = await _api.register(email, password);
-      _user = res['user'] as Map<String, dynamic>;
-      await StorageService.setUser(_user);
-      _isAuthenticated = true;
-      _isLoading = false;
-      notifyListeners();
-      return true;
-    } catch (e) {
-      _error = e.toString();
-      _isLoading = false;
-      notifyListeners();
-      return false;
-    }
+  /// These throw an [ApiException] when the server refuses; the login stays.
+  Future<void> changePassword(String current, String next) async {
+    final capture = await CaptureService.instance.tokenId();
+    await _keepUser(await _api.changePassword(current, next, captureTokenId: capture));
+    notifyListeners();
+  }
+
+  /// Emails a code to [newEmail]; the account moves there on [confirmEmailChange].
+  Future<void> requestEmailChange(String newEmail, String password) => _api.requestEmailChange(newEmail, password);
+
+  Future<void> confirmEmailChange(String code) async {
+    await _keepUser(await _api.confirmEmailChange(code));
+    notifyListeners();
   }
 
   Future<void> logout() async {

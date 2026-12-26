@@ -7,6 +7,7 @@ import { NotFoundError, ValidationError } from '../utils/errors.js';
 import { serialize } from '../utils/serializer.js';
 import { moneyValue } from '../middleware/inputRules.js';
 import { localNow } from '../utils/clock.js';
+import { safeError } from '../utils/safeError.js';
 
 const ACCOUNT_TYPES = ['bank', 'wallet', 'cash', 'credit_card'];
 const BANK_SUBTYPES = ['checking', 'savings', 'salary', 'cash', 'other'];
@@ -225,7 +226,7 @@ export const AccountService = {
       try {
         await savepoint(() => backfillUnassignedTransactions(userId, account));
       } catch (backfillErr) {
-        console.error('Failed to backfill transactions on bank account creation:', backfillErr);
+        console.error('Failed to backfill transactions on bank account creation:', safeError(backfillErr));
       }
     }
 

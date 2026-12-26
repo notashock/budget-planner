@@ -54,7 +54,9 @@ export function resolveAuthUser(req) {
 }
 
 // These work whatever state the login is in, so they skip the check below.
-const NO_LOGIN_NEEDED = new Set(['/auth/login', '/auth/register', '/auth/logout']);
+const NO_LOGIN_NEEDED = new Set([
+  '/auth/login', '/auth/register', '/auth/register/confirm', '/auth/password/forgot', '/auth/password/reset', '/auth/logout'
+]);
 
 /**
  * Refuses logins cancelled by "Sign out everywhere" (ADR 0081). A login is a signed

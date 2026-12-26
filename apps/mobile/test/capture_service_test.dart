@@ -1,5 +1,8 @@
 import 'dart:convert';
 
+import 'package:budget_mobile/providers/auth_provider.dart';
+import 'package:budget_mobile/providers/budget_provider.dart';
+import 'package:budget_mobile/providers/user_scope.dart';
 import 'package:budget_mobile/services/api_service.dart';
 import 'package:budget_mobile/services/capture_service.dart';
 import 'package:budget_mobile/services/storage_service.dart';
@@ -151,9 +154,95 @@ void main() {
   test('off the phone, capture does nothing', () async {
     CaptureService.debugSupported = false;
     expect((await capture.status()).smsAvailable, isFalse);
-    expect(await capture.localQueue(), isEmpty);
+    expect(await capture.localQueue('u1'), isEmpty);
     await capture.disable();
     expect(calls, isEmpty);
     expect(sent, isEmpty);
   });
+
+  group('when the signed-in user goes away', () {
+    late _FakeAuth auth;
+    late void Function() stop;
+    Iterable<String> methods() => calls.map((c) => c.method);
+    Future<void> open(String userId) =>
+        capture.syncOnOpen(userId: userId, quickCategories: const [], knownCategories: const []);
+
+    setUp(() async {
+      SharedPreferences.setMockInitialValues({StorageService.keyToken: 'login-token', 'bp.capture.tokenId': 'old'});
+      auth = _FakeAuth()..signInAs('u1');
+      stop = bindUserScope(auth, BudgetProvider());
+    });
+    tearDown(() => stop());
+
+    test('an ended login keeps the capture, and the same user gets a new token', () async {
+      auth.end();
+      await pumpEventQueue();
+      expect(methods(), isNot(contains('wipe')));
+
+      auth.signInAs('u1');
+      await open('u1');
+      expect(methods(), isNot(contains('wipe')));
+      // Also when the phone has not found out yet that the old token was refused
+      final given = calls.where((c) => c.method == 'configure' && (c.arguments as Map)['token'] != null);
+      expect(given.single.arguments, containsPair('token', 'capture-jwt'));
+      expect(await capture.tokenId(), 'tok1');
+
+      calls.clear();
+      await open('u1');
+      expect(calls.where((c) => (c.arguments as Map?)?['token'] != null), isEmpty, reason: 'one renewal is enough');
+    });
+
+    test('a renewal that fails is tried again on the next open', () async {
+      auth.end();
+      await pumpEventQueue();
+      final good = MockClient((_) async =>
+          http.Response(jsonEncode({'status': 'success', 'data': {'id': 'tok2', 'token': 'new-jwt'}}), 200));
+      api
+        ..retryDelay = Duration.zero
+        ..client = MockClient((_) async => http.Response('{}', 500));
+      await open('u1');
+      expect(await capture.tokenId(), 'old');
+      api.client = good;
+      await open('u1');
+      expect(await capture.tokenId(), 'tok2');
+    });
+
+    test("then another user signing in never sees the last one's SMS, and they are wiped", () async {
+      auth.end();
+      await pumpEventQueue();
+      auth.signInAs('u2');
+      expect(await capture.localQueue('u2'), isEmpty);
+      expect(methods(), isNot(contains('queue')));
+      await open('u2');
+      expect(methods(), contains('wipe'));
+      expect(calls.where((c) => c.method == 'configure'), isEmpty);
+      expect(await capture.tokenId(), isNull);
+      expect(sent, isEmpty);
+    });
+
+    test('a sign-out wipes and leaves nothing to renew', () async {
+      await capture.disable();
+      auth.end();
+      await pumpEventQueue();
+      expect(methods(), contains('wipe'));
+      expect((await SharedPreferences.getInstance()).getKeys(), isNot(contains('bp.capture.renew')));
+    });
+  });
+}
+
+class _FakeAuth extends AuthProvider {
+  Map<String, dynamic>? _who;
+  @override
+  bool get isAuthenticated => _who != null;
+  @override
+  Map<String, dynamic>? get user => _who;
+  void signInAs(String id) {
+    _who = {'id': id, 'email': '$id@example.com'};
+    notifyListeners();
+  }
+
+  void end() {
+    _who = null;
+    notifyListeners();
+  }
 }
