@@ -1,6 +1,6 @@
 import { config } from '../config.js';
 
-// The few Google calls email capture makes (ADR 0094). The only permission ever asked for is
+// The few Google calls email capture makes (ADR 0095). The only permission ever asked for is
 // gmail.readonly: this app can't send, change or delete mail.
 
 export const GMAIL_SCOPE = 'https://www.googleapis.com/auth/gmail.readonly';

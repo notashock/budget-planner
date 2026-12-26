@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 import 'api_service.dart';
 import 'link_service.dart';
 
-/// Read-only Gmail access for bank emails (ADR 0094). Google's screens run in the browser;
+/// Read-only Gmail access for bank emails (ADR 0095). Google's screens run in the browser;
 /// the server's page there sends the user back with a budgetplanner://gmail link, which
 /// MainActivity keeps until [finishGmail] takes it.
 const _channel = MethodChannel('budget_planner/links');

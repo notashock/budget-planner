@@ -5,7 +5,7 @@ import { gmailMessage } from './helpers/gmailMessage.js';
 // Synthetic alerts in the banks' usual wording (no real messages)
 const read = (over) => detectionFromEmail(gmailMessage(over));
 
-describe('Bank email -> detection (ADR 0094)', () => {
+describe('Bank email -> detection (ADR 0095)', () => {
   it('reads a UPI debit, past the safety advice that follows it', () => {
     expect(read({
       text: 'Dear Customer,\n\nRs.450.00 has been debited from account 1234 to VPA swiggy@ybl SWIGGY LIMITED on 25-12-26.\nYour UPI transaction reference number is 634512987654.\n\nIf you did not authorize this transaction, please report it immediately. Never share your OTP. See our latest offers.'

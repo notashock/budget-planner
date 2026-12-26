@@ -749,7 +749,7 @@ class ApiService {
     await _request('POST', '$_v1/detections/$id/ignore');
   }
 
-  // Bank emails (ADR 0094)
+  // Bank emails (ADR 0095)
 
   /// { available, connected, email, needsReconnect, lastCheckedAt }
   Future<Map<String, dynamic>> getGmail() async {

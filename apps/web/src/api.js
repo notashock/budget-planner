@@ -409,7 +409,7 @@ export const api = {
   // "Use current location" on the entry sheet: a short place name for these coordinates
   reversePlace: (lat, lng) => request(`${V1}/places/reverse?lat=${encodeURIComponent(lat)}&lng=${encodeURIComponent(lng)}`, { cacheTtlMs: 10 * 60 * 1000 }),
 
-  // Payments read from bank SMS and emails, waiting for an answer (ADR 0078, 0094)
+  // Payments read from bank SMS and emails, waiting for an answer (ADR 0078, 0095)
   getDetections: () => request(`${V1}/detections?status=pending`, { bypassCache: true }),
   confirmDetection: (id, data) => request(`${V1}/detections/${id}/confirm`, { method: 'POST', body: JSON.stringify(data) }),
   ignoreDetection: (id) => request(`${V1}/detections/${id}/ignore`, { method: 'POST', body: '{}' }),

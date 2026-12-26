@@ -1,4 +1,4 @@
-# 0094: Bank emails through read-only Gmail
+# 0095: Bank emails through read-only Gmail
 
 ## Context
 ADR 0078 planned a second source for Detected Transactions: bank alert emails. It covers

@@ -285,7 +285,7 @@ function Inbox({ accounts, transactions, onLogged, onNotice }) {
 
 /**
  * Payments read from bank SMS and bank emails, waiting to be checked. Nothing here is
- * in the budget until it is logged (ADR 0078, 0094).
+ * in the budget until it is logged (ADR 0078, 0095).
  */
 export function DetectedSheet({ isOpen, onClose, bankAccounts = [], wallets = [], creditCards = [], ...props }) {
   const accounts = [...bankAccounts, ...wallets, ...creditCards];

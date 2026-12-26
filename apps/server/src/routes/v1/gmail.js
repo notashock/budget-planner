@@ -4,7 +4,7 @@ import { requireAuth, resolveAuthUser } from '../../middleware/auth.js';
 import { GmailService } from '../../domain/gmailService.js';
 import { route } from '../routeHelpers.js';
 
-// Email capture (ADR 0094): read-only Gmail access, given and taken back by the user.
+// Email capture (ADR 0095): read-only Gmail access, given and taken back by the user.
 export const v1GmailRouter = express.Router();
 
 // Google only returns to addresses registered with it, so a forged Host header leads nowhere

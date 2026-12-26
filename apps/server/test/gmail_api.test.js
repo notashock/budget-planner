@@ -11,7 +11,7 @@ import { gmailMessage } from './helpers/gmailMessage.js';
 const SCOPE = 'https://www.googleapis.com/auth/gmail.readonly';
 const reply = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
-// Email capture (ADR 0094), with Google played by `google` below
+// Email capture (ADR 0095), with Google played by `google` below
 describe('Gmail connection', () => {
   let app;
   let me;

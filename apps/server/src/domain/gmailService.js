@@ -11,7 +11,7 @@ import { safeError } from '../utils/safeError.js';
 import { AppError, ValidationError } from '../utils/errors.js';
 import { DetectionService } from './detectionService.js';
 
-// Bank emails -> Detected Transactions (ADR 0094). Off until the user connects Gmail, read-only,
+// Bank emails -> Detected Transactions (ADR 0095). Off until the user connects Gmail, read-only,
 // and it only looks at messages from known banks that arrived after connecting.
 
 const STATE_DAYS = 10 / (24 * 60); // ten minutes to finish Google's screens

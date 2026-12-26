@@ -1,6 +1,6 @@
 import { bankForEmail, parseMessage, redact } from './parser.js';
 
-// Reads one Gmail message as a bank alert (ADR 0094). An email wraps the alert in greetings,
+// Reads one Gmail message as a bank alert (ADR 0095). An email wraps the alert in greetings,
 // safety advice and adverts, so this finds the alert's own text, puts its wording in the shape
 // the shared rules (parser.js) know from SMS, and lets those rules decide.
 

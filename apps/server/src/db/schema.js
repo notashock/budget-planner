@@ -435,7 +435,7 @@ export const captureTokens = pgTable('capture_tokens', {
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull()
 });
 
-// Read-only Gmail access a user gave for bank emails (ADR 0094)
+// Read-only Gmail access a user gave for bank emails (ADR 0095)
 export const gmailConnections = pgTable('gmail_connections', {
   userId: uuid('user_id').primaryKey().references(() => users.id, { onDelete: 'cascade' }),
   email: text('email').notNull(),

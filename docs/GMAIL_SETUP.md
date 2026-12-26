@@ -1,6 +1,6 @@
 # Setting up bank emails (Gmail)
 
-Bank emails (ADR 0094) stay hidden until the server has Google credentials. This is done once,
+Bank emails (ADR 0095) stay hidden until the server has Google credentials. This is done once,
 by the owner, in the [Google Cloud console](https://console.cloud.google.com/).
 
 1. Create a project, for example "Budget Planner", with the Google account whose mail will be read.
