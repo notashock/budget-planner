@@ -612,8 +612,8 @@ class EntryRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 9),
         decoration: divider ? BoxDecoration(border: Border(top: BorderSide(color: p.borderSubtle))) : null,
         child: Column(children: [
-          _line(p, e.name, note, e.amount, isIn: isIn),
-          // Its refunds, set in under it
+          _line(p, e.name, note, e.refunds.fold(e.amount, (left, r) => left - r.amount), isIn: isIn),
+          // What was paid, then its refunds set in under it
           for (final r in e.refunds)
             Padding(
               padding: const EdgeInsetsDirectional.only(start: 16, top: 9),

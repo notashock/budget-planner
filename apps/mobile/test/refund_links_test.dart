@@ -28,7 +28,7 @@ void main() {
     expect(links.nest([r1]).single.of, isNull);
   });
 
-  testWidgets("Plan's timeline puts refunds under their spend, on its day", (tester) async {
+  testWidgets("Plan's timeline shows a refunded spend at its net amount, with a hint", (tester) async {
     final all = [
       row('shoes', 100000, '2026-11-12', {'refunds': [back('r1', -20000, '2026-11-16'), back('r2', -30000, '2026-12-02')]}),
       row('tea', 2000, '2026-11-15'),
@@ -61,11 +61,8 @@ void main() {
     ));
     await tester.pumpAndSettle();
     expect(find.text(formatCurrency(-50000)), findsNWidgets(2)); // the row and its day
-    expect(find.text('+${formatCurrency(20000)}'), findsOneWidget);
-    expect(find.text('+${formatCurrency(30000)}'), findsOneWidget);
+    expect(find.text('2 refunds'), findsOneWidget);
+    expect(find.text('r1'), findsNothing);
     expect(find.text('1 entry'), findsNWidgets(2));
-    expect(find.textContaining('Main · Mon, 16 Nov'), findsOneWidget);
-    double y(String name) => tester.getTopLeft(find.text(name)).dy;
-    expect(y('shoes') < y('r1') && y('r1') < y('r2') && y('r2') < y('tea'), isTrue);
   });
 }

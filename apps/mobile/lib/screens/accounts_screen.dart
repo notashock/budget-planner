@@ -384,7 +384,7 @@ class AccountPage extends StatelessWidget {
                               const SizedBox(height: 2),
                               Text(formatEntryDate(t.date, t.loggedAt), style: AppTypography.inter(fontSize: 12, color: p.textMuted)),
                             ]),
-                            Text('${incoming ? '+' : '−'}${formatCurrency(links.netAmount(t).abs())}',
+                            Text('${incoming ? '+' : '−'}${formatCurrency(t.amount.abs())}',
                                 style: AppTypography.inter(fontSize: 15, fontWeight: FontWeight.w600, color: incoming ? p.good : p.text)),
                           );
                         }(),

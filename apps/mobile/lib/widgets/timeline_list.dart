@@ -13,6 +13,7 @@ import 'min_tap.dart';
 import 'web_icons.dart';
 import 'expanding_card.dart';
 import 'motion.dart';
+import 'row_tag.dart';
 import 'springs.dart';
 import 'transaction_details.dart';
 
@@ -81,7 +82,7 @@ class TimelineListWidget extends StatefulWidget {
 
 /// One timeline entry with web's derived flags.
 class _Row {
-  _Row(this.e, String today, int? currentDay, int floor, {this.refund, int? net}) : amount = refund?.amount.abs() ?? (net == null ? e.amount : 0 - net) {
+  _Row(this.e, String today, int? currentDay, int floor, {this.refunds = const [], int? net}) : amount = net == null ? e.amount : 0 - net {
     final r = e.raw;
     itemType = r['itemType']?.toString() ?? '';
     isTransfer = itemType == 'transfer' || e.type == 'transfer';
@@ -103,14 +104,14 @@ class _Row {
     isDue = isPlanned && !isOverdue && (e.date.isNotEmpty ? e.date == today : e.day == currentDay);
     isCredit = amount > 0 || isSalary;
     isWallet = r['walletId'] != null || e.accountType == 'wallet' || r['sourceType'] == 'wallet';
-    isBreach = refund == null && e.runningBalance < floor;
-    isNearFloor = refund == null && !isBreach && floor > 0 && e.runningBalance <= floor * 1.15;
+    isBreach = e.runningBalance < floor;
+    isNearFloor = !isBreach && floor > 0 && e.runningBalance <= floor * 1.15;
   }
 
   final TimelineEvent e;
 
-  /// Set on a refund listed under its spend, on the spend's day.
-  final Transaction? refund;
+  /// What came back of a spend; its card opens to them.
+  final List<Transaction> refunds;
 
   /// What the row shows: net of refunds on a spend.
   final int amount;
@@ -121,7 +122,7 @@ class _Row {
   /// The same entry across reloads: events have no id of their own.
   String get id => '${e.transactionId ?? '${e.type}-$label'}@${e.date}';
 
-  String get label => refund?.name ?? (e.raw['label'] ?? e.name).toString();
+  String get label => (e.raw['label'] ?? e.name).toString();
 }
 
 class _TimelineListWidgetState extends State<TimelineListWidget> {
@@ -141,7 +142,7 @@ class _TimelineListWidgetState extends State<TimelineListWidget> {
     final rows = _nest([
       for (final e in events)
         if (!todayOnly || e.date == today) e,
-    ], events, today);
+    ], today);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -163,44 +164,20 @@ class _TimelineListWidgetState extends State<TimelineListWidget> {
     );
   }
 
-  /// The rows of [shown], each refund under its spend whichever day or month it
-  /// came on. One whose spend is not shown keeps its own place.
-  List<_Row> _nest(List<TimelineEvent> shown, List<TimelineEvent> all, String today) {
-    _Row row(TimelineEvent e, {Transaction? refund, int? net}) =>
-        _Row(e, today, widget.currentDay, widget.safetyFloor, refund: refund, net: net);
+  /// The rows of [shown], each spend at its net amount with its refunds inside.
+  /// A refund whose spend is not shown keeps its own row.
+  List<_Row> _nest(List<TimelineEvent> shown, String today) {
     final links = widget.refunds;
-    if (links == null) return [for (final e in shown) row(e)];
-    final byId = {for (final e in all) if (e.transactionId != null) e.transactionId!: e};
     final listed = {for (final e in shown) e.transactionId};
     final rows = <_Row>[];
     for (final e in shown) {
-      final tx = links.find(e.transactionId);
+      final tx = links?.find(e.transactionId);
       if (tx != null && RefundLinks.isLinked(tx) && listed.contains(tx.refundTargetTransactionId)) continue;
-      final refunds = tx == null ? const <Transaction>[] : links.refundsOf(tx);
-      rows.add(row(e, net: refunds.isEmpty ? null : links.netAmount(tx!)));
-      for (final r in refunds) {
-        rows.add(row(_onDayOf(e, byId[r.id], r), refund: r));
-      }
+      final refunds = tx == null ? const <Transaction>[] : links!.refundsOf(tx);
+      rows.add(_Row(e, today, widget.currentDay, widget.safetyFloor, refunds: refunds, net: refunds.isEmpty ? null : links!.netAmount(tx!)));
     }
     return rows;
   }
-
-  /// A refund's own event moved to its spend's day. One from another month has
-  /// none here: the account it was paid to is all its row needs.
-  TimelineEvent _onDayOf(TimelineEvent spend, TimelineEvent? own, Transaction refund) => TimelineEvent(
-        id: refund.id,
-        transactionId: refund.id,
-        date: spend.date,
-        day: spend.day,
-        type: own?.type ?? 'transaction',
-        name: refund.name,
-        amount: refund.amount.abs(),
-        runningBalance: own?.runningBalance ?? 0,
-        accountId: refund.accountId,
-        category: refund.category,
-        isPaid: true,
-        raw: own?.raw ?? {'isActual': true, 'bankAccountId': refund.accountId},
-      );
 
   Widget _header(AppPalette p) {
     return Align(
@@ -249,8 +226,8 @@ class _TimelineListWidgetState extends State<TimelineListWidget> {
     var n = 0;
     for (final MapEntry(key: date, value: items) in days.entries) {
       final cardId = widget.cardId;
-      final net = items.fold<int>(0, (a, r) => cardId == null || isCardSpending(r.e, cardId) ? a + (r.refund == null ? r.amount : 0) : a); // the spend's net already has its refunds
-      children.add(KeyedSubtree(key: ValueKey('day-$date'), child: _dayHeader(p, date, (net: net, count: items.where((r) => r.refund == null).length), today)));
+      final net = items.fold<int>(0, (a, r) => cardId == null || isCardSpending(r.e, cardId) ? a + r.amount : a);
+      children.add(KeyedSubtree(key: ValueKey('day-$date'), child: _dayHeader(p, date, (net: net, count: items.length), today)));
       for (final (j, r) in items.indexed) {
         var key = r.id;
         while (!seen.add(key)) {
@@ -263,11 +240,9 @@ class _TimelineListWidgetState extends State<TimelineListWidget> {
           child: ExpandingCard(
             first: j == 0,
             last: j == items.length - 1,
-            joined: j + 1 < items.length && items[j + 1].refund != null,
             glow: Object.hash(r.label, r.amount, e.category, e.accountId),
             details: r.id == _open
                 ? TransactionDetails(
-                    transaction: r.refund,
                     timelineEvent: e,
                     currencySymbol: widget.currencySymbol,
                     balanceLabel: widget.accountName == null ? 'Total after' : 'Balance after',
@@ -322,9 +297,6 @@ class _TimelineListWidgetState extends State<TimelineListWidget> {
         (raw['isCardSpend'] == true ? widget.accountNames['${raw['cardAccountId']}'] ?? 'Credit card' : null) ??
         widget.accountNames[(raw['bankAccountId'] ?? raw['walletId'] ?? r.e.accountId ?? '').toString()] ??
         (r.isWallet ? 'Wallet' : 'Bank Account');
-    if (r.refund case final refund?) {
-      return '${widget.accountNames[refund.accountId] ?? name} · ${formatDisplayDate(refund.date)}';
-    }
     if (r.isTransfer) {
       String n(Object? id) => widget.accountNames['${id ?? ''}'] ?? 'Account';
       return '${n(raw['sourceBankAccountId'] ?? raw['sourceWalletId'])} → '
@@ -337,7 +309,6 @@ class _TimelineListWidgetState extends State<TimelineListWidget> {
   /// is unbilled on the card now. A transfer names both accounts, so no single
   /// balance fits it.
   String? _balance(_Row r) {
-    if (r.refund != null) return null; // its line names the account and the day it came
     final raw = r.e.raw;
     String money(num v) => formatCurrency(v.round(), symbol: widget.currencySymbol);
     if (raw['isCardSpend'] == true) {
@@ -397,18 +368,20 @@ class _TimelineListWidgetState extends State<TimelineListWidget> {
                 ),
               )
             else
-              SizedBox(width: r.refund == null ? 14 : 30),
+              const SizedBox(width: 14),
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 10),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(r.label,
-                      maxLines: open ? 4 : 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTypography.inter(
-                          fontSize: r.refund == null ? 15 : 14,
-                          fontWeight: FontWeight.w500,
-                          color: r.refund == null ? p.text : p.textSecondary)),
+                  Row(children: [
+                    Flexible(
+                      child: Text(r.label,
+                          maxLines: open ? 4 : 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.inter(fontSize: 15, fontWeight: FontWeight.w500, color: p.text)),
+                    ),
+                    if (RowTag.refunds(r.refunds) case final tag?) ...[const SizedBox(width: 6), tag],
+                  ]),
                   const SizedBox(height: 2),
                   Row(children: [
                     Flexible(

@@ -1,4 +1,4 @@
-# 0096: Refunds are shown under their spend, which shows its net amount
+# 0096: A spend shows its net amount, and its refunds are inside it
 
 Status: proposed (asked for by Ashok, 26 Dec 2026).
 
@@ -9,7 +9,8 @@ A refund can name the spend it gives money back for (ADR 0062). It was still lis
 ## Decision
 
 - **Display only.** Saved amounts, account balances and the Plan simulation do not change. Each refund still moves its account on its own day.
-- A spend shows its amount less its refunds, and its refunds sit right under it on the spend's day: Transactions, Plan's timeline, the entries in Details and an account's recent activity. The opened spend also shows the amount paid.
+- On Transactions and Plan a closed spend shows its amount less its refunds and a tag, "1 refund". Opened, it shows the amount paid and each refund, which opens to its own details and actions.
+- Where refunds are always listed (the entries in Details, an account's recent activity) the spend shows the amount paid, with its refunds right under it, on the spend's day. So a net amount is never beside the refunds it already counts.
 - A refund whose spend is not in the same list (another month, an account filter, today's list on Plan) keeps its own row, naming its spend.
 - Spending figures follow the spend: the refund comes off the spend's day, month, category and account. So a December refund lowers November's spending in Details, while December's balance goes up.
 - Entry counts count a spend with its refunds as one.

@@ -440,7 +440,7 @@ export function AccountsScreen({
                       <span className="acct-row-caption tabular-nums">{[formatDisplayDate(t.date, true), formatEntryTime(t)].filter(Boolean).join(', ')}</span>
                     </span>
                     <span className={`tabular-nums acct-amount${incoming ? ' positive' : ''}`}>
-                      {incoming ? '+' : '−'}{formatCurrency(Math.abs(refundLinks.netAmount(t)), currencySymbol)}
+                      {incoming ? '+' : '−'}{formatCurrency(Math.abs(t.amount), currencySymbol)}
                     </span>
                   </li>
                 );
