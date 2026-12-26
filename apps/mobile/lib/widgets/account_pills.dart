@@ -4,9 +4,9 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 
 import '../engine/plan_insights.dart';
+import 'haptics.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_typography.dart';
 import 'glass.dart';
@@ -117,7 +117,7 @@ class _AccountPillsState extends State<AccountPills> with TickerProviderStateMix
   }
 
   void _tap(String id) {
-    HapticFeedback.selectionClick();
+    Haptics.select();
     if (!_still) _run(_motions[id]!.press, 0, _spatial, kick: _tapKick);
     // A second tap on the chosen pill finishes the slide its touch stopped
     id == widget.selectedId ? _reveal() : widget.onSelected(id);

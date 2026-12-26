@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { SwitcherTrack } from './ui/Switcher.jsx';
 import legal from '../legal.json';
 import { AppIcon } from './AppIcon.jsx';
 import { useThemeMode } from '../hooks/useThemeMode.js';
@@ -30,13 +31,13 @@ export function LegalPage({ doc }) {
     <div className="ob-screen">
       <main className="ob-card legal-page">
         <a className="legal-brand" href="/"><AppIcon size={32} /> Budget Planner</a>
-        <nav className="ob-segmented" aria-label="Legal">
+        <SwitcherTrack as="nav" className="ob-switcher" aria-label="Legal" count={Object.keys(LEGAL_PATHS).length} at={Object.values(LEGAL_PATHS).indexOf(doc)}>
           {Object.entries(LEGAL_PATHS).map(([path, id]) => (
-            <a key={id} href={path} className={`ob-segment ${doc === id ? 'on' : ''}`} aria-current={doc === id ? 'page' : undefined}>
+            <a key={id} href={path} className={`switcher-tab ${doc === id ? 'active' : ''}`} aria-current={doc === id ? 'page' : undefined}>
               {legal[id].title}
             </a>
           ))}
-        </nav>
+        </SwitcherTrack>
         <h1 className="ob-title">{title}</h1>
         <p className="legal-meta">Updated {legal.updated}</p>
         <p className="legal-notice">{legal.notice}</p>

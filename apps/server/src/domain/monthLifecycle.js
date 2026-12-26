@@ -9,6 +9,7 @@ import { PersonFundService } from './personFundService.js';
 import { CardService } from './cardService.js';
 import { NotFoundError, ConflictError, ValidationError } from '../utils/errors.js';
 import { serialize } from '../utils/serializer.js';
+import { attachRefunds, loadLinkedRefunds } from './refundLinks.js';
 import { loadAccountTypeMap, attachAccountTypes } from '../utils/accountTypes.js';
 import { isHistoricalPastMonth, attachAccountOpeningsToMonth, salaryTxCondition, isNextCycleCredit, resolveCurrentDay, openingsAfter, adoptEntriesWithoutMonth } from './monthHelpers.js';
 import { MonthTransitions } from './monthTransitions.js';
@@ -136,7 +137,7 @@ export const MonthLifecycle = {
 
     const month = await attachAccountOpeningsToMonth(rawMonth);
 
-    const [rawItems, untypedTransactions, rawTransfers, userSettings, accountTypes] = await Promise.all([
+    const [rawItems, untypedTransactions, rawTransfers, userSettings, accountTypes, linkedRefunds] = await Promise.all([
       db.query.items.findMany({
         where: and(eq(s.items.userId, userId), eq(s.items.monthId, month.id)),
         orderBy: [asc(s.items.priority), asc(s.items.createdAt)]
@@ -152,7 +153,8 @@ export const MonthLifecycle = {
       db.query.settings.findFirst({
         where: eq(s.settings.userId, userId)
       }),
-      loadAccountTypeMap(userId)
+      loadAccountTypeMap(userId),
+      loadLinkedRefunds(userId)
     ]);
 
     const lastDayOfMonth = new Date(Date.UTC(Number(year), Number(monthNum), 0)).getUTCDate();
@@ -257,7 +259,7 @@ export const MonthLifecycle = {
       creditCards: cardContext.creditCards,
       month: serialize(month),
       items: serialize(items),
-      transactions: serialize(transactions),
+      transactions: serialize(attachRefunds(transactions, attachAccountTypes(linkedRefunds, accountTypes))),
       transfers: serialize(transfers),
       bankAccounts: serialize(bankAccounts),
       wallets: serialize(wallets),

@@ -77,6 +77,10 @@ class Transaction {
   final String? transferId;
   final String? personFundId;
   final String? refundTargetTransactionId;
+
+  /// A spend's refunds as the server sent them, also those from another month.
+  /// To show them, ask [RefundLinks].
+  final List<Transaction> refunds;
   final String? recurrence;
 
   /// A monthly plan's day of the month.
@@ -112,6 +116,7 @@ class Transaction {
     this.transferId,
     this.personFundId,
     this.refundTargetTransactionId,
+    this.refunds = const [],
     this.recurrence,
     this.recurrenceDay,
     this.isFixed = true,
@@ -184,6 +189,7 @@ class Transaction {
       transferId: r.optString('transferId'),
       personFundId: r.optString('personFundId'),
       refundTargetTransactionId: r.optString('refundTargetTransactionId'),
+      refunds: r.list('refunds', Transaction.fromJson),
       recurrence: r.optString('recurrence'),
       recurrenceDay: r.optInt('recurrenceDay'),
       isFixed: r.json['isFixed'] is bool ? r.json['isFixed'] as bool : true,

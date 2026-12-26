@@ -54,9 +54,23 @@ void main() {
     expect(find.text('Today'), findsOneWidget);
     expect(tester.getRect(find.byKey(const ValueKey('hl-amount'))).bottom,
         lessThan(tester.getRect(find.byKey(const ValueKey('hl-date'))).top));
-    expect(find.text('Pay back by'), findsOneWidget);
+    expect(find.text('PAY BACK BY'), findsOneWidget);
     expect(find.text('No date'), findsOneWidget);
     expect(find.text('Lend'), findsOneWidget, reason: 'the save button names the action');
+  });
+
+  testWidgets('the pay-back date is one tap on its chip, and No date takes it away', (tester) async {
+    final budget = (await tester.runAsync(FixtureBudget().load))!;
+    await pumpForm(tester, budget);
+    DateTime? due() => tester.widget<ChoiceRail<DateTime?>>(find.byKey(const ValueKey('expected-date'))).value;
+    expect(due(), isNull);
+    final t = DateTime.now();
+    await tester.tap(find.byKey(const ValueKey('expected-week')));
+    await tester.pump();
+    expect(due(), DateTime(t.year, t.month, t.day + 7));
+    await tester.tap(find.byKey(const ValueKey('expected-none')));
+    await tester.pump();
+    expect(due(), isNull);
   });
 
   testWidgets('picking an account is one tap on its chip', (tester) async {

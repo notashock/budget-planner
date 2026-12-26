@@ -43,11 +43,6 @@
   border-left: 1px solid var(--border);
 }
 
-.entry-box-2 {
-  flex: 1;
-  max-width: 520px;
-}
-
 .entry-btn {
   flex: 1;
   justify-content: center;
@@ -152,18 +147,19 @@
   cursor: pointer;
 }
 
-/* Five entry tabs on a phone: drop the icons so every label fits on one row.
-   Unlayered, like the rest of this file, so it outranks the icon sizing rules. */
-@media (max-width: 480px) {
-  .entry-box-2 .modal-tab-btn {
-    padding: 6px 2px;
-    gap: 0;
-    min-width: 0;
-  }
-  .entry-box-2 .modal-tab-btn svg {
-    display: none !important;
-  }
+/* A switcher's icon unfolds beside the label of the chosen tab.
+   Unlayered, like the rest of this file, so it outranks the icon and button rules. */
+.switcher-tab { gap: 0; }
+.switcher-tab svg {
+  flex: none;
+  width: 0;
+  opacity: 0;
+  transition:
+    width var(--dur-spring) var(--spring),
+    margin-right var(--dur-spring) var(--spring),
+    opacity var(--dur-spring-fast) var(--ease-out);
 }
+.switcher-tab.active svg { width: 14px; margin-right: 5px; opacity: 1; }
 
 /* Edit mode: the record type, shown as a label (type can't change while editing) */
 .entry-edit-type {
@@ -553,7 +549,6 @@
 }
 
 .entry-choice-pill.is-selected {
-  background: var(--brand);
   border-color: var(--brand);
   color: var(--brand-contrast);
   font-weight: 600;
@@ -666,15 +661,6 @@
 }
 
 /* Move tab: tap again to cycle Transfer -> Pay card -> Person; dots show where you are */
-.modal-tab-btn.move-cycle-tab {
-  flex-direction: column;
-  gap: 2px;
-}
-.move-cycle-main {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
 .move-to-label {
   display: flex;
   align-items: center;
@@ -711,6 +697,11 @@
   flex-wrap: nowrap;
   overflow-x: auto;
   scrollbar-width: none;
+}
+
+/* The pay-back dates are one chip more than fits a phone. */
+.entry-when-row.wraps {
+  flex-wrap: wrap;
 }
 
 .entry-when-row .datepicker-container,

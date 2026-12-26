@@ -217,29 +217,98 @@ button.ui-row-main:active { transform: none; }
 
 /* ---------- CycleButton: tap to move to the next option ---------- */
 .ui-cycle {
+  position: relative;
   display: inline-flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 3px;
-  min-height: var(--control-h);
-  min-width: 96px;
-  padding: 4px var(--space-3);
+  gap: 2px;
+  min-height: 30px;
+  padding: 3px var(--space-3);
   border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  background: var(--surface);
+  border-radius: var(--radius-pill);
+  background: var(--surface-subtle);
   color: var(--text);
-  font-size: var(--fs-sm);
+  font-size: var(--fs-xs);
   font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
 }
+.ui-cycle::after { content: ''; position: absolute; inset: -7px 0; } /* full height to tap */
 .ui-cycle:hover { background: var(--surface-hover); border-color: var(--border-strong); }
 .ui-cycle:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .ui-cycle-main { display: inline-flex; align-items: center; gap: var(--space-1); }
 .ui-cycle-dots { display: inline-flex; gap: 3px; }
 .ui-cycle-dots > span {
-  width: 4px;
-  height: 4px;
+  width: 3px;
+  height: 3px;
   border-radius: var(--radius-pill);
   background: var(--border-strong);
+  transition: width var(--dur-spring-fast) var(--spring-fast), background-color var(--dur-fast) var(--ease-out);
 }
-.ui-cycle-dots > span.is-on { background: var(--brand); }
+.ui-cycle-dots > span.is-on { width: 9px; background: var(--brand); }
+
+/* ---- Switcher (Switcher.jsx): a pill track and one mark behind the chosen tab,
+   which is half as wide again as the others. The mark's place is worked out from
+   the tab's number (--at of --tabs), so nothing is measured; its back edge is on
+   the slower spring, so it stretches on the way. */
+.switcher {
+  --pad: 3px;
+  position: relative;
+  display: flex;
+  gap: 3px;
+  width: 100%;
+  padding: var(--pad);
+  border-radius: var(--radius-pill);
+  background: var(--surface-subtle);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.switcher.is-flush { padding: 0; --pad: 0px; background: none; box-shadow: none; }
+.switcher-mark {
+  --unit: calc((100% - 2 * var(--pad) - (var(--tabs) - 1) * 3px) / (var(--tabs) + 0.5));
+  --behind: calc(var(--dur-spring) * 1.38);
+  position: absolute;
+  top: var(--pad);
+  bottom: var(--pad);
+  left: calc(var(--pad) + var(--at) * (var(--unit) + 3px));
+  right: calc(var(--pad) + (var(--tabs) - 1 - var(--at)) * (var(--unit) + 3px));
+  border-radius: var(--radius-pill);
+  background: var(--brand);
+  pointer-events: none;
+  transition: left var(--behind) var(--spring), right var(--dur-spring) var(--spring);
+}
+.switcher-mark[data-to='left'] { transition-duration: var(--dur-spring), var(--behind); }
+
+.switcher-tab {
+  position: relative;
+  display: inline-flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 34px;
+  padding: 0 var(--space-1);
+  border: none;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    flex-grow var(--dur-spring) var(--spring),
+    color var(--dur-spring-fast) var(--spring-fast),
+    transform var(--dur-spring-fast) var(--spring-fast);
+}
+.switcher-tab::before { content: ''; position: absolute; inset: -5px 0; } /* full height to tap */
+.switcher-tab.active { flex-grow: 1.5; color: var(--brand-contrast); }
+.switcher-tab:not(.active):hover { color: var(--text); }
+.switcher-tab:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.switcher-tab:disabled { opacity: 0.55; cursor: default; }
+.switcher-tab > span + span:not(.ui-cycle-dots) { margin-left: 6px; }
+.switcher-tab.move-cycle-tab { flex-direction: column; gap: 1px; }
+.move-cycle-main { display: inline-flex; align-items: center; }
+.move-cycle-tab .ui-cycle-dots > span { background: color-mix(in srgb, var(--brand-contrast) 40%, transparent); }
+.move-cycle-tab .ui-cycle-dots > span.is-on { background: var(--brand-contrast); }

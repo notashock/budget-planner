@@ -6,11 +6,6 @@
   gap: var(--form-gap);
 }
 
-.hl-modal-body {
-  /* The sheet (.modal-content) owns the side padding */
-  padding: var(--space-3) 2px var(--space-2);
-}
-
 .hl-form .sheet-group select.sheet-row-input {
   text-align-last: right;
   cursor: pointer;
@@ -428,6 +423,7 @@
 
 /* Person form: one flow like the other entry forms (amount, rows, extras) */
 .hl-flow .hl-what-row .sheet-row-value { justify-content: flex-end; }
+.hl-flow .hl-row-hint + .sheet-row { border-top: 1px solid var(--border); }
 .hl-flow .hl-row-hint { padding: 0 var(--space-3) var(--space-2); }
 .hl-flow .hl-action-cycle.is-in .ui-cycle-label { color: var(--good-ink); }
 .hl-flow .sheet-row-stack .sheet-row-value { justify-content: flex-start; }

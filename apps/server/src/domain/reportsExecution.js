@@ -1,11 +1,13 @@
-import { eq, ne, and, or, asc, gte, lte, sql, inArray, isNotNull } from 'drizzle-orm';
+import { eq, ne, and, or, asc, gte, lt, lte, sql, inArray, isNotNull } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { db } from '../db/index.js';
 import * as s from '../db/schema.js';
-import { buildBreakdown, calculateIrregularMetrics, formatDate, getDaysInMonth, getNetWorth, listEntries } from '@budget/engine';
+import { buildBreakdown, calculateIrregularMetrics, formatDate, getDaysInMonth, getNetWorth, linkRefunds, listEntries } from '@budget/engine';
 import { GeminiAssistantAdapter } from '../ai/geminiAdapter.js';
 import { config } from '../config.js';
 import { serialize } from '../utils/serializer.js';
 import { NotFoundError } from '../utils/errors.js';
+import { attachRefunds, loadLinkedRefunds } from './refundLinks.js';
 import { CardService } from './cardService.js';
 import { PersonFundService } from './personFundService.js';
 import { todayIso } from '../utils/clock.js';
@@ -34,12 +36,14 @@ function settledTotals(userId) {
     .orderBy(asc(t.date));
 }
 
-/** Settled entries added up by day, month, category and kind: all buildBreakdown needs. */
+/** Settled entries added up by day, month, category and kind, linked refunds one by one: all buildBreakdown needs. */
 function settledByCategory(userId, accountId) {
   const t = s.transactions;
-  const isBill = sql`(${t.origin} = 'planned' or ${t.plannedItemId} is not null or ${t.recurrence} is not null)`;
+  const spend = alias(t, 'spend');
+  const billOf = (row) => sql`(${row.origin} = 'planned' or ${row.plannedItemId} is not null or ${row.recurrence} is not null)`;
   const conditions = [eq(t.userId, userId), eq(t.status, 'successful')];
-  if (accountId) conditions.push(or(eq(t.accountId, accountId), eq(t.destinationAccountId, accountId)));
+  // A refund paid into another account still lowers what this account's spend came to
+  if (accountId) conditions.push(or(eq(t.accountId, accountId), eq(t.destinationAccountId, accountId), eq(spend.accountId, accountId)));
   return db.select({
     date: t.date,
     monthId: t.monthId,
@@ -49,13 +53,23 @@ function settledByCategory(userId, accountId) {
     accountId: t.accountId,
     destinationAccountId: t.destinationAccountId,
     goalId: t.goalId,
-    isBill: sql`${isBill}`.as('is_bill'),
+    isBill: sql`${billOf(t)}`.as('is_bill'),
+    refundOf: {
+      date: spend.date,
+      monthId: spend.monthId,
+      category: spend.category,
+      origin: spend.origin,
+      goalId: spend.goalId,
+      accountId: spend.accountId,
+      isBill: sql`${billOf(spend)}`
+    },
     count: sql`count(*)`.mapWith(Number),
     amount: sql`sum(case when ${t.origin} in ('held_in', 'held_return', 'lent_out', 'lent_repaid') then abs(${t.amount}) else ${t.amount} end)`.mapWith(Number)
   })
     .from(t)
+    .leftJoin(spend, and(eq(spend.id, t.refundTargetTransactionId), eq(spend.userId, userId), eq(spend.status, 'successful'), lt(t.amount, 0), eq(t.isIncome, false)))
     .where(and(...conditions))
-    .groupBy(t.date, t.monthId, t.category, t.origin, t.isIncome, t.accountId, t.destinationAccountId, t.goalId, sql`is_bill`)
+    .groupBy(t.date, t.monthId, t.category, t.origin, t.isIncome, t.accountId, t.destinationAccountId, t.goalId, sql`is_bill`, spend.id)
     .orderBy(asc(t.date));
 }
 
@@ -153,6 +167,8 @@ export const ReportsExecution = {
     const cardNames = new Map(cardAccounts.map((c) => [c.id, c.name]));
     const cardSpendMap = new Map();
 
+    const { spendOf } = linkRefunds(transactions);
+
     transactions.forEach((tx) => {
       if (passThroughKey[tx.origin]) {
         if (tx.status === 'successful') passThrough[passThroughKey[tx.origin]] += Math.abs(tx.amount);
@@ -171,9 +187,11 @@ export const ReportsExecution = {
         return;
       }
 
-      const cat = tx.category || 'Other';
+      // A refund comes off its spend's category and is no entry of its own there
+      const spend = spendOf(tx);
+      const cat = (spend || tx).category || 'Other';
       if (!tagBreakdown[cat]) tagBreakdown[cat] = { count: 0, total: 0 };
-      tagBreakdown[cat].count++;
+      if (!spend) tagBreakdown[cat].count++;
       tagBreakdown[cat].total += tx.amount;
 
       // A planned bill settled in place (origin 'planned') is matched, not unplanned
@@ -321,11 +339,12 @@ export const ReportsExecution = {
   /** The entries behind one month of the breakdown, or a whole year without `month`, each on the day it is counted. */
   async getBreakdownEntries(userId, year, month, query = {}) {
     const accountId = query.accountId && query.accountId !== 'all' ? String(query.accountId) : null;
-    const [periods, account] = await Promise.all([
+    const [periods, linkedRefunds, account] = await Promise.all([
       db.query.months.findMany({
         columns: { id: true, year: true, month: true, startDate: true, endDate: true },
         where: eq(s.months.userId, userId)
       }),
+      loadLinkedRefunds(userId),
       accountId ? db.query.accounts.findFirst({ columns: { id: true }, where: and(eq(s.accounts.userId, userId), eq(s.accounts.id, accountId)) }) : null
     ]);
     if (accountId && !account) throw new NotFoundError('Account not found');
@@ -339,7 +358,7 @@ export const ReportsExecution = {
     const entries = await db.query.transactions.findMany({
       columns: {
         id: true, date: true, monthId: true, name: true, note: true, category: true, amount: true, status: true, origin: true,
-        isIncome: true, goalId: true, accountId: true, destinationAccountId: true
+        isIncome: true, goalId: true, accountId: true, destinationAccountId: true, refundTargetTransactionId: true
       },
       where: and(
         eq(t.userId, userId),
@@ -349,6 +368,6 @@ export const ReportsExecution = {
       ),
       orderBy: [asc(t.date), asc(t.createdAt)]
     });
-    return listEntries({ entries, periods, today: todayIso(), year, month, accountId });
+    return listEntries({ entries: attachRefunds(entries, linkedRefunds), periods, today: todayIso(), year, month, accountId });
   }
 };

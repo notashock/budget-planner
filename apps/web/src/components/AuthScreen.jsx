@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Switcher } from './ui/Switcher.jsx';
 import legal from '../legal.json';
 import { AppIcon } from './AppIcon.jsx';
 import { LegalLinks } from './LegalPage.jsx';
@@ -83,14 +84,8 @@ export function AuthScreen({ onLogin, onRegister, onConfirmRegister, onForgotPas
           <p className="ob-subtitle">{codeSent ? `Code sent to ${email.trim()}` : 'See where your money goes.'}</p>
 
           {mode !== 'forgot' && !codeSent && (
-            <div className="ob-segmented" role="radiogroup" aria-label="Sign in or create account">
-              {[['Sign in', 'login'], ['Create account', 'register']].map(([label, value]) => (
-                <button key={label} type="button" role="radio" aria-checked={mode === value}
-                  className={`ob-segment ${mode === value ? 'on' : ''}`} onClick={() => goTo(value)}>
-                  {label}
-                </button>
-              ))}
-            </div>
+            <Switcher className="ob-switcher" label="Sign in or create account" value={mode} onChange={goTo}
+              options={[{ value: 'login', label: 'Sign in' }, { value: 'register', label: 'Create account' }]} />
           )}
 
           <div className="ob-group">

@@ -66,31 +66,7 @@
 }
 .tx-panel-clear:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 
-.tx-panel-tabs { position: relative; display: flex; gap: 4px; padding: 4px; border-top: 1px solid var(--border); }
-.tx-panel-tabs .seg-thumb { top: 4px; bottom: 4px; }
-.tx-panel-tab {
-  position: relative; /* above the thumb */
-  display: inline-flex;
-  flex: 1 1 0;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  min-width: 0;
-  min-height: 36px;
-  padding: 0 8px;
-  border: none;
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: var(--text-secondary);
-  font-size: var(--fs-sm);
-  font-weight: 500;
-  cursor: pointer;
-  transition: color var(--dur-fast) var(--ease-out);
-}
-.tx-panel-tab::before { content: ''; position: absolute; inset: -4px 0; } /* the row's full height to tap */
-.tx-panel-tab:is(:hover, .active) { color: var(--text); }
-.tx-panel-tab.active { font-weight: 600; }
-.tx-panel-tab:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--brand); }
+.tx-panel-tabs { padding: 4px; border-top: 1px solid var(--border); }
 .tx-panel-count {
   padding: 1.5px 6.5px;
   border-radius: var(--radius-pill);
@@ -100,7 +76,7 @@
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
-.tx-panel-tab.active .tx-panel-count { background: var(--text); color: var(--bg); }
+.switcher-tab.active .tx-panel-count { background: color-mix(in srgb, var(--brand-contrast) 20%, transparent); color: inherit; }
 
 .tx-active-filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
 .tx-active-filter {
@@ -201,7 +177,7 @@
 .tx-day .tx-row:first-of-type:last-of-type { border-radius: var(--radius-lg); }
 /* A row opens inside its group: same corners, same line below as when closed.
    Shared with Plan's timeline rows. */
-:is(.tx-row, .timeline-event-row) { position: relative; }
+:is(.tx-row, .timeline-event-row, .refund-row) { position: relative; }
 /* The title is the button and the whole row its click area. It reads as the plain
    text it was: same line height, spacing and cut-off. */
 .tx-row-open {
@@ -221,10 +197,24 @@
 .tx-row-open:focus-visible { outline: none; }
 .tx-row-open:focus-visible::after { border-radius: var(--radius-lg); box-shadow: var(--focus-ring); }
 :is(.tx-row, .timeline-event-row).is-open .tx-card-title { white-space: normal; overflow-wrap: anywhere; }
-:is(.tx-row, .timeline-event-row) > :is(.tx-row-actions, .tx-mark-paid, .tx-row-fold),
+:is(.tx-row, .timeline-event-row, .refund-row) > :is(.tx-row-actions, .tx-mark-paid, .tx-row-fold),
 .timeline-event-row .tx-card-actions { position: relative; z-index: 1; }
 
 .tx-row { row-gap: 0; }
+/* A spend's refunds, under the amount paid in its open card: set in, a line above each */
+.refund-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 12px;
+  margin-left: 16px;
+  padding: 10px 0 0;
+  border-top: 1px solid var(--border);
+}
+.tx-tag.refund-tag { flex: none; padding: 1px 5px; border-radius: var(--radius-xs); background: var(--surface-subtle); color: var(--text-muted); text-transform: none; }
+.refund-row .tx-card-title { overflow: hidden; max-width: 100%; text-overflow: ellipsis; white-space: nowrap; color: var(--text-secondary); font-size: var(--fs-sm); font-weight: 500; }
+.refund-row .tx-amount-display { font-weight: 600; white-space: nowrap; }
+.refund-row .tx-details { padding-right: 0; }
 .tx-row-fold { grid-column: 1 / -1; scroll-margin-bottom: calc(var(--bottom-nav-height) + 34px + env(safe-area-inset-bottom, 0px)); }
 .tx-details { display: flex; flex-direction: column; gap: 10px; padding: 12px 6px 6px 0; font-size: var(--fs-sm); cursor: default; }
 .tx-list:not(.planned) .tx-details { padding-right: 0; }

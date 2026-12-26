@@ -56,7 +56,7 @@ class _HeaderBar extends StatelessWidget {
     final p = context.palette;
     final top = MediaQuery.paddingOf(context).top;
     return ClipRect(
-      child: BackdropFilter(
+      child: BackdropFilter.grouped(
         // Always frosted: [scrolled] tracks only the outer scroll, and the tab's
         // own list scrolls under this bar too.
         filter: ImageFilter.blur(sigmaX: AppTokens.blurGlass, sigmaY: AppTokens.blurGlass),

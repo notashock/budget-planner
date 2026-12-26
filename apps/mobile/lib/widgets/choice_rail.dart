@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../theme/app_palette.dart';
 import '../theme/app_typography.dart';
 import 'motion.dart';
-import '../theme/app_tokens.dart';
 import 'glass.dart';
+import 'haptics.dart';
+import 'springs.dart';
 
 /// One choice in a [ChoiceRail].
 class RailOption<T> {
@@ -79,7 +79,8 @@ class ChoiceRail<T> extends StatelessWidget {
 }
 
 /// A glass pill: accent-filled when selected, frosted otherwise. 44 dp tall
-/// to the touch, drawn 36.
+/// to the touch, drawn 36. Choosing it fills it from where the finger was, with a
+/// tick to feel; the fill fades when another is chosen.
 class RailChip extends StatefulWidget {
   const RailChip(
       {super.key, required this.label, this.icon, this.selected = false, this.semanticsLabel, required this.onTap});
@@ -97,6 +98,9 @@ class RailChip extends StatefulWidget {
 }
 
 class _RailChipState extends State<RailChip> {
+  /// Where the fill spreads from; null: the middle.
+  Offset? _touched;
+
   @override
   void initState() {
     super.initState();
@@ -125,11 +129,10 @@ class _RailChipState extends State<RailChip> {
     final RailChip(:label, :icon, :selected, :semanticsLabel, :onTap) = widget;
     final p = context.palette;
     final scheme = Theme.of(context).colorScheme;
-    final fg = onTap == null ? p.textMuted : (selected ? scheme.onPrimary : p.text);
     final tap = onTap == null
         ? null
         : () {
-            HapticFeedback.selectionClick();
+            if (!selected) Haptics.select();
             onTap();
           };
     return Semantics(
@@ -141,6 +144,8 @@ class _RailChipState extends State<RailChip> {
       onTap: tap, // excludeSemantics drops the detector's own action
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
+        // 4 dp above the pill belong to the touch area
+        onTapDown: (d) => _touched = d.localPosition - const Offset(0, 4),
         onTap: tap,
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 44),
@@ -148,31 +153,85 @@ class _RailChipState extends State<RailChip> {
             widthFactor: 1,
             child: PressScale(
               enabled: onTap != null,
-              child: AnimatedContainer(
-              duration: AppMotion.of(context, AppTokens.durFast),
-              curve: AppTokens.easeOut,
-              height: 36,
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              decoration: BoxDecoration(
-                color: selected ? scheme.primary : p.glassFill,
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: selected ? scheme.primary : p.glassEdge, width: 0.8),
-                boxShadow: selected
-                    ? [BoxShadow(color: scheme.primary.withAlpha(70), blurRadius: 12, offset: const Offset(0, 4))]
-                    : null,
+              child: SpringBuilder(
+                value: selected ? 1 : 0,
+                spring: selected ? AppSprings.spatial : AppSprings.settle,
+                onSettled: () => _touched = null,
+                builder: (context, t, _) {
+                  final on = t.clamp(0.0, 1.0);
+                  final fg = onTap == null ? p.textMuted : Color.lerp(p.text, scheme.onPrimary, (on * 1.6).clamp(0.0, 1.0))!;
+                  return CustomPaint(
+                    painter: _PillPainter(on: on, filling: selected, from: _touched, fill: scheme.primary, rest: p.glassFill, edge: p.glassEdge),
+                    child: SizedBox(
+                      height: 36,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 14.8),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          if (icon != null) ...[Icon(icon, size: 16, color: fg), const SizedBox(width: 6)],
+                          Text(label,
+                              maxLines: 1,
+                              style: AppTypography.inter(
+                                  fontSize: 14, fontWeight: selected ? FontWeight.w600 : FontWeight.w500, color: fg)),
+                        ]),
+                      ),
+                    ),
+                  );
+                },
               ),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                if (icon != null) ...[Icon(icon, size: 16, color: fg), const SizedBox(width: 6)],
-                Text(label,
-                    maxLines: 1,
-                    style: AppTypography.inter(
-                        fontSize: 14, fontWeight: selected ? FontWeight.w600 : FontWeight.w500, color: fg)),
-              ]),
-            ),
             ),
           ),
         ),
       ),
     );
   }
+}
+
+/// The pill under a chip's label, [on] (0 to 1) of the way to chosen.
+class _PillPainter extends CustomPainter {
+  const _PillPainter({required this.on, required this.filling, required this.from, required this.fill, required this.rest, required this.edge});
+  final double on;
+  final bool filling; // else fading
+  final Offset? from;
+  final Color fill, rest, edge;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final pill = RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(size.height / 2));
+    if (on > 0) {
+      canvas.drawRRect(
+        pill.shift(const Offset(0, 4)),
+        Paint()
+          ..color = fill.withValues(alpha: 70 / 255 * on)
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, Shadow.convertRadiusToSigma(12)),
+      );
+    }
+    if (on < 1) canvas.drawRRect(pill, Paint()..color = rest);
+    if (on >= 1) {
+      canvas.drawRRect(pill, Paint()..color = fill);
+      return;
+    }
+    if (on > 0 && !filling) {
+      canvas.drawRRect(pill, Paint()..color = fill.withValues(alpha: on));
+    } else if (on > 0) {
+      final c = from ?? size.center(Offset.zero);
+      // Far enough to cover the farthest corner
+      final reach = Offset(c.dx > size.width / 2 ? c.dx : size.width - c.dx, size.height).distance;
+      canvas
+        ..save()
+        ..clipRRect(pill)
+        ..drawCircle(c, reach * on, Paint()..color = fill.withValues(alpha: (on * 2).clamp(0.0, 1.0)))
+        ..restore();
+    }
+    canvas.drawRRect(
+      pill.deflate(0.4),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 0.8
+        ..color = Color.lerp(edge, fill, on)!,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_PillPainter old) =>
+      old.on != on || old.filling != filling || old.from != from || old.fill != fill || old.rest != rest || old.edge != edge;
 }

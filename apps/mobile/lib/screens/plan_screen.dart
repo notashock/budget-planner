@@ -4,6 +4,7 @@ import '../providers/budget_provider.dart';
 import '../providers/budget_view.dart';
 import '../models/account.dart';
 import '../models/transaction.dart';
+import '../widgets/still_scroll_view.dart';
 import '../widgets/timeline_list.dart';
 import '../modals/transfer_calculations_modal.dart';
 import 'breakdown_screen.dart';
@@ -158,8 +159,7 @@ class _PlanScreenState extends State<PlanScreen> {
       body: SwipeSwitch(
         canGo: canGo,
         go: (step) => canGo(step) ? setState(() => _selectedAccountId = pills[at + step].id) : null,
-        builder: (context, moving) => SingleChildScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
+        builder: (context, moving) => StillScrollView(
           padding: EdgeInsets.fromLTRB(10, 2, 10, MediaQuery.paddingOf(context).bottom + 16), // clears the dock
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -248,6 +248,7 @@ class _PlanScreenState extends State<PlanScreen> {
                 periodStart: periodStart,
                 periodEnd: periodEnd,
                 events: shownEvents,
+                refunds: budget.transactionLists.refunds,
                 accountNames: {
                   ...budget.accountNamesById,
                   for (final c in budget.simulatedCards) c.account.id: c.account.name,
@@ -304,8 +305,7 @@ class _PlanScreenState extends State<PlanScreen> {
     final now = DateTime.now();
     final today = '${now.year}-${'${now.month}'.padLeft(2, '0')}-${'${now.day}'.padLeft(2, '0')}';
     return Scaffold(
-      body: SingleChildScrollView(
-        physics: const AlwaysScrollableScrollPhysics(),
+      body: StillScrollView(
         padding: EdgeInsets.fromLTRB(10, 2, 10, MediaQuery.paddingOf(context).bottom + 16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           _accountFilterBar(_accountPills(budget, currencySymbol)),

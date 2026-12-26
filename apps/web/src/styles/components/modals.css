@@ -118,6 +118,8 @@
 
 /* 3-Tier Modal Form Architecture */
 .modal-form-scroll-body {
+  position: relative; /* the leaving form is placed in it (useFormSwitch) */
+  overflow-x: clip;
   overflow-y: auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
@@ -339,76 +341,13 @@
   width: 100%;
 }
 
-.modal-tab-track {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  background: var(--surface-subtle);
-  padding: 3px;
-  border-radius: var(--field-radius);
-  border: 1px solid var(--border);
-  gap: 3px;
-}
-
-.modal-header-row .modal-tab-track {
-  flex: 1;
-  display: grid;
-  /* One equal column per tab, however many tabs the modal shows */
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  width: 100%;
-}
-
-.modal-tab-indicator {
+/* The fields of the kind of entry just left, on their way out */
+.form-switch-old {
   position: absolute;
-  top: 3px;
-  bottom: 3px;
-  left: 0;
-  background: color-mix(in srgb, var(--surface) 86%, white); /* lighter than its track in dark mode too */
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
-  border-radius: var(--radius-sm);
+  margin: 0;
+  padding: 0;
+  overflow: visible;
   pointer-events: none;
-  z-index: 1;
-  will-change: transform, width;
-}
-
-.modal-tab-btn {
-  position: relative;
-  z-index: 2;
-  min-height: var(--control-h-sm);
-  padding: 0 var(--space-2);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  letter-spacing: 0.01em;
-  border-radius: var(--radius-sm);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  background: transparent;
-  border: none;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: color 0.16s ease;
-}
-
-.modal-tab-btn.active {
-  color: var(--text);
-}
-
-/* Five tabs on a narrow sheet: drop the icons so every label fits */
-@container (max-width: 400px) {
-  .modal-tab-btn svg {
-    display: none;
-  }
-}
-
-.modal-tab-btn:not(.active) {
-  color: var(--text-secondary);
-}
-
-.modal-tab-btn:not(.active):hover {
-  color: var(--text);
 }
 
 .quick-amt-chip {

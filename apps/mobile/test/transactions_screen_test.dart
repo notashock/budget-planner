@@ -95,8 +95,8 @@ void main() {
     final budget = (await tester.runAsync(load))!;
     await pump(tester, budget);
 
-    expect(find.descendant(of: find.byKey(const ValueKey('tab-paid')), matching: find.text('8')), findsOneWidget);
-    for (final name in ['Groceries', 'Coffee', 'Shoes', 'Groceries refund', 'Freelance', 'Inter-Account Transfer']) {
+    expect(find.descendant(of: find.byKey(const ValueKey('tab-paid')), matching: find.text('7')), findsOneWidget); // a refund counts with its spend
+    for (final name in ['Groceries', 'Coffee', 'Shoes', 'Freelance', 'Inter-Account Transfer']) {
       expect(find.text(name), findsOneWidget, reason: name);
     }
     final first = budget.transactionLists.recorded.first.date;
@@ -143,9 +143,34 @@ void main() {
     await tester.enterText(find.byKey(const ValueKey('tx-search')), 'groc');
     await tester.pump();
     expect(find.text('Groceries'), findsOneWidget);
-    expect(find.text('Groceries refund'), findsOneWidget);
     expect(find.text('Coffee'), findsNothing);
-    expect(find.descendant(of: find.byKey(const ValueKey('tab-paid')), matching: find.text('2')), findsOneWidget);
+    expect(find.descendant(of: find.byKey(const ValueKey('tab-paid')), matching: find.text('1')), findsOneWidget);
+  });
+
+  testWidgets('a refunded spend shows its net amount and opens to what was paid and the refund', (tester) async {
+    final budget = (await tester.runAsync(load))!;
+    await pump(tester, budget);
+    final spend = budget.transactionLists.recorded.firstWhere((t) => t.name == 'Groceries');
+    expect(find.text('−${formatCurrency(spend.amount - 50000)}'), findsOneWidget);
+    expect(find.text('1 refund'), findsOneWidget);
+    expect(find.text('Groceries refund'), findsNothing);
+    expect(find.textContaining('Refund for'), findsNothing);
+
+    // Searching for the refund finds the spend it belongs to; opened, that shows what was paid
+    await tester.enterText(find.byKey(const ValueKey('tx-search')), 'groceries refund');
+    await tester.pumpAndSettle();
+    expect(find.text('Coffee'), findsNothing);
+    await tester.tap(find.text('Groceries'));
+    await tester.pumpAndSettle();
+    expect(find.text('Amount paid'), findsOneWidget);
+    expect(find.text(formatCurrency(spend.amount)), findsOneWidget);
+    expect(find.text('+${formatCurrency(50000)}'), findsOneWidget);
+    // The refund opens to its own details, inside its spend's
+    expect(find.byKey(const ValueKey('detail-remove')), findsOneWidget);
+    await tester.tap(find.text('Groceries refund').last);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('detail-remove')), findsNWidgets(2));
+    expect(find.text('Refund'), findsWidgets);
   });
 
   testWidgets('search finds a payment by its amount, however it is typed', (tester) async {
@@ -217,11 +242,11 @@ void main() {
     expect(add.value, isTrue);
   });
 
-  testWidgets('Spending shelf totals paid spends only (no income, transfer, held, refund)', (tester) async {
+  testWidgets('Spending shelf totals paid spends less their refunds (no income, transfer, held)', (tester) async {
     final budget = (await tester.runAsync(load))!;
-    final spend = spendByCategory(budget.transactionLists.recorded);
+    final spend = spendByCategory(budget.transactionLists);
     final spends = budget.transactionLists.recorded.where((t) => t.kind == TxKind.expense && t.amount > 0);
-    expect(spend.total, spends.fold<int>(0, (s, t) => s + t.amount));
+    expect(spend.total, spends.fold<int>(0, (s, t) => s + t.amount) - 50000);
     expect(spends.map((t) => t.name), unorderedEquals(['Groceries', 'Coffee', 'Shoes']));
 
     await pump(tester, budget);
@@ -268,18 +293,16 @@ void main() {
 
     expect(amountIn(tester, 'Groceries'), startsWith('−₹'));
     expect(amountIn(tester, 'Freelance'), startsWith('+₹'));
-    expect(amountIn(tester, 'Groceries refund'), '+₹500.00', reason: 'no double minus');
     expect(amountIn(tester, 'Holding for Ravi'), startsWith('+₹'));
     expect(amountIn(tester, 'Inter-Account Transfer'), startsWith('₹'), reason: 'a transfer has no sign');
 
-    // Caption: the account; held/lent rows get their tag, a refund names what it refunds.
+    // Caption: the account; held/lent rows get their tag.
     String caption(String name) => tester
         .widgetList<Text>(find.descendant(of: rowWith(name), matching: find.byType(Text)))
         .map((t) => t.data ?? '')
         .firstWhere((d) => d.contains(' → '));
     expect(caption('Inter-Account Transfer'), contains(' → '));
     expect(find.descendant(of: rowWith('Holding for Ravi'), matching: find.text('Held')), findsOneWidget);
-    expect(find.descendant(of: rowWith('Groceries refund'), matching: find.text('Refund for Groceries')), findsOneWidget);
   });
 
   testWidgets('goals load from their own endpoint (month detail has none)', (tester) async {
