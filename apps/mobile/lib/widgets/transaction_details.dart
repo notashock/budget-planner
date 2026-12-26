@@ -10,6 +10,7 @@ import '../models/simulation.dart';
 import '../models/transaction.dart';
 import '../providers/budget_provider.dart';
 import '../services/link_service.dart';
+import '../services/place_service.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_typography.dart';
 import 'confirm_dialog.dart';
@@ -155,7 +156,8 @@ class TransactionDetails extends StatelessWidget {
           _row(p, 'Category', v.category),
           _row(p, 'Account', v.accountLabel),
         ],
-        if (v.place != null) _row(p, 'Place', v.place!, onTap: v.mapUrl == null ? null : () => _openMap(context, v.mapUrl!)),
+        if (v.place case final place?)
+          place.hasCoordinates ? _rowOf(p, 'Place', _PlaceLink(place)) : _row(p, 'Place', place.name),
         if (v.note != null) _row(p, 'Note', v.note!),
         _row(p, 'Status', v.statusLabel, ink: v.isPlanned ? p.warnInk : p.goodInk),
         if (runningBalance != null && runningBalance != 0)
@@ -225,49 +227,95 @@ class TransactionDetails extends StatelessWidget {
         ),
       );
 
-  Future<void> _openMap(BuildContext context, String url) async {
-    final messenger = ScaffoldMessenger.of(context);
-    if (!await openLink(url)) messenger.showSnackBar(const SnackBar(content: Text('Could not open Google Maps.')));
-  }
+  Widget _row(AppPalette p, String label, String value, {Color? ink, Key? key}) => _rowOf(
+        p,
+        label,
+        Text(value,
+            key: key,
+            textAlign: TextAlign.right,
+            style: AppTypography.inter(fontSize: 13, fontWeight: FontWeight.w500, color: ink ?? p.text)),
+      );
 
-  /// With [onTap] the value is a link to the map.
-  Widget _row(AppPalette p, String label, String value, {Color? ink, Key? key, VoidCallback? onTap}) => Padding(
+  Widget _rowOf(AppPalette p, String label, Widget value) => Padding(
         padding: const EdgeInsets.only(bottom: 8),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(label, style: AppTypography.inter(fontSize: 13, color: p.textMuted)),
           const SizedBox(width: 16),
-          Expanded(
-            child: onTap == null
-                ? Text(value,
-                    key: key,
-                    textAlign: TextAlign.right,
-                    style: AppTypography.inter(fontSize: 13, fontWeight: FontWeight.w500, color: ink ?? p.text))
-                : Align(
-                    alignment: Alignment.centerRight,
-                    child: Tooltip(
-                      message: 'Open in Google Maps',
-                      child: Semantics(
-                        link: true,
-                        child: InkWell(
-                          key: const ValueKey('detail-map'),
-                          onTap: onTap,
-                          child: Row(mainAxisSize: MainAxisSize.min, children: [
-                            WebIcon(WebIcons.mapPin, size: 14, color: p.accent),
-                            const SizedBox(width: 5),
-                            Flexible(
-                              child: Text(value,
-                                  textAlign: TextAlign.right,
-                                  style: AppTypography.inter(fontSize: 13, fontWeight: FontWeight.w500, color: p.accent)
-                                      .copyWith(decoration: TextDecoration.underline, decorationColor: p.accent)),
-                            ),
-                          ]),
-                        ),
-                      ),
-                    ),
-                  ),
-          ),
+          Expanded(child: value),
         ]),
       );
+}
+
+/// A place whose coordinates were saved, linked to Google Maps. An entry saved
+/// with bare coordinates for a name has the name looked up here.
+class _PlaceLink extends StatefulWidget {
+  const _PlaceLink(this.place);
+  final EntryPlace place;
+
+  @override
+  State<_PlaceLink> createState() => _PlaceLinkState();
+}
+
+class _PlaceLinkState extends State<_PlaceLink> {
+  late String _text;
+
+  @override
+  void initState() {
+    super.initState();
+    _name();
+  }
+
+  @override
+  void didUpdateWidget(_PlaceLink old) {
+    super.didUpdateWidget(old);
+    final a = old.place, b = widget.place;
+    if (a.name != b.name || a.lat != b.lat || a.lng != b.lng) _name();
+  }
+
+  void _name() {
+    final place = widget.place;
+    _text = place.name;
+    if (!isCoordsLabel(place.name)) return;
+    _text = 'Finding place…';
+    const PlaceService().nameOf(place.lat!, place.lng!).then((name) {
+      if (mounted && place.lat == widget.place.lat && place.lng == widget.place.lng) setState(() => _text = name ?? 'View on map');
+    });
+  }
+
+  Future<void> _open() async {
+    final messenger = ScaffoldMessenger.of(context);
+    if (!await openLink(mapLink(widget.place.lat!, widget.place.lng!))) {
+      messenger.showSnackBar(const SnackBar(content: Text('Could not open Google Maps.')));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Align(
+      alignment: Alignment.centerRight,
+      child: Tooltip(
+        message: 'Open in Google Maps',
+        child: Semantics(
+          link: true,
+          child: InkWell(
+            key: const ValueKey('detail-map'),
+            onTap: _open,
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              WebIcon(WebIcons.mapPin, size: 14, color: p.accent),
+              const SizedBox(width: 5),
+              Flexible(
+                child: Text(_text,
+                    textAlign: TextAlign.right,
+                    style: AppTypography.inter(fontSize: 13, fontWeight: FontWeight.w500, color: p.accent)
+                        .copyWith(decoration: TextDecoration.underline, decorationColor: p.accent)),
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// What the card shows, worked out once from whichever input it was given.
@@ -279,10 +327,7 @@ class _DetailView {
   final String category;
 
   /// Optional place tag, shown as its own row when set.
-  final String? place;
-
-  /// The place in Google Maps, when its coordinates were saved.
-  final String? mapUrl;
+  final EntryPlace? place;
   final String accountLabel;
   final String sourceLabel;
   final String destinationLabel;
@@ -305,7 +350,6 @@ class _DetailView {
     required this.dateLabel,
     this.category = 'General',
     this.place,
-    this.mapUrl,
     this.accountLabel = 'No account',
     this.sourceLabel = 'Source Account',
     this.destinationLabel = 'Destination Account',
@@ -345,8 +389,7 @@ class _DetailView {
         if (!t.isPlanned) formatEntryTime(t.date, t.loggedAt),
       ].where((s) => s.isNotEmpty).join(', '),
       category: t.category,
-      place: t.location,
-      mapUrl: t.locationLat == null || t.locationLng == null ? null : mapLink(t.locationLat!, t.locationLng!),
+      place: t.location == null ? null : EntryPlace.of(t),
       accountLabel: TransactionDetails._accountLabel(budget.accountForEntry(t.accountId)),
       sourceLabel: TransactionDetails._accountLabel(budget.accountForEntry(t.accountId)),
       destinationLabel: TransactionDetails._accountLabel(budget.accountForEntry(t.destinationAccountId)),

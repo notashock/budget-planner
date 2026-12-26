@@ -2,11 +2,11 @@ import { api } from '../api.js';
 
 /**
  * Places used on recent entries, newest first, each once (case-insensitive).
- * Feeds the one-tap chips under the Place field.
+ * Feeds the one-tap chips under the Place field, so not the ones that never got a name.
  */
 export function recentPlaces(transactions = [], limit = 6) {
   const sorted = [...(transactions || [])]
-    .filter((tx) => tx && typeof tx.location === 'string' && tx.location.trim())
+    .filter((tx) => tx && typeof tx.location === 'string' && tx.location.trim() && !isCoordsLabel(tx.location))
     .sort((a, b) => String(b.date || '').localeCompare(String(a.date || ''))
       || String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
   // Keeps the order of first use; coordinates may come from an older entry of the same place
@@ -37,6 +37,11 @@ export function coordsLabel(lat, lng) {
   return `${Number(lat).toFixed(5)}, ${Number(lng).toFixed(5)}`;
 }
 
+/** True for a place that is only its coordinates, saved when a lookup found no name */
+export function isCoordsLabel(name) {
+  return /^-?\d{1,2}\.\d+\s*,\s*-?\d{1,3}\.\d+$/.test(String(name || '').trim());
+}
+
 /** The spot in Google Maps (its app on a phone), or null without coordinates */
 export function mapLink(lat, lng) {
   if (lat === null || lat === undefined || lng === null || lng === undefined) return null;
@@ -61,16 +66,19 @@ export function currentPosition({ timeoutMs = 10000 } = {}) {
   });
 }
 
-/** Where the device is now, with a short name from the server */
+/** A short name for the spot from the server, or '' when offline or unknown */
+export async function placeNameAt(lat, lng) {
+  try {
+    return (await api.reversePlace(lat, lng))?.name || '';
+  } catch {
+    return '';
+  }
+}
+
+/** Where the device is now, named; by its coordinates when no name is found, so the spot is kept */
 async function findPlace() {
   const { lat, lng } = await currentPosition();
-  let name = '';
-  try {
-    name = (await api.reversePlace(lat, lng))?.name || '';
-  } catch {
-    // Offline or the lookup failed: keep the spot, name it by its coordinates
-  }
-  return { name: name || coordsLabel(lat, lng), lat, lng };
+  return { name: await placeNameAt(lat, lng) || coordsLabel(lat, lng), lat, lng };
 }
 
 // Older than this, the device may be somewhere else by now

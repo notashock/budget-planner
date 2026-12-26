@@ -78,7 +78,19 @@ class PlaceService {
     }
     final lat = double.parse(pos.latitude.toStringAsFixed(5));
     final lng = double.parse(pos.longitude.toStringAsFixed(5));
-    return EntryPlace(await _name(lat, lng) ?? coordsLabel(lat, lng), lat: lat, lng: lng);
+    return EntryPlace(await nameOf(lat, lng) ?? coordsLabel(lat, lng), lat: lat, lng: lng);
+  }
+
+  static final _names = <(double, double), Future<String?>>{};
+
+  /// A short name for the spot, or null when none is found. Found names are kept
+  /// while the app runs; a miss is asked again next time.
+  Future<String?> nameOf(double lat, double lng) {
+    final key = (lat, lng);
+    return _names[key] ??= _name(lat, lng).then((name) {
+      if (name == null) _names.remove(key);
+      return name;
+    });
   }
 
   Future<String?> _name(double lat, double lng) async {

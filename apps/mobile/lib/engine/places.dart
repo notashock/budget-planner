@@ -24,9 +24,9 @@ class EntryPlace {
 }
 
 /// Places on recent entries, newest first, each once (ignoring case): the
-/// one-tap chips under the Place field.
+/// one-tap chips under the Place field, so not the ones that never got a name.
 List<EntryPlace> recentPlaces(Iterable<Transaction> txs, {int limit = 6}) {
-  final sorted = txs.where((t) => (t.location ?? '').trim().isNotEmpty).toList()
+  final sorted = txs.where((t) => (t.location ?? '').trim().isNotEmpty && !isCoordsLabel(t.location!)).toList()
     ..sort((a, b) => b.date.compareTo(a.date));
   // Keeps the order of first use; coordinates may come from an older entry of the same place
   final out = <String, EntryPlace>{};
@@ -58,10 +58,16 @@ String mapLink(double lat, double lng) => 'https://www.google.com/maps/search/?a
 /// "12.97161, 77.59456": the name when no geocoder knows the spot.
 String coordsLabel(double lat, double lng) => '${lat.toStringAsFixed(5)}, ${lng.toStringAsFixed(5)}';
 
+/// True for a place that is only its coordinates, saved when a lookup found no name.
+bool isCoordsLabel(String name) => RegExp(r'^-?\d{1,2}\.\d+\s*,\s*-?\d{1,3}\.\d+$').hasMatch(name.trim());
+
+/// A plus code ("XJ4V+2M"), which Android gives as the name of a spot without one.
+final _plusCode = RegExp(r'^[23456789CFGHJMPQRVWX]{4,8}\+[23456789CFGHJMPQRVWX]{2,3}$', caseSensitive: false);
+
 /// The shortest useful name from a geocoder's fields: the spot, then the area.
 String? placeNameFrom({String? name, String? street, String? subLocality, String? locality}) {
-  bool useful(String? s) => s != null && s.trim().isNotEmpty;
-  // Android often returns the house number as `name`; a street reads better then
+  bool useful(String? s) => s != null && s.trim().isNotEmpty && !_plusCode.hasMatch(s.trim());
+  // Android often returns the house number or a plus code as `name`; a street reads better then
   final spot = useful(name) && !RegExp(r'^[\d\s/-]+$').hasMatch(name!) ? name.trim() : (useful(street) ? street!.trim() : null);
   final area = useful(subLocality) ? subLocality!.trim() : (useful(locality) ? locality!.trim() : null);
   final parts = <String>[if (spot != null) spot, if (area != null && area != spot) area];

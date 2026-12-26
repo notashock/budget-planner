@@ -11,7 +11,7 @@ import {
 } from './Icons.jsx';
 import { useGrowingList } from '../hooks/useGrowingList.jsx';
 import { TransactionDetails } from './TransactionDetails.jsx';
-import { mapLink } from '../utils/places.js';
+import { placeRow } from './PlaceLink.jsx';
 import { Fold } from './motion/Fold.jsx';
 import { MotionList } from './motion/MotionList.jsx';
 
@@ -505,7 +505,7 @@ export function TimelineList({
                         ['Date', [formatDisplayDate((evt.isPending && evt.dueDate) || evt.date, true), entryTime].filter(Boolean).join(', ')],
                         !isTransfer && ['Category', evt.category || target?.category],
                         ['Account', isTransfer ? String(evt.transferDetail || '').replace(/^transfer • /, '') : accountName],
-                        ['Place', target?.location, null, mapLink(target?.locationLat, target?.locationLng)],
+                        placeRow(target),
                         ['Note', target?.note !== evt.label && target?.note],
                         ['Status', isOverdue ? 'Planned · Overdue' : isDue ? 'Planned · Due soon' : isPlanned ? 'Planned' : 'Paid', isPlanned ? 'warn' : 'good'],
                         evt.displayBalance != null && [isFilteringAccount ? 'Balance after' : 'Total after', `${formatCurrency(evt.displayBalance, currencySymbol)}${isBreached ? ' · below minimum' : ''}`, isBreached && 'bad']

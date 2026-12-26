@@ -59,6 +59,13 @@ void main() {
     expect(typedPlace('big', known).hasCoordinates, isFalse);
   });
 
+  test('names: no plus codes, and bare coordinates are not offered as a recent place', () {
+    expect(placeNameFrom(name: 'XJ4V+2M', street: 'MG Road', locality: 'Bengaluru'), 'MG Road, Bengaluru');
+    expect(placeNameFrom(name: 'XJ4V+2M', locality: 'Bengaluru'), 'Bengaluru');
+    expect(isCoordsLabel(coordsLabel(12.97161, -77.59456)), isTrue);
+    expect(isCoordsLabel('Shop 12, 80 Feet Road'), isFalse);
+  });
+
   test('a map link goes to Google Maps', () {
     expect(mapLink(12.97, 77.64), 'https://www.google.com/maps/search/?api=1&query=12.97,77.64');
   });

@@ -7,7 +7,8 @@ import { api } from '../api.js';
 import { PlaceField } from '../components/PlaceField.jsx';
 import { placePayload } from '../components/UnifiedEntryModal.jsx';
 import { TransactionDetails } from '../components/TransactionDetails.jsx';
-import { mapLink, recentPlaces } from '../utils/places.js';
+import { placeRow } from '../components/PlaceLink.jsx';
+import { recentPlaces } from '../utils/places.js';
 
 function Harness({ recent = [], onValue = () => {}, prefetch = false }) {
   const [place, setPlace] = useState({ name: '', lat: null, lng: null });
@@ -109,8 +110,25 @@ describe('Place on entries', () => {
   });
 
   it('a place with coordinates links to Google Maps; one without is plain text', () => {
-    render(<TransactionDetails rows={[['Place', 'Cafe', null, mapLink(12.97, 77.64)], ['Note', 'x', null, mapLink(null, null)]]} />);
-    expect(screen.getAllByRole('link')).toHaveLength(1);
+    render(<TransactionDetails rows={[placeRow({ location: 'Cafe', locationLat: 12.97, locationLng: 77.64 })]} />);
     expect(screen.getByRole('link', { name: 'Cafe' })).toHaveAttribute('href', 'https://www.google.com/maps/search/?api=1&query=12.97,77.64');
+    expect(api.reversePlace).not.toHaveBeenCalled();
+    render(<TransactionDetails rows={[placeRow({ location: 'Online' })]} />);
+    expect(screen.getByText('Online')).toBeInTheDocument();
+    expect(screen.getAllByRole('link')).toHaveLength(1);
+  });
+
+  it('an entry saved with bare coordinates shows the name of the spot', async () => {
+    const tx = { location: '12.97161, 77.59456', locationLat: 12.97161, locationLng: 77.59456 };
+    api.reversePlace.mockResolvedValueOnce({ name: 'Cubbon Park, Bengaluru' });
+    const { unmount } = render(<TransactionDetails rows={[placeRow(tx)]} />);
+    expect(screen.queryByText(tx.location)).toBeNull();
+    expect(await screen.findByRole('link', { name: 'Cubbon Park, Bengaluru' })).toBeInTheDocument();
+    unmount();
+
+    api.reversePlace.mockResolvedValueOnce({ name: null });
+    render(<TransactionDetails rows={[placeRow(tx)]} />);
+    expect(await screen.findByRole('link', { name: 'View on map' })).toBeInTheDocument();
+    expect(recentPlaces([{ date: '2026-11-01', ...tx }])).toEqual([]);
   });
 });

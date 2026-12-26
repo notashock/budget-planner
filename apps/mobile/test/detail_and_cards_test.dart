@@ -88,6 +88,8 @@ void main() {
             final txs = (f['month_detail'] as Map)['transactions'] as List;
             (txs.firstWhere((t) => t['name'] == 'Groceries') as Map<String, dynamic>)
                 .addAll({'location': 'Big Bazaar', 'locationLat': 12.97, 'locationLng': 77.64});
+            (txs.firstWhere((t) => t['name'] == 'Freelance') as Map<String, dynamic>)
+                .addAll({'location': '12.97161, 77.59456', 'locationLat': 12.97161, 'locationLng': 77.59456});
             (txs.firstWhere((t) => t['name'] == 'Shoes') as Map<String, dynamic>).addAll({'location': 'Online', 'locationLat': null, 'locationLng': null});
           })))!;
 
@@ -99,6 +101,12 @@ void main() {
       await pump(tester, budget, TransactionDetails(transaction: named(budget, 'Shoes')));
       expect(find.text('Online'), findsOneWidget);
       expect(find.byKey(const ValueKey('detail-map')), findsNothing);
+
+      // Saved without a name: never shown as bare coordinates
+      await pump(tester, budget, TransactionDetails(transaction: named(budget, 'Freelance')));
+      expect(find.text('12.97161, 77.59456'), findsNothing);
+      await settle(tester);
+      expect(find.text('View on map'), findsOneWidget, reason: 'no geocoder and no server answer in tests');
     });
 
     testWidgets('opened from the Plan timeline it offers the actions (events carry transactionId, not id)',

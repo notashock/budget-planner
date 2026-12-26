@@ -9,7 +9,7 @@ import { SettleSheet, needsPayDetails } from '../components/SettleSheet.jsx';
 import { useGrowingList } from '../hooks/useGrowingList.jsx';
 import { SpendingCard } from '../components/SpendingCard.jsx';
 import { TransactionDetails } from '../components/TransactionDetails.jsx';
-import { mapLink } from '../utils/places.js';
+import { placeRow } from '../components/PlaceLink.jsx';
 import { Fold } from '../components/motion/Fold.jsx';
 import { MotionList } from '../components/motion/MotionList.jsx';
 import { SlidingThumb } from '../components/motion/SlidingThumb.jsx';
@@ -436,7 +436,7 @@ export function TransactionsScreen({
               ['Date', [formatDisplayDate(tx.date, true), time].filter(Boolean).join(', ')],
               isTransfer ? ['From', accountName(tx.accountId) || 'Source'] : ['Category', tx.category || 'Uncategorised'],
               isTransfer ? ['To', accountName(tx.destinationAccountId) || 'Destination'] : ['Account', accountText],
-              ['Place', tx.location, null, mapLink(tx.locationLat, tx.locationLng)],
+              placeRow(tx),
               ['Note', tx.note !== tx.name && tx.note],
               ['Status', 'Paid', 'good']
             ]}
@@ -499,7 +499,7 @@ export function TransactionsScreen({
               ['Date', formatDisplayDate(date, true)],
               ['Category', tx.category || 'Uncategorised'],
               ['Account', accountText],
-              ['Place', tx.location, null, mapLink(tx.locationLat, tx.locationLng)],
+              placeRow(tx),
               ['Note', tx.note !== tx.name && tx.note],
               ['Status', STATUS_TEXT[tx.derivedStatus] || 'Planned', 'warn']
             ]}
