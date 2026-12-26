@@ -18,7 +18,7 @@ import '../widgets/add_button_scroll.dart';
 import '../widgets/cancel_plan_button.dart';
 import '../widgets/expanding_card.dart';
 import '../widgets/min_tap.dart';
-import '../widgets/segmented_pill.dart';
+import '../widgets/switcher.dart';
 import '../widgets/springs.dart';
 import '../widgets/transaction_details.dart';
 import '../widgets/web_icons.dart';
@@ -468,42 +468,38 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
 
   // ---- Paid / Planned segmented control (web .tx-panel-tabs) ---------------
   Widget _tabs(AppPalette p, int paidCount, int plannedCount, int overdue, int due) {
-    Widget pill(String text, {required bool active, bool urgent = false}) => Container(
+    final onMark = Theme.of(context).colorScheme.onPrimary;
+    // The count turns with its tab; what is late keeps its warning colours
+    Widget pill(String text, double on, {bool urgent = false}) => Container(
           padding: const EdgeInsets.symmetric(horizontal: 6.5, vertical: 1.5),
           decoration: BoxDecoration(
-            color: urgent ? p.badSubtle : (active ? p.accent : p.surfaceSubtle),
+            color: urgent
+                ? Color.alphaBlend(p.badSubtle, p.surface)
+                : Color.lerp(p.surfaceSubtle, onMark.withValues(alpha: 0.2), on),
             borderRadius: BorderRadius.circular(999),
           ),
           child: Text(text,
               style: AppTypography.inter(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                color: urgent ? p.bad : (active ? Theme.of(context).colorScheme.onPrimary : p.textMuted),
-              )),
+                  fontSize: 11, fontWeight: FontWeight.w600, color: urgent ? p.bad : Color.lerp(p.textMuted, onMark, on))),
         );
-    final planned = _filters.planned;
     final urgent = overdue > 0 ? '$overdue Overdue' : (due > 0 ? '$due Due' : null);
-    return SegmentedPill<bool>(
+    return Switcher(
       flush: true,
-      height: MinTap.size,
       semanticsLabel: 'Paid or planned',
-      value: planned,
-      onChanged: (v) => _filters.update(planned: v),
-      segments: [
-        PillSegment(
-          value: false,
+      index: _filters.planned ? 1 : 0,
+      onTap: (i) => _filters.update(planned: i == 1),
+      tabs: [
+        SwitcherTab(
           key: const ValueKey('tab-paid'),
           label: 'Paid',
           semanticsLabel: 'Paid, $paidCount',
-          trailing: (active) => pill('$paidCount', active: active),
+          trailing: (on) => pill('$paidCount', on),
         ),
-        PillSegment(
-          value: true,
+        SwitcherTab(
           key: const ValueKey('tab-planned'),
           label: 'Planned',
           semanticsLabel: 'Planned, ${urgent ?? plannedCount}',
-          trailing: (active) =>
-              urgent != null ? pill(urgent, active: active, urgent: true) : pill('$plannedCount', active: active),
+          trailing: (on) => pill(urgent ?? '$plannedCount', on, urgent: urgent != null),
         ),
       ],
     );

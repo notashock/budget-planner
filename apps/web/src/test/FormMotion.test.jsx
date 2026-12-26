@@ -35,7 +35,7 @@ describe('entry type tabs', () => {
     );
     const { container, rerender } = render(tabs('log'));
     rerender(tabs('plan'));
-    const mark = container.querySelector('.modal-tab-indicator');
+    const mark = container.querySelector('.switcher-mark');
     expect(mark.dataset.to).toBe('right');
     expect(mark.parentElement.style.getPropertyValue('--at')).toBe('2');
     rerender(tabs('income'));

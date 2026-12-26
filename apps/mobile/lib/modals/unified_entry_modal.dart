@@ -39,7 +39,8 @@ import '../widgets/web_icons.dart';
 import '../widgets/cycle_button.dart';
 import '../theme/app_typography.dart';
 import '../screens/onboarding_screen.dart' show SetupGroup, SetupRow;
-import '../widgets/entry_type_switcher.dart';
+import '../widgets/switcher.dart';
+import '../widgets/entry_amount.dart';
 import '../widgets/form_switch.dart';
 import '../widgets/haptics.dart';
 import 'edit_account_modal.dart' show showAccountForm;
@@ -130,6 +131,7 @@ String _amountInput(num minor) => (minor / 100).toStringAsFixed(minor % 100 == 0
 
 class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
   late EntryType _activeType;
+  final _personFooter = ValueNotifier<HeldLentSave?>(null); // Held & Lent's save button, shown in this sheet's footer
   bool _switched = false; // the kind was changed: from now on forms slide in
 
   // Form Controllers
@@ -669,6 +671,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
 
   @override
   void dispose() {
+    _personFooter.dispose();
     _debounceTimer?.cancel();
     _nameCtrl.dispose();
     _placeCtrl.dispose();
@@ -791,6 +794,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
                           initialDate: _selectedDate,
                           initialAccountId: _sourceAccountId,
                           onSaved: () => Navigator.pop(context),
+                          footer: _personFooter,
                         )),
                       if (!_isPersonMove)
                         LayoutBuilder(
@@ -835,38 +839,22 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
               ),
 
               // Pinned footer with SafeArea
-              if (!_isPersonMove)
-                Container(
-                  margin: _sides.copyWith(top: 8),
-                  padding: const EdgeInsets.only(top: 10),
-                  decoration: BoxDecoration(
-                    border: Border(
-                      top: BorderSide(color: isDark ? AppColors.darkBorder : AppColors.lightBorder),
-                    ),
-                  ),
-                  child: SafeArea(
-                    top: false,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (_formError != null)
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 10),
-                            child: Semantics(
-                              liveRegion: true,
-                              child: Text(
-                                _formError!,
-                                key: const ValueKey('entry-error'),
-                                style: AppTypography.inter(fontSize: 13, color: context.palette.badInk),
-                              ),
-                            ),
-                          ),
-                        _buildFooter(budget, noAccounts),
-                      ],
-                    ),
-                  ),
-                ),
+              _footerBar(
+                _isPersonMove
+                    ? ValueListenableBuilder<HeldLentSave?>(
+                        valueListenable: _personFooter,
+                        builder: (context, save, _) => save == null ? const SizedBox(height: 50) : HeldLentFooter(save),
+                      )
+                    : Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (_formError != null) EntryError(_formError!, key: const ValueKey('entry-error')),
+                          _buildFooter(budget, noAccounts),
+                        ],
+                      ),
+                isDark,
+              ),
             ],
           ),
         ),
@@ -1248,36 +1236,17 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
           child: Text(label, style: AppTypography.inter(fontSize: 12, fontWeight: FontWeight.w600, color: p.textSecondary)),
         ),
         if (_activeType == EntryType.transaction)
-          Semantics(
-            button: true,
-            toggled: isRefund,
-            child: InkWell(
-              key: const ValueKey('entry-refund-toggle'),
-              borderRadius: BorderRadius.circular(999),
-              onTap: () => setState(() {
-                _txType = isRefund ? 'expense' : 'income';
-                _refundTargetId = null;
-              }),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 44),
-                child: Center(
-                  widthFactor: 1,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                    decoration: BoxDecoration(
-                      color: isRefund ? p.good.withAlpha(28) : p.surfaceSubtle,
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(color: isRefund ? p.good.withAlpha(110) : p.border),
-                    ),
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      if (isRefund) ...[WebIcon(WebIcons.checkCircle, size: 12, color: p.goodInk), const SizedBox(width: 4)],
-                      Text(isRefund ? 'Refund' : 'Spend',
-                          style: AppTypography.inter(fontSize: 12, fontWeight: FontWeight.w600, color: isRefund ? p.goodInk : p.textSecondary)),
-                    ]),
-                  ),
-                ),
-              ),
-            ),
+          CycleButton<bool>(
+            key: const ValueKey('entry-refund-toggle'),
+            label: 'Type',
+            value: isRefund,
+            options: const [(false, 'Spend'), (true, 'Refund')],
+            tint: isRefund ? p.good : null,
+            ink: isRefund ? p.goodInk : null,
+            onChanged: (refund) => setState(() {
+              _txType = refund ? 'income' : 'expense';
+              _refundTargetId = null;
+            }),
           ),
         if (_activeType == EntryType.item)
           CycleButton<String>(
@@ -1297,49 +1266,25 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
     final prefixColor = isPositive
         ? p.goodInk
         : (_activeType == EntryType.transfer ? p.accent : p.textMuted);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      decoration: BoxDecoration(
-        color: p.glassFill,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: p.glassEdge, width: 0.8),
-      ),
-      child: Row(
-        children: [
-          Text(moneySymbol, style: AppTypography.inter(fontSize: 30, fontWeight: FontWeight.w500, color: prefixColor)),
-          const SizedBox(width: 6),
-          Expanded(
-            child: TextField(
-              key: const ValueKey('entry-amount'),
-              controller: _amountCtrl,
-              focusNode: _amountFocus,
-              autofocus: true,
-              autofillHints: const <String>[],
-              textInputAction: TextInputAction.next,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              style: AppTypography.inter(fontSize: 40, fontWeight: FontWeight.w700, color: p.text, letterSpacing: -1)
-                  .copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
-              decoration: InputDecoration.collapsed(
-                hintText: '0',
-                hintStyle: AppTypography.inter(fontSize: 40, fontWeight: FontWeight.w700, color: p.textMuted, letterSpacing: -1),
-              ).copyWith(focusedBorder: InputBorder.none, enabledBorder: InputBorder.none, filled: false),
-            ),
-          ),
-          ValueListenableBuilder<TextEditingValue>(
-            valueListenable: _amountCtrl,
-            builder: (_, v, _) => v.text.isEmpty
-                ? const SizedBox.shrink()
-                : TextButton(
-                    key: const ValueKey('entry-amount-clear'),
-                    onPressed: () {
-                      Haptics.select();
-                      _amountCtrl.clear();
-                      _amountFocus.requestFocus();
-                    },
-                    child: const Text('Clear'),
-                  ),
-          ),
-        ],
+    return EntryAmount(
+      fieldKey: const ValueKey('entry-amount'),
+      controller: _amountCtrl,
+      focusNode: _amountFocus,
+      autofocus: true,
+      symbolColor: prefixColor,
+      trailing: ValueListenableBuilder<TextEditingValue>(
+        valueListenable: _amountCtrl,
+        builder: (_, v, _) => v.text.isEmpty
+            ? const SizedBox.shrink()
+            : TextButton(
+                key: const ValueKey('entry-amount-clear'),
+                onPressed: () {
+                  Haptics.select();
+                  _amountCtrl.clear();
+                  _amountFocus.requestFocus();
+                },
+                child: const Text('Clear'),
+              ),
       ),
     );
   }
@@ -2027,7 +1972,6 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
   }
 
   Widget _buildFooter(BudgetProvider budget, bool noAccounts) {
-    final p = context.palette;
     final isPlan = _activeType == EntryType.item;
     final blocked = noAccounts && _activeType != EntryType.transfer && _activeType != EntryType.goal;
     final isRefund = _activeType == EntryType.transaction && _txType == 'income';
@@ -2052,18 +1996,11 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
         else
           const Spacer(),
         if ((isPlan && !_isEditing) || _canAddAnother) const Spacer(),
-        FilledButton(
+        EntrySubmit(
           key: const ValueKey('entry-primary'),
-          style: FilledButton.styleFrom(
-            shape: const StadiumBorder(),
-            minimumSize: const Size(120, 50),
-            padding: const EdgeInsets.symmetric(horizontal: 28),
-            textStyle: AppTypography.inter(fontSize: 16, fontWeight: FontWeight.w600),
-            backgroundColor: isRefund ? p.goodInk : null,
-            foregroundColor: isRefund ? Colors.white : null,
-          ),
+          label: _sheetAction(budget),
+          positive: isRefund,
           onPressed: _submitting || blocked ? null : () => _handleSubmit(),
-          child: Text(_sheetAction(budget)),
         ),
       ],
     );
@@ -2206,6 +2143,15 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
     if (v == 'account') _keepDestApart(budget);
   }
 
+  Widget _footerBar(Widget child, bool isDark) => Container(
+        margin: _sides.copyWith(top: 8),
+        padding: const EdgeInsets.only(top: 10),
+        decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: isDark ? AppColors.darkBorder : AppColors.lightBorder)),
+        ),
+        child: SafeArea(top: false, child: child),
+      );
+
   /// The kinds of entry the switcher offers, in its order.
   List<EntryType> get _types => [
         EntryType.transaction,
@@ -2226,12 +2172,12 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
   Widget _buildSwitcher(BudgetProvider budget) {
     final moves = _moveOptions(budget);
     final moving = _activeType == EntryType.transfer;
-    return EntryTypeSwitcher(
+    return Switcher(
       index: _types.indexOf(_activeType),
       onTap: (i) => _pickType(budget, _types[i]),
       tabs: [
         for (final type in _types)
-          EntryTypeTab(
+          SwitcherTab(
             key: ValueKey('entry-tab-${type.name}'),
             label: switch (type) {
               EntryType.transaction => 'Spending',

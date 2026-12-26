@@ -10,7 +10,7 @@ import '../theme/app_palette.dart';
 import '../theme/app_typography.dart';
 import '../widgets/breakdown_charts.dart';
 import '../widgets/category_rows.dart';
-import '../widgets/segmented_pill.dart';
+import '../widgets/switcher.dart';
 import '../widgets/spending_calendar.dart';
 import '../widgets/tab_states.dart';
 import '../widgets/web_icons.dart';
@@ -134,15 +134,11 @@ class _BreakdownScreenState extends State<BreakdownScreen> {
             ),
             Semantics(header: true, child: Text('Details', style: AppTypography.inter(fontSize: 28, fontWeight: FontWeight.w700, color: p.text))),
             const SizedBox(height: 12),
-            SegmentedPill<_View>(
+            Switcher(
               semanticsLabel: 'Period',
-              segments: const [
-                PillSegment(value: _View.day, label: 'Day'),
-                PillSegment(value: _View.month, label: 'Month'),
-                PillSegment(value: _View.year, label: 'Year'),
-              ],
-              value: _view,
-              onChanged: (v) => setState(() => _view = v),
+              tabs: const [SwitcherTab(label: 'Day'), SwitcherTab(label: 'Month'), SwitcherTab(label: 'Year')],
+              index: _view.index,
+              onTap: (i) => setState(() => _view = _View.values[i]),
             ),
             if (month != null)
               isYear

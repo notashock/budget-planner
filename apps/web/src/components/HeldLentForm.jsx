@@ -36,6 +36,12 @@ function todayIso(offsetDays = 0) {
   return localTodayIso(d);
 }
 
+function inAMonth() {
+  const d = new Date();
+  d.setMonth(d.getMonth() + 1);
+  return localTodayIso(d);
+}
+
 export function HeldLentForm({
   bankAccounts = [],
   wallets = [],
@@ -54,7 +60,9 @@ export function HeldLentForm({
   // A name suggested by the entry sheet ("from Ravi"), used when adding a new person
   initialPersonName = '',
   onValuesChange,
-  onSaved
+  onSaved,
+  // In the entry sheet: the fields scroll and the save button stays in the footer, like its other forms
+  inEntrySheet = false
 }) {
   const primary = bankAccounts.find((b) => b.isPrimary) || bankAccounts[0] || wallets[0] || null;
   // Held and lent money moves through a bank account or wallet, never a card
@@ -266,8 +274,10 @@ export function HeldLentForm({
 
   // Same order and look as the other entry forms: amount, then one group of
   // rows (what happened, who, account, when), then the optional bits.
-  return (
-    <form autoComplete="off" className="hl-form hl-flow" onSubmit={handleSubmit} data-testid="held-lent-form">
+  const fields = (
+    <>
+      <div className="form-group entry-box-3">
+        <div className="entry-row-3"><label className="form-label entry-box-3" htmlFor="hl-amount">Amount ({currencySymbol})</label></div>
       <div className={`modal-amount-dock ${current.flow === 'in' ? 'is-positive' : 'is-transfer'}`}>
         <span className="modal-amount-prefix">{currencySymbol}</span>
         <input autoComplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other"
@@ -280,7 +290,6 @@ export function HeldLentForm({
           value={amount}
           onChange={(e) => setAmount(e.target.value)}
           placeholder="0.00"
-          aria-label={`Amount (${currencySymbol})`}
           required
         />
         {!startsNew && selectedFund && (
@@ -288,6 +297,7 @@ export function HeldLentForm({
             All {formatCurrency(outstanding, currencySymbol)}
           </button>
         )}
+      </div>
       </div>
 
       <div className="sheet-group" role="group" aria-label="Details">
@@ -303,6 +313,18 @@ export function HeldLentForm({
               options={HELD_LENT_ACTIONS.map((a) => ({ value: a.key, label: a.cycleLabel }))}
             />
           </div>
+        </div>
+        <div className="sheet-row">
+          <label className="sheet-row-label" htmlFor="hl-note">Note</label>
+          <input
+            autoComplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other"
+            id="hl-note"
+            className="sheet-row-input"
+            placeholder="Optional note"
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            maxLength={200}
+          />
         </div>
         <p className="hl-hint hl-row-hint">{current.hint} It won&rsquo;t count as income or spending.</p>
 
@@ -382,14 +404,30 @@ export function HeldLentForm({
 
         <div className="sheet-row sheet-row-stack">
           <span className="sheet-row-label">When</span>
-          <div className="sheet-row-value entry-when-row">
+          <div className="sheet-row-value"><div className="entry-when-row">
             <div className="entry-pill-strip">
               <button type="button" className={`entry-choice-pill ${date === today ? 'is-selected' : ''}`} onClick={() => setDate(today)}>Today</button>
               <button type="button" className={`entry-choice-pill ${date === yesterday ? 'is-selected' : ''}`} onClick={() => setDate(yesterday)}>Yesterday</button>
             </div>
             <DatePicker compact value={date} onChange={setDate} month={month} required />
-          </div>
+          </div></div>
         </div>
+
+        {startsNew && (
+          <div className="sheet-row sheet-row-stack">
+            <span className="sheet-row-label">{current.key === 'lend' ? "They'll pay back by" : 'Give back by'}</span>
+            <div className="sheet-row-value"><div className="entry-when-row wraps">
+              <div className="entry-pill-strip">
+                {[['', 'No date'], [todayIso(7), 'In a week'], [inAMonth(), 'In a month']].map(([value, text]) => (
+                  <button key={text} type="button" className={`entry-choice-pill ${expectedDate === value ? 'is-selected' : ''}`} onClick={() => setExpectedDate(value)}>
+                    {text}
+                  </button>
+                ))}
+              </div>
+              <DatePicker compact value={expectedDate} onChange={setExpectedDate} month={month} minDate={today} placeholder="Pick date" />
+            </div></div>
+          </div>
+        )}
       </div>
 
       {accountMismatch && (
@@ -399,31 +437,6 @@ export function HeldLentForm({
             : `The money lent to ${selectedFund.personName} left ${accountMismatch.held}. This puts it into ${accountMismatch.picked}.`}
         </p>
       )}
-
-      <div className="sheet-group" role="group" aria-label="Optional details">
-        {startsNew && (
-          <div className="sheet-row">
-            <span className="sheet-row-label">
-              {current.key === 'lend' ? "They'll pay back by" : 'Give back by'}
-            </span>
-            <div className="sheet-row-value">
-              <DatePicker compact value={expectedDate} onChange={setExpectedDate} month={month} minDate={today} placeholder="No date" />
-            </div>
-          </div>
-        )}
-        <div className="sheet-row">
-          <label className="sheet-row-label" htmlFor="hl-note">Note (optional)</label>
-          <input
-            autoComplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other"
-            id="hl-note"
-            className="sheet-row-input"
-            placeholder="Optional note"
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            maxLength={200}
-          />
-        </div>
-      </div>
 
       {twin && (
         <div className="hl-twin" role="status" data-testid="hl-already-logged">
@@ -443,13 +456,32 @@ export function HeldLentForm({
       )}
 
       <FloorBreachNotice check={floorCheck} currencySymbol={currencySymbol} />
+    </>
+  );
+  const problem = error && <div className="hl-error" role="alert">{error}</div>;
+  const submitLabel = saving ? 'Saving…' : anywayLabel(current.label, floorCheck);
+  const blocked = saving || noAccounts;
 
-      {error && <div className="hl-error" role="alert">{error}</div>}
-
+  if (inEntrySheet) {
+    return (
+      <form autoComplete="off" className="entry-stack" onSubmit={handleSubmit} data-testid="held-lent-form">
+        <div className="modal-form-scroll-body hl-form hl-flow">{fields}</div>
+        <div className="entry-sticky-footer">
+          {problem}
+          <div className="modal-footer-row">
+            <div />
+            <button type="submit" className="btn-primary entry-submit" disabled={blocked}>{submitLabel}</button>
+          </div>
+        </div>
+      </form>
+    );
+  }
+  return (
+    <form autoComplete="off" className="hl-form hl-flow" onSubmit={handleSubmit} data-testid="held-lent-form">
+      {fields}
+      {problem}
       <div className="sheet-actions">
-        <Button variant="primary" type="submit" disabled={saving || noAccounts}>
-          {saving ? 'Saving…' : anywayLabel(current.label, floorCheck)}
-        </Button>
+        <Button variant="primary" type="submit" disabled={blocked}>{submitLabel}</Button>
       </div>
     </form>
   );

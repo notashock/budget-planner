@@ -12,7 +12,7 @@ import '../widgets/floor_breach_notice.dart';
 import '../widgets/app_date_picker.dart';
 import '../services/entry_memory.dart';
 import '../widgets/choice_rail.dart';
-import '../widgets/form_rows.dart';
+import '../widgets/entry_amount.dart';
 import '../widgets/cycle_button.dart';
 import 'card_modals.dart';
 
@@ -43,6 +43,27 @@ const heldLentActions = <HeldLentAction>[
 
 const _newPerson = '__new__';
 
+/// The form's save button: what it says, what stops it, and what it does (null: not now).
+typedef HeldLentSave = ({String label, String? error, VoidCallback? onPressed});
+
+class HeldLentFooter extends StatelessWidget {
+  const HeldLentFooter(this.save, {super.key});
+  final HeldLentSave save;
+
+  @override
+  Widget build(BuildContext context) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (save.error != null) EntryError(save.error!),
+          Align(
+            alignment: Alignment.centerRight,
+            child: EntrySubmit(key: const ValueKey('hl-submit'), label: save.label, onPressed: save.onPressed),
+          ),
+        ],
+      );
+}
+
 /// The Held & Lent form on its own (no sheet chrome), so it can sit in its own
 /// sheet or inside the entry sheet's Move tab ("A person").
 class HeldLentForm extends StatefulWidget {
@@ -62,6 +83,10 @@ class HeldLentForm extends StatefulWidget {
   /// Called after a successful save.
   final VoidCallback? onSaved;
 
+  /// Where to show the save button when the sheet has a footer of its own (the
+  /// entry sheet); null: at the end of the form.
+  final ValueNotifier<HeldLentSave?>? footer;
+
   const HeldLentForm({
     super.key,
     this.initialAction,
@@ -72,6 +97,7 @@ class HeldLentForm extends StatefulWidget {
     this.initialAccountId,
     this.initialPersonName = '',
     this.onSaved,
+    this.footer,
   });
 
   @override
@@ -259,72 +285,57 @@ class _HeldLentFormState extends State<HeldLentForm> {
     final otherDay = picked0 != day0 && picked0 != day1;
     final accounts = [...budget.bankAccountModels, ...budget.walletModels];
 
+    final HeldLentSave save = (
+      label: _submitting ? 'Saving…' : _current.label,
+      error: _error,
+      onPressed: _submitting || _accountId == null || noAccounts ? null : _submit,
+    );
+    final footer = widget.footer;
+    if (footer != null && footer.value != save) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) footer.value = save;
+      });
+    }
+
     // Same order and look as the other entry forms: amount, one group of
     // rows, one-tap rails for who / account / when, then the optional bits.
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Hero amount (matches UnifiedEntryModal)
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          decoration: BoxDecoration(
-            color: p.surfaceSubtle.withAlpha(120),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: p.border),
-          ),
-          child: Row(
-            children: [
-              Text(
-                moneySymbol,
-                style: AppTypography.inter(
-                  fontSize: 28,
-                  fontWeight: FontWeight.w500,
-                  color: _current.flow == 'in' ? p.goodInk : p.accent,
-                ),
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: TextField(
-                  key: const ValueKey('hl-amount'),
-                  controller: _amountCtrl,
-                  autofillHints: const <String>[],
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  style: AppTypography.inter(fontSize: 32, fontWeight: FontWeight.w700, color: p.text)
-                      .copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
-                  decoration: InputDecoration.collapsed(
-                    hintText: '0.00',
-                    hintStyle: AppTypography.inter(fontSize: 32, fontWeight: FontWeight.w700, color: p.textMuted),
-                  ).copyWith(filled: false, focusedBorder: InputBorder.none, enabledBorder: InputBorder.none),
-                ),
-              ),
-              if (!_current.startsNew && selected != null)
-                TextButton(
+        Text('Amount ($moneySymbol)', style: AppTypography.inter(fontSize: 12, fontWeight: FontWeight.w600, color: p.textSecondary)),
+        const SizedBox(height: 6),
+        EntryAmount(
+          fieldKey: const ValueKey('hl-amount'),
+          controller: _amountCtrl,
+          symbolColor: _current.flow == 'in' ? p.goodInk : p.accent,
+          trailing: !_current.startsNew && selected != null
+              ? TextButton(
                   onPressed: () => setState(() => _amountCtrl.text = (selected.outstanding / 100).toString()),
                   child: Text('All ${formatCurrency(selected.outstanding)}'),
-                ),
-            ],
-          ),
+                )
+              : null,
         ),
         const SizedBox(height: 14),
         SetupGroup(children: [
           SetupRow(
             label: 'What happened',
             labelWidth: 132,
-            child: Align(
-              alignment: Alignment.centerRight,
-              child: CycleButton<String>(
-                key: const ValueKey('hl-action'),
-                label: 'What happened',
-                value: _action,
-                options: [for (final a in heldLentActions) (a.key, a.cycleLabel)],
-                onChanged: (v) => setState(() {
-                  _action = v;
-                  _syncFund();
-                  _applySettleAccount();
-                }),
-              ),
+            child: CycleButton<String>(
+              key: const ValueKey('hl-action'),
+              label: 'What happened',
+              value: _action,
+              options: [for (final a in heldLentActions) (a.key, a.cycleLabel)],
+              onChanged: (v) => setState(() {
+                _action = v;
+                _syncFund();
+                _applySettleAccount();
+              }),
             ),
+          ),
+          SetupRow(
+            label: 'Note',
+            child: _rowInput(context, _noteCtrl, 'Optional', key: const ValueKey('hl-note'), maxLength: 200),
           ),
         ]),
         Padding(
@@ -428,44 +439,52 @@ class _HeldLentFormState extends State<HeldLentForm> {
             ),
           ],
         ),
-        const SizedBox(height: 14),
-        SetupGroup(children: [
-          if (_current.startsNew)
-            SetupRow(
-              label: _current.key == 'lend' ? 'Pay back by' : 'Give back by',
-              child: RowDate(
-                key: const ValueKey('expected-date'),
-                label: '',
-                value: _expectedDate,
-                empty: 'No date',
-                notBefore: DateTime.now(),
-                onChanged: (d) => setState(() => _expectedDate = d),
-              ),
-            ),
-          SetupRow(
-            label: 'Note',
-            child: _rowInput(context, _noteCtrl, 'Optional', key: const ValueKey('hl-note'), maxLength: 200),
-          ),
-        ]),
+        if (_current.startsNew) ...[
+          const SizedBox(height: 14),
+          _expectedRail(day0),
+        ],
         // Lending spends your own money; returning held money doesn't (it was never yours)
         if (_current.key == 'lend') ...[
           const SizedBox(height: 8),
           FloorBreachNotice(amountController: _amountCtrl, accountId: _accountId),
         ],
-        if (_error != null) ...[
-          const SizedBox(height: 12),
-          Text(_error!, style: TextStyle(color: p.badInk, fontSize: 13)),
+        if (widget.footer == null) ...[
+          const SizedBox(height: 18),
+          HeldLentFooter(save),
         ],
-        const SizedBox(height: 18),
-        ElevatedButton(
-          style: ElevatedButton.styleFrom(
-            backgroundColor: Theme.of(context).colorScheme.primary,
-            foregroundColor: Theme.of(context).colorScheme.onPrimary,
-            padding: const EdgeInsets.symmetric(vertical: 14),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-          ),
-          onPressed: _submitting || _accountId == null || noAccounts ? null : _submit,
-          child: Text(_submitting ? 'Saving…' : _current.label),
+      ],
+    );
+  }
+
+  /// When the money should come back (or be given back): a rail like When.
+  Widget _expectedRail(DateTime today) {
+    final label = _current.key == 'lend' ? 'Pay back by' : 'Give back by';
+    final week = DateTime(today.year, today.month, today.day + 7), month = DateTime(today.year, today.month + 1, today.day);
+    final picked = _expectedDate;
+    final other = picked != null && picked != week && picked != month;
+    final shown = other ? formatDisplayDate(_ymd(picked), includeWeekday: false) : 'Other…';
+    return ChoiceRail<DateTime?>(
+      key: const ValueKey('expected-date'),
+      label: label,
+      value: other ? today : picked, // today is never an option here
+      options: [
+        const RailOption(null, 'No date', key: ValueKey('expected-none')),
+        RailOption(week, 'In a week', key: const ValueKey('expected-week')),
+        RailOption(month, 'In a month', key: const ValueKey('expected-month')),
+      ],
+      onSelected: (d) => setState(() => _expectedDate = d),
+      trailing: [
+        RailChip(
+          key: const ValueKey('expected-other'),
+          icon: Icons.event_outlined,
+          label: shown,
+          semanticsLabel: '$label: ${other ? shown : 'pick another date'}',
+          selected: other,
+          onTap: () async {
+            final d = await showAppDatePicker(context, picked ?? week);
+            if (d == null || !mounted || d.isBefore(today)) return;
+            setState(() => _expectedDate = DateTime(d.year, d.month, d.day));
+          },
         ),
       ],
     );

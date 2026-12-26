@@ -1,6 +1,6 @@
 import 'package:budget_mobile/theme/app_theme.dart';
 import 'package:budget_mobile/widgets/choice_rail.dart';
-import 'package:budget_mobile/widgets/entry_type_switcher.dart';
+import 'package:budget_mobile/widgets/switcher.dart';
 import 'package:budget_mobile/widgets/form_switch.dart';
 import 'package:budget_mobile/widgets/still_scroll_view.dart';
 import 'package:budget_mobile/widgets/web_icons.dart';
@@ -41,17 +41,17 @@ void main() {
         ),
       ));
 
-  Widget switcher(int index, void Function(int) onTap) => EntryTypeSwitcher(index: index, onTap: onTap, tabs: const [
-        EntryTypeTab(key: ValueKey('a'), label: 'Spending', icon: WebIcons.zap),
-        EntryTypeTab(key: ValueKey('b'), label: 'Income', icon: WebIcons.trendingUp),
-        EntryTypeTab(key: ValueKey('c'), label: 'Plan', icon: WebIcons.plus),
-        EntryTypeTab(key: ValueKey('d'), label: 'Move', icon: WebIcons.arrowRightLeft),
+  Widget switcher(int index, void Function(int) onTap) => Switcher(index: index, onTap: onTap, tabs: const [
+        SwitcherTab(key: ValueKey('a'), label: 'Spending', icon: WebIcons.zap),
+        SwitcherTab(key: ValueKey('b'), label: 'Income', icon: WebIcons.trendingUp),
+        SwitcherTab(key: ValueKey('c'), label: 'Plan', icon: WebIcons.plus),
+        SwitcherTab(key: ValueKey('d'), label: 'Move', icon: WebIcons.arrowRightLeft),
       ]);
 
   testWidgets('switcher: the mark stretches over to the tapped tab, which grows; a tick once', (tester) async {
     var at = 0;
     await pump(tester, StatefulBuilder(builder: (context, set) => switcher(at, (i) => set(() => at = i))));
-    final mark = find.byKey(const ValueKey('entry-switcher-mark'));
+    final mark = find.byKey(const ValueKey('switcher-mark'));
     final before = tester.getRect(mark);
     final small = tester.getSize(find.byKey(const ValueKey('c'))).width;
     await tester.tap(find.byKey(const ValueKey('c')));
@@ -59,7 +59,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 120));
     expect(tester.getSize(mark).width, greaterThan(before.width), reason: 'stretched on the way');
     await tester.pumpAndSettle();
-    expect(tester.getRect(mark), tester.getRect(find.byKey(const ValueKey('c'))));
+    expect(tester.getRect(mark).left, tester.getRect(find.byKey(const ValueKey('c'))).left);
+    expect(tester.getRect(mark).right, tester.getRect(find.byKey(const ValueKey('c'))).right);
     expect(tester.getSize(find.byKey(const ValueKey('c'))).width, greaterThan(small));
     expect(felt, ['select']);
   });

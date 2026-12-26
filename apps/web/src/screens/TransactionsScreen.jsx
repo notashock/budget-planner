@@ -13,7 +13,7 @@ import { TransactionDetails } from '../components/TransactionDetails.jsx';
 import { placeRow } from '../components/PlaceLink.jsx';
 import { Fold } from '../components/motion/Fold.jsx';
 import { MotionList } from '../components/motion/MotionList.jsx';
-import { SlidingThumb } from '../components/motion/SlidingThumb.jsx';
+import { Switcher } from '../components/ui/Switcher.jsx';
 import { isStill } from '../components/motion/springs.js';
 import { holdView, releaseView } from '../utils/viewing.js';
 import { localTodayIso } from '../utils/localDate.js';
@@ -590,40 +590,34 @@ export function TransactionsScreen({
           )}
         </label>
 
-        <div className="tx-panel-tabs" role="tablist" aria-label="Transaction Sections">
-          <SlidingThumb />
-          <button
-            type="button"
-            role="tab"
-            id="tab-transactions"
-            data-testid="tab-transactions"
-            aria-selected={activeSegment === 'transactions'}
-            aria-controls="panel-transactions"
-            className={`tx-panel-tab${activeSegment === 'transactions' ? ' active' : ''}`}
-            onClick={() => setActiveSegment('transactions')}
-          >
-            <span>Paid</span>
-            <span className="tx-panel-count">{displayedSuccessful.length}</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            id="tab-planned"
-            data-testid="tab-planned"
-            aria-selected={activeSegment === 'planned'}
-            aria-controls="panel-planned"
-            className={`tx-panel-tab${activeSegment === 'planned' ? ' active' : ''}`}
-            onClick={() => setActiveSegment('planned')}
-          >
-            <span>Planned</span>
-            {hasUrgentCommitments ? (
-              <span className="tx-tab-urgent-pill">
-                {overdueCount > 0 ? `${overdueCount} Overdue` : `${dueCount} Due`}
-              </span>
-            ) : (
-              <span className="tx-panel-count">{displayedPlanned.length}</span>
-            )}
-          </button>
+        <div className="tx-panel-tabs">
+          <Switcher
+            flush
+            role="tablist"
+            label="Transaction Sections"
+            value={activeSegment}
+            onChange={setActiveSegment}
+            options={[
+              {
+                value: 'transactions',
+                label: 'Paid',
+                trailing: <span className="tx-panel-count">{displayedSuccessful.length}</span>,
+                props: { id: 'tab-transactions', 'data-testid': 'tab-transactions', 'aria-controls': 'panel-transactions' }
+              },
+              {
+                value: 'planned',
+                label: 'Planned',
+                trailing: hasUrgentCommitments ? (
+                  <span className="tx-tab-urgent-pill">
+                    {overdueCount > 0 ? `${overdueCount} Overdue` : `${dueCount} Due`}
+                  </span>
+                ) : (
+                  <span className="tx-panel-count">{displayedPlanned.length}</span>
+                ),
+                props: { id: 'tab-planned', 'data-testid': 'tab-planned', 'aria-controls': 'panel-planned' }
+              }
+            ]}
+          />
         </div>
 
         <SpendingCard

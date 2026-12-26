@@ -1218,8 +1218,8 @@ export function UnifiedEntryModal({
               />
             </div>
           ) : mode === 'transfer' && moveTarget === 'person' ? (
-            <div className="modal-form-scroll-body hl-modal-body">
               <HeldLentForm
+                inEntrySheet
                 initialAction={personPreset?.action || initialPreset?.heldLent?.action}
                 initialFundId={personPreset?.fundId || initialPreset?.heldLent?.fundId || ''}
                 initialPersonName={personPreset?.personName || ''}
@@ -1243,7 +1243,6 @@ export function UnifiedEntryModal({
                   triggerExit();
                 }}
               />
-            </div>
           ) : (
           <form autoComplete="off" className="entry-stack"
             id="entry-sheet-form"

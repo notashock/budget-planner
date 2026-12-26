@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'switcher.dart';
+import 'web_icons.dart';
 import '../theme/app_menu.dart';
 import '../theme/app_colors.dart';
 import '../engine/engine.dart';
@@ -45,75 +47,26 @@ class AccountSelector extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Wrap, not Row: on narrow phones the Bank / Wallet / Card switch moves
-        // under the label instead of overflowing
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 8,
-          runSpacing: 6,
-          children: [
-            Text(
-              label + (isRequired ? ' *' : ''),
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
-              ),
-            ),
-            // Segmented toggle: [ Bank ] [ Wallet ]
-            Container(
-              padding: const EdgeInsets.all(2),
-              decoration: BoxDecoration(
-                color: isDark ? AppColors.darkSurfaceSubtle : AppColors.lightSurfaceSubtle,
-                borderRadius: BorderRadius.circular(6),
-                border: Border.all(color: isDark ? AppColors.darkBorder : AppColors.lightBorder),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _buildTypeTab(
-                    title: 'Bank',
-                    icon: Icons.account_balance_outlined,
-                    isSelected: isBank,
-                    isDark: isDark,
-                    onTap: () {
-                      if (!isBank) {
-                        final defaultId = hasBanks ? bankAccounts.first.id : null;
-                        onChanged('bank', defaultId);
-                      }
-                    },
-                  ),
-                  const SizedBox(width: 2),
-                  _buildTypeTab(
-                    title: 'Wallet',
-                    icon: Icons.account_balance_wallet_outlined,
-                    isSelected: isWallet,
-                    isDark: isDark,
-                    onTap: () {
-                      if (!isWallet) {
-                        final defaultId = hasWallets ? wallets.first.id : null;
-                        onChanged('wallet', defaultId);
-                      }
-                    },
-                  ),
-                  if (creditCards.isNotEmpty) ...[
-                    const SizedBox(width: 2),
-                    _buildTypeTab(
-                      title: 'Card',
-                      icon: Icons.credit_card,
-                      isSelected: isCard,
-                      isDark: isDark,
-                      onTap: () {
-                        if (!isCard) {
-                          onChanged('credit_card', creditCards.first.id);
-                        }
-                      },
-                    ),
-                  ],
-                ],
-              ),
-            ),
+        Text(
+          label + (isRequired ? ' *' : ''),
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+          ),
+        ),
+        Switcher(
+          semanticsLabel: label,
+          index: isBank ? 0 : (isWallet ? 1 : 2),
+          onTap: (i) => switch (i) {
+            0 => onChanged('bank', hasBanks ? bankAccounts.first.id : null),
+            1 => onChanged('wallet', hasWallets ? wallets.first.id : null),
+            _ => onChanged('credit_card', creditCards.first.id),
+          },
+          tabs: [
+            const SwitcherTab(label: 'Bank', icon: WebIcons.buildingLibrary),
+            const SwitcherTab(label: 'Wallet', icon: WebIcons.wallet),
+            if (creditCards.isNotEmpty || isCard) const SwitcherTab(label: 'Card', icon: WebIcons.creditCard),
           ],
         ),
         const SizedBox(height: 8),
@@ -189,51 +142,6 @@ class AccountSelector extends StatelessWidget {
             onChanged: (newId) => onChanged(accountType, newId),
           ),
       ],
-    );
-  }
-
-  Widget _buildTypeTab({
-    required String title,
-    required IconData icon,
-    required bool isSelected,
-    required bool isDark,
-    required VoidCallback onTap,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(4),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-        decoration: BoxDecoration(
-          color: isSelected
-              ? (isDark ? AppColors.darkText : AppColors.lightText)
-              : Colors.transparent,
-          borderRadius: BorderRadius.circular(4),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              icon,
-              size: 13,
-              color: isSelected
-                  ? (isDark ? AppColors.darkBg : AppColors.lightBg)
-                  : (isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary),
-            ),
-            const SizedBox(width: 4),
-            Text(
-              title,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                color: isSelected
-                    ? (isDark ? AppColors.darkBg : AppColors.lightBg)
-                    : (isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary),
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

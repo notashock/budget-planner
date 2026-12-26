@@ -10,6 +10,7 @@ import 'package:budget_mobile/providers/budget_provider.dart';
 import 'package:budget_mobile/modals/unified_entry_modal.dart';
 import 'package:budget_mobile/services/entry_memory.dart';
 import 'package:budget_mobile/services/outbox.dart';
+import 'package:budget_mobile/widgets/entry_amount.dart';
 import 'package:budget_mobile/widgets/choice_rail.dart';
 import 'package:budget_mobile/widgets/glass.dart';
 import 'helpers/fill_place.dart';
@@ -157,7 +158,7 @@ void main() {
     await pumpSheet(tester, const UnifiedEntryModal(), noAccounts: true);
     expect(find.text('Bank Account Required'), findsOneWidget);
     expect(find.text('+ Add bank account'), findsOneWidget);
-    expect(tester.widget<FilledButton>(find.byKey(const ValueKey('entry-primary'))).onPressed, isNull);
+    expect(tester.widget<EntrySubmit>(find.byKey(const ValueKey('entry-primary'))).onPressed, isNull);
   });
 
   testWidgets('editing lists what changes, then saves', (tester) async {

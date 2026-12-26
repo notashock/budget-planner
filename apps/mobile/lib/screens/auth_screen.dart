@@ -5,11 +5,12 @@ import '../theme/app_palette.dart';
 import '../theme/app_typography.dart';
 import '../services/api_service.dart';
 import '../services/server_address.dart';
+import '../widgets/switcher.dart';
 import '../widgets/server_settings_dialog.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/auth_field.dart';
 import 'legal_screen.dart';
-import 'onboarding_screen.dart' show SetupGroup, SetupPage, SetupRow, SetupSegmented;
+import 'onboarding_screen.dart' show SetupGroup, SetupPage, SetupRow;
 
 enum _Mode { login, register, forgot }
 
@@ -129,7 +130,8 @@ class _AuthScreenState extends State<AuthScreen> {
                       ],
                       children: [
                         if (_mode != _Mode.forgot && !_codeSent) ...[
-                          SetupSegmented(
+                          Switcher.of(
+                            keyPrefix: 'ob-seg',
                             value: _mode.name,
                             options: const [('login', 'Sign in', null), ('register', 'Create account', null)],
                             onChanged: (v) => _goTo(_Mode.values.byName(v)),

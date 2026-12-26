@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { Switcher } from '../ui/Switcher.jsx';
 import { formatCurrencyWhole, formatDisplayDate, getChange } from '@budget/engine';
 import { api } from '../../api.js';
 import { Sheet } from '../ui/Sheet.jsx';
@@ -79,11 +80,8 @@ function Breakdown({ accountId = null, isCard = false, accountName = null, month
   return (
     <div className="bd">
       <div className="bd-toolbar">
-        <div className="bd-tabs" role="tablist" aria-label="Period">
-          {VIEWS.map((v) => (
-            <button key={v.id} type="button" role="tab" aria-selected={view === v.id} onClick={() => setView(v.id)}>{v.label}</button>
-          ))}
-        </div>
+        <Switcher className="bd-tabs" role="tablist" label="Period" value={view} onChange={setView}
+          options={VIEWS.map((v) => ({ value: v.id, label: v.label }))} />
         {index >= 0 && (
           <div className="bd-stepper">
             <IconButton label={isYear ? 'Year before' : 'Month before'} disabled={index === 0} onClick={() => pick(list[index - 1].key)}><ChevronLeftIcon size={16} /></IconButton>
