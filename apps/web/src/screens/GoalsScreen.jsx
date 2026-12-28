@@ -4,18 +4,25 @@ import { formatCurrency, formatDisplayDate, evaluateGoalsWithReservation } from 
 import { PlusIcon, AlertTriangleIcon, CheckCircleIcon, CalendarIcon } from '../components/Icons.jsx';
 import { ScreenHeader } from '../components/ScreenHeader.jsx';
 import { AnimatedModal } from '../components/AnimatedModal.jsx';
-import { IconButton } from '../components/ui/IconButton.jsx';
 import { CycleButton } from '../components/ui/CycleButton.jsx';
 import { GoalEditForm } from '../components/GoalEditForm.jsx';
 import { ActionMenu } from '../components/ActionMenu.jsx';
 import { recommendationNotes } from '../utils/recommendationNotes.js';
 import { useBackLayer } from '../hooks/useBackLayer.js';
+import { WealthPanel } from '../components/WealthPanel.jsx';
+import { HoldingForm } from '../components/HoldingForm.jsx';
+import { Button } from '../components/ui/Button.jsx';
+import { useConfirm } from '../components/ui/ConfirmDialog.jsx';
+import { api } from '../api.js';
 
 const PAST = new Set(['completed', 'achieved', 'cancelled', 'dropped']);
 const idOf = (g) => g._id || g.id;
 const priorityLabel = (p) => (p === 0 ? 'High' : p === 1 ? 'Medium' : 'Low');
 
 /**
+ * The Wealth tab (ADR 0098): the balance sheet as it is today, what to do next, and the goals.
+ * A past month shows its goals alone.
+ *
  * Goals (redesign §4.4): a "Ready to buy" shelf (fits this month without dropping below the
  * minimum), then Saving, Scheduled and Later lists. ＋ opens the new-goal sheet; a row opens
  * the goal's own page with its one action. Without a month (variable income, ADR 0082) each
@@ -49,6 +56,24 @@ export function GoalsScreen({
   const goalSubmittingRef = useRef(false);
   const [actingGoalId, setActingGoalId] = useState(null);
   const actingGoalIdRef = useRef(null);
+
+  const confirm = useConfirm();
+  const [wealth, setWealth] = useState(null);
+  const [wealthFailed, setWealthFailed] = useState(false);
+  const [wealthRequest, setWealthRequest] = useState(0);
+  // The open form: { kind, holding: the one being edited or null }
+  const [form, setForm] = useState(null);
+  // Entries move balances, and goals are part of the plan
+  const wealthKey = [...bankAccounts, ...wallets].map((a) => a.currentBalance).concat(goals.map((g) => `${idOf(g)}${g.status}${g.targetAmount}`)).join(',');
+  useEffect(() => {
+    if (isReviewMode) return undefined;
+    let live = true;
+    setWealthFailed(false);
+    api.getWealth()
+      .then((page) => { if (live) setWealth(page); })
+      .catch(() => { if (live) setWealthFailed(true); });
+    return () => { live = false; };
+  }, [isReviewMode, wealthKey, wealthRequest]);
 
   const allAccounts = [...bankAccounts, ...wallets];
   const primaryBank = bankAccounts.find((b) => b.isPrimary) || bankAccounts[0];
@@ -155,6 +180,8 @@ export function GoalsScreen({
     }
   };
 
+  const openNewGoal = () => { setGoalError(''); setNewOpen(true); };
+
   const goalList = (title, list) => (list.length === 0 ? null : (
     <section className="acct-section" aria-label={title}>
       <h2 className="acct-section-title">{title}</h2>
@@ -191,7 +218,7 @@ export function GoalsScreen({
     if (onDeleteGoal) menu.push({ label: 'Delete', danger: true, onClick: () => { setOpenId(null); onDeleteGoal(id); } });
     return (
       <div className="acct-page" data-testid="goal-page">
-        <button type="button" className="acct-back" onClick={() => setOpenId(null)}>‹ Goals</button>
+        <button type="button" className="acct-back" onClick={() => setOpenId(null)}>‹ Wealth</button>
         <ScreenHeader
           title={g.name}
           actions={!isReviewMode && menu.length > 0 && <ActionMenu label={`More actions for ${g.name}`} items={menu} />}
@@ -231,18 +258,74 @@ export function GoalsScreen({
 
   const hasCurrent = groups.ready.length + groups.saving.length + groups.scheduled.length + groups.later.length > 0;
 
+  const goalLists = (
+    <>
+      {groups.ready.length > 0 && (
+        <section className="acct-section" aria-label="Ready to buy">
+          <h2 className="acct-section-title">Ready to buy</h2>
+          <div className="goal-shelf">
+            {groups.ready.map((g) => (
+              <button type="button" key={idOf(g)} className="goal-shelf-card" onClick={() => setOpenId(idOf(g))}>
+                <span className="goal-shelf-name">{g.name}</span>
+                <span className="goal-shelf-amount tabular-nums">{money(g.targetAmount)}</span>
+                <span className="goal-shelf-caption">{captionFor(g)}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {goalList('Saving for', groups.saving)}
+      {goalList('Scheduled', groups.scheduled)}
+      {goalList('Later', groups.later)}
+      {showPast && goalList('Past goals', groups.past)}
+
+      {!hasCurrent && !(showPast && groups.past.length) && (
+        <div className="acct-inset acct-empty">
+          {isReviewMode ? <span>No purchase goals this month</span> : (
+            <button type="button" className="acct-empty-add" onClick={openNewGoal}>+ Add something you want to buy</button>
+          )}
+        </div>
+      )}
+    </>
+  );
+
+  const logged = wealth?.sheet.loggedInvestments || 0;
+  // Both answer with the whole page
+  const saveHolding = async (values, requestClose) => {
+    const { kind, holding } = form;
+    setWealth(await (holding ? api.updateHolding(holding.id, values) : api.addHolding({ kind, ...values })));
+    requestClose();
+  };
+  const deleteHolding = async (requestClose) => {
+    const { holding } = form;
+    if (!(await confirm({ title: `Delete ${holding.name}?`, confirmLabel: 'Delete', danger: true }))) return false;
+    setWealth(await api.deleteHolding(holding.id));
+    requestClose();
+    return true;
+  };
+
   return (
-    <div className="screen-content">
+    <div className={`screen-content${!openGoal && wealth && !isReviewMode ? ' acct-overview' : ''}`}>
       {openGoal ? renderGoalPage(openGoal) : (
         <>
           <ScreenHeader
-            title="Goals"
+            title={isReviewMode ? 'Goals' : 'Wealth'}
             actions={(
               <>
                 {!isReviewMode && (
-                  <IconButton tone="tinted" label="New goal" onClick={() => { setGoalError(''); setNewOpen(true); }}>
-                    <PlusIcon size={16} />
-                  </IconButton>
+                  <ActionMenu
+                    label="Add"
+                    className="acct-add-menu"
+                    tone="tinted"
+                    triggerContent={<PlusIcon size={16} />}
+                    items={[
+                      { label: 'Goal', onClick: openNewGoal },
+                      { label: 'Investment', onClick: () => setForm({ kind: 'investment', holding: null }) },
+                      { label: 'Asset', onClick: () => setForm({ kind: 'asset', holding: null }) },
+                      { label: 'Loan', onClick: () => setForm({ kind: 'loan', holding: null }) }
+                    ]}
+                  />
                 )}
                 {groups.past.length > 0 && (
                   <ActionMenu
@@ -255,35 +338,49 @@ export function GoalsScreen({
           />
           {isReviewMode && <span className="review-badge-tag goal-review-tag">Review Archive</span>}
 
-          {groups.ready.length > 0 && (
-            <section className="acct-section" aria-label="Ready to buy">
-              <h2 className="acct-section-title">Ready to buy</h2>
-              <div className="goal-shelf">
-                {groups.ready.map((g) => (
-                  <button type="button" key={idOf(g)} className="goal-shelf-card" onClick={() => setOpenId(idOf(g))}>
-                    <span className="goal-shelf-name">{g.name}</span>
-                    <span className="goal-shelf-amount tabular-nums">{money(g.targetAmount)}</span>
-                    <span className="goal-shelf-caption">{captionFor(g)}</span>
-                  </button>
-                ))}
-              </div>
-            </section>
-          )}
-
-          {goalList('Saving', groups.saving)}
-          {goalList('Scheduled', groups.scheduled)}
-          {goalList('Later', groups.later)}
-          {showPast && goalList('Past goals', groups.past)}
-
-          {!hasCurrent && !(showPast && groups.past.length) && (
-            <div className="acct-inset acct-empty">
-              {isReviewMode ? <span>No purchase goals this month</span> : (
-                <button type="button" className="acct-empty-add" onClick={() => { setGoalError(''); setNewOpen(true); }}>+ Add something you want to buy</button>
+          {!isReviewMode && wealth ? (
+            <WealthPanel
+              wealth={wealth}
+              currencySymbol={currencySymbol}
+              onAdd={(kind) => setForm({ kind, holding: null })}
+              onOpen={(holding) => setForm({ kind: holding.kind, holding })}
+            >
+              {goalLists}
+            </WealthPanel>
+          ) : (
+            <>
+              {!isReviewMode && wealthFailed && (
+                <div className="acct-inset acct-empty wealth-failed" role="alert">
+                  <span>Could not load your balance sheet.</span>
+                  <Button size="sm" onClick={() => setWealthRequest((n) => n + 1)}>Retry</Button>
+                </div>
               )}
-            </div>
+              {goalLists}
+            </>
           )}
         </>
       )}
+
+      <AnimatedModal
+        isOpen={Boolean(form)}
+        onClose={() => setForm(null)}
+        maxWidth="440px"
+        dataTestId="holding-modal"
+        title={form ? `${form.holding ? 'Edit' : 'Add'} ${form.kind}` : ''}
+      >
+        {({ requestClose }) => form && (
+          <HoldingForm
+            kind={form.kind}
+            holding={form.holding}
+            logged={logged}
+            // Usually one investment holds what is logged
+            includeLogged={form.holding ? form.holding.includesLogged : !wealth?.holdings.some((h) => h.includesLogged)}
+            currencySymbol={currencySymbol}
+            onSubmit={(values) => saveHolding(values, requestClose)}
+            onDelete={() => deleteHolding(requestClose)}
+          />
+        )}
+      </AnimatedModal>
 
       <AnimatedModal isOpen={newOpen} onClose={() => setNewOpen(false)} maxWidth="440px" dataTestId="goal-new-modal" title="New goal">
         {({ requestClose }) => (

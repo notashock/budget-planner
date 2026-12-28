@@ -108,7 +108,7 @@ describe('AccountsScreen component', () => {
       netWorth: { total: 5420000, cash: 6050000, lent: 50000, cardsOwed: 580000, held: 100000 }
     });
     renderScreen({ month: { year: 2026, month: 11 } });
-    expect(await screen.findByText('Net worth')).toBeInTheDocument();
+    expect(await screen.findByText('Net cash')).toBeInTheDocument();
     expect(screen.getByTestId('net-worth')).toHaveTextContent('₹54,200');
     expect(screen.getByText(/Bank & wallets ₹60,500 · Lent ₹500 · Cards −₹5,800 · Held for others −₹1,000/)).toBeInTheDocument();
     expect(api.getMonthSummary).toHaveBeenCalledWith(2026, 11);

@@ -174,11 +174,11 @@ class _AccountsScreenState extends State<AccountsScreen> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: EdgeInsets.fromLTRB(14, 4, 14, MediaQuery.paddingOf(context).bottom + 16), // clears the dock
         children: [...staggerIn([
-          // Net worth hero (`.acct-hero`)
+          // Net cash hero (`.acct-hero`)
           Padding(
             padding: const EdgeInsets.only(bottom: 20),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              AcctLabel(nw != null ? 'Net worth' : 'Bank & wallets'),
+              AcctLabel(nw != null ? 'Net cash' : 'Bank & wallets'),
               const SizedBox(height: 4),
               RollingAmount(
                   key: ValueKey(nw != null ? 'net-worth' : 'cash-total'), // the server's figure replaces the sum, it isn't a change

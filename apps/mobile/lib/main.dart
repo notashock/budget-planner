@@ -192,7 +192,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     // Bank SMS the user hasn't answered yet
     const ScreenHeader(title: 'Detected transactions', child: DetectionsScreen(embedded: true)),
     const ScreenHeader(
-      title: 'Goals',
+      title: 'Wealth',
       actions: [GoalsHeaderActions()],
       child: TabStates(child: GoalsScreen()),
     ),

@@ -463,6 +463,30 @@ export async function syncProfilesSchema() {
   `);
 }
 
+/** Holdings for the balance sheet (ADR 0098). Only adds a table. Idempotent. */
+export async function syncHoldingsSchema() {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS "holdings" (
+      "id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      "user_id" uuid NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+      "kind" text NOT NULL,
+      "type" text NOT NULL,
+      "name" text NOT NULL,
+      "value" bigint NOT NULL,
+      "valued_on" text NOT NULL,
+      "monthly_income" bigint DEFAULT 0 NOT NULL,
+      "rate" double precision,
+      "covers_entries_to" text,
+      "created_at" timestamp with time zone DEFAULT now() NOT NULL,
+      "updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+      CONSTRAINT "chk_holding_kind" CHECK (kind IN ('investment', 'asset', 'loan')),
+      CONSTRAINT "chk_holding_value" CHECK (value >= 0 AND monthly_income >= 0)
+    );
+    CREATE INDEX IF NOT EXISTS "idx_holdings_user" ON "holdings" ("user_id");
+    ALTER TABLE "holdings" ENABLE ROW LEVEL SECURITY;
+  `);
+}
+
 /** A goal may have no month (ADR 0082). Only drops a constraint, so no row changes. Idempotent. */
 export async function syncGoalWithoutMonthSchema() {
   await pool.query(`ALTER TABLE "goals" ALTER COLUMN "month_id" DROP NOT NULL;`);
@@ -685,7 +709,8 @@ export const CORE_APP_TABLES = [
   'email_codes',
   'profiles',
   'follows',
-  'follow_records'
+  'follow_records',
+  'holdings'
 ];
 
 // Supabase serves the public schema over its REST API to the anon and authenticated roles.
@@ -773,6 +798,7 @@ export async function runMigrations() {
     await syncSessionVersionSchema();
     await syncEmailCodesSchema();
     await syncProfilesSchema();
+    await syncHoldingsSchema();
     await syncGoalWithoutMonthSchema();
     await syncPlannedItemsToTransactions();
     await syncDatabaseNormalFormsAndConstraints();
@@ -831,6 +857,7 @@ export async function readSchemaState() {
       EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'users' AND column_name = 'session_version') AS has_session_version,
       EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'users' AND column_name = 'email_verified_at') AS has_email_codes,
       EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'follow_records') AS has_profiles,
+      EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'holdings') AS has_holdings,
       EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'goals' AND column_name = 'month_id' AND is_nullable = 'NO') AS goal_month_required,
       EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'trg_transactions_sync_balance') AS has_balance_trigger,
       EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = $1) AS has_opening_trigger,
@@ -916,6 +943,10 @@ export async function ensureDatabaseInitialized() {
         if (!state.has_profiles) {
           console.log('[DevOps Auto-Init] Adding the profile and follow tables...');
           await syncProfilesSchema();
+        }
+        if (!state.has_holdings) {
+          console.log('[DevOps Auto-Init] Adding the holdings table...');
+          await syncHoldingsSchema();
         }
         if (state.goal_month_required) {
           console.log('[DevOps Auto-Init] Allowing goals without a month...');

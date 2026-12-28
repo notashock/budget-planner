@@ -423,6 +423,12 @@ export const api = {
   endFollow: (id) => request(`${V1}/follows/${id}`, { method: 'DELETE' }),
   setFollowRecords: (id, personFundIds) => request(`${V1}/follows/${id}/records`, { method: 'PUT', body: JSON.stringify({ personFundIds }) }),
 
+  // The balance sheet and money plan (ADR 0098). Each call answers the whole page.
+  getWealth: () => request(`${V1}/wealth`, { bypassCache: true }),
+  addHolding: (data) => request(`${V1}/wealth/holdings`, { method: 'POST', body: JSON.stringify(data) }),
+  updateHolding: (id, data) => request(`${V1}/wealth/holdings/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  deleteHolding: (id) => request(`${V1}/wealth/holdings/${id}`, { method: 'DELETE' }),
+
   // Credit cards (ADR 0070): created and edited as accounts with type 'credit_card'
   getCards: ({ year, month } = {}) => {
     const qs = year && month ? `?year=${encodeURIComponent(year)}&month=${encodeURIComponent(month)}` : '';

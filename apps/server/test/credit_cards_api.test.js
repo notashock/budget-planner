@@ -39,7 +39,8 @@ describe('Credit cards API', () => {
   const statementDay = Number(billDate.split('-')[2]);
   // The bill must fall due after today: a bill due today or overdue is projected as paid today,
   // which these tests don't expect. A fixed day 28 broke them from the 28th to month end.
-  const dueDay = Math.min(28, Number(addDays(today, 3).split('-')[2]));
+  const inThreeDays = Number(addDays(today, 3).split('-')[2]);
+  const dueDay = inThreeDays > 28 ? 1 : inThreeDays; // capping at 28 made it due today on the 28th
 
   const sim = async () => {
     const res = await request(app).get(`/api/v1/periods/${year}/${month}`).set(auth);

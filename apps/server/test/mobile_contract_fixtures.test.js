@@ -166,6 +166,19 @@ describe('mobile API contract fixtures', () => {
     await get('cards', '/api/v1/cards');
     await get('person_funds', '/api/v1/person-funds');
     await get('breakdown', '/api/v1/reports/breakdown');
+
+    // Last, so the fixtures above don't change: whole months behind us, for the usual month and next steps.
+    for (const back of ['2026-08', '2026-09', '2026-10']) {
+      const entry = (name, amount, category, more = {}) =>
+        post('/api/v1/transactions', { name, amount, origin: 'spot', category, date: `${back}-10`, accountId: bank.id, ...more });
+      await entry('Salary', 8000000, 'Salary', { isIncome: true });
+      await entry('Rent', 3000000, 'Utilities');
+      await entry('Clothes', 3200000, 'Shopping');
+    }
+    await post('/api/v1/wealth/holdings', { kind: 'investment', type: 'mutual_fund', name: 'Index fund', value: 12000000, monthlyIncome: 50000 });
+    await post('/api/v1/wealth/holdings', { kind: 'asset', type: 'vehicle', name: 'Scooter', value: 6000000 });
+    await post('/api/v1/wealth/holdings', { kind: 'loan', type: 'personal', name: 'Laptop loan', value: 4000000, rate: 14.5 });
+    await get('wealth', '/api/v1/wealth');
   });
 
   afterAll(async () => {
@@ -174,7 +187,7 @@ describe('mobile API contract fixtures', () => {
 
   it(RECORD ? 'records the fixtures' : 'still serves every field the committed fixtures have', () => {
     const names = Object.keys(responses);
-    expect(names).toHaveLength(9);
+    expect(names).toHaveLength(10);
 
     if (RECORD) {
       fs.mkdirSync(FIXTURE_DIR, { recursive: true });

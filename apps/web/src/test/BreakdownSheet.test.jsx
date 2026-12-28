@@ -204,7 +204,7 @@ describe('BreakdownSheet', () => {
     expect(stat('Money in')).toHaveTextContent('₹55,000');
     expect(stat('Balance')).toHaveTextContent('₹1,20,000');
     expect(screen.getByRole('region', { name: 'Cashflow' })).toHaveTextContent('In minus out₹43,000');
-    expect(screen.queryByText('Net worth')).not.toBeInTheDocument();
+    expect(screen.queryByText('Net cash')).not.toBeInTheDocument();
   });
 
   it('says so when it could not load, and tries again', async () => {

@@ -226,7 +226,7 @@ class _BreakdownScreenState extends State<BreakdownScreen> {
         stat('Income', 'income', tone: Tone.moneyIn),
         stat('Spent', 'spent', tone: Tone.out, upIsGood: false),
         _saved(period, history),
-        stat('Net worth', 'endBalance'),
+        stat('Net cash', 'endBalance'),
       ],
     ]);
   }
@@ -347,7 +347,7 @@ class _BreakdownScreenState extends State<BreakdownScreen> {
         symbol: _symbol,
       ),
       if (year.months.length >= 2)
-        BalanceLine(key: ValueKey('balance-${year.key}'), title: _isCard ? 'Owed' : _isAccount ? 'Balance' : 'Net worth', months: year.months, symbol: _symbol),
+        BalanceLine(key: ValueKey('balance-${year.key}'), title: _isCard ? 'Owed' : _isAccount ? 'Balance' : 'Net cash', months: year.months, symbol: _symbol),
       if (_hasCategories(year)) CategoryRows(key: ValueKey('categories-${year.key}'), period: year, isYear: true, against: against, symbol: _symbol, accountId: widget.accountId),
       if (!_isCard) IncomeSplit(period: year, against: against, symbol: _symbol),
       if (year.wholeMonths > 0)
