@@ -2,7 +2,7 @@ import { eq, ne, and, or, asc, gte, lt, lte, sql, inArray, isNotNull } from 'dri
 import { alias } from 'drizzle-orm/pg-core';
 import { db } from '../db/index.js';
 import * as s from '../db/schema.js';
-import { buildBreakdown, calculateIrregularMetrics, formatDate, getDaysInMonth, getNetWorth, linkRefunds, listEntries } from '@budget/engine';
+import { buildBreakdown, calculateIrregularMetrics, formatDate, getDaysInMonth, getMoneyPart, getNetWorth, linkRefunds, listEntries } from '@budget/engine';
 import { GeminiAssistantAdapter } from '../ai/geminiAdapter.js';
 import { config } from '../config.js';
 import { serialize } from '../utils/serializer.js';
@@ -358,7 +358,7 @@ export const ReportsExecution = {
     const entries = await db.query.transactions.findMany({
       columns: {
         id: true, date: true, monthId: true, name: true, note: true, category: true, amount: true, status: true, origin: true,
-        isIncome: true, goalId: true, accountId: true, destinationAccountId: true, refundTargetTransactionId: true
+        isIncome: true, goalId: true, accountId: true, destinationAccountId: true, refundTargetTransactionId: true, plannedItemId: true, recurrence: true
       },
       where: and(
         eq(t.userId, userId),
@@ -368,6 +368,9 @@ export const ReportsExecution = {
       ),
       orderBy: [asc(t.date), asc(t.createdAt)]
     });
-    return listEntries({ entries: attachRefunds(entries, linkedRefunds), periods, today: todayIso(), year, month, accountId });
+    const settled = attachRefunds(entries, linkedRefunds);
+    // Whether each is a need, a want, income or invested, for the Wealth tab
+    const partOf = new Map(settled.map((e) => [e.id, getMoneyPart(e)]));
+    return listEntries({ entries: settled, periods, today: todayIso(), year, month, accountId }).map((e) => ({ ...e, part: partOf.get(e.id) ?? null }));
   }
 };

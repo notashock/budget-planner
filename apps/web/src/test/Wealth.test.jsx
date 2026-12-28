@@ -4,18 +4,32 @@ import { render, screen, fireEvent, waitFor, within } from '@testing-library/rea
 import { GoalsScreen } from '../screens/GoalsScreen.jsx';
 import { api } from '../api.js';
 
-vi.mock('../api.js', () => ({ api: { getWealth: vi.fn(), addHolding: vi.fn(), updateHolding: vi.fn(), deleteHolding: vi.fn() } }));
+vi.mock('../api.js', () => ({ api: { getWealth: vi.fn(), addHolding: vi.fn(), updateHolding: vi.fn(), deleteHolding: vi.fn(), getBreakdownEntries: vi.fn() } }));
 
 const holding = (over) => ({ id: 'h', kind: 'investment', type: 'gold', name: 'Gold bond', value: 4200000, valuedOn: '2026-12-01', monthlyIncome: 0, rate: null, includesLogged: false, ...over });
+const split = (key, over = {}) => ({ key, year: 2026, month: Number(key.slice(5)), start: `${key}-01`, end: `${key}-28`, isRunning: false, income: 6500000, needs: 3900000, wants: 1300000, saved: 1300000, invested: 0, needsShare: 60, wantsShare: 20, savedShare: 20, before: null, ...over });
+const months = [
+  split('2026-10'),
+  split('2026-11', { needs: 3500000, before: { key: '2026-10', end: '2026-10-31', isSameDays: false, income: 6500000, needs: 3900000, wants: 1200000, saved: 1300000 } }),
+  split('2026-12', { isRunning: true, before: { key: '2026-11', end: '2026-11-28', isSameDays: true, income: 6500000, needs: 3500000, wants: 1300000, saved: 1300000 } })
+];
+const entry = (id, part, category, amount) => ({ id, date: '2026-11-05', name: id, category, amount: part === 'income' ? amount : -amount, part, refunds: [] });
 const page = (over = {}) => ({
-  sheet: { inAccounts: 5000000, savings: 1500000, minimumBalance: 1000000, goalSavings: 500000, everyday: 3500000, investments: 6200000, loggedInvestments: 2000000, assets: 0, lent: 300000, owned: 11500000, overdrawn: 100000, cardsOwed: 400000, loans: 3600000, held: 0, owed: 4100000, netWorth: 7400000, monthlyIncome: 0 },
+  sheet: { inAccounts: 5000000, savings: 1500000, minimumBalance: 1000000, goalSavings: 500000, everyday: 3500000, investments: 6200000, loggedInvestments: 2000000, assets: 0, lent: 300000, owned: 11500000, overdrawn: 100000, cardsOwed: 400000, loans: 3600000, held: 500000, owed: 4600000, netWorth: 6900000, monthlyIncome: 0 },
   pattern: { months: 3, income: 6500000, isUneven: false, needs: 3900000, wants: 1300000, saved: 1300000, invested: 0, needsShare: 60, wantsShare: 20, savedShare: 20, largestWant: null },
+  months,
+  details: {
+    savings: [{ label: 'Minimum balance', amount: 1000000 }, { label: 'Goa trip', amount: 500000, date: '2027-12-20' }],
+    everyday: [{ label: 'Held for people', amount: 500000 }, { label: 'Free to spend', amount: 3000000 }],
+    held: [{ label: 'Asha', amount: 500000, note: 'Trip money', date: '2027-01-10' }],
+    lent: [{ label: 'Ravi', amount: 300000 }]
+  },
   plan: {
-    reserve: 1950000, reserveTarget: 11700000, reserveMonths: 3,
+    monthly: 1300000, reserve: 1950000, reserveTarget: 11700000, reserveMonths: 3,
     steps: [
-      { kind: 'trim', name: 'Shopping', spends: 1000000, now: 0, monthly: 200000 },
-      { kind: 'reserve', have: 1950000, target: 11700000, monthsHeld: 0.5, monthsWanted: 3, now: 0, monthly: 600000 },
-      { kind: 'loan', id: 'l', name: 'Laptop loan', rate: 15, owed: 3600000, now: 900000, monthly: 700000 }
+      { kind: 'trim', name: 'Shopping', spends: 1000000, now: 0, monthly: 200000, title: 'Spend less on Shopping', why: 'Your largest want', lines: [] },
+      { kind: 'reserve', have: 1950000, target: 11700000, monthsHeld: 0.5, monthsWanted: 3, now: 0, monthly: 600000, title: 'Build an emergency fund', why: 'Covers 0.5 months of needs, aim for 3', lines: [{ label: 'You have', amount: 1950000 }, { label: 'Done in', text: '17 months' }] },
+      { kind: 'loan', id: 'l', name: 'Laptop loan', rate: 15, owed: 3600000, now: 900000, monthly: 700000, title: 'Pay off Laptop loan', why: '15% interest a year', lines: [{ label: 'Still owed', amount: 3600000 }] }
     ]
   },
   accounts: [{ id: 'a', name: 'HDFC', type: 'bank', balance: 5000000 }, { id: 'b', name: 'Cash', type: 'wallet', balance: -100000 }],
@@ -38,33 +52,73 @@ describe('Wealth', () => {
     expect(await screen.findByText('₹1,15,000')).toBeInTheDocument();
     expect(region('In accounts').getByText('₹10,000 minimum · ₹5,000 goals')).toBeInTheDocument();
     fireEvent.click(region('In accounts').getByRole('button', { name: /Savings.*₹15,000/ }));
-    fireEvent.click(region('In accounts').getByRole('button', { name: /Bills and spending.*₹35,000/ }));
+    fireEvent.click(region('In accounts').getByRole('button', { name: /For bills and spending₹30,000 free to spend₹35,000/ }));
+    expect([onOpenPlan, onOpenAccounts].map((f) => f.mock.calls.length)).toEqual([0, 0]);
+    expect(region('In accounts').getAllByRole('listitem').map((li) => li.textContent)).toEqual(expect.arrayContaining(['Goa tripby 20 Dec 2027₹5,000', 'Held for people₹5,000', 'Free to spend₹30,000']));
+    fireEvent.click(region('In accounts').getByRole('button', { name: /See Plan/ }));
+    fireEvent.click(region('In accounts').getByRole('button', { name: /See accounts/ }));
     expect([onOpenPlan, onOpenAccounts].map((f) => f.mock.calls.length)).toEqual([1, 1]);
     expect(region('Investments').getByText('Logged in Transactions')).toBeInTheDocument();
     expect(region('Assets').getByText('Lent to people')).toBeInTheDocument();
     ['Laptop loan', 'ICICI Card', 'Overdrawn'].forEach((t) => expect(region('You owe').getByText(t)).toBeInTheDocument());
   });
 
-  it('lists the next steps in order, with their amounts', async () => {
+  it('names who money is held for and lent to, with the details inside', async () => {
     show();
-    const steps = within(await screen.findByRole('region', { name: 'Next steps' })).getAllByRole('listitem').map((li) => li.textContent);
-    expect(steps).toEqual([
-      '1Trim Shopping₹10,000 a month now−₹2,000 a month',
-      '2Emergency fund0.5 of 3 months · ₹19,500 of ₹1,17,000₹6,000 a month',
-      '3Pay off Laptop loan15% · ₹36,000 left₹9,000 now₹7,000 a month'
-    ]);
-    expect(region('Usual month').getByText('60%')).toHaveClass('is-off');
-    expect(region('Usual month').getAllByText('20%')[1]).not.toHaveClass('is-off');
+    const held = within(await screen.findByRole('region', { name: 'You owe' })).getByRole('button', { name: /Held for people.*Asha.*₹5,000/ });
+    expect(screen.queryByText(/Trip money/)).not.toBeInTheDocument();
+    fireEvent.click(held);
+    expect(region('You owe').getByText('Trip money · by 10 Jan 2027')).toBeInTheDocument();
+    expect(region('Assets').getByRole('button', { name: /Lent to people.*Ravi/ })).toBeInTheDocument();
   });
 
-  it('says what dated goals need when the month cannot cover it', async () => {
-    const goals = (needed) => page({ plan: { ...page().plan, steps: [{ kind: 'goals', count: 2, target: 3000000, now: 0, monthly: 200000, needed }] } });
-    api.getWealth.mockResolvedValueOnce(goals(500000)).mockResolvedValueOnce(goals(200000));
-    const { unmount } = show();
-    expect(await screen.findByText(/2 to buy.*needs ₹5,000 a month/)).toBeInTheDocument();
-    unmount();
+  it('sets each month against the one before it', async () => {
     show();
-    expect(await screen.findByText(/2 to buy/)).not.toHaveTextContent('needs');
+    const card = within(await screen.findByRole('region', { name: 'Needs, wants and saved' }));
+    const notes = () => ['Needs', 'Wants', 'Saved'].map((n) => card.getByRole('button', { name: new RegExp(`^${n}`) }).querySelector('.wealth-part-note').firstChild.textContent);
+    expect(notes()).toEqual(['₹39,000 in Oct (−₹4,000)', '₹12,000 in Oct (+₹1,000)', '₹13,000 in Oct (same)']);
+    fireEvent.click(card.getByRole('tab', { name: 'Dec' }));
+    expect(notes()[0]).toBe('₹35,000 by 28 Nov (+₹4,000)');
+    fireEvent.click(card.getByRole('tab', { name: 'Usual' }));
+    expect(notes()[0]).toBe('₹35,000 in Nov (+₹4,000)');
+    fireEvent.click(card.getByRole('button', { name: /^Needs/ }));
+    expect(card.getByText('Oct').closest('li')).toHaveTextContent('Oct₹39,000');
+    expect(api.getBreakdownEntries).not.toHaveBeenCalled();
+  });
+
+  it('opens needs, wants and saved to their entries by category', async () => {
+    api.getBreakdownEntries.mockRejectedValueOnce(new Error('offline')).mockResolvedValue([
+      entry('Rent', 'need', 'Utilities', 3000000), entry('Rice', 'need', 'Food', 500000), entry('Shoes', 'want', 'Shopping', 1300000),
+      entry('Salary', 'income', 'Salary', 6500000), entry('Fund', 'invested', 'Investment', 200000), entry('Moved', null, 'Transfer', 100)
+    ]);
+    show();
+    const card = within(await screen.findByRole('region', { name: 'Needs, wants and saved' }));
+    fireEvent.click(card.getByRole('button', { name: /^Needs/ }));
+    fireEvent.click(await card.findByRole('button', { name: 'Retry' }));
+    fireEvent.click(await card.findByRole('button', { name: /Utilities1 entry₹30,000/ }));
+    expect(card.getByText('Rent')).toBeInTheDocument();
+    expect(card.getByRole('button', { name: /Food/ })).toBeInTheDocument();
+    expect(card.queryByRole('button', { name: /Shopping|Transfer/ })).not.toBeInTheDocument();
+    fireEvent.click(card.getByRole('button', { name: /^Saved/ }));
+    expect(await card.findByRole('button', { name: /Income: Salary/ })).toBeInTheDocument();
+    expect(card.getByRole('button', { name: /Invested, part of saved.*₹2,000/ })).toBeInTheDocument();
+    expect(api.getBreakdownEntries.mock.calls).toEqual([[2026, 11], [2026, 11]]);
+  });
+
+  it('lists the next steps in order, with their amounts', async () => {
+    show();
+    const next = within(await screen.findByRole('region', { name: 'Next steps' }));
+    expect(next.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      '1Spend less on ShoppingYour largest want₹2,000 less a month›',
+      '2Build an emergency fundCovers 0.5 months of needs, aim for 3₹6,000 a month›',
+      '3Pay off Laptop loan15% interest a year₹9,000 now₹7,000 a month›'
+    ]);
+    expect(next.getByText('₹13,000 a month to use')).toBeInTheDocument();
+    fireEvent.click(next.getByRole('button', { name: /emergency fund/ }));
+    expect(next.getByText('Done in').closest('li')).toHaveTextContent('17 months');
+    const card = region('Needs, wants and saved');
+    expect(card.getByText('60%')).toHaveClass('is-off');
+    expect(card.getAllByText('20%')[1]).not.toHaveClass('is-off');
   });
 
   it('loads again when a goal or what Plan holds back changes', async () => {
@@ -82,10 +136,11 @@ describe('Wealth', () => {
   });
 
   it('waits for a full month before it suggests anything', async () => {
-    api.getWealth.mockResolvedValue(page({ pattern: null, plan: null }));
+    api.getWealth.mockResolvedValue(page({ pattern: null, plan: null, months: [] }));
     show();
     expect(await screen.findByText('Ready after your first full month')).toBeInTheDocument();
-    expect(screen.queryByRole('region', { name: 'Usual month' })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('region', { name: 'Next steps' })).toHaveLength(1);
+    expect(screen.queryByRole('region', { name: 'Needs, wants and saved' })).not.toBeInTheDocument();
   });
 
   it('adds a loan with its interest', async () => {

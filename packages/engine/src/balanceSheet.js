@@ -43,6 +43,45 @@ export function getLoggedInvestments(entries = [], holdings = []) {
 }
 
 /**
+ * What the rows of the balance sheet are made of, as { label, amount, note?, date? }; each list adds up to its row.
+ *
+ * @param {object} params
+ * @param {object} params.sheet - buildBalanceSheet's answer
+ * @param {number} params.committed - bills still to be paid this month
+ * @param {{ items: Array }} params.goalReserve - getGoalMonthlyReserve's answer
+ * @param {Array} params.funds - open Held & Lent records with personName, direction, outstanding
+ */
+export function describeSheet({ sheet, committed = 0, goalReserve = { items: [] }, funds = [] }) {
+  // Takes its amount out of what is left, in the order Plan pays: bills, held, cards
+  const share = (total, parts) => {
+    let left = total;
+    const lines = parts.map(({ amount, ...line }) => {
+      const taken = Math.min(left, Math.max(0, toInt(amount)));
+      left -= taken;
+      return { ...line, amount: taken };
+    }).filter((line) => line.amount > 0);
+    return { lines, left };
+  };
+  const goals = share(sheet.goalSavings, goalReserve.items.map(({ goal, reserve }) => ({ label: goal.name || 'Goal', date: goal.targetDate, amount: reserve })));
+  const spending = share(sheet.everyday, [
+    { label: 'Bills to pay', amount: committed },
+    { label: 'Held for people', amount: sheet.held },
+    { label: 'Card bills', amount: sheet.cardsOwed },
+    { label: 'Overdrawn accounts', amount: sheet.overdrawn }
+  ]);
+  const people = (direction) => funds
+    .filter((f) => f.direction === direction && f.outstanding > 0)
+    .sort((a, b) => b.outstanding - a.outstanding)
+    .map((f) => ({ label: f.personName, amount: f.outstanding, ...(f.note && { note: f.note }), ...(f.expectedSettleDate && { date: f.expectedSettleDate }) }));
+  return {
+    savings: [{ label: 'Minimum balance', amount: sheet.minimumBalance }, ...goals.lines],
+    everyday: [...spending.lines, { label: 'Free to spend', amount: spending.left }],
+    held: people('held'),
+    lent: people('lent')
+  };
+}
+
+/**
  * @param {object} params
  * @param {Array} params.accounts - rows with currentBalance; cards and archived ones are skipped
  * @param {Array} params.cards - `billed`, the unpaid part of each card's latest bill
