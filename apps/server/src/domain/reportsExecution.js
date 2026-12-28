@@ -37,7 +37,7 @@ function settledTotals(userId) {
 }
 
 /** Settled entries added up by day, month, category and kind, linked refunds one by one: all buildBreakdown needs. */
-function settledByCategory(userId, accountId) {
+export function settledByCategory(userId, accountId) {
   const t = s.transactions;
   const spend = alias(t, 'spend');
   const billOf = (row) => sql`(${row.origin} = 'planned' or ${row.plannedItemId} is not null or ${row.recurrence} is not null)`;

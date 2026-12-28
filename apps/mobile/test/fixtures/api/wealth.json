@@ -1,0 +1,116 @@
+{
+  "sheet": {
+    "inAccounts": 12037000,
+    "savings": 500000,
+    "minimumBalance": 500000,
+    "goalSavings": 0,
+    "everyday": 11537000,
+    "investments": 12000000,
+    "loggedInvestments": 0,
+    "assets": 6000000,
+    "lent": 50000,
+    "owned": 30087000,
+    "overdrawn": 0,
+    "cardsOwed": 1200000,
+    "loans": 4000000,
+    "held": 200000,
+    "owed": 5400000,
+    "netWorth": 24687000,
+    "monthlyIncome": 50000
+  },
+  "pattern": {
+    "months": 2,
+    "income": 8000000,
+    "isUneven": false,
+    "needs": 3600000,
+    "wants": 3200000,
+    "saved": 1200000,
+    "invested": 0,
+    "needsShare": 45,
+    "wantsShare": 40,
+    "savedShare": 15,
+    "largestWant": {
+      "name": "Shopping",
+      "amount": 3200000
+    }
+  },
+  "plan": {
+    "reserve": 3837000,
+    "reserveTarget": 10800000,
+    "reserveMonths": 3,
+    "steps": [
+      {
+        "kind": "trim",
+        "name": "Shopping",
+        "spends": 3200000,
+        "monthly": 400000,
+        "now": 0
+      },
+      {
+        "kind": "loan",
+        "id": "00000000-0000-4000-8000-000000000021",
+        "name": "Laptop loan",
+        "rate": 14.5,
+        "owed": 4000000,
+        "now": 230000,
+        "monthly": 1600000
+      }
+    ]
+  },
+  "accounts": [
+    {
+      "id": "00000000-0000-4000-8000-000000000002",
+      "name": "Main",
+      "type": "bank",
+      "balance": 11755000
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000003",
+      "name": "UPI",
+      "type": "wallet",
+      "balance": 282000
+    }
+  ],
+  "cards": [
+    {
+      "id": "00000000-0000-4000-8000-000000000006",
+      "name": "Amex",
+      "owed": 1200000
+    }
+  ],
+  "holdings": [
+    {
+      "id": "00000000-0000-4000-8000-000000000022",
+      "kind": "investment",
+      "type": "mutual_fund",
+      "name": "Index fund",
+      "value": 12000000,
+      "valuedOn": "2026-11-21",
+      "monthlyIncome": 50000,
+      "rate": null,
+      "includesLogged": false
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000023",
+      "kind": "asset",
+      "type": "vehicle",
+      "name": "Scooter",
+      "value": 6000000,
+      "valuedOn": "2026-11-21",
+      "monthlyIncome": 0,
+      "rate": null,
+      "includesLogged": false
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000021",
+      "kind": "loan",
+      "type": "personal",
+      "name": "Laptop loan",
+      "value": 4000000,
+      "valuedOn": "2026-11-21",
+      "monthlyIncome": 0,
+      "rate": 14.5,
+      "includesLogged": false
+    }
+  ]
+}

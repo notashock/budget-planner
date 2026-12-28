@@ -1,13 +1,13 @@
 import React from 'react';
 import { formatCurrencyWhole } from '@budget/engine';
-import { LayoutDashboardIcon, ListOrderedIcon, TargetIcon, WalletIcon, SparklesIcon, PlusIcon } from './Icons.jsx';
+import { LayoutDashboardIcon, ListOrderedIcon, TrendingUpIcon, WalletIcon, SparklesIcon, PlusIcon } from './Icons.jsx';
 import { AppIcon } from './AppIcon.jsx';
 import { liveBalance } from '../utils/liveBalance.js';
 
 export const NAV_TABS = [
   { id: 'plan', label: 'Plan', Icon: LayoutDashboardIcon },
   { id: 'transactions', label: 'Transactions', Icon: ListOrderedIcon },
-  { id: 'goals', label: 'Goals', Icon: TargetIcon },
+  { id: 'goals', label: 'Wealth', Icon: TrendingUpIcon },
   { id: 'accounts', label: 'Accounts', Icon: WalletIcon },
 ];
 

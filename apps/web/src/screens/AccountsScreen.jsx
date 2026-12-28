@@ -479,8 +479,8 @@ export function AccountsScreen({
             )}
           />
 
-          <section className="acct-hero" aria-label="Net worth">
-            <div className="acct-hero-label">{netWorth ? 'Net worth' : (isReviewMode ? 'Total across accounts' : 'Bank & wallets')}</div>
+          <section className="acct-hero" aria-label="Net cash">
+            <div className="acct-hero-label">{netWorth ? 'Net cash' : (isReviewMode ? 'Total across accounts' : 'Bank & wallets')}</div>
             <div className="acct-hero-value tabular-nums" data-testid="net-worth">
               <RollingAmount
                 key={netWorth ? 'net-worth' : 'cash'} // the server's figure replaces the sum, it isn't a change

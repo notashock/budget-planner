@@ -43,6 +43,9 @@ class FakeBudget extends BudgetProvider {
   Future<void> updateTransaction(String id, Map<String, dynamic> updates) async => updated[id] = updates;
 
   @override
+  Future<void> addGoal(Map<String, dynamic> goal) async => created.add(goal);
+
+  @override
   Future<void> updateGoal(String id, Map<String, dynamic> updates) async => updated[id] = updates;
 
   @override
@@ -136,7 +139,48 @@ void main() {
     await fillPlace(tester);
     await tester.tap(find.byKey(const ValueKey('entry-primary')));
     await tester.pumpAndSettle();
-    expect(budget.updated['g1'], {'name': 'Headphones', 'targetAmount': 1400000, 'priority': 2});
+    expect(budget.updated['g1'], {'name': 'Headphones', 'targetAmount': 1400000, 'priority': 2, 'targetDate': null});
+  });
+
+  testWidgets('a new goal has no date until one is chosen', (tester) async {
+    Future<Map<String, dynamic>> add({String? date}) async {
+      final budget = await pumpSheet(tester, const UnifiedEntryModal(initialType: EntryType.goal));
+      await tester.enterText(find.byKey(const ValueKey('entry-amount')), '500');
+      await tester.enterText(find.byKey(const ValueKey('entry-name')), 'Lamp');
+      if (date != null) {
+        await tester.ensureVisible(find.byKey(ValueKey('entry-goal-$date')));
+        await tester.tap(find.byKey(ValueKey('entry-goal-$date')));
+        await tester.pump();
+      }
+      await tester.ensureVisible(find.byKey(const ValueKey('entry-primary')));
+      await tester.tap(find.byKey(const ValueKey('entry-primary')));
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(const SizedBox());
+      return budget.created.single;
+    }
+
+    expect((await add())['targetDate'], isNull);
+    final now = DateTime.now();
+    expect(DateTime.parse((await add(date: 'In 3 months'))['targetDate'] as String), DateTime(now.year, now.month + 3, now.day));
+  });
+
+  testWidgets('a goal keeps its date, and can lose it', (tester) async {
+    final budget = await pumpSheet(
+      tester,
+      UnifiedEntryModal(
+        initialType: EntryType.goal,
+        initialGoal: Goal.fromJson(const {'_id': 'g1', 'name': 'Trip', 'targetAmount': 1500000, 'priority': 1, 'targetDate': '2099-04-10'}),
+      ),
+    );
+    expect(find.descendant(of: find.byKey(const ValueKey('entry-goal-date')), matching: find.textContaining('10 Apr')), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const ValueKey('entry-goal-No date')));
+    await tester.tap(find.byKey(const ValueKey('entry-goal-No date')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Wanted by 2099-04-10 → No date'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const ValueKey('entry-primary')));
+    await tester.tap(find.byKey(const ValueKey('entry-primary')));
+    await tester.pumpAndSettle();
+    expect(budget.updated['g1']!['targetDate'], isNull);
   });
 
   testWidgets('account edit: changing the opening balance warns and is sent; untouched it is not', (tester) async {

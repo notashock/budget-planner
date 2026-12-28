@@ -188,7 +188,8 @@ const _segmentLabels = {
 
 /// The lower part of [MonthHealthHero]'s card, with the line above it.
 class CashAllocationBar extends StatelessWidget {
-  const CashAllocationBar({super.key, required this.todayBalance, required this.allocation, required this.currencySymbol});
+  const CashAllocationBar({super.key, required this.todayBalance, required this.allocation, required this.currencySymbol, this.onOpenWealth});
+  final VoidCallback? onOpenWealth;
   final int todayBalance;
   final CashAllocation allocation;
   final String currencySymbol;
@@ -224,7 +225,7 @@ class CashAllocationBar extends StatelessWidget {
     final summary = allocation.segments
         .map((s) => '${_segmentLabels[s.key]} ${money(s.amount)} (${(s.amount / allocation.total * 100).round()}%)')
         .join(', ');
-    return Container(
+    final split = Container(
       margin: const EdgeInsets.symmetric(horizontal: 14),
       padding: const EdgeInsets.symmetric(vertical: 14),
       decoration: BoxDecoration(border: Border(top: BorderSide(color: p.border))),
@@ -234,6 +235,7 @@ class CashAllocationBar extends StatelessWidget {
           Row(children: [
             Expanded(child: Text("After today's bills", style: _inter(12, FontWeight.w600, p.textSecondary))),
             RollingAmount(value: todayBalance < 0 ? 0 : todayBalance, format: money, style: _inter(13, FontWeight.w600, p.text)),
+            if (onOpenWealth != null) ...[const SizedBox(width: 4), WebIcon(WebIcons.chevronRight, size: 16, color: p.textMuted)],
           ]),
           const SizedBox(height: 8),
           Semantics(
@@ -272,6 +274,12 @@ class CashAllocationBar extends StatelessWidget {
             ),
         ],
       ),
+    );
+    if (onOpenWealth == null) return split;
+    return Semantics(
+      button: true,
+      hint: 'Open Wealth',
+      child: InkWell(key: const ValueKey('open-wealth'), onTap: onOpenWealth, child: split),
     );
   }
 }

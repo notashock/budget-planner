@@ -192,7 +192,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     // Bank SMS the user hasn't answered yet
     const ScreenHeader(title: 'Detected transactions', child: DetectionsScreen(embedded: true)),
     const ScreenHeader(
-      title: 'Goals',
+      title: 'Wealth',
       actions: [GoalsHeaderActions()],
       child: TabStates(child: GoalsScreen()),
     ),
@@ -214,10 +214,25 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       onShellOpened(context, firstOpen: true);
     });
     WidgetsBinding.instance.addObserver(this);
+    tabRequest.addListener(_showRequestedTab);
+  }
+
+  void _showRequestedTab() {
+    final i = AppDock.tabs.indexWhere((t) => t.$2 == tabRequest.value);
+    tabRequest.value = null;
+    if (i >= 0) _showTab(i);
+  }
+
+  void _showTab(int i) {
+    // Tabs stay alive: the Detected list reloads each time it is opened
+    if (i == _detectedTab) DetectionsScreen.reopened.value++;
+    _addVisible.value = true;
+    setState(() => _currentIndex = i);
   }
 
   @override
   void dispose() {
+    tabRequest.removeListener(_showRequestedTab);
     WidgetsBinding.instance.removeObserver(this);
     _addVisible.dispose();
     super.dispose();
@@ -287,12 +302,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       floatingActionButton: AddButton(visible: _addVisible),
       bottomNavigationBar: AppDock(
         index: _currentIndex,
-        onTab: (i) {
-          // Tabs stay alive: the Detected list reloads each time it is opened
-          if (i == _detectedTab) DetectionsScreen.reopened.value++;
-          _addVisible.value = true;
-          setState(() => _currentIndex = i);
-        },
+        onTab: _showTab,
       ),
     ));
   }

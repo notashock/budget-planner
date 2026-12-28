@@ -177,7 +177,7 @@ export function DatePicker({
     if (isNaN(d.getTime())) return value;
     const monthStr = monthNames[d.getMonth()]?.slice(0, 3);
     const dayStr = d.getDate();
-    return <span className="tabular-nums" style={{ fontWeight: 600 }}>{`${dayStr} ${monthStr}`}</span>;
+    return <span className="tabular-nums" style={{ fontWeight: 600 }}>{`${dayStr} ${monthStr}${d.getFullYear() === today.getFullYear() ? '' : ` ${d.getFullYear()}`}`}</span>;
   };
 
   return (

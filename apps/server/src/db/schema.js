@@ -479,6 +479,28 @@ export const followRecords = pgTable(
   (table) => [index('idx_follow_records_follow').on(table.followId)]
 );
 
+// 13. Holdings (ADR 0098): investments, other assets and loans that no account shows, at the
+// value the user last typed. The balance sheet adds them to what the ledger knows.
+export const holdings = pgTable(
+  'holdings',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }).notNull(),
+    kind: text('kind').notNull(), // 'investment' | 'asset' | 'loan'
+    type: text('type').notNull(), // HOLDING_TYPES in the engine
+    name: text('name').notNull(),
+    value: bigint('value', { mode: 'number' }).notNull(), // worth now, or still owed on a loan
+    valuedOn: text('valued_on').notNull(), // 'YYYY-MM-DD', the day the value was typed
+    monthlyIncome: bigint('monthly_income', { mode: 'number' }).default(0).notNull(), // rent, interest, dividends
+    rate: doublePrecision('rate'), // a loan's yearly interest in percent
+    // Investment entries up to this day are part of the value (null: none are)
+    coversEntriesTo: text('covers_entries_to'),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull()
+  },
+  (table) => [index('idx_holdings_user').on(table.userId)]
+);
+
 // Relations Definitions
 export const usersRelations = relations(users, ({ many, one }) => ({
   accounts: many(accounts),

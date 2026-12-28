@@ -69,7 +69,7 @@ void main() {
       await pumpAt(tester, shell(), budget, width: width, textScale: scale);
       expect(tester.takeException(), isNull, reason: 'no RenderFlex overflow');
       expect(find.byKey(const ValueKey('header-month')), findsOneWidget);
-      for (final tab in ['Plan', 'Transactions', 'Detected', 'Goals', 'Accounts']) {
+      for (final tab in ['Plan', 'Transactions', 'Detected', 'Wealth', 'Accounts']) {
         expect(find.byKey(ValueKey('dock-tab-$tab')), findsOneWidget);
       }
     });
@@ -97,7 +97,7 @@ void main() {
       await tester.scrollUntilVisible(find.text(label), 100, scrollable: find.byType(Scrollable).last);
       expect(find.text(label), findsOneWidget, reason: label);
     }
-    expect(find.text('Goals'), findsNothing, reason: 'Goals are a tab of the dock');
+    expect(find.text('Wealth'), findsNothing, reason: 'Wealth is a tab of the dock');
   });
 
   group('the floating +', () {
@@ -130,7 +130,7 @@ void main() {
       await tester.drag(plan, const Offset(0, -120));
       await tester.pumpAndSettle();
       expect(opacity(tester), 0);
-      await tester.tap(find.byKey(const ValueKey('dock-tab-Goals')));
+      await tester.tap(find.byKey(const ValueKey('dock-tab-Wealth')));
       await tester.pumpAndSettle();
       expect(opacity(tester), 1);
     });
@@ -185,7 +185,7 @@ void main() {
     final handle = tester.ensureSemantics();
     final budget = await loaded(tester);
     await pumpAt(tester, shell(), budget, width: 393);
-    for (final label in ['Quick Add Entry', 'Plan', 'Transactions', 'Detected', 'Goals', 'Accounts']) {
+    for (final label in ['Quick Add Entry', 'Plan', 'Transactions', 'Detected', 'Wealth', 'Accounts']) {
       final within = label == 'Quick Add Entry' ? find.byType(AddButton) : find.byType(AppDock);
       final node = tester.getSemantics(find.descendant(of: within, matching: find.bySemanticsLabel(label)));
       expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isTrue, reason: label);
@@ -220,21 +220,21 @@ void main() {
     await pumpAt(
         tester,
         ScreenHeader(
-          title: 'Goals',
+          title: 'Wealth',
           actions: [IconButton(key: const ValueKey('header-action'), onPressed: () {}, icon: const Icon(Icons.add))],
           child: ListView(children: [for (var i = 0; i < 60; i++) ListTile(title: Text('row $i'))]),
         ),
         budget,
         width: 393);
-    final title = tester.getRect(find.text('Goals'));
+    final title = tester.getRect(find.text('Wealth'));
     final action = tester.getRect(find.byKey(const ValueKey('header-action')));
-    expect(find.text('Goals'), findsOneWidget);
+    expect(find.text('Wealth'), findsOneWidget);
     expect(title.left, lessThan(40), reason: 'title at the left edge');
     expect(title.right, lessThanOrEqualTo(action.left), reason: 'title left of the buttons');
     expect((title.center.dy - action.center.dy).abs(), lessThan(4), reason: 'one row');
     await tester.drag(find.text('row 3'), const Offset(0, -400));
     await tester.pumpAndSettle();
-    expect(tester.getRect(find.text('Goals')).top, title.top, reason: 'pinned');
+    expect(tester.getRect(find.text('Wealth')).top, title.top, reason: 'pinned');
   });
 
   testWidgets('months are never created by hand (same as web)', (tester) async {

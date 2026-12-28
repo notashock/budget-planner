@@ -819,7 +819,7 @@ class MonthTable extends StatelessWidget {
         ? [('Paid in', 'moneyIn'), ('Spent', 'spent'), ('Owed', 'endBalance')]
         : isAccount
         ? [('Money in', 'moneyIn'), ('Money out', 'moneyOut'), ('Balance', 'endBalance')]
-        : [('Income', 'income'), ('Spent', 'spent'), ('Saved', 'saved'), ('Net worth', 'endBalance')];
+        : [('Income', 'income'), ('Spent', 'spent'), ('Saved', 'saved'), ('Net cash', 'endBalance')];
     Widget cell(String text, TextStyle style, {bool first = false}) => Padding(
           padding: EdgeInsets.fromLTRB(first ? 0 : 6, 9, 0, 9),
           child: FittedBox(

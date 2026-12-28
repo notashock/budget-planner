@@ -7,8 +7,11 @@ import 'motion.dart';
 import 'web_icons.dart';
 import 'you_sheet.dart';
 
+/// Asks the shell to show the tab with this label (see [AppDock.tabs]).
+final tabRequest = ValueNotifier<String?>(null);
+
 /// The floating, blurred dock: one slim rounded rectangle with five equal
-/// slots (Plan, Transactions, Detected, Goals, Accounts). The selected tab sits
+/// slots (Plan, Transactions, Detected, Wealth, Accounts). The selected tab sits
 /// on a tinted pill that slides between tabs on a spring. The profile ("You")
 /// sits in its own round bubble beside the island on Plan, and tucks away on
 /// the other tabs; it opens Settings. The + floats above it (add_button.dart).
@@ -23,7 +26,7 @@ class AppDock extends StatelessWidget {
     (WebIcons.layoutDashboard, 'Plan'),
     (WebIcons.listOrdered, 'Transactions'),
     (WebIcons.messageRupee, 'Detected'),
-    (WebIcons.target, 'Goals'),
+    (WebIcons.trendingUp, 'Wealth'),
     (WebIcons.wallet, 'Accounts'),
   ];
 

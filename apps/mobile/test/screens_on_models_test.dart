@@ -67,7 +67,7 @@ void main() {
       expect(budget.goalModels.single.recommendation, isNull);
       await pump(tester, budget, const GoalsScreen());
 
-      expect(find.text('SAVING'), findsOneWidget);
+      expect(find.text('SAVING FOR'), findsOneWidget);
       expect(find.text('No safe purchase date checked yet'), findsOneWidget);
       expect(find.textContaining('Floor breach risk'), findsNothing);
 

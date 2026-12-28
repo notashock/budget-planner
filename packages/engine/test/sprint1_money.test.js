@@ -83,7 +83,7 @@ describe('Sprint 1: one unified daily limit', () => {
 describe('Sprint 1: getGoalMonthlyReserve', () => {
   const period = { year: 2026, month: 10 };
 
-  it('reserves target ÷ months remaining (this month counts), rounded up', () => {
+  it('reserves target ÷ months remaining (this month counts), up to a whole rupee', () => {
     const { total, items } = getGoalMonthlyReserve(
       [{ id: 'a', status: 'active', targetAmount: 100000, targetDate: '2027-01-31' }],
       period
@@ -92,7 +92,7 @@ describe('Sprint 1: getGoalMonthlyReserve', () => {
     expect(total).toBe(25000);
     expect(items[0].monthsRemaining).toBe(4);
 
-    expect(getGoalMonthlyReserve([{ status: 'logged', targetAmount: 1000, targetDate: '2026-12-01' }], period).total).toBe(334);
+    expect(getGoalMonthlyReserve([{ status: 'logged', targetAmount: 1000, targetDate: '2026-12-01' }], period).total).toBe(400);
   });
 
   it('reserves the whole remainder when the target is this month', () => {

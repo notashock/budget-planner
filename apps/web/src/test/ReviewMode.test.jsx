@@ -254,7 +254,7 @@ describe('Continuous Tracking & Read-Only Review Mode', () => {
         />
       );
 
-      expect(screen.queryByRole('button', { name: 'New goal' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Add' })).toBeNull();
       expect(screen.getByText(/Review Archive/i)).toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: /Headphones/ }));
       expect(screen.queryByRole('button', { name: /More actions/i })).toBeNull();

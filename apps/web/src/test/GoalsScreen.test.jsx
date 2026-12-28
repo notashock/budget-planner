@@ -6,6 +6,11 @@ import { GoalsScreen } from '../screens/GoalsScreen.jsx';
 // The layout tests give each goal its verdict; the engine has its own tests
 vi.mock('@budget/engine', async (original) => ({ ...(await original()), evaluateGoalsWithReservation: ({ goals }) => goals }));
 
+const addGoal = () => {
+  fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Goal' }));
+};
+
 describe('GoalsScreen', () => {
   const mockMonth = {
     _id: 'month-1',
@@ -32,9 +37,9 @@ describe('GoalsScreen', () => {
     fireEvent.click(screen.getByRole('button', { name: /Desk/ }));
     expect(screen.getByRole('note')).toHaveTextContent('Doesn’t fit right now: it would take you ₹2,000 below your minimum.');
     expect(screen.queryByRole('button', { name: 'Defer to next month' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: '‹ Goals' }));
+    fireEvent.click(screen.getByRole('button', { name: '‹ Wealth' }));
 
-    fireEvent.click(screen.getByRole('button', { name: 'New goal' }));
+    addGoal();
     fireEvent.change(await screen.findByLabelText('Goal'), { target: { value: 'Lamp' } });
     fireEvent.change(screen.getByPlaceholderText('0.00'), { target: { value: '500' } });
     fireEvent.click(screen.getByRole('button', { name: /Set purchase goal/i }));
@@ -58,9 +63,9 @@ describe('GoalsScreen', () => {
       />
     );
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Goals' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Wealth' })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'New goal' }));
+    addGoal();
     const nameInput = await screen.findByLabelText('Goal');
     const amountInput = screen.getByPlaceholderText('0.00');
 
@@ -100,7 +105,7 @@ describe('GoalsScreen layout (Phase D)', () => {
   it('groups goals: Ready to buy shelf, then Saving, Scheduled and Later; past goals behind ⋯', () => {
     renderGoals();
     expect(within(screen.getByRole('region', { name: 'Ready to buy' })).getByText('Headphones')).toBeInTheDocument();
-    expect(within(screen.getByRole('region', { name: 'Saving' })).getByText('₹15,000 short this month')).toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: 'Saving for' })).getByText('₹15,000 short this month')).toBeInTheDocument();
     expect(within(screen.getByRole('region', { name: 'Scheduled' })).getByText('Desk')).toBeInTheDocument();
     expect(within(screen.getByRole('region', { name: 'Later' })).getByText('Trip')).toBeInTheDocument();
     expect(screen.queryByText('Old phone')).not.toBeInTheDocument();

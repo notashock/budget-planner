@@ -476,7 +476,8 @@ describe('Phase 5: Multi-Account Frontend Integration', () => {
         />
       );
 
-      fireEvent.click(screen.getByRole('button', { name: 'New goal' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Goal' }));
       expect(await screen.findByRole('radiogroup', { name: 'Pay from' })).toBeInTheDocument();
 
       fireEvent.change(screen.getByLabelText('Goal'), {

@@ -1,0 +1,53 @@
+/* Wealth: the balance sheet, next steps and the usual month (rows reuse accounts-list.css). */
+.wealth-balance { display: flex; gap: 3px; height: 8px; margin-top: 10px; }
+.wealth-balance > span { min-width: 6px; border-radius: var(--radius-xs); background: var(--brand); }
+.wealth-balance > .is-owed { background: var(--bad); }
+.wealth-sides {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 16px;
+  margin-top: 6px;
+  font-size: var(--fs-caption);
+  color: var(--text-muted);
+}
+.wealth-sides strong { font-size: var(--fs-body); font-weight: 600; color: var(--text); }
+
+.wealth-section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.wealth-section-total { padding: 0 4px; font-size: var(--fs-sm); font-weight: 600; color: var(--text-secondary); }
+.acct-row.is-static, .acct-row.is-static:hover { background: transparent; cursor: default; }
+
+.wealth-step { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; padding: 12px 14px; }
+.wealth-step-number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--brand-subtle);
+  color: var(--brand);
+  font-size: var(--fs-caption);
+  font-weight: 600;
+}
+.wealth-step-caption { margin-top: 2px; font-size: var(--fs-caption); color: var(--text-muted); }
+.wealth-step-amounts { display: flex; flex-direction: column; align-items: flex-end; font-size: var(--fs-caption); color: var(--text-muted); white-space: nowrap; }
+.wealth-step-amounts strong { font-size: var(--fs-body); font-weight: 600; color: var(--text); }
+.wealth-step > .wealth-track { grid-column: 2 / -1; }
+
+.wealth-part { display: grid; grid-template-columns: minmax(0, 1fr) auto 48px; align-items: baseline; gap: 8px 12px; padding: 12px 14px; font-size: var(--fs-body); }
+.wealth-part-name { font-weight: 500; }
+.wealth-part-amount { color: var(--text-secondary); }
+.wealth-part-share { font-weight: 600; text-align: right; }
+.wealth-part-share.is-off { color: var(--bad-ink); }
+.wealth-part > .wealth-track { grid-column: 1 / -1; }
+
+.wealth-track { position: relative; display: block; height: 6px; border-radius: var(--radius-xs); background: var(--surface-subtle); }
+.wealth-track > span { display: block; height: 100%; border-radius: var(--radius-xs); background: var(--brand); }
+.wealth-track > i { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--text-muted); box-shadow: 0 0 0 1px var(--surface); }
+
+.holding-actions { flex-direction: column; }
+.holding-type { width: 100%; max-width: 200px; margin-left: auto; }
+.holding-delete { padding: 10px; border: none; background: none; color: var(--bad-ink); font: inherit; font-weight: 600; cursor: pointer; }
+.wealth-failed { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.holding-type .app-select-value { margin-left: auto; }

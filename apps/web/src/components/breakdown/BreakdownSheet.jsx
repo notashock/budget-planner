@@ -174,12 +174,12 @@ function Headline({ period, history, against, currencySymbol, isAccount, isCard 
           />
         </>
       )}
-      <StatCard label={isAccount ? 'Balance' : 'Net worth'} value={money(period.endBalance)} change={c?.endBalance} trend={trend('endBalance')} {...shared} />
+      <StatCard label={isAccount ? 'Balance' : 'Net cash'} value={money(period.endBalance)} change={c?.endBalance} trend={trend('endBalance')} {...shared} />
     </div>
   );
 }
 
-const balanceName = (isAccount, isCard) => (isCard ? 'Owed' : isAccount ? 'Balance' : 'Net worth');
+const balanceName = (isAccount, isCard) => (isCard ? 'Owed' : isAccount ? 'Balance' : 'Net cash');
 
 const barsFor = (isAccount, isCard) => (isCard ? { inKey: 'moneyIn', outKey: 'spent', inLabel: 'Paid in', outLabel: 'Spent' } : isAccount
   ? { inKey: 'moneyIn', outKey: 'moneyOut', inLabel: 'Money in', outLabel: 'Money out' }

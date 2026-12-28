@@ -40,6 +40,7 @@ export function PlanScreen({
   settings = null,
   migrationEligible = false,
   isReviewMode = false,
+  onOpenWealth = null,
   onOpenMigration = null,
   onOpenUnifiedEntry,
   onOpenSalarySafeline,
@@ -755,6 +756,7 @@ export function PlanScreen({
             cardReserve={activeSafeVelocity?.cardReserve ?? 0}
             freeSurplus={activeSafeVelocity?.freeSurplus}
             currencySymbol={month.currencySymbol}
+            onOpenWealth={isReviewMode ? null : onOpenWealth}
           />
         </MonthHealthHero>
         )}

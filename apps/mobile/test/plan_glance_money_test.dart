@@ -22,6 +22,20 @@ void main() {
     expect(find.text('₹1,35,001'), findsNothing);
   });
 
+  testWidgets('what is kept back opens Wealth, except on a closed month', (tester) async {
+    final allocation = buildCashAllocation(todayBalance: 5000000, safetyFloor: 1000000, goalReserve: 500000);
+    var opened = 0;
+    Future<void> pump(VoidCallback? onOpen) => tester.pumpWidget(MaterialApp(
+          home: Scaffold(body: CashAllocationBar(todayBalance: 5000000, allocation: allocation, currencySymbol: '₹', onOpenWealth: onOpen)),
+        ));
+    await pump(() => opened++);
+    expect(find.text('Goal savings'), findsOneWidget);
+    await tester.tap(find.text('Minimum balance'));
+    expect(opened, 1);
+    await pump(null);
+    expect(find.byKey(const ValueKey('open-wealth')), findsNothing);
+  });
+
   testWidgets('unbilled card spending shares the Due soon card, with the engine\'s words', (tester) async {
     const message = 'Can be paid now using ₹4,000 of goal savings';
     final unbilled = UnbilledCards.fromJson({'amount': 1600000, 'status': 'savings', 'dueDate': '2026-12-08', 'message': message})!;

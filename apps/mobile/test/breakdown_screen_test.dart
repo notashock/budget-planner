@@ -258,7 +258,7 @@ void main() {
     expect(find.text('HDFC · vs 1 Nov – 10 Nov'), findsOneWidget);
     expect(stat('Money in'), findsOneWidget);
     expect(stat('Balance'), findsOneWidget);
-    expect(find.text('Net worth'), findsNothing);
+    expect(find.text('Net cash'), findsNothing);
     expect(find.text('Cashflow'), findsOneWidget);
     expect(find.text('In minus out'), findsOneWidget);
   });

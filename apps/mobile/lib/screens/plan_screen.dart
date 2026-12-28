@@ -14,6 +14,7 @@ import '../engine/net_position.dart';
 import '../engine/plan_insights.dart';
 import '../modals/pay_with_undo.dart';
 import '../modals/cancel_with_undo.dart';
+import '../widgets/app_dock.dart' show tabRequest;
 import '../widgets/plan_glance.dart';
 import '../widgets/card_plan.dart';
 import '../widgets/plan_cards.dart';
@@ -70,7 +71,7 @@ class _PlanScreenState extends State<PlanScreen> {
         selectedAccount == null ? null : budget.getAccountSimulation(selectedAccount.id);
     final isFilteringAccount = accountSimulation != null;
     final activeSimulation = accountSimulation ?? _unifiedSimulation(budget);
-    final activeSafetyFloor = isFilteringAccount ? selectedAccount!.minimumBalance : month.safetyFloor;
+    final activeSafetyFloor = isFilteringAccount ? selectedAccount!.minimumBalance : (activeSimulation.safetyFloor ?? month.safetyFloor);
 
     final now = DateTime.now();
     String iso(int y, int m, int d) => '$y-${m.toString().padLeft(2, '0')}-${d.toString().padLeft(2, '0')}';
@@ -216,6 +217,8 @@ class _PlanScreenState extends State<PlanScreen> {
                     freeSurplus: sv.freeSurplus,
                   ),
                   currencySymbol: currencySymbol,
+                  // Wealth is about today
+                  onOpenWealth: month.isClosed ? null : () => tabRequest.value = 'Wealth',
                 ),
               )),
               if (selectedCard != null) ...[

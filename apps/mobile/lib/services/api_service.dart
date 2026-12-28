@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:http/http.dart' as http;
 import '../models/breakdown.dart';
 import '../models/social.dart';
+import '../models/wealth.dart';
 import 'storage_service.dart';
 
 /// What went wrong with a request, so callers can react without parsing text.
@@ -686,6 +687,12 @@ class ApiService {
     final data = await _request('POST', '$_v1/cards/statements/$statementId/pay', body: body);
     return Map<String, dynamic>.from(data);
   }
+
+  // The balance sheet and next steps (ADR 0098). Each call answers the whole page.
+  Future<Wealth> getWealth() async => Wealth.fromJson(await _request('GET', '$_v1/wealth'));
+  Future<void> addHolding(Map<String, dynamic> body) => _request('POST', '$_v1/wealth/holdings', body: body);
+  Future<void> updateHolding(String id, Map<String, dynamic> body) => _request('PATCH', '$_v1/wealth/holdings/$id', body: body);
+  Future<void> deleteHolding(String id) => _request('DELETE', '$_v1/wealth/holdings/$id');
 
   // Profiles and following (ADR 0094). Each call answers the whole page.
   Future<Social> _social(String method, String path, {Map<String, dynamic>? body}) async =>
