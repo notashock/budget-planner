@@ -34,17 +34,103 @@
       "amount": 3200000
     }
   },
+  "months": [
+    {
+      "key": "2026-09",
+      "year": 2026,
+      "month": 9,
+      "start": "2026-09-01",
+      "end": "2026-09-30",
+      "isRunning": false,
+      "income": 8000000,
+      "needs": 3000000,
+      "wants": 3200000,
+      "saved": 1800000,
+      "invested": 0,
+      "needsShare": 38,
+      "wantsShare": 40,
+      "savedShare": 23,
+      "before": null
+    },
+    {
+      "key": "2026-10",
+      "year": 2026,
+      "month": 10,
+      "start": "2026-10-01",
+      "end": "2026-10-31",
+      "isRunning": false,
+      "income": 8000000,
+      "needs": 4200000,
+      "wants": 3200000,
+      "saved": 600000,
+      "invested": 0,
+      "needsShare": 53,
+      "wantsShare": 40,
+      "savedShare": 8,
+      "before": {
+        "key": "2026-09",
+        "end": "2026-09-30",
+        "isSameDays": false,
+        "income": 8000000,
+        "needs": 3000000,
+        "wants": 3200000,
+        "saved": 1800000
+      }
+    },
+    {
+      "key": "2026-11",
+      "year": 2026,
+      "month": 11,
+      "start": "2026-11-01",
+      "end": "2026-11-30",
+      "isRunning": true,
+      "income": 1500000,
+      "needs": 263000,
+      "wants": 350000,
+      "saved": 887000,
+      "invested": 0,
+      "needsShare": 18,
+      "wantsShare": 23,
+      "savedShare": 59,
+      "before": {
+        "key": "2026-10",
+        "end": "2026-10-21",
+        "isSameDays": true,
+        "income": 8000000,
+        "needs": 4200000,
+        "wants": 3200000,
+        "saved": 600000
+      }
+    }
+  ],
   "plan": {
     "reserve": 3837000,
     "reserveTarget": 10800000,
     "reserveMonths": 3,
+    "monthly": 1600000,
     "steps": [
       {
         "kind": "trim",
         "name": "Shopping",
         "spends": 3200000,
         "monthly": 400000,
-        "now": 0
+        "now": 0,
+        "title": "Spend less on Shopping",
+        "why": "You keep 15% of your income, aim for 20%",
+        "lines": [
+          {
+            "label": "Shopping in a usual month",
+            "amount": 3200000
+          },
+          {
+            "label": "Bring it down to",
+            "amount": 2800000
+          },
+          {
+            "label": "More to save each month",
+            "amount": 400000
+          }
+        ]
       },
       {
         "kind": "loan",
@@ -53,7 +139,69 @@
         "rate": 14.5,
         "owed": 4000000,
         "now": 230000,
-        "monthly": 1600000
+        "monthly": 1600000,
+        "title": "Pay off Laptop loan",
+        "why": "14.5% interest a year",
+        "lines": [
+          {
+            "label": "Still owed",
+            "amount": 4000000
+          },
+          {
+            "label": "Interest in a year",
+            "amount": 580000
+          },
+          {
+            "label": "Pay from your accounts now",
+            "amount": 230000
+          },
+          {
+            "label": "Then each month",
+            "amount": 1600000
+          },
+          {
+            "label": "Done in",
+            "text": "3 months"
+          }
+        ]
+      }
+    ]
+  },
+  "details": {
+    "savings": [
+      {
+        "label": "Minimum balance",
+        "amount": 500000
+      }
+    ],
+    "everyday": [
+      {
+        "label": "Bills to pay",
+        "amount": 2500000
+      },
+      {
+        "label": "Held for people",
+        "amount": 200000
+      },
+      {
+        "label": "Card bills",
+        "amount": 1200000
+      },
+      {
+        "label": "Free to spend",
+        "amount": 7637000
+      }
+    ],
+    "held": [
+      {
+        "label": "Ravi",
+        "amount": 200000
+      }
+    ],
+    "lent": [
+      {
+        "label": "Asha",
+        "amount": 50000
       }
     ]
   },

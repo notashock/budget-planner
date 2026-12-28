@@ -1,5 +1,7 @@
 import { buildBreakdown } from './breakdown.js';
 import { isInvestmentEntry } from './balanceSheet.js';
+import { isPassThrough } from './simulatorParts.js';
+import { isLinkedRefund } from './refunds.js';
 
 /**
  * Where the user's money should go next, worked out from their own income and spending (ADR 0098).
@@ -60,17 +62,54 @@ function markNeeds(t) {
 }
 
 /**
- * How money usually comes in and goes out: the median of the last whole months, so one odd month
- * does not move it. Null until a whole month is recorded.
+ * Which part of a month an entry is: 'income', 'need', 'want' or 'invested'. Null for money that only
+ * changed places, and for a refund already taken off its spend.
  */
-export function getMoneyPattern({ entries = [], periods = [], today }) {
+export function getMoneyPart(t) {
+  if (!t || isPassThrough(t) || t.origin === 'transfer' || t.destinationAccountId || isLinkedRefund(t)) return null;
+  if (t.isIncome) return 'income';
+  if (isInvestmentEntry(t)) return 'invested';
+  return markNeeds(t).isBill ? 'need' : 'want';
+}
+
+/** A month's needs, wants and what was left, next to the month before. */
+function describeMonth(m) {
+  const { key, year, month, start, end, isRunning, income, invested, comparison } = m;
+  const split = (income, needs, wants) => ({ income, needs, wants, saved: income - needs - wants });
+  const own = split(income, m.bills, m.everyday);
+  return {
+    key, year, month, start, end, isRunning, ...own, invested,
+    needsShare: share(own.needs, income),
+    wantsShare: share(own.wants, income),
+    savedShare: share(own.saved, income),
+    // A running month is measured against the same days of the one before
+    before: comparison && {
+      key: comparison.key, end: comparison.end, isSameDays: comparison.isSameDays,
+      ...split(comparison.income.previous, comparison.bills.previous, comparison.everyday.previous)
+    }
+  };
+}
+
+/** The whole months getMoneyPattern looks at, and the one still running, oldest first. */
+export function getMoneyMonths({ entries = [], periods = [], today }) {
+  const months = monthsOf(entries, periods, today);
+  return [...months.filter((m) => !m.isRunning && !m.isPartial).slice(-PLAN_RULES.months), ...months.filter((m) => m.isRunning)].map(describeMonth);
+}
+
+function monthsOf(entries, periods, today) {
   const marked = entries.map((t) => {
     const own = markNeeds(t);
     return t.refundOf ? { ...own, refundOf: markNeeds(t.refundOf) } : own;
   });
-  const whole = buildBreakdown({ entries: marked, periods, today }).months
-    .filter((m) => !m.isRunning && !m.isPartial && (m.income > 0 || m.spent > 0))
-    .slice(-PLAN_RULES.months);
+  return buildBreakdown({ entries: marked, periods, today }).months.filter((m) => m.isRunning || m.income > 0 || m.spent > 0);
+}
+
+/**
+ * How money usually comes in and goes out: the median of the last whole months, so one odd month
+ * does not move it. Null until a whole month is recorded.
+ */
+export function getMoneyPattern({ entries = [], periods = [], today }) {
+  const whole = monthsOf(entries, periods, today).filter((m) => !m.isRunning && !m.isPartial).slice(-PLAN_RULES.months);
   if (whole.length === 0) return null;
 
   const incomes = whole.map((m) => m.income);
@@ -104,10 +143,79 @@ export function getMoneyPattern({ entries = [], periods = [], today }) {
   };
 }
 
+const inMonths = (n) => (n === 1 ? '1 month' : `${n} months`);
+
+/** A step's title, the reason for it, and the figures it comes from. */
+function explainStep(step, { pattern, sheet, goals, goalReserve }) {
+  const { needs } = pattern;
+  const line = (label, amount) => ({ label, amount });
+  const say = (label, text) => ({ label, text });
+  /** Months until `amount` is reached, a month at a time. */
+  const doneIn = (amount) => (amount > 0 && step.monthly > 0 ? [say('Done in', inMonths(Math.ceil(amount / step.monthly)))] : []);
+  switch (step.kind) {
+    case 'trim': return {
+      title: `Spend less on ${step.name}`,
+      why: `You keep ${pattern.savedShare}% of your income, aim for ${PLAN_RULES.savedShare}%`,
+      lines: [line(`${step.name} in a usual month`, step.spends), line('Bring it down to', step.spends - step.monthly), line('More to save each month', step.monthly)]
+    };
+    case 'overdue': return {
+      title: 'Cover what you owe',
+      why: 'Your accounts hold less than what is due',
+      lines: [
+        line('In accounts', sheet.inAccounts),
+        ...[['Overdrawn', sheet.overdrawn], ['Card bills', sheet.cardsOwed], ['Held for people', sheet.held]].filter(([, n]) => n > 0).map(([label, n]) => line(label, n)),
+        line('Short by', step.owed),
+        ...doneIn(step.owed)
+      ]
+    };
+    case 'reserve': {
+      const left = Math.max(0, step.target - step.have);
+      return {
+        title: 'Build an emergency fund',
+        why: `Covers ${step.monthsHeld ?? 0} months of needs, aim for ${step.monthsWanted}`,
+        lines: [line('Needs in a usual month', needs), line(`Goal, ${inMonths(step.monthsWanted)} of needs`, step.target), line('You have', step.have), line('Still to save', left), ...doneIn(left)]
+      };
+    }
+    case 'loan': return {
+      title: `Pay off ${step.name}`,
+      why: `${step.rate}% interest a year`,
+      lines: [
+        line('Still owed', step.owed),
+        line('Interest in a year', Math.round((step.owed * step.rate) / 100)),
+        ...(step.now > 0 ? [line('Pay from your accounts now', step.now)] : []),
+        ...(step.monthly > 0 ? [line('Then each month', step.monthly)] : []),
+        ...doneIn(step.owed - step.now)
+      ]
+    };
+    case 'invest': return {
+      title: 'Invest',
+      why: step.already > 0 ? 'On top of what you already invest' : 'You don’t invest in a usual month yet',
+      lines: [
+        line('Your investments', step.has),
+        line('You invest in a usual month', step.already),
+        ...(step.now > 0 ? [line('Not needed in your accounts', step.now)] : []),
+        ...(step.monthly > 0 ? [line('Set aside each month', step.monthly)] : [])
+      ]
+    };
+    default: {
+      const reserveOf = new Map(goalReserve.items.map((i) => [i.goal.id, i.reserve]));
+      return {
+        title: 'Save for your goals',
+        why: step.needed > step.monthly ? 'Your dates need more than a month leaves' : `${step.count} to buy`,
+        lines: [
+          ...goals.map((g) => ({ label: g.name || 'Goal', amount: toInt(g.targetAmount), ...(reserveOf.has(g.id) && { date: g.targetDate }) })),
+          line('Total', step.target),
+          ...(step.needed > 0 ? [line('Needed a month for your dates', step.needed)] : [])
+        ]
+      };
+    }
+  }
+}
+
 /**
  * The next steps, most pressing first. Each has `now` (money already there to move once) and
  * `monthly` (out of each month's income); the monthly amounts add up to what a month leaves over,
- * trimming included.
+ * trimming included. `title`, `why` and `lines` say it in words and figures, the same on every screen.
  *
  * @param {object} params
  * @param {object|null} params.pattern - getMoneyPattern's answer
@@ -154,8 +262,10 @@ export function planMoney({ pattern, sheet, minimumBalance = 0, holdings = [], g
     }).monthly;
   }
 
+  const freeMonthly = Math.max(0, pattern.saved + trim);
+
   // 2. Bills and other people's money the accounts can't cover
-  let pool = Math.max(0, pattern.saved + trim);
+  let pool = freeMonthly;
   const take = (most) => {
     const taken = roundDown(Math.min(pool, most));
     pool -= taken;
@@ -212,5 +322,5 @@ export function planMoney({ pattern, sheet, minimumBalance = 0, holdings = [], g
   const goalMonthly = forDated + forGoals;
   if (goalMonthly > 0) steps.push({ kind: 'goals', count: goals.length, target: wish, needed: goalReserve.total, now: 0, monthly: goalMonthly });
 
-  return { ...summary, steps };
+  return { ...summary, monthly: freeMonthly, steps: steps.map((s) => ({ ...s, ...explainStep(s, { pattern, sheet, goals, goalReserve }) })) };
 }

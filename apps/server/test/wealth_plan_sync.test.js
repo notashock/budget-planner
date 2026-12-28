@@ -84,11 +84,28 @@ describe('Wealth agrees with Plan, Accounts and Goals', () => {
     expect(sheet.netWorth).toBe(sheet.owned - sheet.owed);
     // Accounts' net cash, plus only what Accounts can't see
     expect(sheet.netWorth - sheet.investments - sheet.assets + sheet.loans).toBe(summary.netWorth.total);
+    // Each row opens to what it is made of
+    const total = (lines) => lines.reduce((sum, line) => sum + line.amount, 0);
+    expect(total(page.details.savings)).toBe(sheet.savings);
+    expect(total(page.details.everyday)).toBe(sheet.everyday);
+    expect(page.details.everyday.at(-1)).toEqual({ label: 'Free to spend', amount: kept.free });
+    expect(total(page.details.held)).toBe(sheet.held);
+    expect(total(page.details.lent)).toBe(sheet.lent);
+    // A month's needs, wants and income are the entries listed under them
+    for (const m of page.months) {
+      const entries = await p.call('get', `/reports/breakdown/${m.year}/${m.month}/entries`);
+      const of = (part) => entries.filter((t) => t.part === part).reduce((sum, t) => sum + t.amount, 0);
+      expect({ income: of('income'), needs: -of('need') || 0, wants: -of('want') || 0, invested: -of('invested') || 0 }, m.key)
+        .toEqual({ income: m.income, needs: m.needs, wants: m.wants, invested: m.invested });
+      expect(m.saved).toBe(m.income - m.needs - m.wants);
+    }
     // The steps share out one month's leftovers once
     if (plan) {
       const of = (kind) => plan.steps.find((step) => step.kind === kind);
       const given = plan.steps.filter((step) => step.kind !== 'trim').reduce((total, step) => total + step.monthly, 0);
-      expect(given).toBeLessThanOrEqual(Math.max(0, pattern.saved + (of('trim')?.monthly || 0)));
+      expect(plan.monthly).toBe(Math.max(0, pattern.saved + (of('trim')?.monthly || 0)));
+      expect(given).toBeLessThanOrEqual(plan.monthly);
+      plan.steps.forEach((step) => expect([step.title, step.why, step.lines.length > 0].every(Boolean)).toBe(true));
       expect(plan.steps.reduce((total, step) => total + step.now, 0)).toBeLessThanOrEqual(sheet.minimumBalance + v.freeSurplus);
       if (of('goals')) expect(of('goals').needed).toBe(v.goalReserve);
       plan.steps.forEach((step) => expect(step.now + step.monthly).toBeGreaterThan(0));
@@ -263,5 +280,24 @@ describe('Wealth agrees with Plan, Accounts and Goals', () => {
     const before = await rows();
     await p.call('get', '/wealth');
     expect(await rows()).toEqual(before);
+  });
+
+  it('every kind of entry lands under one part of its month, and people are named', async () => {
+    const p = await person({ balance: 200000 });
+    await p.history();
+    const shoes = await p.spend('Boots', 9000, { category: 'Shopping', date: '2026-11-05' });
+    await p.call('post', '/transactions', { name: 'Boots back', amount: -rupees(2000), origin: 'spot', category: 'Refund', date: TODAY, accountId: p.bank.id, refundTargetTransactionId: shoes.id });
+    await p.spend('Lunch', 500);
+    await p.spend('Index fund', 5000, { category: 'Investment' });
+    await p.call('post', '/person-funds', { personName: 'Asha', direction: 'held', amount: rupees(3000), accountId: p.bank.id, date: TODAY, note: 'Trip money', expectedSettleDate: '2026-12-05' });
+    await p.call('post', '/person-funds', { personName: 'Ravi', direction: 'lent', amount: rupees(1000), accountId: p.bank.id, date: TODAY });
+    const { page } = await check(p);
+    const now = page.months.at(-1);
+    expect(now).toMatchObject({ key: '2026-11', isRunning: true, needs: rupees(500), wants: rupees(7000), invested: rupees(5000) });
+    expect(now.before).toMatchObject({ key: '2026-10', isSameDays: true, needs: rupees(25000), wants: rupees(15000) });
+    expect(page.months.map((m) => m.key)).toEqual(['2026-09', '2026-10', '2026-11']); // August is recorded from the 10th
+    expect(page.details.held).toEqual([{ label: 'Asha', amount: rupees(3000), note: 'Trip money', date: '2026-12-05' }]);
+    expect(page.details.lent).toEqual([{ label: 'Ravi', amount: rupees(1000) }]);
+    expect(page.details.everyday).toContainEqual({ label: 'Held for people', amount: rupees(3000) });
   });
 });

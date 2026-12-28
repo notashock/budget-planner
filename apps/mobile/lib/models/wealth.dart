@@ -1,5 +1,13 @@
 import 'json_read.dart';
 
+/// One figure behind a row, as the server words it: an [amount] or a [text], with a note and a date.
+typedef WealthLine = ({String label, int? amount, String? text, String? note, String? date});
+
+WealthLine _line(Object? source) {
+  final r = JsonReader('WealthLine', source);
+  return (label: r.string('label'), amount: r.optMoney('amount'), text: r.optString('text'), note: r.optString('note'), date: r.optString('date'));
+}
+
 enum HoldingKind {
   investment(['mutual_fund', 'stocks', 'deposit', 'retirement', 'gold', 'crypto', 'business', 'other']),
   asset(['property', 'vehicle', 'jewellery', 'other']),
@@ -35,19 +43,35 @@ class Wealth {
   /// Null until a whole month is recorded; then there are no [steps] either.
   final MoneyPattern? pattern;
   final List<PlanStep> steps;
+
+  /// What a month leaves for the [steps].
+  final int monthly;
+
+  /// The whole months behind [pattern] and the one still running, oldest first.
+  final List<MoneyMonth> months;
+
+  /// What each row the app works out itself is made of.
+  final List<WealthLine> savings, everyday, held, lent;
   final List<({String id, String name, bool isBank, int balance})> accounts;
   final List<({String id, String name, int owed})> cards;
   final List<Holding> holdings;
 
-  const Wealth({required this.sheet, this.pattern, this.steps = const [], this.accounts = const [], this.cards = const [], this.holdings = const []});
+  const Wealth({required this.sheet, this.pattern, this.steps = const [], this.monthly = 0, this.months = const [], this.savings = const [], this.everyday = const [], this.held = const [], this.lent = const [], this.accounts = const [], this.cards = const [], this.holdings = const []});
 
   factory Wealth.fromJson(Object? source) {
     final r = JsonReader('Wealth', source);
     final plan = r.json['plan'];
+    final details = JsonReader('Wealth.details', r.json['details'] ?? const <String, dynamic>{});
     return Wealth(
       sheet: BalanceSheet.fromJson(r.json['sheet']),
       pattern: r.json['pattern'] == null ? null : MoneyPattern.fromJson(r.json['pattern']),
       steps: plan == null ? const [] : JsonReader('Wealth.plan', plan).list('steps', PlanStep.fromJson),
+      monthly: plan == null ? 0 : JsonReader('Wealth.plan', plan).optMoney('monthly') ?? 0,
+      months: r.list('months', MoneyMonth.fromJson),
+      savings: details.list('savings', _line),
+      everyday: details.list('everyday', _line),
+      held: details.list('held', _line),
+      lent: details.list('lent', _line),
       accounts: r.list('accounts', (item) {
         final a = JsonReader('Wealth.account', item);
         return (id: a.string('id'), name: a.string('name'), isBank: a.string('type') == 'bank', balance: a.money('balance'));
@@ -105,6 +129,7 @@ class BalanceSheet {
   }
 }
 
+/// What came in, and how it was split.
 class MoneyPattern {
   final int income, needs, wants, saved;
 
@@ -135,52 +160,60 @@ class MoneyPattern {
   }
 }
 
+/// One month's [split], and the month before it: up to the same day while this one is running.
+class MoneyMonth {
+  final String key;
+  final int year, month;
+  final bool isRunning;
+  final MoneyPattern split;
+  final ({String key, String end, bool isSameDays, MoneyPattern split})? before;
+
+  const MoneyMonth({required this.key, required this.year, required this.month, this.isRunning = false, required this.split, this.before});
+
+  factory MoneyMonth.fromJson(Object? source) {
+    final r = JsonReader('MoneyMonth', source);
+    final before = r.json['before'];
+    final b = before == null ? null : JsonReader('MoneyMonth.before', before);
+    return MoneyMonth(
+      key: r.string('key'),
+      year: r.optInt('year') ?? 0,
+      month: r.optInt('month') ?? 0,
+      isRunning: r.flag('isRunning'),
+      split: MoneyPattern.fromJson(source),
+      before: b == null ? null : (key: b.string('key'), end: b.date('end'), isSameDays: b.flag('isSameDays'), split: MoneyPattern.fromJson(before)),
+    );
+  }
+}
+
 /// One next step. [now] is money to move once, [monthly] goes out of each month's income.
 class PlanStep {
   /// 'trim' | 'overdue' | 'reserve' | 'loan' | 'invest' | 'goals'
   final String kind;
-  final String name;
+
+  /// In words from the server: what to do, and the reason.
+  final String title, why;
+
+  /// The figures it comes from.
+  final List<WealthLine> lines;
   final int now, monthly;
 
-  /// What the step is measured by: spent on it now, owed, in reserve, or invested a month.
-  final int amount;
-  final int target;
-  final double monthsHeld;
-  final int monthsWanted;
-  final int count;
+  /// How far along an emergency fund is, 0 to 1.
+  final double? progress;
 
-  /// What goals with a date need a month; Plan sets it aside.
-  final int needed;
-  final double rate;
-
-  const PlanStep({
-    required this.kind,
-    this.name = '',
-    this.now = 0,
-    this.monthly = 0,
-    this.amount = 0,
-    this.target = 0,
-    this.monthsHeld = 0,
-    this.monthsWanted = 0,
-    this.count = 0,
-    this.needed = 0,
-    this.rate = 0,
-  });
+  const PlanStep({required this.kind, required this.title, this.why = '', this.lines = const [], this.now = 0, this.monthly = 0, this.progress});
 
   factory PlanStep.fromJson(Object? source) {
     final r = JsonReader('PlanStep', source);
+    final kind = r.string('kind');
+    final target = r.optMoney('target') ?? 0;
     return PlanStep(
-      kind: r.string('kind'),
-      name: r.optString('name') ?? '',
+      kind: kind,
+      title: r.string('title'),
+      why: r.optString('why') ?? '',
+      lines: r.list('lines', _line),
       now: r.optMoney('now') ?? 0,
       monthly: r.optMoney('monthly') ?? 0,
-      amount: r.optMoney('spends', aliases: const ['owed', 'have', 'already']) ?? 0,
-      target: r.optMoney('target') ?? 0,
-      monthsHeld: r.optDouble('monthsHeld') ?? 0,
-      monthsWanted: r.optInt('monthsWanted') ?? 0,
-      count: r.optInt('count') ?? 0,
-      needed: r.optMoney('needed') ?? 0,
-      rate: r.optDouble('rate') ?? 0,
+      progress: kind != 'reserve' ? null : (target > 0 ? (r.optMoney('have') ?? 0) / target : 1),
     );
   }
 }

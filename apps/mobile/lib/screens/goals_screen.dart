@@ -218,11 +218,10 @@ class _GoalsScreenState extends State<GoalsScreen> {
             children: [...staggerIn([
               if (wealth != null) ...[
                 WealthHero(wealth.sheet),
-                if (wealth.steps.isNotEmpty) NextSteps(wealth.steps),
-                if (wealth.pattern != null)
-                  UsualMonth(wealth.pattern!)
-                else
+                if (wealth.steps.isNotEmpty) NextSteps(wealth.steps, monthly: wealth.monthly),
+                if (wealth.pattern == null)
                   const AcctSection(title: 'Next steps', child: AcctEmpty(label: 'Ready after your first full month')),
+                WealthMonths(wealth),
               ] else if (_failed && !isClosed)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 20),

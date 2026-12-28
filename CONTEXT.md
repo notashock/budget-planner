@@ -96,6 +96,10 @@ _Avoid_: Calling the Accounts total net worth; that one is **net cash** (account
 An investment, asset or loan the user enters on the Wealth tab, at the value they last typed. It moves no money and creates no transaction.
 _Avoid_: Account, portfolio.
 
+**Needs, Wants and Saved**:
+How a month's income was used, on the Wealth tab (ADR 0098). Every settled entry that is spending is a **need** (a bill or an essential category) or a **want**; **saved** is income less both, and what was invested is part of it. The **usual month** is the median of the last six whole months.
+_Avoid_: Saved on the Details card, which is the change in net cash since the last closing.
+
 **Next Steps (Money Plan)**:
 The ordered suggestions for where money should go, worked out by fixed rules from the user's own whole months of income and spending (ADR 0098). Suggest only: nothing is moved.
 _Avoid_: Model, financial advice.

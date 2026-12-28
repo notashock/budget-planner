@@ -25,7 +25,7 @@ Ashok asked for the Goals screen to show their balance sheet (savings, assets, i
 - "Now" amounts leave out unpaid bills and goal savings, so they never spend money Plan has promised elsewhere.
 - Goals are judged by the server alone. Web used to judge them again with other inputs and showed another shortfall than Android.
 - A goal whose date is in a later month is scheduled on the recommended date of the month it is bought in, not on a date outside it.
-- Plan's split and Wealth's savings open each other; the money for bills and spending opens Accounts.
+- Plan's split opens Wealth.
 
 ### Next steps
 
@@ -42,6 +42,13 @@ Fixed rules, not a trained model. One person's few months are too little to trai
 - Order: trim the largest want when less than 20% of income is kept, cover what is overdue, starter reserve, costly loans, full reserve, invest, goals.
 - Nothing is suggested before one whole month is recorded.
 - No product, fund or return is named or promised. Rich Dad Poor Dad's bolder advice (borrowing to invest, dismissing savings and retirement plans) is left out: [advisers dispute it](https://www.investmentnews.com/guides/rich-dad-poor-dad-in-the-context-of-modern-financial-advice/263252).
+
+### Every figure opens to what it is made of (asked for by Ashok, 29 Dec 2026 IST)
+
+- The server puts each settled entry in one part of its month: income, need, want or invested, or none for money that only moved. The parts add up to that month's needs, wants and saved, and both apps list the entries by category under each.
+- `months` gives the last six whole months and the running one, each with the month before it. A running month is set against the same days of the month before. The usual month is set against the last whole one.
+- Savings, bills and spending, held and lent open in place to lines that add up to the row. They used to jump to another tab, which said nothing about the figure. A link inside still goes there.
+- The server words each next step: what to do, why, and the figures it comes from. The apps only draw them, so both say the same.
 
 ## Consequences
 

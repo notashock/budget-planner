@@ -1,5 +1,5 @@
 import { and, asc, eq, inArray } from 'drizzle-orm';
-import { HOLDING_KINDS, HOLDING_TYPES, buildBalanceSheet, buildCashAllocation, getGoalMonthlyReserve, getMoneyPattern, planMoney } from '@budget/engine';
+import { HOLDING_KINDS, HOLDING_TYPES, buildBalanceSheet, buildCashAllocation, describeSheet, getGoalMonthlyReserve, getMoneyMonths, getMoneyPattern, planMoney } from '@budget/engine';
 import { db } from '../db/index.js';
 import * as s from '../db/schema.js';
 import { isValidUuid } from '../middleware/auth.js';
@@ -143,7 +143,9 @@ export const WealthService = {
     return {
       sheet,
       pattern,
+      months: getMoneyMonths({ entries, periods, today }),
       plan,
+      details: describeSheet({ sheet, committed: heldBack.committed, goalReserve: heldBack.goalReserve, funds: funds.funds }),
       accounts: allAccounts
         .filter((a) => a.type !== 'credit_card')
         .map((a) => ({ id: a.id, name: a.name, type: a.type, balance: a.currentBalance })),
