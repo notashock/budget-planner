@@ -42,7 +42,7 @@ describe('/api/v1/wealth', () => {
   it('needs a login, and starts from the accounts alone', async () => {
     expect((await request(app).get('/api/v1/wealth')).status).toBe(401);
     expect(await page()).toMatchObject({
-      sheet: { savings: 5000000, owned: 5000000, owed: 0, netWorth: 5000000 },
+      sheet: { inAccounts: 5000000, savings: 0, everyday: 5000000, owned: 5000000, owed: 0, netWorth: 5000000 },
       pattern: null, plan: null, cards: [], holdings: [],
       accounts: [{ name: 'Main', type: 'bank', balance: 5000000 }]
     });
@@ -98,7 +98,7 @@ describe('/api/v1/wealth', () => {
       ];
     }));
     const { sheet, pattern, plan } = await page('ravi');
-    expect(sheet).toMatchObject({ loggedInvestments: 1500000, investments: 1500000, savings: 12500000 });
+    expect(sheet).toMatchObject({ loggedInvestments: 1500000, investments: 1500000, inAccounts: 12500000 });
     expect(pattern).toMatchObject({ months: 3, income: 6000000, needs: 2000000, wants: 1000000, saved: 3000000, invested: 500000 });
     // 95,000 past a usual month: 60,000 is the full reserve, the rest can be invested
     expect(plan).toMatchObject({ reserveTarget: 6000000, reserveMonths: 3 });

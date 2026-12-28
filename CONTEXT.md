@@ -89,7 +89,7 @@ A separate target purchase entity. It is created `logged` and can be `scheduled`
 _Avoid_: Purchase goal item, wishlist item, target item.
 
 **Balance Sheet**:
-What the user owns less what they owe today, on the Wealth tab (ADR 0098). Owned: money in accounts (savings), investments, other assets and money lent. Owed: loans, billed card dues, overdrawn accounts and money held for people. Its result is **net worth**.
+What the user owns less what they owe today, on the Wealth tab (ADR 0098). Owned: money in accounts, investments, other assets and money lent. Money in accounts is split into **savings** (Plan's minimum balance plus goal savings) and what is left for bills and spending. Owed: loans, billed card dues, overdrawn accounts and money held for people. Its result is **net worth**.
 _Avoid_: Calling the Accounts total net worth; that one is **net cash** (accounts less billed card dues).
 
 **Holding**:

@@ -5,6 +5,7 @@ import '../models/wealth.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_typography.dart';
 import 'acct_inset.dart';
+import 'app_dock.dart' show tabRequest;
 import 'springs.dart';
 import 'web_icons.dart';
 
@@ -130,7 +131,7 @@ class NextSteps extends StatelessWidget {
         'reserve' => ('Emergency fund', '${_number(s.monthsHeld)} of ${s.monthsWanted} months · ${_money(s.amount)} of ${_money(s.target)}'),
         'loan' => ('Pay off ${s.name}', '${_number(s.rate)}% · ${_money(s.amount)} left'),
         'invest' => ('Invest', s.amount > 0 ? '${_money(s.amount)} a month now' : null),
-        _ => ('Goals', '${s.count} to buy · ${_money(s.target)}'),
+        _ => ('Goals', '${s.count} to buy · ${_money(s.target)}${s.needed > s.monthly ? ' · needs ${_money(s.needed)} a month' : ''}'),
       };
 
   @override
@@ -263,11 +264,11 @@ class WealthLists extends StatelessWidget {
           amount: _money(h.value),
           onTap: () => onOpen(h),
         );
-    Widget account(({String id, String name, bool isBank, int balance}) a, {String? caption}) => _Row(
+    Widget overdrawn(({String id, String name, bool isBank, int balance}) a) => _Row(
           key: ValueKey('wealth-account-${a.id}'),
           icon: a.isBank ? WebIcons.buildingLibrary : WebIcons.wallet,
           title: a.name,
-          caption: caption,
+          caption: 'Overdrawn',
           amount: _money(a.balance.abs()),
         );
     Widget section(String title, int total, List<Widget> rows, {String? add, HoldingKind? kind}) => _Section(
@@ -277,7 +278,25 @@ class WealthLists extends StatelessWidget {
         );
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      section('Savings', sheet.savings, [for (final a in wealth.accounts) if (a.balance >= 0) account(a)]),
+      section('In accounts', sheet.inAccounts, [
+        _Row(
+          key: const ValueKey('wealth-savings'),
+          icon: WebIcons.banknote,
+          title: 'Savings',
+          caption: sheet.goalSavings > 0
+              ? '${_money(sheet.minimumBalance)} minimum · ${_money(sheet.goalSavings)} goals'
+              : 'Minimum balance',
+          amount: _money(sheet.savings),
+          onTap: () => tabRequest.value = 'Plan',
+        ),
+        _Row(
+          key: const ValueKey('wealth-everyday'),
+          icon: WebIcons.wallet,
+          title: 'Bills and spending',
+          amount: _money(sheet.everyday),
+          onTap: () => tabRequest.value = 'Accounts',
+        ),
+      ]),
       section(
           'Investments',
           sheet.investments,
@@ -310,7 +329,7 @@ class WealthLists extends StatelessWidget {
             for (final h in loans) holding(h, WebIcons.buildingLibrary),
             for (final c in wealth.cards)
               _Row(key: ValueKey('wealth-card-${c.id}'), icon: WebIcons.creditCard, title: c.name, caption: 'Billed', amount: _money(c.owed)),
-            for (final a in wealth.accounts) if (a.balance < 0) account(a, caption: 'Overdrawn'),
+            for (final a in wealth.accounts) if (a.balance < 0) overdrawn(a),
             if (sheet.held > 0) _Row(icon: WebIcons.user, title: 'Held for people', amount: _money(sheet.held)),
           ],
           add: 'Add a loan',

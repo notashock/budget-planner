@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:budget_mobile/models/wealth.dart';
 import 'package:budget_mobile/providers/budget_provider.dart';
 import 'package:budget_mobile/screens/goals_screen.dart';
+import 'package:budget_mobile/widgets/app_dock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -55,6 +56,33 @@ void main() {
     }
     expect(find.text('Headphones'), findsOneWidget);
     expect(find.text('Overdrawn'), findsNothing);
+  });
+
+  testWidgets('money in accounts splits into savings and the rest, each opening its own tab', (tester) async {
+    final page = recorded();
+    page['sheet'] = {...page['sheet'] as Map, 'inAccounts': 5000000, 'savings': 1500000, 'minimumBalance': 1000000, 'goalSavings': 500000, 'everyday': 3500000};
+    page['plan'] = {
+      ...page['plan'] as Map,
+      'steps': [
+        {'kind': 'goals', 'count': 2, 'target': 3000000, 'now': 0, 'monthly': 200000, 'needed': 500000},
+      ],
+    };
+    final asked = <String>[];
+    void listen() {
+      if (tabRequest.value != null) asked.add(tabRequest.value!);
+    }
+
+    tabRequest.addListener(listen);
+    addTearDown(() {
+      tabRequest.removeListener(listen);
+      tabRequest.value = null;
+    });
+    await open(tester, page: page);
+    expect(find.text('₹10,000 minimum · ₹5,000 goals'), findsOneWidget);
+    expect(find.text('2 to buy · ₹30,000 · needs ₹5,000 a month'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('wealth-savings')));
+    await tester.tap(find.byKey(const ValueKey('wealth-everyday')));
+    expect(asked, ['Plan', 'Accounts']);
   });
 
   testWidgets('fits a narrow phone with large text', (tester) async {

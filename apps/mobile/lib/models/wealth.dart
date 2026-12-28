@@ -65,10 +65,16 @@ class Wealth {
 
 /// Minor units throughout.
 class BalanceSheet {
-  final int savings, investments, loggedInvestments, assets, lent, owned, held, owed, netWorth;
+  /// [savings] is what Plan keeps back: [minimumBalance] and [goalSavings]. With [everyday] it makes [inAccounts].
+  final int inAccounts, savings, minimumBalance, goalSavings, everyday;
+  final int investments, loggedInvestments, assets, lent, owned, held, owed, netWorth;
 
   const BalanceSheet({
+    required this.inAccounts,
     required this.savings,
+    required this.minimumBalance,
+    required this.goalSavings,
+    required this.everyday,
     required this.investments,
     required this.loggedInvestments,
     required this.assets,
@@ -82,7 +88,11 @@ class BalanceSheet {
   factory BalanceSheet.fromJson(Object? source) {
     final r = JsonReader('BalanceSheet', source);
     return BalanceSheet(
+      inAccounts: r.money('inAccounts'),
       savings: r.money('savings'),
+      minimumBalance: r.money('minimumBalance'),
+      goalSavings: r.money('goalSavings'),
+      everyday: r.money('everyday'),
       investments: r.money('investments'),
       loggedInvestments: r.money('loggedInvestments'),
       assets: r.money('assets'),
@@ -138,6 +148,9 @@ class PlanStep {
   final double monthsHeld;
   final int monthsWanted;
   final int count;
+
+  /// What goals with a date need a month; Plan sets it aside.
+  final int needed;
   final double rate;
 
   const PlanStep({
@@ -150,6 +163,7 @@ class PlanStep {
     this.monthsHeld = 0,
     this.monthsWanted = 0,
     this.count = 0,
+    this.needed = 0,
     this.rate = 0,
   });
 
@@ -165,6 +179,7 @@ class PlanStep {
       monthsHeld: r.optDouble('monthsHeld') ?? 0,
       monthsWanted: r.optInt('monthsWanted') ?? 0,
       count: r.optInt('count') ?? 0,
+      needed: r.optMoney('needed') ?? 0,
       rate: r.optDouble('rate') ?? 0,
     );
   }

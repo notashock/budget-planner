@@ -1,6 +1,6 @@
 # 0098: A balance sheet on the Wealth tab, with next steps worked out by rules
 
-Status: proposed (asked for by Ashok, 28 Dec 2026).
+Status: proposed (asked for by Ashok, 28 Dec 2026; one set of figures with Plan, Goals and Accounts asked for the same day).
 
 ## Context
 
@@ -15,6 +15,17 @@ Ashok asked for the Goals screen to show their balance sheet (savings, assets, i
 - Money logged as invested in Transactions counts as an investment at the amount logged. A holding can say it includes that money, so it is not counted twice.
 - Net worth = accounts + investments + assets + money lent, less loans, billed card dues, overdrawn accounts and money held for people. Unbilled card spending stays a notice only (ADR 0083).
 - The total on Accounts and in Details counts only accounts and billed cards, so it is now labelled **Net cash**. Its sum has not changed.
+
+### The same figures as Plan, Goals and Accounts
+
+- **Savings** are not all the money in accounts. They are what Plan keeps back: the month's **minimum balance** (ADR 0084) plus **goal savings**. The server runs Plan's own simulation for them, so the two screens cannot disagree. The rest of the money in accounts is for bills and spending. Net worth is not affected by this split.
+- Without months there is no plan, so savings are the default safety floor or the accounts' own minimums, and goals set nothing aside.
+- A goal may have a date ("Wanted by"), on both apps, and none by default. Only a goal with a date sets money aside on Plan. Android's form used to put today's date on every new goal, which held back its full price in that month; web could not set a date at all.
+- In the next steps, goals with a date get the share Plan sets aside for them first, right after what is overdue. When the month cannot cover it, the step says what they need.
+- "Now" amounts leave out unpaid bills and goal savings, so they never spend money Plan has promised elsewhere.
+- Goals are judged by the server alone. Web used to judge them again with other inputs and showed another shortfall than Android.
+- A goal whose date is in a later month is scheduled on the recommended date of the month it is bought in, not on a date outside it.
+- Plan's split and Wealth's savings open each other; the money for bills and spending opens Accounts.
 
 ### Next steps
 

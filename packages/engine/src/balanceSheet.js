@@ -49,8 +49,10 @@ export function getLoggedInvestments(entries = [], holdings = []) {
  * @param {{ held?: number, lent?: number }} params.personFunds - Held & Lent totals
  * @param {Array} params.holdings - kind, value, monthlyIncome, coversEntriesTo
  * @param {Array} params.entries - settled entries, for investments no holding includes
+ * @param {{ minimum?: number, goals?: number }} params.setAside - what Plan keeps back today: the
+ *   minimum balance (the month's savings, ADR 0084) and this month's share of dated goals
  */
-export function buildBalanceSheet({ accounts = [], cards = [], personFunds = {}, holdings = [], entries = [] } = {}) {
+export function buildBalanceSheet({ accounts = [], cards = [], personFunds = {}, holdings = [], entries = [], setAside = {} } = {}) {
   const { total: accountsNet, cash, lent, cardsOwed, held } = getNetWorth({ accounts, cards, personFunds });
   const valueOf = (kind) => sum(holdings.filter((h) => h.kind === kind).map((h) => Math.max(0, toInt(h.value))));
   const logged = getLoggedInvestments(entries, holdings);
@@ -60,13 +62,21 @@ export function buildBalanceSheet({ accounts = [], cards = [], personFunds = {},
   // An overdrawn account is money owed, not less money owned
   const balances = accounts.filter((a) => a && !a.isArchived && a.type !== 'credit_card').map((a) => toInt(a.currentBalance));
   const overdrawn = sum(balances.filter((b) => b < 0).map((b) => -b));
+  const inAccounts = cash + overdrawn;
+  const minimumBalance = Math.min(inAccounts, Math.max(0, toInt(setAside.minimum)));
+  const goalSavings = Math.min(inAccounts - minimumBalance, Math.max(0, toInt(setAside.goals)));
   return {
-    savings: cash + overdrawn,
+    inAccounts,
+    // The same savings as on Plan; the rest of the accounts is for bills and everyday spending
+    savings: minimumBalance + goalSavings,
+    minimumBalance,
+    goalSavings,
+    everyday: inAccounts - minimumBalance - goalSavings,
     investments,
     loggedInvestments: logged,
     assets,
     lent,
-    owned: cash + overdrawn + investments + assets + lent,
+    owned: inAccounts + investments + assets + lent,
     overdrawn,
     cardsOwed,
     loans,

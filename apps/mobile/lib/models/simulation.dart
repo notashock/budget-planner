@@ -243,6 +243,9 @@ class SimulationResult {
   /// The engine's date of [lowestBalance] (held money excluded), when it sent one.
   final String? lowestDate;
 
+  /// The minimum balance the engine used, when it sent one: the month's, or the accounts' own.
+  final int? safetyFloor;
+
   SimulationResult({
     required this.openingBalance,
     required this.closingBalance,
@@ -267,6 +270,7 @@ class SimulationResult {
     this.daysElapsed,
     this.daysInMonth,
     this.lowestDate,
+    this.safetyFloor,
   });
 
   factory SimulationResult.fromJson(Map<String, dynamic> json) {
@@ -322,6 +326,7 @@ class SimulationResult {
       daysElapsed: json['daysElapsed'] is num ? (json['daysElapsed'] as num).toInt() : null,
       daysInMonth: json['daysInMonth'] is num ? (json['daysInMonth'] as num).toInt() : null,
       lowestDate: json['lowestDate'] is String && (json['lowestDate'] as String).isNotEmpty ? json['lowestDate'] as String : null,
+      safetyFloor: json['safetyFloor'] is num ? (json['safetyFloor'] as num).round() : null,
     );
   }
 }

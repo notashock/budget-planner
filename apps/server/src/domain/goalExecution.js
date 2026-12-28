@@ -187,7 +187,10 @@ export const GoalExecution = {
       throw new NotFoundError('Associated month not found');
     }
 
-    let scheduledDate = payload.date || payload.plannedDate || payload.scheduledDate || goal.targetDate;
+    let scheduledDate = payload.date || payload.plannedDate || payload.scheduledDate;
+    // The date it is wanted by, if this month can hold it: a later one is only what it is saved up for
+    const inMonth = (d) => d >= (month.startDate || `${month.year}-${pad(month.month)}-01`) && d <= (month.endDate || `${month.year}-${pad(month.month)}-31`);
+    if (!scheduledDate && month && goal.targetDate && goal.targetDate >= todayIso() && inMonth(goal.targetDate)) scheduledDate = goal.targetDate;
     if (!scheduledDate && !month) scheduledDate = todayIso();
     if (!scheduledDate) {
       try {
@@ -280,6 +283,7 @@ export const GoalExecution = {
     if (payload.name) updates.name = String(payload.name).trim();
     if (payload.targetAmount !== undefined) updates.targetAmount = Math.round(Number(payload.targetAmount));
     if (payload.priority !== undefined) updates.priority = Number(payload.priority);
+    if (payload.targetDate !== undefined) updates.targetDate = payload.targetDate || null;
     if (payload.status) updates.status = payload.status;
     if (payload.fundingAccountId !== undefined) {
       if (payload.fundingAccountId) {

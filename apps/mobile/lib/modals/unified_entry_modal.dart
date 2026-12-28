@@ -198,6 +198,9 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
   // Date selection for one-time items, transactions, transfers, income, and goals
   late DateTime _selectedDate;
 
+  /// The date a goal is wanted by. With one, Plan sets a share aside each month; null is no date.
+  DateTime? _goalDate;
+
   // Category Selection
   /// Built-in categories; learned ones (see CategoryBook) rank above them.
   final List<String> _quickCategories = defaultSpendCategories;
@@ -540,6 +543,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
     _setAmountText(g.targetAmount);
     _nameCtrl.text = g.name;
     _goalPriority = g.priority.rank;
+    _goalDate = g.targetDate == null ? null : DateTime.tryParse(g.targetDate!);
   }
 
   // Save helpers: update when editing, create otherwise.
@@ -603,6 +607,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
           'name': payload['name'],
           'targetAmount': payload['targetAmount'],
           'priority': payload['priority'],
+          'targetDate': payload['targetDate'],
         })
       : budget.addGoal(payload);
 
@@ -1070,8 +1075,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
                           try {
                             final parsed = DateTime.parse(goalRec.recommendedDate!);
                             setState(() {
-                              _selectedDate = parsed;
-                              _dayCtrl.text = '${parsed.day}';
+                              _goalDate = parsed;
                             });
                           } catch (_) {}
                         },
@@ -1482,7 +1486,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
       ],
       if (!isRecurring) ...[
         const SizedBox(height: 14),
-        _dateRail(isGoal ? 'Target date' : 'When'),
+        isGoal ? _wantedByRail() : _dateRail('When'),
       ],
       if (_needsPlace) ...[
         const SizedBox(height: 14),
@@ -1606,11 +1610,38 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
         onSelected: (id) => setState(() => onPick(accounts.firstWhere((a) => a.id == id))),
       );
 
+  Widget _wantedByRail() {
+    final t = _today;
+    final presets = {'No date': null, 'In 3 months': DateTime(t.year, t.month + 3, t.day), 'In 6 months': DateTime(t.year, t.month + 6, t.day)};
+    final preset = presets.entries.where((e) => e.value == _goalDate).firstOrNull;
+    final custom = preset == null ? formatDisplayDate(_formatDateYmd(_goalDate!), includeWeekday: false) : null;
+    return ChoiceRail<String>(
+      label: 'Wanted by',
+      value: preset?.key,
+      options: [for (final name in presets.keys) RailOption(name, name, key: ValueKey('entry-goal-$name'))],
+      onSelected: (name) => setState(() => _goalDate = presets[name]),
+      trailing: [
+        RailChip(
+          key: const ValueKey('entry-goal-date'),
+          icon: Icons.event_outlined,
+          label: custom ?? 'Other…',
+          semanticsLabel: 'Wanted by: ${custom ?? 'pick another date'}',
+          selected: custom != null,
+          onTap: () async {
+            final start = _goalDate == null || _goalDate!.isBefore(t) ? t : _goalDate!;
+            final picked = await showAppDatePicker(context, start, firstDate: t);
+            if (picked != null) setState(() => _goalDate = DateTime(picked.year, picked.month, picked.day));
+          },
+        ),
+      ],
+    );
+  }
+
   /// Today / Yesterday (or Tomorrow for a plan) as pills, and "Other…" for
   /// the calendar, which then shows the picked date.
   Widget _dateRail(String label) {
     final t = _today;
-    final logged = _activeType != EntryType.item && _activeType != EntryType.goal;
+    final logged = _activeType != EntryType.item;
     final presets = logged
         ? [t, DateTime(t.year, t.month, t.day - 1), DateTime(t.year, t.month, t.day - 2)]
         : [t, DateTime(t.year, t.month, t.day + 1)];
@@ -1815,7 +1846,10 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
         'Repeat': recurring ? 'Monthly' : 'One-time',
         if (recurring) 'Rollover': _isFixed ? 'Fixed' : 'Variable',
       },
-      if (_activeType == EntryType.goal) 'Priority': const ['High', 'Medium', 'Low'][_goalPriority.clamp(0, 2)],
+      if (_activeType == EntryType.goal) ...{
+        'Priority': const ['High', 'Medium', 'Low'][_goalPriority.clamp(0, 2)],
+        'Wanted by': _goalDate == null ? 'No date' : _formatDateYmd(_goalDate!),
+      },
     };
   }
 
@@ -2366,7 +2400,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
           'name': name,
           'targetAmount': amt,
           'priority': _goalPriority,
-          'targetDate': dateStr,
+          'targetDate': _goalDate == null ? null : _formatDateYmd(_goalDate!),
         });
       } else if (_activeType == EntryType.transfer) {
         final toCard = _moveTarget == 'card';

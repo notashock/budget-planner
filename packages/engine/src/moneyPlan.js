@@ -115,8 +115,11 @@ export function getMoneyPattern({ entries = [], periods = [], today }) {
  * @param {number} params.minimumBalance - the month's savings (ADR 0084)
  * @param {Array} params.holdings - loans with value and rate; deposits count as reserve
  * @param {Array} params.goals - open goals: id, name, targetAmount
+ * @param {number} params.committed - bills still to be paid this month, as Plan holds them back
+ * @param {{ total: number, items: Array }} params.goalReserve - getGoalMonthlyReserve's answer: what
+ *   goals with a date need each month. Plan keeps it back already, so it comes before the other steps.
  */
-export function planMoney({ pattern, sheet, minimumBalance = 0, holdings = [], goals = [] }) {
+export function planMoney({ pattern, sheet, minimumBalance = 0, holdings = [], goals = [], committed = 0, goalReserve = { total: 0, items: [] } }) {
   if (!pattern) return null;
   const { needs, wants, income } = pattern;
   const steps = [];
@@ -128,10 +131,10 @@ export function planMoney({ pattern, sheet, minimumBalance = 0, holdings = [], g
   };
 
   // Money in hand that is the user's own: what is held for others or billed on cards is spoken for
-  const own = sheet.savings - sheet.overdrawn - sheet.held - sheet.cardsOwed;
+  const own = sheet.inAccounts - sheet.overdrawn - sheet.held - sheet.cardsOwed;
   const deposits = sum(holdings.filter((h) => h.kind === 'investment' && h.type === 'deposit').map((h) => Math.max(0, toInt(h.value))));
   // Reserve: the minimum balance set aside, or all that is left after a usual month's spending
-  const inAccounts = Math.max(0, Math.min(own, toInt(minimumBalance)), own - needs - wants);
+  const inAccounts = Math.max(0, Math.min(own - committed, toInt(minimumBalance)), own - sheet.goalSavings - Math.max(needs + wants, committed));
   const reserve = inAccounts + deposits;
   const reserveMonths = pattern.isUneven ? PLAN_RULES.unevenReserveMonths : PLAN_RULES.reserveMonths;
   const starter = needs * PLAN_RULES.starterMonths;
@@ -161,6 +164,10 @@ export function planMoney({ pattern, sheet, minimumBalance = 0, holdings = [], g
   const short = Math.max(0, -own);
   if (short > 0) add({ kind: 'overdue', owed: short, monthly: take(roundUp(short)) });
 
+  // Goals with a date keep the share Plan holds back for them
+  const forDated = Math.min(pool, goalReserve.total);
+  pool -= forDated;
+
   // 3. One month of needs
   const starterGap = Math.max(0, starter - reserve);
   const costly = holdings
@@ -178,9 +185,11 @@ export function planMoney({ pattern, sheet, minimumBalance = 0, holdings = [], g
 
   // 5. The full reserve
   const paidNow = sum(steps.map((s) => (s.kind === 'loan' ? s.now : 0)));
-  const reserveGap = Math.max(0, target - (reserve - paidNow) - toReserve);
+  // What the loans before it leave
+  const kept = reserve - paidNow;
+  const reserveGap = Math.max(0, target - kept - toReserve);
   toReserve += take(Math.min(roundUp(reserveGap), pool * PLAN_RULES.reservePace));
-  const reserveStep = { kind: 'reserve', have: reserve, target, monthsHeld: needs > 0 ? Math.floor((reserve / needs) * 10) / 10 : null, monthsWanted: reserveMonths, monthly: toReserve };
+  const reserveStep = { kind: 'reserve', have: kept, target, monthsHeld: needs > 0 ? Math.floor((kept / needs) * 10) / 10 : null, monthsWanted: reserveMonths, monthly: toReserve };
   if (starterGap > 0) {
     // Before the loans, which it goes ahead of
     const at = steps.findIndex((s) => s.kind === 'loan');
@@ -192,11 +201,16 @@ export function planMoney({ pattern, sheet, minimumBalance = 0, holdings = [], g
 
   // 6. Goals get a share, and investing the rest: what grows comes before what is bought
   const idle = Math.max(0, Math.min(inAccounts - paidNow, reserve - paidNow - target));
-  const wish = sum(goals.map((g) => Math.max(0, toInt(g.targetAmount))));
-  const forGoals = take(Math.min(roundUp(wish), pool * PLAN_RULES.goalPace));
+  const priceOf = (list) => sum(list.map((g) => Math.max(0, toInt(g.targetAmount))));
+  const dated = new Set(goalReserve.items.map((i) => i.goal.id));
+  const wish = priceOf(goals);
+  const undated = priceOf(goals.filter((g) => !dated.has(g.id)));
+  const forGoals = take(Math.min(roundUp(undated), pool * PLAN_RULES.goalPace));
   const canInvest = starterGap === 0 && short === 0;
   add({ kind: 'invest', has: sheet.investments, already: pattern.invested, now: canInvest ? Math.max(0, idle - wish) : 0, monthly: pool });
-  add({ kind: 'goals', count: goals.length, target: wish, monthly: forGoals });
+  // To the rupee, so a dated goal's share reads the same as on Plan
+  const goalMonthly = forDated + forGoals;
+  if (goalMonthly > 0) steps.push({ kind: 'goals', count: goals.length, target: wish, needed: goalReserve.total, now: 0, monthly: goalMonthly });
 
   return { ...summary, steps };
 }

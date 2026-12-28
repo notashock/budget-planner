@@ -1,10 +1,12 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { AccountChips } from '../components/AccountChips.jsx';
-import { formatCurrency, formatDisplayDate, evaluateGoalsWithReservation } from '@budget/engine';
+import { formatCurrency, formatDisplayDate } from '@budget/engine';
 import { PlusIcon, AlertTriangleIcon, CheckCircleIcon, CalendarIcon } from '../components/Icons.jsx';
 import { ScreenHeader } from '../components/ScreenHeader.jsx';
 import { AnimatedModal } from '../components/AnimatedModal.jsx';
 import { CycleButton } from '../components/ui/CycleButton.jsx';
+import { DatePicker } from '../components/DatePicker.jsx';
+import { localTodayIso } from '../utils/localDate.js';
 import { GoalEditForm } from '../components/GoalEditForm.jsx';
 import { ActionMenu } from '../components/ActionMenu.jsx';
 import { recommendationNotes } from '../utils/recommendationNotes.js';
@@ -25,18 +27,18 @@ const priorityLabel = (p) => (p === 0 ? 'High' : p === 1 ? 'Medium' : 'Low');
  *
  * Goals (redesign §4.4): a "Ready to buy" shelf (fits this month without dropping below the
  * minimum), then Saving, Scheduled and Later lists. ＋ opens the new-goal sheet; a row opens
- * the goal's own page with its one action. Without a month (variable income, ADR 0082) each
- * goal is checked by the server against the money there is today.
+ * the goal's own page with its one action. The server checks each goal: against the month's plan,
+ * or without a month (variable income, ADR 0082) against the money there is today.
  */
 export function GoalsScreen({
   month,
   goals = [],
-  items = [],
-  transactions = [],
   simulation = null,
   bankAccounts = [],
   wallets = [],
   isReviewMode = false,
+  onOpenPlan,
+  onOpenAccounts,
   onCreateGoal,
   onConvertGoalToItem,
   onDeferGoal,
@@ -51,6 +53,7 @@ export function GoalsScreen({
   const [goalName, setGoalName] = useState('');
   const [goalAmount, setGoalAmount] = useState('');
   const [priority, setPriority] = useState(0);
+  const [wantedBy, setWantedBy] = useState('');
   const [goalError, setGoalError] = useState('');
   const [goalSubmitting, setGoalSubmitting] = useState(false);
   const goalSubmittingRef = useRef(false);
@@ -63,8 +66,10 @@ export function GoalsScreen({
   const [wealthRequest, setWealthRequest] = useState(0);
   // The open form: { kind, holding: the one being edited or null }
   const [form, setForm] = useState(null);
-  // Entries move balances, and goals are part of the plan
-  const wealthKey = [...bankAccounts, ...wallets].map((a) => a.currentBalance).concat(goals.map((g) => `${idOf(g)}${g.status}${g.targetAmount}`)).join(',');
+  // Entries and bills move balances and what Plan holds back, and goals are part of the plan
+  const held = simulation?.safeVelocity;
+  const wealthKey = [...bankAccounts, ...wallets].map((a) => a.currentBalance).concat(goals.map((g) => `${idOf(g)}${g.status}${g.targetAmount}${g.targetDate}`),
+    simulation?.todayBalance, simulation?.safetyFloor, held?.committedUpcomingItems, held?.goalReserve, held?.heldReserve, held?.cardReserve).join(',');
   useEffect(() => {
     if (isReviewMode) return undefined;
     let live = true;
@@ -87,32 +92,6 @@ export function GoalsScreen({
   const currencySymbol = month?.currencySymbol || '₹';
   const money = (v) => formatCurrency(v, currencySymbol, 100, { decimals: 0 });
 
-  // Each goal checked against the running balance, in priority order
-  const evaluatedGoals = useMemo(() => {
-    if (!month) return goals;
-    return evaluateGoalsWithReservation({
-      settings: {
-        openingBalance: month.openingBalance,
-        incomeAmount: month.incomeAmount,
-        incomeCreditDate: month.incomeCreditDate,
-        incomeCreditDay: month.incomeCreditDay,
-        safetyFloor: month.safetyFloor,
-        unplannedAllowance: simulation?.safeVelocity?.freeSurplus || 0,
-        currentDay: new Date().getDate(),
-        scale: 100
-      },
-      items,
-      month: { year: month.year, month: month.month },
-      goals,
-      transactions,
-      transfers: simulation?.transfers || [],
-      accounts: [
-        ...bankAccounts.map((b) => ({ ...b, type: 'bank' })),
-        ...wallets.map((w) => ({ ...w, type: 'wallet' }))
-      ]
-    });
-  }, [goals, month, items, transactions, simulation, bankAccounts, wallets]);
-
   const kindOf = (g) => {
     if (PAST.has(g.status)) return 'past';
     if (g.status === 'scheduled' || g.status === 'ready') return 'scheduled';
@@ -120,8 +99,8 @@ export function GoalsScreen({
     return g.recommendation?.feasible && g.recommendation?.recommendedDate ? 'ready' : 'saving';
   };
   const groups = { ready: [], saving: [], scheduled: [], later: [], past: [] };
-  evaluatedGoals.forEach((g) => groups[kindOf(g)].push(g));
-  const openGoal = openId ? evaluatedGoals.find((g) => String(idOf(g)) === String(openId)) : null;
+  goals.forEach((g) => groups[kindOf(g)].push(g));
+  const openGoal = openId ? goals.find((g) => String(idOf(g)) === String(openId)) : null;
   useBackLayer(Boolean(openGoal), () => setOpenId(null));
 
   const fundingName = (g) => {
@@ -160,6 +139,7 @@ export function GoalsScreen({
     setGoalError('');
     try {
       const payload = { name: goalName.trim(), targetAmount: Math.round(Number(goalAmount) * 100), priority: Number(priority) || 0 };
+      if (wantedBy) payload.targetDate = wantedBy;
       if (fundingSourceKey.startsWith('bank_')) {
         payload.fundingSourceType = 'bank';
         payload.fundingBankAccountId = fundingSourceKey.slice(5);
@@ -171,6 +151,7 @@ export function GoalsScreen({
       setGoalName('');
       setGoalAmount('');
       setPriority(0);
+      setWantedBy('');
       if (typeof requestClose === 'function') requestClose(); else setNewOpen(false);
     } catch (err) {
       setGoalError(err?.message || 'Could not save this goal. Please try again.');
@@ -343,6 +324,8 @@ export function GoalsScreen({
               wealth={wealth}
               currencySymbol={currencySymbol}
               onAdd={(kind) => setForm({ kind, holding: null })}
+              onOpenPlan={onOpenPlan}
+              onOpenAccounts={onOpenAccounts}
               onOpen={(holding) => setForm({ kind: holding.kind, holding })}
             >
               {goalLists}
@@ -424,6 +407,12 @@ export function GoalsScreen({
                     value={priority}
                     onChange={setPriority}
                   />
+                </div>
+              </div>
+              <div className="sheet-row">
+                <span className="sheet-row-label">Wanted by</span>
+                <div className="sheet-row-value">
+                  <DatePicker compact label="Wanted by" value={wantedBy} onChange={setWantedBy} minDate={localTodayIso()} placeholder="No date" />
                 </div>
               </div>
               {allAccounts.length > 0 && (

@@ -18,6 +18,16 @@
   border-top: 1px solid var(--border);
 }
 
+/* The split leads to Wealth: one target over all of it */
+.alloc-hit {
+  position: absolute;
+  inset: 0 -18px;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.alloc-hit:focus-visible { outline: 2px solid var(--brand); outline-offset: -4px; border-radius: var(--radius-md); }
+
 .mh-more { position: absolute; top: 16px; right: 16px; color: var(--text-muted); }
 
 .mh-hit {
@@ -175,6 +185,7 @@
 
 /* ---- Cash allocation: thin segmented bar + legend ---- */
 .alloc {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -194,10 +205,15 @@
 }
 
 .alloc-total {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   font-size: var(--fs-sm);
   font-weight: 600;
   color: var(--text);
 }
+
+.alloc-total svg { color: var(--text-muted); }
 
 .alloc-bar {
   display: flex;

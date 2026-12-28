@@ -966,10 +966,13 @@ export default function App() {
     }
   };
 
+  // A goal with a date sets money aside, so Plan's figures change with it
+  const reloadAfterGoal = () => (currentMonth ? loadMonthDetails(currentMonth.year, currentMonth.month) : loadGoals());
+
   const handleCreateGoal = async (data) => {
     try {
       await api.createGoal(currentMonth?.year, currentMonth?.month, data);
-      await loadGoals(currentMonth?.year, currentMonth?.month);
+      await reloadAfterGoal();
     } catch (err) {
       alert(err.message || 'Failed to create goal');
     }
@@ -981,7 +984,6 @@ export default function App() {
       if (currentMonth) {
         await loadMonthDetails(currentMonth.year, currentMonth.month);
         await loadAccounts();
-        await loadGoals(currentMonth.year, currentMonth.month);
       } else {
         await loadHistory();
       }
@@ -994,7 +996,7 @@ export default function App() {
   const handleDeferGoal = async (goalId) => {
     try {
       await api.deferGoal(goalId);
-      await loadGoals(currentMonth?.year, currentMonth?.month);
+      await reloadAfterGoal();
     } catch (err) {
       alert(err.message || 'Failed to defer goal');
     }
@@ -1003,7 +1005,7 @@ export default function App() {
   const handleReactivateGoal = async (goalId) => {
     try {
       await api.reactivateGoal(goalId);
-      await loadGoals(currentMonth?.year, currentMonth?.month);
+      await reloadAfterGoal();
     } catch (err) {
       alert(err.message || 'Failed to reactivate goal');
     }
@@ -1012,14 +1014,14 @@ export default function App() {
   // Edit a goal: name, price, priority, funding account. Throws so the form can show the error.
   const handleUpdateGoal = async (goalId, updates) => {
     await api.updateGoal(goalId, updates);
-    await loadGoals(currentMonth?.year, currentMonth?.month);
+    await reloadAfterGoal();
     setToast({ id: Date.now(), message: 'Goal updated' });
   };
 
   const handleDeleteGoal = async (goalId) => {
     try {
       await api.deleteGoal(goalId);
-      await loadGoals(currentMonth?.year, currentMonth?.month);
+      await reloadAfterGoal();
     } catch (err) {
       alert(err.message || 'Failed to delete goal');
     }
@@ -1528,6 +1530,7 @@ export default function App() {
                 monthMenu={monthMenu}
                 migrationEligible={migrationEligible}
                 isReviewMode={isReviewMode}
+                onOpenWealth={() => setActiveTab('goals')}
                 onOpenMigration={() => setMigrationModalOpen(true)}
                 onOpenUnifiedEntry={handleOpenUnifiedEntry}
                 irregularReport={currentMonth ? null : irregularReport}
@@ -1567,9 +1570,9 @@ export default function App() {
             <GoalsScreen
               month={currentMonth}
               goals={goals}
-              items={items}
-              transactions={transactions}
               simulation={activeSimulation}
+              onOpenPlan={() => setActiveTab('plan')}
+              onOpenAccounts={() => setActiveTab('accounts')}
               bankAccounts={bankAccounts}
               wallets={wallets}
               isReviewMode={isReviewMode}

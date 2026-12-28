@@ -51,7 +51,7 @@ function describeStep(step, money) {
     };
     case 'loan': return { title: `Pay off ${step.name}`, caption: `${step.rate}% · ${money(step.owed)} left` };
     case 'invest': return { title: 'Invest', caption: step.already > 0 ? `${money(step.already)} a month now` : null };
-    default: return { title: 'Goals', caption: `${step.count} to buy · ${money(step.target)}` };
+    default: return { title: 'Goals', caption: [`${step.count} to buy`, money(step.target), step.needed > step.monthly && `needs ${money(step.needed)} a month`].filter(Boolean).join(' · ') };
   }
 }
 
@@ -112,13 +112,12 @@ function UsualMonth({ pattern, money }) {
   );
 }
 
-/** The balance sheet's figures and lists. `onAdd(kind)` and `onOpen(holding)` open the form. */
-export function WealthPanel({ wealth, currencySymbol = '₹', onAdd, onOpen, children = null }) {
+/** The balance sheet's figures and lists. `onAdd(kind)` and `onOpen(holding)` open the form; the savings lead to Plan, which shows the same two figures. */
+export function WealthPanel({ wealth, currencySymbol = '₹', onAdd, onOpen, onOpenPlan = null, onOpenAccounts = null, children = null }) {
   const money = (v) => formatCurrency(v, currencySymbol, 100, { decimals: 0 });
   const { sheet, pattern, plan, accounts, cards, holdings } = wealth;
   const of = (kind) => holdings.filter((h) => h.kind === kind);
   const loans = of('loan');
-  const inHand = accounts.filter((a) => a.balance >= 0);
   const overdrawn = accounts.filter((a) => a.balance < 0);
   const accountIcon = (a) => (a.type === 'bank' ? BuildingLibraryIcon : WalletIcon);
   const holdingRow = (h, Icon) => (
@@ -166,12 +165,19 @@ export function WealthPanel({ wealth, currencySymbol = '₹', onAdd, onOpen, chi
       </div>
 
       <div className="acct-col">
-        <Section title="Savings" total={money(sheet.savings)}>
-          {inHand.length > 0 && (
-            <ul className="acct-inset">
-              {inHand.map((a) => <Row key={a.id} Icon={accountIcon(a)} title={a.name} amount={money(a.balance)} />)}
-            </ul>
-          )}
+        <Section title="In accounts" total={money(sheet.inAccounts)}>
+          <ul className="acct-inset">
+            <Row
+              Icon={BanknoteIcon}
+              title="Savings"
+              caption={sheet.goalSavings > 0
+                ? `${money(sheet.minimumBalance)} minimum · ${money(sheet.goalSavings)} goals`
+                : 'Minimum balance'}
+              amount={money(sheet.savings)}
+              onClick={onOpenPlan}
+            />
+            <Row Icon={WalletIcon} title="Bills and spending" amount={money(sheet.everyday)} onClick={onOpenAccounts} />
+          </ul>
         </Section>
 
         <Section title="Investments" total={money(sheet.investments)}>

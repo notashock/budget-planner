@@ -1,6 +1,10 @@
 {
   "sheet": {
-    "savings": 12037000,
+    "inAccounts": 12037000,
+    "savings": 500000,
+    "minimumBalance": 500000,
+    "goalSavings": 0,
+    "everyday": 11537000,
     "investments": 12000000,
     "loggedInvestments": 0,
     "assets": 6000000,

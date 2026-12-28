@@ -70,6 +70,14 @@ describe('SummaryCards components', () => {
   });
 
   describe('CashAllocationBar (in the safe to spend card)', () => {
+    it('opens Wealth without opening Details', () => {
+      const onToggleDetails = vi.fn(), onOpenWealth = vi.fn();
+      render(<MonthHealthHero onToggleDetails={onToggleDetails}><CashAllocationBar todayBalance={2040000} onOpenWealth={onOpenWealth} /></MonthHealthHero>);
+      fireEvent.click(screen.getByRole('button', { name: 'Open Wealth' }));
+      expect(onOpenWealth).toHaveBeenCalledTimes(1);
+      expect(onToggleDetails).not.toHaveBeenCalled();
+    });
+
     it('shares the hero card, outside the button that opens Details', () => {
       const onToggleDetails = vi.fn();
       const { container } = render(

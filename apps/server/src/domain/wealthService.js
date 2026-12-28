@@ -1,5 +1,5 @@
 import { and, asc, eq, inArray } from 'drizzle-orm';
-import { HOLDING_KINDS, HOLDING_TYPES, buildBalanceSheet, getMoneyPattern, planMoney } from '@budget/engine';
+import { HOLDING_KINDS, HOLDING_TYPES, buildBalanceSheet, buildCashAllocation, getGoalMonthlyReserve, getMoneyPattern, planMoney } from '@budget/engine';
 import { db } from '../db/index.js';
 import * as s from '../db/schema.js';
 import { isValidUuid } from '../middleware/auth.js';
@@ -9,6 +9,7 @@ import { todayIso } from '../utils/clock.js';
 import { CardService } from './cardService.js';
 import { PersonFundService } from './personFundService.js';
 import { accountMinimums } from './minimumBalance.js';
+import { MonthLifecycle } from './monthLifecycle.js';
 import { settledByCategory } from './reportsExecution.js';
 
 /**
@@ -73,15 +74,45 @@ async function loadHolding(userId, id) {
   return holding;
 }
 
-/** The minimum balance in force: the newest month's, else the user's default, else the accounts' own. */
-async function currentMinimumBalance(userId, periods) {
-  const today = todayIso();
-  const [latest] = periods
-    .filter((p) => !p.startDate || p.startDate <= today)
-    .sort((a, b) => b.year - a.year || b.month - a.month);
-  if (latest?.safetyFloor) return latest.safetyFloor;
-  const settings = await db.query.settings.findFirst({ where: eq(s.settings.userId, userId), columns: { defaultSafetyFloor: true } });
-  return settings?.defaultSafetyFloor || accountMinimums(userId);
+/** The month in force: the newest one that has started. */
+const currentMonth = (periods) => periods
+  .filter((p) => (p.startDate || `${p.year}-${String(p.month).padStart(2, '0')}-01`) <= todayIso())
+  .sort((a, b) => b.year - a.year || b.month - a.month)[0];
+
+/**
+ * What Plan holds back today, from Plan's own simulation, so the two screens can't disagree:
+ * the minimum balance, this month's share of dated goals and the bills still to be paid.
+ */
+async function heldBackOnPlan(userId, periods, goals, accounts) {
+  const month = currentMonth(periods);
+  if (!month) {
+    // Variable income (ADR 0082): Plan has no month, so goals set nothing aside
+    const [settings, minimums, planned] = await Promise.all([
+      db.query.settings.findFirst({ where: eq(s.settings.userId, userId), columns: { defaultSafetyFloor: true } }),
+      accountMinimums(userId),
+      db.query.transactions.findMany({
+        columns: { amount: true, plannedAmount: true },
+        where: and(eq(s.transactions.userId, userId), inArray(s.transactions.status, ['planned', 'scheduled']), eq(s.transactions.isIncome, false))
+      })
+    ]);
+    const minimumBalance = settings?.defaultSafetyFloor || minimums;
+    const committed = planned.reduce((total, t) => total + (t.plannedAmount ?? t.amount), 0);
+    return { minimumBalance, committed, setAside: { minimum: minimumBalance }, goalReserve: { total: 0, items: [] } };
+  }
+  const { simulation } = await MonthLifecycle.getMonthDetails(userId, month.year, month.month);
+  const { committedUpcomingItems: committed, goalReserve, heldReserve, cardReserve } = simulation.safeVelocity;
+  const kept = buildCashAllocation({
+    todayBalance: simulation.todayBalance, committedUpcomingItems: committed, safetyFloor: simulation.safetyFloor,
+    goalReserve, heldReserve, cardReserve
+  });
+  // Plan's balance is the one after today's unpaid bills
+  const balance = accounts.filter((a) => a.type !== 'credit_card').reduce((total, a) => total + a.currentBalance, 0);
+  return {
+    minimumBalance: simulation.safetyFloor,
+    committed: committed + Math.max(0, balance - simulation.todayBalance),
+    setAside: { minimum: kept.floorReserve, goals: kept.goalSavings },
+    goalReserve: getGoalMonthlyReserve(goals, month)
+  };
 }
 
 export const WealthService = {
@@ -98,15 +129,16 @@ export const WealthService = {
       PersonFundService.listFunds(userId),
       CardService.loadDebtByDate(userId),
       db.query.goals.findMany({
-        columns: { id: true, name: true, targetAmount: true },
+        columns: { id: true, name: true, targetAmount: true, targetDate: true, status: true },
         where: and(eq(s.goals.userId, userId), inArray(s.goals.status, OPEN_GOALS))
       })
     ]);
 
     const cards = debtOn(today);
-    const sheet = buildBalanceSheet({ accounts: allAccounts, cards, personFunds: funds.totals, holdings, entries });
+    const { setAside, ...heldBack } = await heldBackOnPlan(userId, periods, goals, allAccounts);
+    const sheet = buildBalanceSheet({ accounts: allAccounts, cards, personFunds: funds.totals, holdings, entries, setAside });
     const pattern = getMoneyPattern({ entries, periods, today });
-    const plan = planMoney({ pattern, sheet, minimumBalance: await currentMinimumBalance(userId, periods), holdings, goals });
+    const plan = planMoney({ pattern, sheet, holdings, goals, ...heldBack });
     const nameOf = new Map(allAccounts.map((a) => [a.id, a.name]));
     return {
       sheet,

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildBalanceSheet, getLoggedInvestments, getMoneyPattern, planMoney } from '../src/index.js';
+import { buildBalanceSheet, getLoggedInvestments, getGoalMonthlyReserve, getMoneyPattern, planMoney } from '../src/index.js';
 
 const rupees = (n) => n * 100;
 
@@ -18,13 +18,21 @@ describe('buildBalanceSheet', () => {
         { kind: 'investment', value: 10000, monthlyIncome: 50 },
         { kind: 'asset', value: 20000, monthlyIncome: 150 },
         { kind: 'loan', value: 8000 }
-      ]
+      ],
+      setAside: { minimum: 1500, goals: 250 }
     });
     expect(sheet).toMatchObject({
-      savings: 5000, overdrawn: 300, investments: 10000, assets: 20000, lent: 100, owned: 35100,
+      inAccounts: 5000, savings: 1750, minimumBalance: 1500, goalSavings: 250, everyday: 3250, overdrawn: 300, investments: 10000, assets: 20000, lent: 100, owned: 35100,
       cardsOwed: 400, loans: 8000, held: 200, owed: 8900, monthlyIncome: 200
     });
     expect(sheet.netWorth).toBe(sheet.owned - sheet.owed);
+  });
+
+  it('never keeps more as savings than the accounts hold', () => {
+    const of = (balance) => buildBalanceSheet({ accounts: [{ type: 'bank', currentBalance: balance }], setAside: { minimum: 1500, goals: 250 } });
+    expect(of(1600)).toMatchObject({ minimumBalance: 1500, goalSavings: 100, everyday: 0 });
+    expect(of(700)).toMatchObject({ minimumBalance: 700, goalSavings: 0, savings: 700, everyday: 0 });
+    expect(of(-700)).toMatchObject({ savings: 0, everyday: 0, overdrawn: 700, netWorth: -700 });
   });
 
   it('counts logged investments until a holding includes them, and never a goal purchase', () => {
@@ -85,8 +93,8 @@ describe('getMoneyPattern', () => {
 });
 
 describe('planMoney', () => {
-  const plan = ({ cash = 100000, holdings = [], goals = [], minimumBalance = 0, pattern = patternOf(), ...sheet } = {}) => planMoney({
-    pattern, holdings, goals, minimumBalance: rupees(minimumBalance),
+  const plan = ({ cash = 100000, holdings = [], goals = [], minimumBalance = 0, pattern = patternOf(), committed = 0, ...sheet } = {}) => planMoney({
+    pattern, holdings, goals, committed: rupees(committed), goalReserve: getGoalMonthlyReserve(goals, { year: 2026, month: 12 }), minimumBalance: rupees(minimumBalance),
     sheet: buildBalanceSheet({ accounts: [{ type: 'bank', currentBalance: rupees(cash) }], holdings, ...sheet })
   });
   const kinds = (p) => p.steps.map((s) => s.kind);
@@ -114,6 +122,7 @@ describe('planMoney', () => {
     // 50,000 past a usual month, 20,000 of it the first month of needs
     expect(step(p, 'loan')).toMatchObject({ id: 'p', now: rupees(30000), monthly: rupees(10000) });
     expect(kinds(p).filter((k) => k === 'loan')).toHaveLength(1);
+    expect(step(p, 'reserve')).toMatchObject({ have: rupees(20000), monthsHeld: 1 }); // what paying that leaves
     expect(monthly(p)).toBe(rupees(30000));
   });
 
@@ -121,6 +130,25 @@ describe('planMoney', () => {
     const p = plan({ cash: 60000, goals: [{ id: 'g', targetAmount: rupees(50000) }] });
     expect(kinds(p)).toEqual(['reserve', 'invest', 'goals']);
     expect(p.steps.map((s) => s.monthly)).toEqual([rupees(15000), rupees(10500), rupees(4500)]);
+  });
+
+  it('gives a goal with a date its share first, to the rupee, and other goals a part of the rest', () => {
+    const trip = { id: 't', targetAmount: rupees(100000), targetDate: '2027-02-15' }; // 3 months: 33,334 a month
+    const both = plan({ cash: 200000, goals: [{ ...trip, targetAmount: rupees(40000) }, { id: 'g', targetAmount: rupees(5000) }] });
+    const share = rupees(13334);
+    expect(step(both, 'goals')).toMatchObject({ count: 2, needed: share, monthly: share + rupees(4900) });
+    expect(rupees(30000) - monthly(both)).toBeLessThan(rupees(100)); // the rest is rounded to hundreds
+    // More than a month leaves over: all of it goes there, and nothing is promised twice
+    const short = plan({ cash: 200000, goals: [trip] });
+    expect(step(short, 'goals')).toMatchObject({ needed: rupees(33334), monthly: rupees(30000) });
+    expect(monthly(short)).toBe(rupees(30000));
+  });
+
+  it('never suggests using money that bills still need', () => {
+    const loan = { id: 'l', kind: 'loan', name: 'Card loan', value: rupees(90000), rate: 18 };
+    expect(step(plan({ cash: 80000, holdings: [loan] }), 'loan').now).toBe(rupees(30000));
+    expect(step(plan({ cash: 80000, holdings: [loan], committed: 55000 }), 'loan').now).toBe(rupees(5000));
+    expect(plan({ cash: 80000, minimumBalance: 50000, committed: 70000 }).reserve).toBe(rupees(10000));
   });
 
   it('invests what is idle past the full reserve, less what the goals need', () => {

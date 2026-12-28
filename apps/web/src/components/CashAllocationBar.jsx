@@ -1,5 +1,6 @@
 import React from 'react';
 import { formatCurrencyWhole, buildCashAllocation } from '@budget/engine';
+import { ChevronRightIcon } from './Icons.jsx';
 
 /** Whole rupees rounded down, so the bar never promises more money than there is. */
 const formatCurrency = (minor, symbol) => formatCurrencyWhole(Math.floor(minor / 100) * 100, symbol);
@@ -29,7 +30,8 @@ export function CashAllocationBar({
   heldReserve = 0,
   cardReserve = 0,
   freeSurplus,
-  currencySymbol = '₹'
+  currencySymbol = '₹',
+  onOpenWealth = null
 }) {
   const alloc = buildCashAllocation({ todayBalance, committedUpcomingItems, safetyFloor, goalReserve, heldReserve, cardReserve, freeSurplus });
 
@@ -49,9 +51,13 @@ export function CashAllocationBar({
 
   return (
     <div className="alloc">
+      {onOpenWealth && <button type="button" className="alloc-hit" onClick={onOpenWealth} aria-label="Open Wealth" />}
       <div className="alloc-head">
         <span className="alloc-title">After today's bills</span>
-        <span className="alloc-total tabular-nums">{formatCurrency(Math.max(0, todayBalance), currencySymbol)}</span>
+        <span className="alloc-total tabular-nums">
+          {formatCurrency(Math.max(0, todayBalance), currencySymbol)}
+          {onOpenWealth && <ChevronRightIcon size={16} />}
+        </span>
       </div>
 
       <div className="alloc-bar" role="img" aria-label={`Today's balance split: ${summary}`}>
