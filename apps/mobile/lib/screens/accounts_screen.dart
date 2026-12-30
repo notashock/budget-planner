@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/still_scroll_view.dart';
 import '../widgets/motion.dart';
 import 'package:provider/provider.dart';
 import '../providers/budget_provider.dart';
@@ -170,10 +171,9 @@ class _AccountsScreenState extends State<AccountsScreen> {
         );
 
     return Scaffold(
-      body: ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
+      body: StillScrollView.sections(
         padding: EdgeInsets.fromLTRB(14, 4, 14, MediaQuery.paddingOf(context).bottom + 16), // clears the dock
-        children: [...staggerIn([
+        sections: staggerIn([
           // Net cash hero (`.acct-hero`)
           Padding(
             padding: const EdgeInsets.only(bottom: 20),
@@ -196,7 +196,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
           list('Wallets', wallets, 'Add a wallet', () => showAccountForm(context, isBank: false)),
           CardsSection(reload: accountPanelsReload),
           HeldLentSection(reload: accountPanelsReload),
-        ])],
+        ]),
       ),
     );
   }

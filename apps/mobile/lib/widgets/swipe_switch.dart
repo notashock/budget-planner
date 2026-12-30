@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'fade.dart';
 import 'motion.dart';
 import 'springs.dart';
 
@@ -88,7 +89,7 @@ class _SwipeSwitchState extends State<SwipeSwitch> with SingleTickerProviderStat
         child: child,
         builder: (context, child) => FractionalTranslation(
           translation: Offset(_x.value, 0),
-          child: Opacity(opacity: (1 - _x.value.abs() / SwipeSwitch._away).clamp(0.0, 1.0), child: child),
+          child: Fade(opacity: (1 - _x.value.abs() / SwipeSwitch._away).clamp(0.0, 1.0), child: child),
         ),
       );
 

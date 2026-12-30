@@ -390,7 +390,9 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                       FadeSlideIn(
                         // With its day: an entry moved to another date folds out here and in there
                         key: ValueKey('${tx.id}@${g.label}'),
-                        child: ExpandingCard(
+                        // Built as it nears the screen, not for the whole month at once. The
+                        // screen's own context: a paid row's is gone before its Undo is.
+                        child: Builder(builder: (_) => ExpandingCard(
                           first: j == 0,
                           last: j == g.items.length - 1,
                           glow: Object.hash(tx.name, tx.note, tx.category, planned ? tx.displayAmount : links.netAmount(tx), tx.accountId, tx.location, tx.loggedAt),
@@ -405,7 +407,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                           child: planned
                               ? _plannedRow(context, p, tx, currency, names, grouped)
                               : _paidRow(context, p, tx, currency, names, links, grouped),
-                        ),
+                        )),
                       ),
                   ],
                 ],

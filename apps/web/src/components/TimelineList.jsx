@@ -217,7 +217,7 @@ export function TimelineList({
     transactions || []
   ), [processedEvents, transactions, todayOnly, todayStr]);
 
-  const [shownEvents, listEnd] = useGrowingList(filteredEvents, `${normSelectedId}|${todayOnly}`);
+  const [shownEvents, listEnd, grownTo] = useGrowingList(filteredEvents, `${normSelectedId}|${todayOnly}`);
 
   const [openId, setOpenId] = useState(null); // the card that is open, one at a time
 
@@ -301,7 +301,7 @@ export function TimelineList({
       ) : (
         <MotionList
           version={shownEvents.map((evt, i) => `${rowIds[i]}:${rowValue(evt)}`).join('|')}
-          still={`${normSelectedId}|${month?.year}-${month?.month}`}
+          still={`${normSelectedId}|${month?.year}-${month?.month}|${grownTo}`}
         >
         <div className="timeline-list apple-tx-group tx-cards-container timeline-grouped">
           {shownEvents.map((evt, idx) => {

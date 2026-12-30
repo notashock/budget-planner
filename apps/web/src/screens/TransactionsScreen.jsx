@@ -7,7 +7,7 @@ import { ScreenHeader } from '../components/ScreenHeader.jsx';
 import { AnimatedModal } from '../components/AnimatedModal.jsx';
 import { ReclassifyHeldLentModal } from '../components/ReclassifyHeldLentModal.jsx';
 import { SettleSheet, needsPayDetails } from '../components/SettleSheet.jsx';
-import { useGrowingList } from '../hooks/useGrowingList.jsx';
+import { GrowingList } from '../hooks/useGrowingList.jsx';
 import { SpendingCard } from '../components/SpendingCard.jsx';
 import { RefundRows, RefundTag } from '../components/RefundRows.jsx';
 import { TransactionDetails } from '../components/TransactionDetails.jsx';
@@ -318,7 +318,6 @@ export function TransactionsScreen({
 
   // Only the open tab is drawn, and a long one in steps
   const listKey = [activeSegment, selectedAccountFilter, plannedFilter, sortBy, deferredSearch].join('|');
-  const [shownRows, listEnd] = useGrowingList(activeSegment === 'planned' ? displayedPlanned : displayedSuccessful, listKey);
 
   // Without a month the list is the whole history, loaded a part at a time
   const earlierEntries = onLoadEarlier && (
@@ -543,10 +542,12 @@ export function TransactionsScreen({
     );
   };
 
-  const renderList = (list, getDate, renderRow, planned) => (
+  const renderList = (all, getDate, renderRow, planned, after) => (
+    <GrowingList list={all} resetKey={listKey} renderRow={renderRow} after={after}>
+    {(list, draw, grownTo) => (
     <MotionList
       version={list.map((tx) => `${idOf(tx)}:${getDate(tx)}:${rowValue(tx, links.netAmount(tx))}`).join('|')}
-      still={`${listKey}|${month?.year}-${month?.month}`}
+      still={`${listKey}|${month?.year}-${month?.month}|${grownTo}`}
     >
     <div className={`tx-list${planned ? ' planned' : ''}`}>
       <div className="tx-col-head" aria-hidden="true">
@@ -557,11 +558,13 @@ export function TransactionsScreen({
       {groupsFor(list, getDate, planned).map((group) => (
         <section key={group.key} className="tx-day" aria-label={group.label || 'Transactions'}>
           {group.label && <h3 data-row={`day-${group.key}`} className={`tx-day-header${group.overdue ? ' overdue' : ''}`}>{group.label}</h3>}
-          {group.items.map(renderRow)}
+          {group.items.map(draw)}
         </section>
       ))}
     </div>
     </MotionList>
+    )}
+    </GrowingList>
   );
 
   return (
@@ -664,9 +667,8 @@ export function TransactionsScreen({
               <div className="apple-tx-empty-title tx-empty-text">Nothing here yet</div>
               <p className="apple-tx-empty-sub">No paid transactions match this filter.</p>
             </div>
-          ) : renderList(shownRows, (tx) => tx.date, renderPaidRow, false)}
-          {listEnd}
-          {!listEnd && earlierEntries}
+          ) : renderList(displayedSuccessful, (tx) => tx.date, renderPaidRow, false, earlierEntries)}
+          {displayedSuccessful.length === 0 && earlierEntries}
         </div>
       ) : (
         <div id="panel-planned" role="tabpanel" aria-labelledby="tab-planned">
@@ -675,8 +677,7 @@ export function TransactionsScreen({
               <div className="apple-tx-empty-title tx-empty-text">All settled</div>
               <p className="apple-tx-empty-sub">No planned payments match this filter.</p>
             </div>
-          ) : renderList(shownRows, (tx) => tx.plannedDate || tx.date, renderPlannedRow, true)}
-          {listEnd}
+          ) : renderList(displayedPlanned, (tx) => tx.plannedDate || tx.date, renderPlannedRow, true)}
         </div>
       )}
 

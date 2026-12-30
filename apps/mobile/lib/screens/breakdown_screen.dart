@@ -8,6 +8,7 @@ import '../models/breakdown.dart';
 import '../providers/budget_provider.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_typography.dart';
+import '../widgets/still_scroll_view.dart';
 import '../widgets/breakdown_charts.dart';
 import '../widgets/category_rows.dart';
 import '../widgets/switcher.dart';
@@ -120,9 +121,9 @@ class _BreakdownScreenState extends State<BreakdownScreen> {
 
     return Scaffold(
       body: SafeArea(
-        child: ListView(
+        child: StillScrollView.sections(
           padding: const EdgeInsets.fromLTRB(14, 4, 14, 24),
-          children: [
+          sections: [
             Align(
               alignment: AlignmentDirectional.centerStart,
               child: TextButton(

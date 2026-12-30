@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/still_scroll_view.dart';
 import '../widgets/motion.dart';
 import 'package:provider/provider.dart';
 import '../providers/budget_provider.dart';
@@ -217,10 +218,9 @@ class _GoalsScreenState extends State<GoalsScreen> {
         }
 
         return Scaffold(
-          body: ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
+          body: StillScrollView.sections(
             padding: EdgeInsets.fromLTRB(14, 4, 14, MediaQuery.paddingOf(context).bottom + 16), // clears the dock
-            children: [...staggerIn([
+            sections: staggerIn([
               if (isPreview) WealthPreview(year: year, month: monthNumber),
               if (wealth != null) ...[
                 WealthHero(wealth.sheet),
@@ -263,7 +263,7 @@ class _GoalsScreenState extends State<GoalsScreen> {
                   onAdd: (kind) => _holding(context, kind),
                   onOpen: (h) => _holding(context, h.kind, h),
                 ),
-            ])],
+            ]),
           ),
         );
       },
