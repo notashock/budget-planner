@@ -1,5 +1,5 @@
 /**
- * What an investment or asset cost, is worth and gave back, from the entries linked to it (ADR 0100).
+ * What an investment or asset cost, is worth and gave back, from the entries linked to it (ADR 0101).
  * Nothing is stored twice: editing or deleting an entry changes these figures by itself.
  *
  * An entry's `holdingRole` is one of:

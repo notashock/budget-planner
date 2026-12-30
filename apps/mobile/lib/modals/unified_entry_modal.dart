@@ -31,6 +31,8 @@ import '../theme/app_form.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_palette.dart';
 import 'held_lent_modal.dart';
+import 'invest_form.dart';
+export 'invest_form.dart' show InvestPreset;
 import '../widgets/floor_breach_notice.dart';
 import '../widgets/app_date_picker.dart';
 import '../widgets/entry_summary_chips.dart';
@@ -45,7 +47,7 @@ import '../widgets/form_switch.dart';
 import '../widgets/haptics.dart';
 import 'edit_account_modal.dart' show showAccountForm;
 
-enum EntryType { transaction, income, item, goal, transfer }
+enum EntryType { transaction, income, item, goal, transfer, invest }
 
 /// Name saved for an entry: what the user typed, else the category (as on web),
 /// else the entry type's title. Never a generic "Entry".
@@ -109,6 +111,9 @@ class UnifiedEntryModal extends StatefulWidget {
   /// The place can be left empty: the phone's spot when the SMS came is used.
   final bool placeOptional;
 
+  /// Where the Invest form starts.
+  final InvestPreset? invest;
+
   const UnifiedEntryModal({
     super.key,
     this.initialType = EntryType.transaction,
@@ -120,6 +125,7 @@ class UnifiedEntryModal extends StatefulWidget {
     this.replaces,
     this.onSubmit,
     this.placeOptional = false,
+    this.invest,
   });
 
   @override
@@ -158,7 +164,11 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
   String _itemType = 'one-time'; // 'one-time' | 'recurring'
   bool _isFixed = false; // "Variable or not" toggle for planned expenses
   // Salary becomes the source once its window is known to be open (see _applySalaryWindow)
-  String _incSource = 'Other'; // 'Salary' | 'Freelance' | 'Bonus' | 'Investment' | 'Other'
+  String _incSource = CategoryBook.other;
+  // A new source is named under Other, like a category
+  bool _isCustomSource = false;
+  bool _sourceSuggested = false;
+  final _customSourceCtrl = TextEditingController();
   bool _sourceTouched = false;
   // When the next salary can be logged; null until loaded, or before any salary was credited
   SalaryWindow? _salaryWindow;
@@ -211,6 +221,31 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
         uses: CategoryLearner.uses ?? [...CategoryBook.usesFrom(budget.transactionModels), ...?_memory?.categoryUses()],
         defaults: _quickCategories,
       );
+
+  static const _salary = 'Salary';
+
+  /// Income sources ranked by use, without any that was never used.
+  ({List<String> top, List<String> rest}) _sources(BudgetProvider budget) => CategoryBook.rankSources([
+        ...CategoryLearner.incomeUses ?? CategoryBook.usesFrom(budget.transactionModels, isIncome: true),
+        ...?_memory?.sourceUses(),
+      ]);
+
+  /// Salary can be the source: never logged yet, or its window is open.
+  bool get _offersSalary => widget.onSubmit != null || _incSource == _salary || (_salaryWindow?.canLog ?? true);
+
+  /// The source being entered: a pill, or the name typed under "Other".
+  String _sourceFor(BudgetProvider budget) {
+    if (!_isCustomSource) return _incSource;
+    final known = _sources(budget);
+    final typed = CategoryBook.resolve(_customSourceCtrl.text, [...known.top, ...known.rest]);
+    return typed.isEmpty ? CategoryBook.other : typed;
+  }
+
+  /// The source used most, once any is in use; until then nothing is chosen for them.
+  String _firstSource(BudgetProvider budget) {
+    final isUsed = CategoryLearner.incomeUses != null || (_memory?.sourceUses().isNotEmpty ?? false);
+    return (isUsed ? _sources(budget).top.firstOrNull : null) ?? CategoryBook.other;
+  }
 
   List<String> _knownCategories(BudgetProvider budget) {
     final c = _categories(budget);
@@ -322,7 +357,9 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
     if (_isEditing) _editSnapshot = _editValues(budget);
     _placeAhead();
 
-    CategoryLearner.refresh(budget.api);
+    CategoryLearner.refresh(budget.api).then((_) {
+      if (mounted && !_isEditing) setState(() => _startSource(budget));
+    });
     // Remembered: the account used last time for this kind of entry
     EntryMemory.load().then((memory) {
       if (!mounted) return;
@@ -331,6 +368,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
       final fresh = widget.carry == null && widget.initialGoal == null;
       setState(() {
         if (!_categoryTouched) _selectedCategory = _categories(budget).top.firstOrNull ?? _selectedCategory;
+        _startSource(budget);
         // Tap-to-cycle controls start where this person usually leaves them
         if (fresh) {
           _itemType = memory.favouriteChoice('repeat', const ['one-time', 'recurring'], _itemType);
@@ -364,6 +402,12 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
     });
   }
 
+  /// Starts on the source used most, unless one was picked, suggested or carried over.
+  void _startSource(BudgetProvider budget) {
+    if (_sourceTouched || _sourceSuggested || _incSource == _salary) return;
+    _incSource = _firstSource(budget);
+  }
+
   bool get _isEditing => widget.initialTransaction != null || widget.initialGoal != null;
 
   /// Recorded spends a refund can be linked to, newest first.
@@ -374,6 +418,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
             t.id != editingId &&
             t.isSuccessful &&
             t.kind == TxKind.expense &&
+            t.holdingId == null &&
             t.origin != TxOrigin.salary &&
             // A fully refunded spend can't take another refund
             (_refundRemaining(budget, t) > 0 || t.id == _refundTargetId))
@@ -471,6 +516,8 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
 
   String get _editId => widget.initialTransaction?.id ?? widget.initialGoal?.id ?? '';
 
+  bool get _isInvest => _activeType == EntryType.invest;
+
   void _setAmountText(int minor) {
     final amt = minor.abs();
     if (amt > 0) _amountCtrl.text = _amountInput(amt);
@@ -481,6 +528,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
   void _prefillFromTransaction(BudgetProvider budget, Transaction t) {
     _setAmountText(t.isPlanned ? (t.plannedAmount ?? t.amount) : t.amount);
     _nameCtrl.text = t.name;
+    if (_isInvest) _nameCtrl.text = t.note;
     _setPlace(EntryPlace.of(t));
     final parsed = DateTime.tryParse(t.isPlanned ? t.dueDate : t.date);
     if (parsed != null) _selectedDate = parsed;
@@ -532,7 +580,10 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
       }
     }
     if (_activeType == EntryType.income) {
-      if (_incomeSources.contains(c.category)) _incSource = c.category;
+      if (c.category.isNotEmpty && c.category != CategoryBook.other) {
+        _incSource = c.category;
+        _sourceTouched = true;
+      }
     } else if (c.category.isNotEmpty) {
       _pickCategory(budget, c.category);
       _categoryTouched = true;
@@ -618,6 +669,16 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
 
   void _onDescriptionChanged(String value) {
     _clearError();
+    if (_activeType == EntryType.income && !_sourceTouched && _incSource != _salary) {
+      final source = suggestIncomeSource(value, model: CategoryLearner.incomeModel);
+      if (source != null || _sourceSuggested) {
+        setState(() {
+          _incSource = source ?? _firstSource(_budgetRef);
+          _sourceSuggested = source != null;
+        });
+      }
+      return;
+    }
     if (_categoryTouched) return;
     if (_activeType != EntryType.transaction && _activeType != EntryType.item) return;
     final suggested = suggestCategory(value, model: CategoryLearner.model, remembered: _memory?.categoryFor);
@@ -684,6 +745,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
     _dayCtrl.dispose();
     _floorCtrl.dispose();
     _customCategoryCtrl.dispose();
+    _customSourceCtrl.dispose();
     _amountFocus.dispose();
     super.dispose();
   }
@@ -801,7 +863,32 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
                           onSaved: () => Navigator.pop(context),
                           footer: _personFooter,
                         )),
-                      if (!_isPersonMove)
+                      if (_isInvest)
+                        FormSwitch(
+                          key: const ValueKey('entry-invest'),
+                          page: 200,
+                          enter: _switched,
+                          child: InvestForm(
+                            amount: _amountCtrl,
+                            note: _nameCtrl,
+                            preset: widget.invest,
+                            entry: widget.initialTransaction,
+                            initialDate: _selectedDate,
+                            initialAccountId: _selectedAccountId,
+                            onPicked: (date, accountId) {
+                              _selectedDate = date;
+                              final type = _accountTypeOf(budget, accountId);
+                              if (type == null) return;
+                              _accountType = type;
+                              _selectedAccountId = accountId;
+                            },
+                            onLoaded: () => setState(() => _editSnapshot = _editValues(budget)),
+                            onSaved: () => Navigator.pop(context),
+                            footer: _personFooter,
+                          ),
+                        ),
+                      if (_isInvest && _isEditing) _buildEditSummary(budget),
+                      if (!_isPersonMove && !_isInvest)
                         LayoutBuilder(
                           builder: (context, constraints) {
                             final isWide = constraints.maxWidth >= 700;
@@ -845,7 +932,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
 
               // Pinned footer with SafeArea
               _footerBar(
-                _isPersonMove
+                _isPersonMove || _isInvest
                     ? ValueListenableBuilder<HeldLentSave?>(
                         valueListenable: _personFooter,
                         builder: (context, save, _) => save == null ? const SizedBox(height: 50) : HeldLentFooter(save),
@@ -973,16 +1060,14 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
       if (_activeType == EntryType.transaction && _txType == 'income')
         _buildRefundLink(budget),
 
-      if (_activeType == EntryType.income)
-        _isSalaryCredit
-            ? _buildSalaryNote(budget)
-            : Text(
-                _salaryWindow == null || _isEditing
-                    ? 'Ad-hoc earnings, bonuses or side income. Your monthly salary is logged with Source: Salary.'
-                    : 'Ad-hoc earnings, bonuses or side income. ${_salaryWindow!.message}.',
-                key: const ValueKey('entry-income-note'),
-                style: TextStyle(fontSize: 12, color: context.palette.textMuted),
-              ),
+      if (_activeType == EntryType.income && _isSalaryCredit)
+        _buildSalaryNote(budget)
+      else if (_activeType == EntryType.income && !_offersSalary && !_isEditing)
+        Text(
+          '${_salaryWindow!.message}.',
+          key: const ValueKey('entry-income-note'),
+          style: TextStyle(fontSize: 12, color: context.palette.textMuted),
+        ),
 
       if (_activeType == EntryType.goal) ...[
         if (_loadingGoalRec)
@@ -1173,6 +1258,8 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
         return _isEditing ? 'Edit purchase goal' : 'New purchase goal';
       case EntryType.transfer:
         return _isEditing ? 'Edit transfer' : (_moveTarget == 'card' ? 'Pay a card' : 'Move money');
+      case EntryType.invest:
+        return 'Investment or asset';
     }
   }
 
@@ -1196,6 +1283,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
       EntryType.transaction => (WebIcons.zap, _txType == 'income' ? 'Editing refund' : 'Editing spend'),
       EntryType.income => (WebIcons.trendingUp, t?.origin == TxOrigin.salary ? 'Editing salary' : 'Editing income'),
       EntryType.item => (WebIcons.plus, t?.recurrence != null ? 'Editing repeating plan' : 'Editing planned payment'),
+      EntryType.invest => (WebIcons.target, 'Editing investment'),
       _ => (WebIcons.arrowRightLeft, 'Editing transfer'),
     };
     return Container(
@@ -1230,7 +1318,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
       EntryType.transaction => 'Amount ($moneySymbol)',
       EntryType.income => 'Amount ($moneySymbol)',
       EntryType.item => 'Planned amount ($moneySymbol)',
-      EntryType.transfer => 'Amount ($moneySymbol)',
+      EntryType.transfer || EntryType.invest => 'Amount ($moneySymbol)',
       EntryType.goal => 'Target amount ($moneySymbol)',
     };
     final isRefund = _txType == 'income';
@@ -1345,8 +1433,6 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
     );
   }
 
-  static const _incomeSources = ['Salary', 'Freelance', 'Bonus', 'Investment', 'Other'];
-
   /// Under Salary: the window, and what the new cycle gets from this one's plans.
   Widget _buildSalaryNote(BudgetProvider budget) {
     final p = context.palette;
@@ -1460,22 +1546,47 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
       ],
       if (_activeType == EntryType.income) ...[
         const SizedBox(height: 14),
-        ChoiceRail<String>(
-          key: const ValueKey('entry-source'),
-          label: 'Source',
-          value: _incSource,
-          options: [
-            for (final o in _incomeSources)
-              RailOption(o, o,
-                  key: ValueKey('entry-pick-$o'),
-                  enabled: !(o == 'Salary' && w != null && !w.canLog && !_isEditing)),
-          ],
-          onSelected: (picked) => setState(() {
-            _incSource = picked;
-            _sourceTouched = true;
-            if (picked == 'Salary' && w != null) _prefillSalary(w);
-          }),
-        ),
+        Builder(builder: (context) {
+          final sources = _sources(budget);
+          final pills = [
+            if (_offersSalary) _salary,
+            ...sources.top,
+            if (!_isCustomSource && _incSource != _salary && _incSource != CategoryBook.other && !sources.top.contains(_incSource)) _incSource,
+            CategoryBook.other,
+          ];
+          void pick(String source) => setState(() {
+                _isCustomSource = source == CategoryBook.other;
+                _incSource = source;
+                _sourceTouched = true;
+                _sourceSuggested = false;
+                if (source == _salary && w != null) _prefillSalary(w);
+              });
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+            ChoiceRail<String>(
+              key: const ValueKey('entry-source'),
+              label: _sourceSuggested ? 'Source · suggested' : 'Source',
+              value: _isCustomSource ? CategoryBook.other : _incSource,
+              options: [for (final o in pills) RailOption(o, o, key: ValueKey('entry-pick-$o'))],
+              onSelected: pick,
+            ),
+            if (_isCustomSource) ...[
+              const SizedBox(height: 8),
+              SetupGroup(children: [
+                SetupRow(label: 'Source', child: _rowInput(_customSourceCtrl, 'Name it, e.g. Tuition', key: const ValueKey('entry-custom-source'))),
+              ]),
+              if (sources.rest.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                ChoiceRail<String>(
+                  key: const ValueKey('entry-other-sources'),
+                  label: 'Your other sources',
+                  value: null,
+                  options: [for (final o in sources.rest) RailOption(o, o, key: ValueKey('entry-other-$o'))],
+                  onSelected: pick,
+                ),
+              ],
+            ],
+          ]);
+        }),
       ],
       if (!isGoal) ...[
         const SizedBox(height: 14),
@@ -1830,6 +1941,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
   Map<String, String> _editValues(BudgetProvider budget) {
     final amt = toMinorUnits(num.tryParse(_amountCtrl.text) ?? 0);
     final recurring = _activeType == EntryType.item && _itemType == 'recurring';
+    if (_isInvest) return {'Amount': formatCurrency(amt), 'Note': _nameCtrl.text.trim()};
     return {
       'Amount': formatCurrency(amt),
       if (_activeType != EntryType.goal) ...{
@@ -1840,7 +1952,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
       if (_needsPlace) 'Place': _place.name.trim(),
       if (_activeType == EntryType.transaction || _activeType == EntryType.item)
         'Category': _categoryFor(budget),
-      if (_activeType == EntryType.income) 'Source': _incSource,
+      if (_activeType == EntryType.income) 'Source': _sourceFor(budget),
       if (_activeType == EntryType.transaction) 'Type': _txType == 'income' ? 'Refund' : 'Spend',
       if (_activeType == EntryType.item) ...{
         'Repeat': recurring ? 'Monthly' : 'One-time',
@@ -1857,11 +1969,11 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
     final p = context.palette;
     final kind = _activeType == EntryType.item
         ? 'planned bill'
-        : (_activeType == EntryType.income ? 'income' : (_activeType == EntryType.goal ? 'goal' : 'spend'));
+        : (_activeType == EntryType.income ? 'income' : (_activeType == EntryType.goal ? 'goal' : (_isInvest ? 'entry' : 'spend')));
     final canConvert = widget.initialTransaction != null &&
         (_activeType == EntryType.transaction || _activeType == EntryType.income);
     return AnimatedBuilder(
-      animation: Listenable.merge([_amountCtrl, _nameCtrl, _placeCtrl, _customCategoryCtrl, _dayCtrl]),
+      animation: Listenable.merge([_amountCtrl, _nameCtrl, _placeCtrl, _customCategoryCtrl, _customSourceCtrl, _dayCtrl]),
       builder: (context, _) {
         final now = _editValues(budget);
         final before = _editSnapshot ?? now;
@@ -1908,6 +2020,12 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
                   ])
                     if (target != _activeType)
                       OutlinedButton(onPressed: () => _convertTo(budget, target), child: Text(label)),
+                  if (_activeType == EntryType.transaction && _txType != 'income' && widget.initialTransaction!.isSuccessful)
+                    OutlinedButton(
+                      key: const ValueKey('entry-convert-invest'),
+                      onPressed: () => _convertTo(budget, EntryType.invest),
+                      child: const Text('Investment'),
+                    ),
                 ],
               ),
             if (_confirmDelete)
@@ -1991,7 +2109,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
       accountType: _accountType,
       accountId: _selectedAccountId,
       category: _activeType == EntryType.income
-          ? _incSource
+          ? _sourceFor(budget)
           : _categoryFor(budget),
       place: _place,
     );
@@ -2001,7 +2119,10 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
       context: navigator.context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => UnifiedEntryModal(initialType: target, carry: carry, replaces: original),
+      // An investment keeps the entry itself and links it
+      builder: (_) => target == EntryType.invest
+          ? UnifiedEntryModal(initialType: target, initialTransaction: original)
+          : UnifiedEntryModal(initialType: target, carry: carry, replaces: original),
     );
   }
 
@@ -2192,11 +2313,12 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
         EntryType.income,
         if (widget.onSubmit == null) EntryType.item,
         EntryType.transfer,
+        if (widget.onSubmit == null) EntryType.invest,
       ];
 
   /// Which form is shown, in the switcher's order: a higher one comes in from the right.
   int _page(BudgetProvider budget) =>
-      _activeType == EntryType.transfer ? 100 + _moveIndex(budget) : _types.indexOf(_activeType);
+      switch (_activeType) { EntryType.transfer => 100 + _moveIndex(budget), EntryType.invest => 200, _ => _types.indexOf(_activeType) };
 
   int _moveIndex(BudgetProvider budget) {
     final i = _moveOptions(budget).indexWhere((o) => o.$1 == _moveTarget);
@@ -2214,15 +2336,17 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
           SwitcherTab(
             key: ValueKey('entry-tab-${type.name}'),
             label: switch (type) {
-              EntryType.transaction => 'Spending',
+              EntryType.transaction => 'Spend',
               EntryType.income => 'Income',
               EntryType.item => 'Plan',
+              EntryType.invest => 'Invest',
               _ => moving ? moves[_moveIndex(budget)].$2 : 'Move',
             },
             icon: switch (type) {
               EntryType.transaction => WebIcons.zap,
               EntryType.income => WebIcons.trendingUp,
               EntryType.item => WebIcons.plus,
+              EntryType.invest => WebIcons.target,
               _ => WebIcons.arrowRightLeft,
             },
             steps: type == EntryType.transfer && moving ? moves.length : 0,
@@ -2262,6 +2386,8 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
         return 'Purchase Goal';
       case EntryType.transfer:
         return 'Move';
+      case EntryType.invest:
+        return 'Investment';
     }
   }
 
@@ -2329,13 +2455,19 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
           return;
         }
         final incNote = _nameCtrl.text.trim();
-        await _saveTx(budget, label: incNote.isNotEmpty ? incNote : '$_incSource income', {
+        final source = _sourceFor(budget);
+        if (_isCustomSource && CategoryBook.isSalary(source)) {
+          _showError(_offersSalary ? 'Choose Salary above.' : _salaryWindow!.message);
+          setState(() => _submitting = false);
+          return;
+        }
+        await _saveTx(budget, label: incNote.isNotEmpty ? incNote : '$source income', {
           'amount': amt,
           'isIncome': true,
-          'tag': _incSource,
-          'category': _incSource,
+          'tag': source,
+          'category': source,
           'note': incNote,
-          'description': incNote.isNotEmpty ? incNote : '$_incSource Inflow',
+          'description': incNote.isNotEmpty ? incNote : '$source Inflow',
           'date': dateStr,
           'day': _selectedDate.day,
           'type': 'income',
@@ -2443,10 +2575,12 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
       if ((_activeType == EntryType.transaction && _txType != 'income') || _activeType == EntryType.item) {
         CategoryLearner.teach(_nameCtrl.text, cat);
       }
+      if (_activeType == EntryType.income) CategoryLearner.teachIncome(_nameCtrl.text, _sourceFor(budget));
       if (_isEditing) {
         if (mounted) Navigator.pop(context);
         return;
       }
+      if (_activeType == EntryType.income) await memory.rememberSourceUse(_sourceFor(budget));
       if (_activeType == EntryType.transfer) {
         await memory.rememberAccount('transfer', _sourceAccountType, _sourceAccountId);
       } else {
@@ -2476,6 +2610,11 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
           _categoryTouched = false;
           _tagSuggested = false;
           _selectedCategory = _categories(budget).top.firstOrNull ?? 'Food';
+          _customSourceCtrl.clear();
+          _isCustomSource = false;
+          _sourceTouched = false;
+          _sourceSuggested = false;
+          _startSource(budget);
         });
         _amountFocus.requestFocus();
       } else {

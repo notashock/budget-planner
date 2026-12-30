@@ -1,6 +1,5 @@
 // Salary is logged from the entry sheet's Income tab, only in its window
 // (payday ± 5 days after the last salary).
-import 'package:budget_mobile/widgets/choice_rail.dart';
 import 'package:budget_mobile/models/month_detail.dart';
 import 'package:budget_mobile/models/salary_window.dart';
 import 'package:budget_mobile/models/transaction.dart';
@@ -175,17 +174,20 @@ void main() {
     expect(tester.widget<TextField>(find.byKey(const ValueKey('entry-amount'))).controller!.text, isEmpty);
   });
 
-  testWidgets('before the window: Salary shows but is disabled, with when it opens', (tester) async {
+  testWidgets('before the window: Salary is not offered, by its name either, and the note says when it opens', (tester) async {
     final budget = await open(tester, {..._window('before'), 'opensOn': _day(3), 'today': _day(0)});
-    expect(find.byKey(const ValueKey('entry-income-note')), findsOneWidget);
-    // The Salary pill is on the Source rail but can't be tapped; the note says when it opens
-    final pill = find.byKey(const ValueKey('entry-pick-Salary'));
-    await tester.ensureVisible(pill);
-    expect(tester.widget<RailChip>(pill).onTap, isNull);
+    expect(find.byKey(const ValueKey('entry-pick-Salary')), findsNothing);
     final note = tester.widget<Text>(find.byKey(const ValueKey('entry-income-note')));
     expect(note.data, contains('Next salary can be logged from'));
-    await tester.tap(pill, warnIfMissed: false);
+    await tester.tap(find.byKey(const ValueKey('entry-pick-Other')));
     await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('entry-custom-source')), 'salary');
+    await tester.enterText(find.byKey(const ValueKey('entry-amount')), '80000');
+    await tester.enterText(find.byKey(const ValueKey('entry-place')), 'Office');
+    await tester.pump();
+    await tester.tap(find.text('Add'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('entry-error')), findsOneWidget);
     expect(budget.credited, isNull);
   });
 

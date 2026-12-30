@@ -399,7 +399,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                                   transaction: tx,
                                   currencySymbol: currency,
                                   onCancelPlan: () => _cancelPlanned(context, tx),
-                                  onMove: planned ? null : (t) => showReclassifyHeldLent(context, t),
+                                  onMove: planned || tx.holdingId != null ? null : (t) => showReclassifyHeldLent(context, t),
                                 )
                               : null,
                           child: planned

@@ -487,7 +487,7 @@ export async function syncHoldingsSchema() {
   `);
 }
 
-/** Entries linked to a holding, and what it cost (ADR 0100). Nullable columns: metadata-only. Idempotent. */
+/** Entries linked to a holding, and what it cost (ADR 0101). Nullable columns: metadata-only. Idempotent. */
 export async function syncHoldingMovesSchema() {
   await pool.query(`
     ALTER TABLE "holdings" ADD COLUMN IF NOT EXISTS "cost" bigint;

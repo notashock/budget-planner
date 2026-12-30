@@ -40,6 +40,7 @@ class _HoldingSheetState extends State<HoldingSheet> {
   late final _value = TextEditingController(text: _old == null ? '' : (_old.value == 0 ? '0' : _typed(_old.value)));
   late final _name = TextEditingController(text: _old?.name);
   late final _income = TextEditingController(text: _typed(_old?.monthlyIncome ?? 0));
+  late final _paid = TextEditingController(text: _old?.putIn == null ? '' : (_old!.putIn == 0 ? '0' : _typed(_old.putIn!)));
   late final _interest = TextEditingController(text: _rate(_old?.rate));
   late String _type = _old?.type ?? widget.kind.types.first;
 
@@ -57,7 +58,7 @@ class _HoldingSheetState extends State<HoldingSheet> {
 
   @override
   void dispose() {
-    for (final c in [_value, _name, _income, _interest]) {
+    for (final c in [_value, _name, _income, _paid, _interest]) {
       c.dispose();
     }
     super.dispose();
@@ -107,6 +108,7 @@ class _HoldingSheetState extends State<HoldingSheet> {
           'type': _type,
           'value': toMinorUnits(_number(_value)!),
           if (widget.kind == HoldingKind.loan) 'rate': _number(_interest) else 'monthlyIncome': toMinorUnits(_number(_income) ?? 0),
+          if (_old != null && widget.kind != HoldingKind.loan) 'putIn': _number(_paid) == null ? null : toMinorUnits(_number(_paid)!),
           if (_logged > 0 && _includes) 'includesLogged': true,
         };
         return _old == null ? _api.addHolding({'kind': widget.kind.name, ...body}) : _api.updateHolding(_old.id, body);
@@ -161,12 +163,19 @@ class _HoldingSheetState extends State<HoldingSheet> {
             labelWidth: 150,
             child: RowInput(key: const ValueKey('holding-rate'), controller: _interest, hint: 'Optional', keyboardType: decimal),
           )
-        else
+        else ...[
+          if (_old != null)
+            FormRow(
+              label: 'You paid ($moneySymbol)',
+              labelWidth: 150,
+              child: RowInput(key: const ValueKey('holding-paid'), controller: _paid, hint: 'Optional', keyboardType: decimal),
+            ),
           FormRow(
             label: 'Pays a month ($moneySymbol)',
             labelWidth: 150,
             child: RowInput(key: const ValueKey('holding-income'), controller: _income, hint: 'Optional', keyboardType: decimal),
           ),
+        ],
         if (_logged > 0)
           MergeSemantics(
             child: Padding(

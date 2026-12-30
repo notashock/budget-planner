@@ -3,7 +3,7 @@ import { db } from '../db/index.js';
 import * as s from '../db/schema.js';
 import { ValidationError } from '../utils/errors.js';
 
-/** The rules an entry linked to a holding keeps wherever it is edited or deleted (ADR 0100). */
+/** The rules an entry linked to a holding keeps wherever it is edited or deleted (ADR 0101). */
 
 const isSaleRow = (tx) => tx.holdingRole === 'back' || tx.holdingRole === 'gain';
 

@@ -23,6 +23,6 @@ v1WealthRouter.get('/:year/:month', answer((req) => {
 v1WealthRouter.post('/holdings', answer((req) => WealthService.addHolding(req.userId, req.body), 201));
 v1WealthRouter.patch('/holdings/:id', answer((req) => WealthService.updateHolding(req.userId, req.params.id, req.body)));
 v1WealthRouter.delete('/holdings/:id', answer((req) => WealthService.removeHolding(req.userId, req.params.id)));
-// Money put in, taken out or paid out (ADR 0100). A move is changed by the id of any of its entries, and deleted like any transaction.
+// Money put in, taken out or paid out (ADR 0101). A move is changed by the id of any of its entries, and deleted like any transaction.
 v1WealthRouter.post('/moves', answer((req) => HoldingMoves.add(req.userId, req.body), 201));
 v1WealthRouter.patch('/moves/:entryId', answer((req) => HoldingMoves.update(req.userId, req.params.entryId, req.body)));

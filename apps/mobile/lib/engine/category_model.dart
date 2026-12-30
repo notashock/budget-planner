@@ -19,6 +19,18 @@ const Map<String, String> categoryWords = {
       'doctor hospital pharmacy medicine medicines medical clinic apollo dental dentist lab checkup gym health chemist physio insurance haircut salon',
 };
 
+/// The same for where income came from. Salary is left out: it is logged from its own schedule.
+const Map<String, String> incomeWords = {
+  'Freelance': 'freelance freelancing client project invoice gig consulting',
+  'Bonus': 'bonus incentive joining performance',
+  'Interest': 'interest fd deposit',
+  'Dividend': 'dividend dividends',
+  'Cashback': 'cashback reward rewards',
+  'Gift': 'gift gifted birthday wedding pocket',
+  'Rent': 'rent tenant',
+  'Sale': 'sold sale olx resale',
+};
+
 const _halfLifeDays = 120.0;
 const _seedWeight = 0.5;
 const _gramWeight = 0.2;
@@ -27,7 +39,7 @@ const _wantedAccuracy = 0.65;
 const _startConfidence = 0.5;
 const _confidenceSteps = [0.4, 0.5, 0.6, 0.7, 0.8, 0.9];
 const _minChecks = 10;
-const _noLesson = {'', 'other', 'general', 'refund', 'transfer', 'held & lent'};
+const _noLesson = {'', 'other', 'general', 'refund', 'transfer', 'held & lent', 'income', 'salary'};
 
 final _spaces = RegExp(r'\s+');
 final _notWord = RegExp(r'[^\p{L}\p{M}\p{N}]+', unicode: true);
@@ -55,9 +67,9 @@ class _Counts {
 /// Mirrors packages/engine/src/categoryModel.js: both are checked against
 /// packages/engine/test/fixtures/category_model.json.
 class CategoryModel {
-  /// Built from [entries], oldest first.
-  CategoryModel(Iterable<CategoryEntry> entries, {DateTime? now}) : _now = now ?? DateTime.now() {
-    categoryWords.forEach((category, words) {
+  /// Built from [entries], oldest first, starting from [words].
+  CategoryModel(Iterable<CategoryEntry> entries, {DateTime? now, Map<String, String> words = categoryWords}) : _now = now ?? DateTime.now() {
+    words.forEach((category, words) {
       for (final word in words.split(' ')) {
         _count(category, word, _seedWeight);
       }

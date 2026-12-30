@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:budget_mobile/modals/invest_form.dart';
 import 'package:budget_mobile/models/wealth.dart';
 import 'package:budget_mobile/providers/budget_provider.dart';
 import 'package:budget_mobile/screens/goals_screen.dart';
@@ -53,6 +54,14 @@ void main() {
     ));
     await tester.pumpAndSettle();
     return fb;
+  }
+
+  /// The entry sheet's save; writes run on the provider's own queue, outside the test's clock.
+  Future<void> save(WidgetTester tester) async {
+    await tester.tap(find.byKey(const ValueKey('hl-submit')));
+    await tester.pump();
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+    await tester.pumpAndSettle();
   }
 
   List<http.Request> loads(FixtureBudget fb) => [for (final r in fb.requests) if (r.method == 'GET' && r.url.path == path) r];
@@ -164,7 +173,7 @@ void main() {
     expect(find.text('Ready once your income is logged'), findsOneWidget);
   });
 
-  testWidgets('logged investments open to their transactions, and to the form only from inside', (tester) async {
+  testWidgets('logged investments open to their transactions, and to the entry sheet only from inside', (tester) async {
     final page = recorded();
     page['sheet'] = {...page['sheet'] as Map, 'loggedInvestments': 500000};
     page['details'] = {
@@ -179,10 +188,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Index SIP'), findsNWidgets(2));
     expect(find.text('4 Sep 2020'), findsOneWidget);
-    expect(find.text('Add investment'), findsNothing);
+    expect(find.byType(InvestForm), findsNothing);
     await tester.tap(find.text('Update value ›'));
     await tester.pumpAndSettle();
-    expect(find.text('Add investment'), findsOneWidget);
+    expect(find.byKey(const ValueKey('invest-logged')), findsOneWidget);
+    expect(tester.widget<Switch>(find.byKey(const ValueKey('invest-logged'))).value, isTrue);
   });
 
   testWidgets('needs, wants and saved open to their entries by category', (tester) async {
@@ -270,6 +280,8 @@ void main() {
     expect(find.text('Logged in Transactions'), findsOneWidget);
     await tester.tap(find.text('Index fund'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit'));
+    await tester.pumpAndSettle();
     expect(find.text('Edit investment'), findsOneWidget);
     expect(find.text('120000'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('holding-logged')));
@@ -277,13 +289,104 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('holding-save')));
     await tester.pumpAndSettle();
     final sent = fb.requests.singleWhere((r) => r.method == 'PATCH');
-    expect(jsonDecode(sent.body), {'name': 'Index fund', 'type': 'mutual_fund', 'value': 12000000, 'monthlyIncome': 50000, 'includesLogged': true});
+    expect(jsonDecode(sent.body), {'name': 'Index fund', 'type': 'mutual_fund', 'value': 12000000, 'monthlyIncome': 50000, 'putIn': null, 'includesLogged': true});
+  });
+
+  /// The recorded page with one investment that was bought and partly sold, and one that is gone.
+  Map<String, dynamic> withMoves() {
+    final page = recorded();
+    final [first, ...rest] = [for (final h in page['holdings'] as List) Map<String, dynamic>.from(h as Map)];
+    return page
+      ..['holdings'] = [
+        {
+          ...first, 'value': 1200000, 'putIn': 1500000, 'inIt': 1000000, 'gotBack': 600000, 'paid': 5000, 'gain': 305000,
+          'moves': [
+            {'id': 's1', 'ids': ['s1', 's2'], 'action': 'sell', 'amount': 600000, 'gain': 100000, 'date': '2020-09-04', 'accountId': null, 'note': 'Half', 'closes': false},
+          ],
+        },
+        ...rest,
+      ]
+      ..['pastHoldings'] = [
+        {'id': 'old', 'kind': 'asset', 'type': 'jewellery', 'name': 'Gold chain', 'value': 0, 'monthlyIncome': 0, 'putIn': 900000, 'inIt': 0, 'gotBack': 800000, 'paid': 0, 'gain': -100000, 'isClosed': true, 'moves': []},
+      ];
+  }
+
+  testWidgets('an investment opens to what it cost, gave back and gained; what was sold is kept apart', (tester) async {
+    await open(tester, page: withMoves());
+    await tester.tap(find.text('Index fund'));
+    await tester.pumpAndSettle();
+    for (final text in ['Put in', 'Taken out', 'Paid you', 'Gain', 'Half · 4 Sep 2020', 'SOLD']) {
+      expect(find.text(text), findsOneWidget, reason: text);
+    }
+    await tester.tap(find.text('Gold chain'));
+    await tester.pumpAndSettle();
+    expect(find.text('Loss'), findsOneWidget);
+    expect(find.byKey(const ValueKey('holding-sell-old')), findsNothing);
+  });
+
+  testWidgets('money is taken out through the entry sheet, telling the gain', (tester) async {
+    final fb = await open(tester, page: withMoves());
+    await tester.tap(find.text('Index fund'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Take out'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('invest-amount')), '6000');
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(find.byKey(const ValueKey('invest-gain'))).data, '₹1,000');
+    await tester.tap(find.byKey(const ValueKey('invest-fill')));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(find.byKey(const ValueKey('invest-gain'))).data, '₹2,000');
+    await save(tester);
+    final sent = fb.requests.singleWhere((r) => r.method == 'POST');
+    expect(sent.url.path, '$path/moves');
+    expect(jsonDecode(sent.body), allOf(containsPair('action', 'sell'), containsPair('amount', 1200000), containsPair('closes', true)));
+    expect(find.byType(InvestForm), findsNothing);
+    expect(loads(fb).length, greaterThan(1), reason: 'the page is read again');
+  });
+
+  testWidgets('a sale opens whole from its entry and is changed in place', (tester) async {
+    final fb = await open(tester, page: withMoves());
+    await tester.tap(find.text('Index fund'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('holding-move-s1')));
+    await tester.pumpAndSettle();
+    expect(find.text('Editing investment'), findsOneWidget);
+    expect(find.text('6000'), findsOneWidget);
+    expect(find.text('Bought'), findsNothing);
+    await tester.enterText(find.byKey(const ValueKey('invest-amount')), '7200');
+    await tester.pumpAndSettle();
+    await save(tester);
+    final sent = fb.requests.singleWhere((r) => r.method == 'PATCH');
+    expect(sent.url.path, '$path/moves/s1');
+    expect(jsonDecode(sent.body), allOf(containsPair('amount', 720000), containsPair('date', '2020-09-04'), containsPair('note', 'Half')));
+  });
+
+  testWidgets('an asset is bought from the + menu', (tester) async {
+    final fb = await open(tester);
+    await tester.tap(find.byKey(const ValueKey('wealth-add')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Asset'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('invest-amount')), '900');
+    await tester.tap(find.byKey(const ValueKey('invest-holding-new')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('hl-submit')));
+    await tester.pumpAndSettle();
+    expect(find.text('Give it a name.'), findsOneWidget);
+    await tester.enterText(find.byKey(const ValueKey('invest-name')), 'Flat');
+    await tester.pump();
+    await save(tester);
+    final sent = jsonDecode(fb.requests.singleWhere((r) => r.method == 'POST').body) as Map;
+    expect(sent['holding'], {'kind': 'asset', 'type': 'property', 'name': 'Flat'});
+    expect(sent['amount'], 90000);
   });
 
   testWidgets('deleting asks first; a refused change keeps the form open', (tester) async {
     final fb = await open(tester);
     fb.onWrite = (_) async => http.Response(jsonEncode({'status': 'error', 'error': {'code': 'X', 'message': 'Not now'}}), 422);
     await tester.tap(find.text('Scooter'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('holding-delete')));
     await tester.pumpAndSettle();

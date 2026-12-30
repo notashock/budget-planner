@@ -384,9 +384,10 @@ class ApiService {
   }
 
   /// The user's own labelled spends, which their category model learns from.
-  Future<List<dynamic>> getCategoryEntries() async {
+  /// { entries, incomes }: the labelled spends, and incomes with their source, oldest first.
+  Future<Map<String, dynamic>> getCategoryEntries() async {
     final data = await _request('GET', '$_v1/categories/entries');
-    return data is Map && data['entries'] is List ? data['entries'] as List : const [];
+    return data is Map ? Map<String, dynamic>.from(data) : const {};
   }
 
   // Budget periods (months)
@@ -693,6 +694,9 @@ class ApiService {
   Future<WealthMonth> getWealthMonth(int year, int month) async => WealthMonth.fromJson(await _request('GET', '$_v1/wealth/$year/$month'));
   Future<void> addHolding(Map<String, dynamic> body) => _request('POST', '$_v1/wealth/holdings', body: body);
   Future<void> updateHolding(String id, Map<String, dynamic> body) => _request('PATCH', '$_v1/wealth/holdings/$id', body: body);
+  /// Money put into, taken out of or paid by a holding (ADR 0101); [entryId] is any entry of the move.
+  Future<void> addHoldingMove(Map<String, dynamic> body) => _request('POST', '$_v1/wealth/moves', body: body);
+  Future<void> updateHoldingMove(String entryId, Map<String, dynamic> body) => _request('PATCH', '$_v1/wealth/moves/$entryId', body: body);
   Future<void> deleteHolding(String id) => _request('DELETE', '$_v1/wealth/holdings/$id');
 
   // Profiles and following (ADR 0094). Each call answers the whole page.

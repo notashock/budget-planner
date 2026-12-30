@@ -38,7 +38,7 @@ bool _isRefund(TimelineEvent e) =>
 }
 
 final _investment = RegExp(
-    r'invest|saving|\bsip\b|mutual fund|\bmf\b|fixed deposit|\bfd\b|recurring deposit|\brd\b|\bppf\b|\bnps\b|\belss\b|stock|equit|\bgold\b|retirement|pension',
+    r'invest|saving|\bsip\b|mutual fund|\bmf\b|fixed deposit|\bfd\b|recurring deposit|\brd\b|\bppf\b|\bnps\b|\belss\b|stock|equit|\bgold\b|retirement|pension|\bassets?\b',
     caseSensitive: false);
 
 /// Money set aside rather than spent: investment categories and goals.

@@ -17,26 +17,40 @@ abstract final class CategoryLearner {
   static const _fresh = Duration(minutes: 5);
   static List<CategoryEntry> _entries = [];
   static CategoryModel? _model;
+  // The same for where income came from
+  static List<CategoryEntry> _incomes = [];
+  static CategoryModel? _incomeModel;
   static DateTime? _loadedAt;
   static int _owner = 0; // raised on sign-out, so a late answer is never kept for the next user
 
   static CategoryModel? get model => _model;
+  static CategoryModel? get incomeModel => _incomeModel;
 
   /// The labelled spends as category uses for CategoryBook.rank, or null when there are none.
-  static List<(String, DateTime)>? get uses => _entries.isEmpty
+  static List<(String, DateTime)>? get uses => _usesOf(_entries);
+
+  /// The logged incomes as uses of their source, or null when there are none.
+  static List<(String, DateTime)>? get incomeUses => _usesOf(_incomes);
+
+  static List<(String, DateTime)>? _usesOf(List<CategoryEntry> entries) => entries.isEmpty
       ? null
       : [
-          for (final e in _entries)
+          for (final e in entries)
             if (e.at != null) (e.category, e.at!),
         ];
 
-  static void _build(List<dynamic> raw) {
-    _entries = [
-      for (final e in raw)
-        if (e is Map && e['name'] is String && e['category'] is String)
-          (name: e['name'] as String, category: e['category'] as String, at: DateTime.tryParse('${e['at']}')),
-    ];
+  static List<CategoryEntry> _read(Object? raw) => [
+        for (final e in raw is List ? raw : const [])
+          if (e is Map && e['name'] is String && e['category'] is String)
+            (name: e['name'] as String, category: e['category'] as String, at: DateTime.tryParse('${e['at']}')),
+      ];
+
+  /// [raw] is the server's answer; an older version kept only the list of spends.
+  static void _build(Object? raw) {
+    _entries = _read(raw is Map ? raw['entries'] : raw);
+    _incomes = _read(raw is Map ? raw['incomes'] : null);
     _model = CategoryModel(_entries);
+    _incomeModel = CategoryModel(_incomes, words: incomeWords);
   }
 
   /// Reads the copy on this phone, then asks the server, at most every few minutes.
@@ -48,7 +62,7 @@ abstract final class CategoryLearner {
       final prefs = await SharedPreferences.getInstance();
       final saved = prefs.getString(_key);
       if (asked != _owner) return;
-      if (_model == null && saved != null) _build(jsonDecode(saved) as List);
+      if (_model == null && saved != null) _build(jsonDecode(saved));
       final raw = await api.getCategoryEntries();
       if (asked != _owner) return;
       _build(raw);
@@ -69,10 +83,21 @@ abstract final class CategoryLearner {
     model.learn(entry);
   }
 
+  /// An income was saved with this source.
+  static void teachIncome(String name, String source) {
+    final model = _incomeModel;
+    if (model == null || name.trim().isEmpty || source.isEmpty) return;
+    final entry = (name: name, category: source, at: DateTime.now());
+    _incomes.add(entry);
+    model.learn(entry);
+  }
+
   static Future<void> clear() async {
     _owner++;
     _entries = [];
     _model = null;
+    _incomes = [];
+    _incomeModel = null;
     _loadedAt = null;
     try {
       final prefs = await SharedPreferences.getInstance();

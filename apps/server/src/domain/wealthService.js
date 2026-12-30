@@ -16,7 +16,7 @@ import { ReportsExecution, settledByCategory } from './reportsExecution.js';
 
 /**
  * The balance sheet and the money plan (ADR 0098). Nothing here moves money: holdings are figures the
- * user types plus the entries linked to them (ADR 0100), and the plan is worked out again on every read.
+ * user types plus the entries linked to them (ADR 0101), and the plan is worked out again on every read.
  */
 
 const MAX_NAME = 60;

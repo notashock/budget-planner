@@ -6,7 +6,7 @@ import { db, ensureDatabaseInitialized, syncHoldingMovesSchema } from '../src/db
 import * as s from '../src/db/schema.js';
 import { todayIso } from '../src/utils/clock.js';
 
-// An investment or asset from the day it is bought to the day it is sold (ADR 0100)
+// An investment or asset from the day it is bought to the day it is sold (ADR 0101)
 describe('/api/v1/wealth/moves', () => {
   let app;
   let who;

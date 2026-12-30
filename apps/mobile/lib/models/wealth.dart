@@ -63,7 +63,10 @@ class Wealth {
   final List<({String id, String name, int owed})> cards;
   final List<Holding> holdings;
 
-  const Wealth({required this.sheet, this.pattern, this.steps = const [], this.monthly = 0, this.months = const [], this.shownMonth, this.emergencyFund, this.savings = const [], this.everyday = const [], this.held = const [], this.lent = const [], this.logged = const [], this.accounts = const [], this.cards = const [], this.holdings = const []});
+  /// Investments and assets that were sold.
+  final List<Holding> pastHoldings;
+
+  const Wealth({required this.sheet, this.pattern, this.steps = const [], this.monthly = 0, this.months = const [], this.shownMonth, this.emergencyFund, this.savings = const [], this.everyday = const [], this.held = const [], this.lent = const [], this.logged = const [], this.accounts = const [], this.cards = const [], this.holdings = const [], this.pastHoldings = const []});
 
   factory Wealth.fromJson(Object? source) {
     final r = JsonReader('Wealth', source);
@@ -92,6 +95,7 @@ class Wealth {
         return (id: c.string('id'), name: c.string('name'), owed: c.money('owed'));
       }),
       holdings: r.list('holdings', Holding.fromJson),
+      pastHoldings: r.list('pastHoldings', Holding.fromJson),
     );
   }
 
@@ -293,7 +297,36 @@ class PlanStep {
   }
 }
 
-/// An investment, another asset or a loan, at the value the user last typed.
+/// Money that went into a holding ('buy'), came out of it ('sell') or was paid by it ('payout').
+class HoldingMove {
+  /// [ids] are its entries: a sale can have two.
+  final String id, action, date, note;
+  final List<String> ids;
+  final int amount, gain;
+  final String? accountId;
+
+  /// It sold all of the holding.
+  final bool closes;
+
+  const HoldingMove({required this.id, required this.ids, required this.action, required this.amount, this.gain = 0, required this.date, this.accountId, this.note = '', this.closes = false});
+
+  factory HoldingMove.fromJson(Object? source) {
+    final r = JsonReader('HoldingMove', source);
+    return HoldingMove(
+      id: r.string('id'),
+      ids: r.list('ids', (id) => '$id'),
+      action: r.string('action'),
+      amount: r.money('amount'),
+      gain: r.optMoney('gain') ?? 0,
+      date: r.date('date'),
+      accountId: r.optString('accountId'),
+      note: r.optString('note') ?? '',
+      closes: r.flag('closes'),
+    );
+  }
+}
+
+/// An investment, another asset or a loan, at what it is worth now.
 class Holding {
   final String id, type, name;
   final HoldingKind kind;
@@ -302,6 +335,16 @@ class Holding {
 
   /// Investments logged in Transactions are part of [value].
   final bool includesLogged;
+
+  /// All that was paid for it, and the part still in it; null when not known. [gain] too.
+  final int? putIn, inIt, gain;
+
+  /// Taken out of it by selling, and [paid] by it as interest, dividend or rent.
+  final int gotBack, paid;
+  final bool isClosed;
+
+  /// Newest first.
+  final List<HoldingMove> moves;
 
   const Holding({
     required this.id,
@@ -312,6 +355,13 @@ class Holding {
     this.monthlyIncome = 0,
     this.rate,
     this.includesLogged = false,
+    this.putIn,
+    this.inIt,
+    this.gain,
+    this.gotBack = 0,
+    this.paid = 0,
+    this.isClosed = false,
+    this.moves = const [],
   });
 
   factory Holding.fromJson(Object? source) {
@@ -326,6 +376,13 @@ class Holding {
       monthlyIncome: r.optMoney('monthlyIncome') ?? 0,
       rate: r.optDouble('rate'),
       includesLogged: r.flag('includesLogged'),
+      putIn: r.optMoney('putIn'),
+      inIt: r.optMoney('inIt'),
+      gain: r.optMoney('gain'),
+      gotBack: r.optMoney('gotBack') ?? 0,
+      paid: r.optMoney('paid') ?? 0,
+      isClosed: r.flag('isClosed'),
+      moves: r.list('moves', HoldingMove.fromJson),
     );
   }
 }

@@ -228,7 +228,7 @@ export const transactions = pgTable(
     personFundId: uuid('person_fund_id').references(() => personFunds.id, {
       onDelete: 'set null'
     }),
-    // Money put into or taken out of a holding (ADR 0100). No foreign key: once the holding is deleted
+    // Money put into or taken out of a holding (ADR 0101). No foreign key: once the holding is deleted
     // these entries still aren't investments waiting to be added to one.
     holdingId: uuid('holding_id'),
     holdingRole: text('holding_role'), // 'buy' | 'back' | 'gain' | 'payout'

@@ -14,7 +14,7 @@ import { findMonth } from './monthLookup.js';
 import { WealthService, readHolding, assertRoomForHolding } from './wealthService.js';
 
 /**
- * Money going into and coming out of an investment or asset (ADR 0100): bought, sold, or paid out by it.
+ * Money going into and coming out of an investment or asset (ADR 0101): bought, sold, or paid out by it.
  * Each move is ordinary entries linked to the holding, so balances, Plan and Details follow by themselves.
  */
 

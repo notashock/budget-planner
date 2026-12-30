@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../providers/budget_provider.dart';
 import '../engine/engine.dart';
 import '../models/goal.dart';
+import '../models/transaction.dart';
 import '../models/wealth.dart';
 import '../services/api_service.dart';
 import '../theme/app_menu.dart';
@@ -80,6 +81,31 @@ Future<void> _holding(BuildContext context, HoldingKind kind, [Holding? holding]
   if (await showHoldingSheet(context, kind, holding: holding)) wealthReload.value++;
 }
 
+/// The entry sheet on its Invest form: what happened to a holding, or to a new one of [kind].
+void _invest(BuildContext context, String action, {String? holdingId, HoldingKind? kind}) =>
+    _sheet(context, UnifiedEntryModal(initialType: EntryType.invest, invest: InvestPreset(action: action, holdingId: holdingId, kind: kind)));
+
+void _editMove(BuildContext context, HoldingMove m, Holding h) => _sheet(
+      context,
+      UnifiedEntryModal(
+        initialType: EntryType.invest,
+        initialTransaction: Transaction(
+          id: m.ids.first,
+          name: h.name,
+          status: TxStatus.successful,
+          schedule: TxSchedule.done,
+          origin: TxOrigin.spot,
+          amount: m.amount,
+          date: m.date,
+          note: m.note,
+          accountId: m.accountId,
+          isIncome: m.action == 'payout',
+          holdingId: h.id,
+          holdingRole: const {'sell': 'back'}[m.action] ?? m.action,
+        ),
+      ),
+    );
+
 /// The Wealth header: ＋ (a goal, investment, asset or loan) and, once there are past goals, ⋯ to show them.
 class GoalsHeaderActions extends StatelessWidget {
   const GoalsHeaderActions({super.key});
@@ -95,8 +121,8 @@ class GoalsHeaderActions extends StatelessWidget {
         tooltip: 'Add',
         entries: () => [
           AppMenuItem('Goal', onTap: () => _newGoal(context)),
-          AppMenuItem('Investment', onTap: () => _holding(context, HoldingKind.investment)),
-          AppMenuItem('Asset', onTap: () => _holding(context, HoldingKind.asset)),
+          AppMenuItem('Investment', onTap: () => _invest(context, 'buy', kind: HoldingKind.investment)),
+          AppMenuItem('Asset', onTap: () => _invest(context, 'buy', kind: HoldingKind.asset)),
           AppMenuItem('Loan', onTap: () => _holding(context, HoldingKind.loan)),
         ],
         child: MinTap(
@@ -260,7 +286,12 @@ class _GoalsScreenState extends State<GoalsScreen> {
               if (wealth != null)
                 WealthLists(
                   wealth,
-                  onAdd: (kind) => _holding(context, kind),
+                  // Already logged investments are given a value; the rest starts as money paid
+                  onAdd: (kind) => kind == HoldingKind.loan
+                      ? _holding(context, kind)
+                      : _invest(context, kind == HoldingKind.investment && wealth.sheet.loggedInvestments > 0 ? 'own' : 'buy', kind: kind),
+                  onMove: (action, h) => _invest(context, action, holdingId: h.id),
+                  onOpenMove: (m, h) => _editMove(context, m, h),
                   onOpen: (h) => _holding(context, h.kind, h),
                 ),
             ])],

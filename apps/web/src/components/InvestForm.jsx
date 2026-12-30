@@ -10,7 +10,7 @@ import { checkFloor, findCashAccount } from '../utils/floorCheck.js';
 import { localTodayIso } from '../utils/localDate.js';
 
 /**
- * Investments and assets in the entry sheet (ADR 0100). Each action but the last is money that moved:
+ * Investments and assets in the entry sheet (ADR 0101). Each action but the last is money that moved:
  * bought, sold, or paid out by what is owned. "Already own" adds something bought before, with no entry.
  * The Android copy is modals/invest_form.dart.
  */
