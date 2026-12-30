@@ -4,7 +4,7 @@ import { render, screen, fireEvent, waitFor, within } from '@testing-library/rea
 import { GoalsScreen } from '../screens/GoalsScreen.jsx';
 import { api } from '../api.js';
 
-vi.mock('../api.js', () => ({ api: { getWealth: vi.fn(), addHolding: vi.fn(), updateHolding: vi.fn(), deleteHolding: vi.fn(), getBreakdownEntries: vi.fn() } }));
+vi.mock('../api.js', () => ({ api: { getWealth: vi.fn(), getWealthMonth: vi.fn(() => new Promise(() => {})), addHolding: vi.fn(), updateHolding: vi.fn(), deleteHolding: vi.fn(), getBreakdownEntries: vi.fn() } }));
 
 const holding = (over) => ({ id: 'h', kind: 'investment', type: 'gold', name: 'Gold bond', value: 4200000, valuedOn: '2026-12-01', monthlyIncome: 0, rate: null, includesLogged: false, ...over });
 const split = (key, over = {}) => ({ key, year: 2026, month: Number(key.slice(5)), start: `${key}-01`, end: `${key}-28`, isRunning: false, income: 6500000, needs: 3900000, wants: 1300000, saved: 1300000, invested: 0, needsShare: 60, wantsShare: 20, savedShare: 20, before: null, ...over });
@@ -216,7 +216,7 @@ describe('Wealth', () => {
     ask.mockRestore();
   });
 
-  it('keeps the goals and offers a retry when it cannot load; a past month has the goals alone', async () => {
+  it('keeps the goals and offers a retry when it cannot load; a past month does not ask for today', async () => {
     api.getWealth.mockRejectedValueOnce(new Error('offline'));
     const goals = [{ id: 'g', name: 'Trip', targetAmount: 100, status: 'deferred' }];
     const { unmount } = show({ goals });
@@ -225,8 +225,8 @@ describe('Wealth', () => {
     expect(screen.getByText('Trip')).toBeInTheDocument();
     unmount();
     api.getWealth.mockClear();
-    show({ goals, isReviewMode: true });
-    expect(screen.getByRole('heading', { level: 1, name: 'Goals' })).toBeInTheDocument();
+    show({ goals, isReviewMode: true, month: { year: 2026, month: 10 } });
+    expect(screen.getByText('Trip')).toBeInTheDocument();
     expect(api.getWealth).not.toHaveBeenCalled();
   });
 });

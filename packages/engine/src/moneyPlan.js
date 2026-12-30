@@ -115,6 +115,12 @@ export function getMoneyMonths({ entries = [], periods = [], today }) {
   return [...months.filter((m) => !m.isRunning && !m.isPartial).slice(-PLAN_RULES.months), ...months.filter((m) => m.isRunning)].map(describeMonth);
 }
 
+/** One month the same way, however old; null when nothing came in or went out. */
+export function getMoneyMonth({ entries = [], periods = [], today, key }) {
+  const month = monthsOf(entries, periods, today).find((m) => m.key === key);
+  return month ? describeMonth(month) : null;
+}
+
 function monthsOf(entries, periods, today) {
   const marked = entries.map((t) => {
     const own = markNeeds(t);

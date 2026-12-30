@@ -8,7 +8,7 @@ export { DEFAULT_SPEND_CATEGORIES, trainCategoryModel, learnCategory, predictCat
 export { predictPayday, getSalaryReminder, SALARY_REMINDER_DAYS } from './payday.js';
 export { getNetWorth } from './netWorth.js';
 export { HOLDING_KINDS, HOLDING_TYPES, buildBalanceSheet, describeSheet, getLoggedInvestments, isInvestmentEntry, listLoggedInvestments } from './balanceSheet.js';
-export { FOOD_CATEGORY, PLAN_RULES, getEmergencyFund, getMoneyMonths, getMoneyPart, getMoneyPattern, getShownMonth, planMoney } from './moneyPlan.js';
+export { FOOD_CATEGORY, PLAN_RULES, getEmergencyFund, getMoneyMonth, getMoneyMonths, getMoneyPart, getMoneyPattern, getShownMonth, planMoney } from './moneyPlan.js';
 export { getRefundedAmount, getRefundableRemaining, isLinkedRefund, linkRefunds, nestRefunds } from './refunds.js';
 export { recommendPurchaseDate, evaluateGoalsWithReservation, unplannedDailyRate } from './recommender.js';
 export { getDaysInMonth, clampDayToMonth, formatDate, getRelativeDay, getDateFromRelativeDay, getSalaryWindowStatus, formatPeriodLabel } from './calendar.js';

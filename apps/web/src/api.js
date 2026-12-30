@@ -427,6 +427,8 @@ export const api = {
 
   // The balance sheet and money plan (ADR 0098). Each call answers the whole page.
   getWealth: () => request(`${V1}/wealth`, { bypassCache: true }),
+  // One past month: what it began and ended with, and its needs, wants and savings
+  getWealthMonth: (year, month) => request(`${V1}/wealth/${year}/${month}`),
   addHolding: (data) => request(`${V1}/wealth/holdings`, { method: 'POST', body: JSON.stringify(data) }),
   updateHolding: (id, data) => request(`${V1}/wealth/holdings/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
   deleteHolding: (id) => request(`${V1}/wealth/holdings/${id}`, { method: 'DELETE' }),

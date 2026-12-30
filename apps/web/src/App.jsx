@@ -210,6 +210,15 @@ export default function App() {
     return Boolean(currentMonth.isClosed);
   }, [currentMonth]);
 
+  // The month picker's "Preview": over, whether or not it was closed
+  const isPreview = useMemo(() => {
+    if (!currentMonth || isReviewMode) return isReviewMode;
+    const now = new Date();
+    return currentMonth.endDate
+      ? currentMonth.endDate < localTodayIso(now)
+      : currentMonth.year * 12 + currentMonth.month < now.getFullYear() * 12 + now.getMonth() + 1;
+  }, [currentMonth, isReviewMode]);
+
   const activePlanningMonth = useMemo(() => {
     const now = new Date();
     const todayIso = localTodayIso(now);
@@ -1404,7 +1413,7 @@ export default function App() {
       months={months}
       currentMonth={currentMonth}
       onSelectMonth={(y, m) => loadMonthDetails(y, m)}
-      isReviewMode={isReviewMode}
+      isReviewMode={isPreview}
       onOpenRollover={() => (months.length === 0 ? setIsSalarySafelineOpen(true) : setRolloverModalOpen(true))}
       nextMonthLabel={nextMonthLabel}
     />
@@ -1542,6 +1551,7 @@ export default function App() {
                 monthMenu={monthMenu}
                 migrationEligible={migrationEligible}
                 isReviewMode={isReviewMode}
+                isPreview={isPreview}
                 onOpenWealth={() => setActiveTab('goals')}
                 onOpenMigration={() => setMigrationModalOpen(true)}
                 onOpenUnifiedEntry={handleOpenUnifiedEntry}
@@ -1589,6 +1599,7 @@ export default function App() {
               bankAccounts={bankAccounts}
               wallets={wallets}
               isReviewMode={isReviewMode}
+              isPreview={isPreview}
               onCreateGoal={handleCreateGoal}
               onConvertGoalToItem={handleScheduleGoal}
               onScheduleGoal={handleScheduleGoal}

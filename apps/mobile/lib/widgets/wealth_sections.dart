@@ -361,8 +361,11 @@ class _NextStepsState extends State<NextSteps> {
 /// measured by (the engine's PLAN_RULES: 50, 30 and 20 percent). A tap on one shows the entries
 /// counted in it, by category.
 class WealthMonths extends StatefulWidget {
-  const WealthMonths(this.wealth, {super.key});
-  final Wealth wealth;
+  const WealthMonths({super.key, required this.shownMonth, required this.page});
+  final MoneyMonth? shownMonth;
+
+  /// The answer the month came in: another one means its entries may have changed.
+  final Object page;
 
   @override
   State<WealthMonths> createState() => _WealthMonthsState();
@@ -373,27 +376,27 @@ class _WealthMonthsState extends State<WealthMonths> {
   bool _failed = false;
   List<BreakdownEntry>? _entries;
 
-  Wealth get _wealth => widget.wealth;
+  MoneyMonth? get _month => widget.shownMonth;
 
   @override
   void didUpdateWidget(WealthMonths old) {
     super.didUpdateWidget(old);
     // Read again once the page's figures changed
-    if (old.wealth != _wealth) {
+    if (old.page != widget.page) {
       _entries = null;
       if (_open != null) _load();
     }
   }
 
   Future<void> _load() async {
-    final page = _wealth, month = page.shownMonth;
+    final page = widget.page, month = _month;
     if (month == null || _entries != null) return;
     _failed = false;
     try {
       final list = await context.read<BudgetProvider>().api.getBreakdownEntries(month.year, month.month);
-      if (mounted && page == _wealth) setState(() => _entries = list);
+      if (mounted && page == widget.page) setState(() => _entries = list);
     } catch (_) {
-      if (mounted && page == _wealth) setState(() => _failed = true);
+      if (mounted && page == widget.page) setState(() => _failed = true);
     }
   }
 
@@ -407,7 +410,7 @@ class _WealthMonthsState extends State<WealthMonths> {
 
   @override
   Widget build(BuildContext context) {
-    final month = _wealth.shownMonth;
+    final month = _month;
     if (month == null) return const SizedBox.shrink();
     final shown = month.split;
     return _Section(
@@ -542,6 +545,32 @@ class _WealthMonthsState extends State<WealthMonths> {
           ),
         ),
     ];
+  }
+}
+
+/// How a past month took its opening net cash to its closing one.
+class WealthChange extends StatelessWidget {
+  const WealthChange(this.close, {super.key});
+  final ({String on, int netCash, int opening, int saved, int income, int spent, int invested}) close;
+
+  @override
+  Widget build(BuildContext context) {
+    // Card spending leaves net cash when it is billed, not on the day it is spent
+    final rest = close.saved - (close.income - close.spent - close.invested);
+    return AcctSection(
+      title: 'What changed',
+      child: AcctInset(children: [
+        for (final (label, amount, isTotal) in [
+          ('Started with', close.opening, false),
+          ('Income', close.income, false),
+          ('Spent', -close.spent, false),
+          if (close.invested != 0) ('Invested', -close.invested, false),
+          if (rest != 0) ('Card bill timing', rest, false),
+          ('Ended with', close.netCash, true),
+        ])
+          Padding(padding: const EdgeInsets.symmetric(horizontal: 14), child: _lineRow(context, _plain(label, amount), isTotal: isTotal)),
+      ]),
+    );
   }
 }
 

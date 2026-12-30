@@ -551,6 +551,14 @@ _Avoid_: Divergent client-side mathematical algorithms across multiple client im
 The security and budget consistency policy enforcing that once salary has been credited for a given month, or whenever the current date falls outside the designated expected salary window, the salary linking and safety floor configuration is strictly locked from edits until the next scheduled window.
 _Avoid_: Inadvertent mutation of past or locked salary baselines.
 
+**Predicted Payday**:
+The date the next salary is expected, learned from the paydays already logged (ADR 0099). The salary window and the salary reminder are both set around it. The cycle in force stays open until that salary is logged, even past its stored end date.
+_Avoid_: Auto-logged salary, fixed salary date.
+
+**Preview Month**:
+A month that is over. Plan and Wealth show what happened in it instead of today's figures (ADR 0099).
+_Avoid_: Safe to spend in a past month, past net worth.
+
 **Calendar Date Attribution**:
 The input convention where all one-time financial records (actual transactions, one-time planned items, transfers, and purchase goals) specify exact calendar dates (`YYYY-MM-DD`), with relative day-of-month (1-31) reserved strictly for monthly recurring items.
 _Avoid_: Ambiguous numeric day numbers for non-recurring financial events.

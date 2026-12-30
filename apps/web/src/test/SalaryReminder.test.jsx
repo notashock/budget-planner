@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import React from 'react';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { SalaryReminder, LogSalarySheet } from '../components/SalaryReminder.jsx';
+import { api } from '../api.js';
 import { PlanScreen } from '../screens/PlanScreen.jsx';
 
 // ADR 0099: Plan says when the salary is expected, and logs it from there
@@ -39,8 +40,9 @@ describe('Salary reminder', () => {
     beforeEach(() => {
       vi.useFakeTimers({ shouldAdvanceTime: true });
       vi.setSystemTime(new Date('2027-01-01T06:00:00Z'));
+      vi.spyOn(api, 'getBreakdown').mockReturnValue(new Promise(() => {}));
     });
-    afterEach(() => vi.useRealTimers());
+    afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
     const plan = (props) => render(
       <PlanScreen month={month} items={[]} simulation={{ todayBalance: 0, events: [], dailyBalances: [], cards: [] }} bankAccounts={banks} onOpenUnifiedEntry={() => {}} {...props} />
     );
@@ -52,8 +54,8 @@ describe('Salary reminder', () => {
       expect(onLogSalary).toHaveBeenCalled();
     });
 
-    it('is not in a closed month', () => {
-      plan({ onLogSalary: vi.fn(), month: { ...month, isClosed: true } });
+    it('is not in a preview month', () => {
+      plan({ onLogSalary: vi.fn(), isPreview: true });
       expect(screen.queryByTestId('salary-reminder')).toBeNull();
     });
   });

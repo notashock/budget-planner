@@ -690,6 +690,7 @@ class ApiService {
 
   // The balance sheet and next steps (ADR 0098). Each call answers the whole page.
   Future<Wealth> getWealth() async => Wealth.fromJson(await _request('GET', '$_v1/wealth'));
+  Future<WealthMonth> getWealthMonth(int year, int month) async => WealthMonth.fromJson(await _request('GET', '$_v1/wealth/$year/$month'));
   Future<void> addHolding(Map<String, dynamic> body) => _request('POST', '$_v1/wealth/holdings', body: body);
   Future<void> updateHolding(String id, Map<String, dynamic> body) => _request('PATCH', '$_v1/wealth/holdings/$id', body: body);
   Future<void> deleteHolding(String id) => _request('DELETE', '$_v1/wealth/holdings/$id');
