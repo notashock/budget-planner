@@ -90,7 +90,7 @@ export function keepOpen(state, month) {
   if (today > until) until = addDays(today, WAITING_DAYS);
 
   const shown = { ...month, nextSalary: next };
-  return until === end ? shown : { ...shown, startDate: month.startDate || `${key}-01`, endDate: until };
+  return until === end ? shown : { ...shown, startDate: month.startDate || `${key}-01`, endDate: until, plannedEndDate: end };
 }
 
 /** One month as it is shown (see keepOpen). */

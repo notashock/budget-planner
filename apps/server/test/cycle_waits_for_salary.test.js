@@ -58,6 +58,7 @@ describe('the current cycle waits for the salary', () => {
       const dec = await december();
       expect(dec.isClosed).toBe(false);
       expect(dec.endDate > today).toBe(true);
+      expect(dec.plannedEndDate).toBe('2026-12-29');
       const { month, simulation } = await get('/api/v1/periods/2026/12');
       expect(month.endDate).toBe(dec.endDate);
       // The 30th is in this cycle twice: today is the second one

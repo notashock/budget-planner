@@ -1,3 +1,4 @@
+import 'package:budget_mobile/engine/calendar.dart';
 import 'package:budget_mobile/engine/daily_brief.dart';
 import 'package:budget_mobile/modals/unified_entry_modal.dart';
 import 'package:budget_mobile/models/salary_window.dart';
@@ -43,6 +44,10 @@ void main() {
     expect(salaryReminder(null, '2026-12-30'), isNull);
     expect(expectedSalaryDate({'nextSalary': {'expectedDate': '2026-12-30'}}), '2026-12-30');
     expect(expectedSalaryDate({}), isNull);
+  });
+
+  test('a cycle still waiting for its salary keeps its name', () {
+    expect(formatPeriodLabel({'startDate': '2026-11-30', 'endDate': '2027-01-01', 'plannedEndDate': '2026-12-29'}), 'Nov - Dec 2026');
   });
 
   test('notifies two days before, on the day and two days after, never in the past', () {

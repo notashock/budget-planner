@@ -1470,10 +1470,7 @@ export default function App() {
               <span className="review-mode-icon"><EyeIcon size={16} /></span>
               <div className="review-mode-text">
                 <div className="review-mode-title">
-                  Previewing {currentMonth ? `${['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][currentMonth.month - 1]} ${currentMonth.year}` : 'Archive'} (Historical Snapshot)
-                </div>
-                <div className="review-mode-subtext">
-                  This historical period is completed and closed. Figures and account closing balances are strictly snapshotted.
+                  Previewing {currentMonth ? `${['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][currentMonth.month - 1]} ${currentMonth.year}` : 'Archive'}
                 </div>
               </div>
             </div>

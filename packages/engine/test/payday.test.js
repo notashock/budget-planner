@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { formatPeriodLabel } from '../src/index.js';
 import { predictPayday, getSalaryReminder } from '../src/payday.js';
 
 describe('predictPayday', () => {
@@ -64,4 +65,8 @@ describe('getSalaryReminder', () => {
     expect(getSalaryReminder(next, '2027-01-08')).toEqual({ title: 'Salary not logged yet', isLate: true });
     expect(getSalaryReminder(null, '2026-12-30')).toBeNull();
   });
+});
+
+it('a cycle still waiting for its salary keeps its name', () => {
+  expect(formatPeriodLabel({ startDate: '2026-11-30', endDate: '2027-01-01', plannedEndDate: '2026-12-29' })).toBe('Nov - Dec 2026');
 });
