@@ -97,8 +97,12 @@ An investment, asset or loan the user enters on the Wealth tab, at the value the
 _Avoid_: Account, portfolio.
 
 **Needs, Wants and Saved**:
-How a month's income was used, on the Wealth tab (ADR 0098). Every settled entry that is spending is a **need** (a bill or an essential category) or a **want**; **saved** is income less both, and what was invested is part of it. The **usual month** is the median of the last six whole months.
+How a month's income was used, on the Wealth tab (ADR 0098). Every settled entry that is spending is a **need** (a bill, an essential category or groceries) or a **want** (eating out included); **saved** is income less both, and what was invested is part of it. One month is shown: the running one once its income is in, else the last whole one. The **usual month**, which next steps are worked out from, is the median of the last six whole months.
 _Avoid_: Saved on the Details card, which is the change in net cash since the last closing.
+
+**Emergency Fund**:
+Money to live on when income stops, always shown on the Wealth tab (ADR 0098). Its total is recent monthly spending times the months to keep, so it follows income and spending. What it has is the user's own money in accounts that is not promised elsewhere.
+_Avoid_: Minimum balance (Plan's floor for a month), held reserve (other people's money).
 
 **Next Steps (Money Plan)**:
 The ordered suggestions for where money should go, worked out by fixed rules from the user's own whole months of income and spending (ADR 0098). Suggest only: nothing is moved.

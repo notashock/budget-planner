@@ -1,5 +1,5 @@
 import { and, asc, eq, inArray } from 'drizzle-orm';
-import { HOLDING_KINDS, HOLDING_TYPES, buildBalanceSheet, buildCashAllocation, describeSheet, getGoalMonthlyReserve, getMoneyMonths, getMoneyPattern, planMoney } from '@budget/engine';
+import { HOLDING_KINDS, HOLDING_TYPES, buildBalanceSheet, buildCashAllocation, describeSheet, getEmergencyFund, getGoalMonthlyReserve, getMoneyMonths, getMoneyPattern, getShownMonth, listLoggedInvestments, planMoney } from '@budget/engine';
 import { db } from '../db/index.js';
 import * as s from '../db/schema.js';
 import { isValidUuid } from '../middleware/auth.js';
@@ -115,14 +115,33 @@ async function heldBackOnPlan(userId, periods, goals, accounts) {
   };
 }
 
+/** The entries behind the investments no holding includes yet, by name. */
+async function loggedInvestments(userId, entries, holdings) {
+  const open = listLoggedInvestments(entries, holdings);
+  if (open.length === 0) return [];
+  const t = s.transactions;
+  const categories = [...new Set(open.map((e) => e.refundOf?.category ?? e.category))];
+  const settled = and(eq(t.userId, userId), eq(t.status, 'successful'));
+  const columns = { id: true, name: true, note: true, amount: true, date: true, category: true, origin: true, isIncome: true, goalId: true, destinationAccountId: true, refundTargetTransactionId: true };
+  const spends = await db.query.transactions.findMany({ columns, where: and(settled, inArray(t.category, categories)) });
+  const byId = new Map(spends.map((e) => [e.id, e]));
+  const refunds = byId.size > 0
+    ? await db.query.transactions.findMany({ columns, where: and(settled, inArray(t.refundTargetTransactionId, [...byId.keys()])) })
+    : [];
+  const all = new Map([...spends, ...refunds].map((e) => [e.id, e]));
+  const isRefund = (e) => !e.isIncome && e.amount < 0 && byId.has(e.refundTargetTransactionId);
+  return listLoggedInvestments([...all.values()].map((e) => (isRefund(e) ? { ...e, refundOf: byId.get(e.refundTargetTransactionId) } : e)), holdings)
+    .map((e) => ({ ...e, name: e.name || e.note }));
+}
+
 export const WealthService = {
   async overview(userId) {
     const today = todayIso();
-    const [allAccounts, holdings, periods, entries, funds, debtOn, goals] = await Promise.all([
+    const [allAccounts, holdings, periods, entries, funds, debtOn, goals, everyCard] = await Promise.all([
       db.query.accounts.findMany({ where: and(eq(s.accounts.userId, userId), eq(s.accounts.isArchived, false)), orderBy: [asc(s.accounts.createdAt)] }),
       db.query.holdings.findMany({ where: eq(s.holdings.userId, userId), orderBy: [asc(s.holdings.createdAt)] }),
       db.query.months.findMany({
-        columns: { id: true, year: true, month: true, startDate: true, endDate: true, safetyFloor: true },
+        columns: { id: true, year: true, month: true, startDate: true, endDate: true, safetyFloor: true, incomeAmount: true },
         where: eq(s.months.userId, userId)
       }),
       settledByCategory(userId, null),
@@ -131,21 +150,27 @@ export const WealthService = {
       db.query.goals.findMany({
         columns: { id: true, name: true, targetAmount: true, targetDate: true, status: true },
         where: and(eq(s.goals.userId, userId), inArray(s.goals.status, OPEN_GOALS))
-      })
+      }),
+      // Archived ones too: what they paid for was still spent
+      db.query.accounts.findMany({ columns: { id: true }, where: and(eq(s.accounts.userId, userId), eq(s.accounts.type, 'credit_card')) })
     ]);
 
     const cards = debtOn(today);
     const { setAside, ...heldBack } = await heldBackOnPlan(userId, periods, goals, allAccounts);
     const sheet = buildBalanceSheet({ accounts: allAccounts, cards, personFunds: funds.totals, holdings, entries, setAside });
-    const pattern = getMoneyPattern({ entries, periods, today });
+    const pattern = getMoneyPattern({ entries, periods, today, cardIds: everyCard.map((c) => c.id) });
     const plan = planMoney({ pattern, sheet, holdings, goals, ...heldBack });
+    const months = getMoneyMonths({ entries, periods, today });
+    const logged = await loggedInvestments(userId, entries, holdings);
     const nameOf = new Map(allAccounts.map((a) => [a.id, a.name]));
     return {
       sheet,
       pattern,
-      months: getMoneyMonths({ entries, periods, today }),
+      months,
+      shownMonth: getShownMonth(months),
       plan,
-      details: describeSheet({ sheet, committed: heldBack.committed, goalReserve: heldBack.goalReserve, funds: funds.funds }),
+      emergencyFund: getEmergencyFund({ pattern, plan, sheet, holdings, ...heldBack, expectedIncome: currentMonth(periods)?.incomeAmount ?? 0 }),
+      details: describeSheet({ sheet, committed: heldBack.committed, goalReserve: heldBack.goalReserve, funds: funds.funds, logged }),
       accounts: allAccounts
         .filter((a) => a.type !== 'credit_card')
         .map((a) => ({ id: a.id, name: a.name, type: a.type, balance: a.currentBalance })),

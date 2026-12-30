@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildBalanceSheet, getLoggedInvestments, getGoalMonthlyReserve, getMoneyMonths, getMoneyPart, getMoneyPattern, planMoney } from '../src/index.js';
+import { buildBalanceSheet, getLoggedInvestments, getEmergencyFund, getGoalMonthlyReserve, getMoneyMonths, getMoneyPart, getMoneyPattern, getShownMonth, planMoney } from '../src/index.js';
 
 const rupees = (n) => n * 100;
 
@@ -57,7 +57,7 @@ function ledger({ incomes = [60000, 60000, 60000, 60000], extra = [] } = {}) {
     return [
       { date: `${month}-01`, amount: rupees(income), isIncome: true, category: 'Salary', accountId: 'a' },
       { date: `${month}-02`, amount: rupees(15000), category: 'Home', isBill: true, accountId: 'a' },
-      { date: `${month}-10`, amount: rupees(5000), category: 'Food', accountId: 'a' },
+      { date: `${month}-10`, amount: rupees(5000), category: 'Groceries', accountId: 'a' },
       { date: `${month}-20`, amount: rupees(8000), category: 'Shopping', accountId: 'a' },
       { date: `${month}-21`, amount: rupees(2000), category: 'Entertainment', accountId: 'a' },
       { date: `${month}-28`, amount: rupees(3000), category: 'Investment', accountId: 'a' },
@@ -105,7 +105,11 @@ describe('getMoneyMonths', () => {
   it('puts every entry in one part, and leaves out money that only moved', () => {
     const part = (t) => getMoneyPart({ category: 'Other', amount: 100, origin: 'spot', ...t });
     expect(part({ isIncome: true })).toBe('income');
-    expect(part({ category: 'Food' })).toBe('need');
+    expect(part({ category: 'Food', name: 'Biryani' })).toBe('want');
+    expect(part({ category: 'Food', name: 'Lunch box', origin: 'planned' })).toBe('want');
+    ['Grocery items', 'Vegetables', 'milk', 'Eggs and atta'].forEach((name) => expect(part({ category: 'Food', name }), name).toBe('need'));
+    ['Milkshake', 'Egg bajji', 'Curd rice'].forEach((name) => expect(part({ category: 'Food', name }), name).toBe('want'));
+    expect(part({ category: 'Groceries' })).toBe('need');
     expect(part({ origin: 'planned' })).toBe('need');
     expect(part({ category: 'Shopping' })).toBe('want');
     expect(part({ origin: 'goal', goalId: 'g' })).toBe('want');
@@ -125,13 +129,13 @@ describe('planMoney', () => {
 
   it('has nothing to say without a pattern', () => expect(plan({ pattern: null })).toBeNull());
 
-  it('builds one month of needs before anything else', () => {
-    // 35,000 in hand less a usual month of 30,000: 5,000 in reserve, 15,000 short of the first month
+  it('builds one month of the fund before anything else', () => {
+    // 35,000 in hand less a usual month of 30,000: 5,000 in reserve, 25,000 short of the first month
     const p = plan({ cash: 35000, holdings: [{ id: 'l', kind: 'loan', name: 'Card loan', value: rupees(90000), rate: 18 }] });
-    expect(p).toMatchObject({ reserve: rupees(5000), reserveTarget: rupees(60000), reserveMonths: 3 });
+    expect(p).toMatchObject({ reserve: rupees(5000), reserveTarget: rupees(90000), reserveMonths: 3 });
     expect(kinds(p)).toEqual(['reserve', 'loan']);
-    expect(step(p, 'reserve')).toMatchObject({ monthly: rupees(15000), monthsHeld: 0.2 });
-    expect(step(p, 'loan')).toMatchObject({ now: 0, monthly: rupees(15000), owed: rupees(90000) });
+    expect(step(p, 'reserve')).toMatchObject({ monthly: rupees(25000), monthsHeld: 0.1 });
+    expect(step(p, 'loan')).toMatchObject({ now: 0, monthly: rupees(5000), owed: rupees(90000) });
     expect(monthly(p)).toBe(rupees(30000));
   });
 
@@ -141,24 +145,24 @@ describe('planMoney', () => {
       { id: 'p', kind: 'loan', name: 'Personal', value: rupees(40000), rate: 14 },
       { id: 'none', kind: 'loan', name: 'Unknown', value: rupees(40000), rate: null }
     ] });
-    // 50,000 past a usual month, 20,000 of it the first month of needs
-    expect(step(p, 'loan')).toMatchObject({ id: 'p', now: rupees(30000), monthly: rupees(10000) });
+    // 50,000 past a usual month, 30,000 of it the first month of the fund
+    expect(step(p, 'loan')).toMatchObject({ id: 'p', now: rupees(20000), monthly: rupees(20000) });
     expect(kinds(p).filter((k) => k === 'loan')).toHaveLength(1);
     expect(step(p, 'loan')).toMatchObject({
       title: 'Pay off Personal', why: '14% interest a year',
       lines: [
         { label: 'Still owed', amount: rupees(40000) }, { label: 'Interest in a year', amount: rupees(5600) },
-        { label: 'Pay from your accounts now', amount: rupees(30000) }, { label: 'Then each month', amount: rupees(10000) }, { label: 'Done in', text: '1 month' }
+        { label: 'Pay from your accounts now', amount: rupees(20000) }, { label: 'Then each month', amount: rupees(20000) }, { label: 'Done in', text: '1 month' }
       ]
     });
-    expect(step(p, 'reserve')).toMatchObject({ have: rupees(20000), monthsHeld: 1 }); // what paying that leaves
+    expect(step(p, 'reserve')).toMatchObject({ have: rupees(30000), monthsHeld: 1, monthly: rupees(8000) }); // what paying that leaves
     expect(monthly(p)).toBe(rupees(30000));
   });
 
   it('starts investing beside the reserve, and gives goals a share', () => {
     const p = plan({ cash: 60000, goals: [{ id: 'g', targetAmount: rupees(50000) }] });
     expect(kinds(p)).toEqual(['reserve', 'invest', 'goals']);
-    expect(p.steps.map((s) => s.monthly)).toEqual([rupees(15000), rupees(10500), rupees(4500)]);
+    expect(p.steps.map((s) => s.monthly)).toEqual([rupees(18000), rupees(8400), rupees(3600)]);
   });
 
   it('gives a goal with a date its share first, to the rupee, and other goals a part of the rest', () => {
@@ -175,16 +179,16 @@ describe('planMoney', () => {
 
   it('never suggests using money that bills still need', () => {
     const loan = { id: 'l', kind: 'loan', name: 'Card loan', value: rupees(90000), rate: 18 };
-    expect(step(plan({ cash: 80000, holdings: [loan] }), 'loan').now).toBe(rupees(30000));
-    expect(step(plan({ cash: 80000, holdings: [loan], committed: 55000 }), 'loan').now).toBe(rupees(5000));
+    expect(step(plan({ cash: 80000, holdings: [loan] }), 'loan').now).toBe(rupees(20000));
+    expect(step(plan({ cash: 80000, holdings: [loan], committed: 45000 }), 'loan').now).toBe(rupees(5000));
     expect(plan({ cash: 80000, minimumBalance: 50000, committed: 70000 }).reserve).toBe(rupees(10000));
   });
 
   it('invests what is idle past the full reserve, less what the goals need', () => {
     const p = plan({ cash: 200000, goals: [{ id: 'g', targetAmount: rupees(50000) }] });
     expect(kinds(p)).toEqual(['invest', 'goals']);
-    // 170,000 past a usual month, 60,000 in reserve, 50,000 for the goal
-    expect(step(p, 'invest').now).toBe(rupees(60000));
+    // 170,000 past a usual month, 90,000 in reserve, 50,000 for the goal
+    expect(step(p, 'invest').now).toBe(rupees(30000));
     expect(plan({ cash: 30000, holdings: [{ kind: 'investment', type: 'deposit', value: rupees(500000) }] }).steps[0]).toMatchObject({ kind: 'invest', now: 0 });
   });
 
@@ -211,5 +215,98 @@ describe('planMoney', () => {
     expect(p.steps[0]).toMatchObject({ kind: 'overdue', owed: rupees(8000), monthly: rupees(8000) });
     expect(p.reserve).toBe(0);
     expect(p.steps.every((s) => s.now === 0)).toBe(true);
+  });
+
+  describe('wants on cards', () => {
+    const swipes = { day: '18', category: 'Entertainment', accountId: 'card' };
+    const patternOn = (amount, incomes = [40000, 40000, 40000, 40000]) => getMoneyPattern({
+      entries: ledger({ incomes, extra: [{ ...swipes, amount: rupees(amount) }] }), today: '2026-12-10', cardIds: ['card']
+    });
+
+    it('asks for what brings savings back to a fifth of income, and says what is left', () => {
+      // 40,000 in, 36,000 out: 4,000 saved of the 8,000 wanted
+      const p = plan({ pattern: patternOn(6000), cash: 200000 });
+      expect(p.steps[0]).toMatchObject({ kind: 'cards', title: 'Spend less on cards', why: 'Cards take 15% of your income, you keep 10%', spends: rupees(6000), monthly: rupees(3000) });
+      expect(p.steps[0].lines).toContainEqual({ label: 'Saved after the cut', amount: rupees(7000) });
+      // The rest comes off the largest want paid another way
+      expect(p.steps[1]).toMatchObject({ kind: 'trim', name: 'Shopping', spends: rupees(8000), monthly: rupees(1000) });
+      expect(p.monthly).toBe(rupees(8000));
+    });
+
+    it('says nothing while enough is saved, or when cards only pay for needs', () => {
+      expect(kinds(plan({ pattern: patternOn(6000, [90000, 90000, 90000, 90000]) }))).not.toContain('cards');
+      const bills = getMoneyPattern({ entries: ledger({ incomes: [32000, 32000, 32000, 32000], extra: [{ ...swipes, category: 'Utilities', amount: rupees(1000) }] }), today: '2026-12-10', cardIds: ['card'] });
+      expect(kinds(plan({ pattern: bills }))).not.toContain('cards');
+    });
+
+    it('takes a refund off the way its spend was paid', () => {
+      const spend = { date: '2026-11-18', category: 'Entertainment', accountId: 'card' };
+      const entries = [...ledger({ extra: [{ ...swipes, amount: rupees(6000) }] }), { date: '2026-11-20', amount: -rupees(2000), category: 'Refund', accountId: 'a', refundOf: spend }];
+      expect(getMoneyPattern({ entries, today: '2026-12-10', cardIds: ['card'] }).cards.spent).toBe(rupees(6000));
+      const all = entries.concat(['2026-08', '2026-09', '2026-10'].map((m) => ({ date: `${m}-20`, amount: -rupees(2000), category: 'Refund', accountId: 'a', refundOf: { ...spend, date: `${m}-18` } })));
+      expect(getMoneyPattern({ entries: all, today: '2026-12-10', cardIds: ['card'] }).cards.spent).toBe(rupees(4000));
+    });
+  });
+});
+
+describe('getEmergencyFund', () => {
+  const sheet = (cash) => buildBalanceSheet({ accounts: [{ type: 'bank', currentBalance: rupees(cash) }] });
+  const fundOf = (pattern, cash = 60000, more = {}) => {
+    const params = { pattern, sheet: sheet(cash), ...more };
+    return getEmergencyFund({ ...params, plan: planMoney(params) });
+  };
+  const spendMore = (amounts) => amounts.map((amount, i) => ({ date: `2026-${String(8 + i).padStart(2, '0')}-15`, amount: rupees(amount), category: 'Travel', accountId: 'a' }));
+
+  it('is three months of what a month costs, with part of every income going in', () => {
+    const fund = fundOf(patternOf());
+    expect(fund).toMatchObject({ have: rupees(30000), target: rupees(90000), left: rupees(60000), months: 3, monthsHeld: 1, needed: rupees(6000) });
+    expect(fund.monthly).toBeGreaterThanOrEqual(fund.needed);
+    expect(fund.lines.at(-1)).toEqual({ label: 'Done in', text: '4 months' });
+  });
+
+  it('never covers more than a month brings in', () => {
+    expect(fundOf(patternOf({ incomes: [20000, 20000, 20000, 20000] }))).toMatchObject({ target: rupees(60000) });
+  });
+
+  it('grows with spending that rises and income that falls or moves around', () => {
+    const rising = getMoneyPattern({ entries: [...ledger(), ...spendMore([0, 0, 10000, 10000])], today: '2026-12-10' });
+    expect(rising.spentTrend).toBe(33);
+    expect(fundOf(rising)).toMatchObject({ months: 4, target: rupees(160000) });
+    expect(fundOf(rising).lines).toContainEqual({ label: 'Months to keep', text: '4 months', note: 'Spending is rising' });
+    expect(fundOf(patternOf({ incomes: [60000, 60000, 50000, 50000] }))).toMatchObject({ months: 4 });
+    expect(fundOf(patternOf({ incomes: [20000, 90000, 40000, 100000] }))).toMatchObject({ months: 6 });
+  });
+
+  it('shrinks when a month costs less', () => {
+    const calmer = getMoneyPattern({ entries: [...ledger(), ...spendMore([20000, 0, 0, 0])], today: '2026-12-10' });
+    expect(fundOf(calmer).target).toBe(rupees(90000));
+  });
+
+  it('says what is needed even when a month leaves nothing', () => {
+    expect(fundOf(patternOf({ incomes: [20000, 20000, 20000, 20000] }), 5000)).toMatchObject({ monthly: 0, needed: rupees(2000) });
+  });
+
+  it('goes by the salary before the first whole month, and needs one or the other', () => {
+    expect(fundOf(null, 50000, { minimumBalance: rupees(10000), expectedIncome: rupees(25000) }))
+      .toMatchObject({ have: rupees(10000), target: rupees(75000), needed: rupees(2500), monthly: rupees(2500) });
+    expect(fundOf(null, 50000)).toBeNull();
+  });
+});
+
+describe('the month shown and salaries never logged', () => {
+  const at = (key, isRunning, income) => ({ key, isRunning, income });
+  it('is the running month once its income is in', () => {
+    expect(getShownMonth([at('2026-11', false, 5), at('2026-12', true, 5)])).toBe('2026-12');
+    expect(getShownMonth([at('2026-11', false, 5), at('2026-12', true, 0)])).toBe('2026-11');
+    expect(getShownMonth([at('2026-12', true, 0)])).toBe('2026-12');
+    expect(getShownMonth([])).toBeNull();
+  });
+
+  it('counts the salary of a past month that has none among its entries, once', () => {
+    const period = (month, incomeAmount) => ({ id: `m${month}`, year: 2026, month, startDate: `2026-${month}-01`, endDate: `2026-${month}-28`, incomeAmount });
+    const spend = (month) => ({ date: `2026-${month}-02`, monthId: `m${month}`, amount: rupees(9000), category: 'Rent', accountId: 'a' });
+    const entries = [spend(10), spend(11), { date: '2026-11-01', monthId: 'm11', amount: rupees(20000), category: 'Salary', origin: 'salary', isIncome: true, accountId: 'a' }];
+    const pattern = getMoneyPattern({ entries, periods: [period(10, rupees(18000)), period(11, rupees(20000))], today: '2026-12-10' });
+    expect(pattern).toMatchObject({ months: 2, income: rupees(19000) });
   });
 });

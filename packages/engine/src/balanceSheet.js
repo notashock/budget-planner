@@ -34,24 +34,29 @@ export function isInvestmentEntry(t) {
  * saved with `coversEntriesTo` already has the entries up to that day in its value.
  */
 export function getLoggedInvestments(entries = [], holdings = []) {
+  return Math.max(0, sum(listLoggedInvestments(entries, holdings).map((t) => toInt(t.amount))));
+}
+
+/** The entries getLoggedInvestments adds up. A refund linked to an investment is one: it takes it back. */
+export function listLoggedInvestments(entries = [], holdings = []) {
   const covered = holdings
     .filter((h) => h.kind === 'investment' && h.coversEntriesTo)
     .reduce((last, h) => (h.coversEntriesTo > last ? h.coversEntriesTo : last), '');
-  // A refund linked to an investment takes it back
-  const open = entries.filter((t) => t.date > covered && isInvestmentEntry(t.refundOf ? { ...t.refundOf, isIncome: false } : t));
-  return Math.max(0, sum(open.map((t) => toInt(t.amount))));
+  return entries.filter((t) => t.date > covered && isInvestmentEntry(t.refundOf ? { ...t.refundOf, isIncome: false } : t));
 }
 
 /**
- * What the rows of the balance sheet are made of, as { label, amount, note?, date? }; each list adds up to its row.
+ * What the rows of the balance sheet are made of, as { label, amount, note?, date?, on? }; each list adds up to its row.
+ * `date` is still to come, `on` is the day it was logged.
  *
  * @param {object} params
  * @param {object} params.sheet - buildBalanceSheet's answer
  * @param {number} params.committed - bills still to be paid this month
  * @param {{ items: Array }} params.goalReserve - getGoalMonthlyReserve's answer
+ * @param {Array} params.logged - the entries behind sheet.loggedInvestments, with name and date
  * @param {Array} params.funds - open Held & Lent records with personName, direction, outstanding
  */
-export function describeSheet({ sheet, committed = 0, goalReserve = { items: [] }, funds = [] }) {
+export function describeSheet({ sheet, committed = 0, goalReserve = { items: [] }, funds = [], logged = [] }) {
   // Takes its amount out of what is left, in the order Plan pays: bills, held, cards
   const share = (total, parts) => {
     let left = total;
@@ -77,7 +82,8 @@ export function describeSheet({ sheet, committed = 0, goalReserve = { items: [] 
     savings: [{ label: 'Minimum balance', amount: sheet.minimumBalance }, ...goals.lines],
     everyday: [...spending.lines, { label: 'Free to spend', amount: spending.left }],
     held: people('held'),
-    lent: people('lent')
+    lent: people('lent'),
+    logged: [...logged].sort((a, b) => b.date.localeCompare(a.date)).map((t) => ({ label: t.name || t.category, amount: toInt(t.amount), on: t.date }))
   };
 }
 
