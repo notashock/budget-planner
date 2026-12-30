@@ -26,7 +26,7 @@ describe('/api/v1/wealth', () => {
     await ensureDatabaseInitialized();
     await syncHoldingsSchema(); // safe to run again
     app = createApp();
-    for (const who of ['asha', 'ravi']) {
+    for (const who of ['asha', 'ravi', 'mira']) {
       const reg = await request(app).post('/api/auth/register')
         .send({ email: `wealth_${who}_${Date.now()}@example.com`, password: 'Password123!' });
       people[who] = { id: reg.body.data.user.id, auth: { Authorization: `Bearer ${reg.body.data.token}` } };
@@ -46,6 +46,25 @@ describe('/api/v1/wealth', () => {
       pattern: null, plan: null, cards: [], holdings: [],
       accounts: [{ name: 'Main', type: 'bank', balance: 5000000 }]
     });
+  });
+
+  it('gives one past month: how it began and ended, and its split', async () => {
+    const [y, m] = monthStart(1).split('-').map(Number);
+    const empty = await call('mira', 'get', `/wealth/${y}/${m}`);
+    expect(empty.body.data).toEqual({ key: monthStart(1).slice(0, 7), month: null, close: null });
+    for (const body of [
+      { type: 'income', name: 'Pay', amount: 6000000, isIncome: true, category: 'Salary' },
+      { name: 'Shoes', amount: 1000000, category: 'Shopping' }
+    ]) {
+      const made = await call('mira', 'post', '/transactions', { ...body, date: monthStart(1), accountId: people.mira.accountId, status: 'successful' });
+      expect(made.status, JSON.stringify(made.body)).toBe(201);
+    }
+    const { month, close } = (await call('mira', 'get', `/wealth/${y}/${m}`)).body.data;
+    expect(month).toMatchObject({ income: 6000000, needs: 0, wants: 1000000, saved: 5000000 });
+    expect(close).toMatchObject({ income: 6000000, spent: 1000000, invested: 0, saved: 5000000 });
+    expect(close.netCash - close.opening).toBe(close.saved);
+    expect((await call('mira', 'get', `/wealth/${y}/13`)).status).toBe(400);
+    expect((await request(app).get(`/api/v1/wealth/${y}/${m}`)).status).toBe(401);
   });
 
   it('adds, changes and removes holdings, and each answer is the whole page', async () => {

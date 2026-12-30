@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../engine/calendar.dart' show formatPeriodLabel;
 import '../modals/month_modals.dart';
 import '../modals/salary_safeline_modal.dart';
+import '../models/month_detail.dart';
 import '../providers/budget_provider.dart' show isFuturePeriod;
 import '../providers/budget_view.dart';
 import '../theme/app_menu.dart';
@@ -34,6 +35,13 @@ MonthPlace monthPlace(Map m, DateTime now) {
   if (isFuturePeriod(m, now) && m['isSalaryCredited'] != true) return MonthPlace.future;
   return MonthPlace.active;
 }
+
+/// Tests set the day the app takes for today.
+@visibleForTesting
+DateTime Function() previewClock = DateTime.now;
+
+/// A month shown as "Preview": it is over, whether or not it was closed (ADR 0099).
+bool isPreviewMonth(MonthInfo? m) => m != null && (m.isClosed || monthPlace(m.raw, previewClock()) == MonthPlace.past);
 
 /// Web's MonthMenu in the Plan and Transactions headers: the active planning
 /// cycle (or "Start {next month}" when there is none), then past months as

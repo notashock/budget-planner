@@ -203,7 +203,8 @@ describe('BudgetExecution & Goal Evaluation Seam Suite', () => {
   });
 
   it('automatically defers goals when a heavy expense breaks cashflow per ADR 0061', async () => {
-    // Log a massive expense that depletes available cashflow
+    // Log a massive expense that depletes available cashflow, on the day itself
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-10T06:00:00Z'), shouldAdvanceTime: true });
     const heavyTxRes = await request(app)
       .post('/api/months/2026/11/transactions')
       .set('Authorization', `Bearer ${authToken}`)
@@ -214,6 +215,7 @@ describe('BudgetExecution & Goal Evaluation Seam Suite', () => {
         date: '2026-11-10',
         accountId: bankId
       });
+    vi.useRealTimers();
     expect(heavyTxRes.status).toBe(201);
 
     // Months are no longer created ahead of time (ADR 0066): a deferred goal stays

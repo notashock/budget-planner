@@ -35,6 +35,7 @@ export { deriveTransactionState, isDiscretionarySpend, summarizeLowPoints, cycle
  * @param {number} [settings.unplannedAllowance=0] - Monthly unplanned allowance in minor units
  * @param {boolean} [settings.salaryNeedsLogging] - An expected salary counts as money only once it is logged
  * @param {number} [settings.currentDay] - Current day of month for today's balance (1 - 31)
+ * @param {string} [settings.todayDate] - The same day as 'YYYY-MM-DD', for a period longer than a month
  * @param {number} [settings.scale=100] - Scale factor (100 for cents, 1 for whole units)
  * @param {Array<object>} [settings.accountOpeningBalances=[]] - Per-account opening balances breakdown
  * @param {Array<object>} [settings.accounts=[]] - List of bank accounts and wallets
@@ -62,7 +63,7 @@ export function simulate(
   accounts = []
 ) {
   const cal = createCalendar(month);
-  const { year, monthNum, daysInMonth, getRelativeDay, formatDate, domDay, frame } = cal;
+  const { year, monthNum, daysInMonth, getRelativeDay, formatDate, frame } = cal;
 
   const openingBalance = Math.round(settings.openingBalance ?? 0);
   const rawIncomeAmount = Math.round(settings.incomeAmount ?? 0);
@@ -97,7 +98,7 @@ export function simulate(
 
   // Determine current day for today's balance calculation (0 = future month opening, null = past month ending, 1-31 = today)
   const currentDay = typeof settings.currentDay === 'number'
-    ? (settings.currentDay === 0 ? 0 : (frame ? domDay(Math.floor(settings.currentDay)) : Math.max(1, Math.min(daysInMonth, Math.floor(settings.currentDay)))))
+    ? (settings.currentDay === 0 ? 0 : (frame ? frame.todayDay(settings.currentDay, settings.todayDate) : Math.max(1, Math.min(daysInMonth, Math.floor(settings.currentDay)))))
     : null;
 
   /** @type {Array<object>} */

@@ -646,17 +646,21 @@ export const CardService = {
 
   /** Expected income in the month after `month`: the salary template, else this month's income. */
   async nextIncomeAfter(userId, month) {
+    const onPayday = (date) => {
+      const expected = month.nextSalary?.expectedDate;
+      return month.isSalaryCredited && expected > month.endDate ? expected : date;
+    };
     const [ny, nm] = shiftMonth(Number(month.year), Number(month.month), 1);
     const template = await db.query.salaryTemplates.findFirst({
       where: and(eq(s.salaryTemplates.userId, userId), eq(s.salaryTemplates.isActive, true)),
       orderBy: [desc(s.salaryTemplates.version)]
     });
     if (template && Number(template.amount) > 0) {
-      return { amount: Number(template.amount), date: dateOn(ny, nm, template.expectedCreditDay || 1) };
+      return { amount: Number(template.amount), date: onPayday(dateOn(ny, nm, template.expectedCreditDay || 1)) };
     }
     if (Number(month.incomeAmount) > 0) {
       const day = month.incomeCreditDate ? Number(month.incomeCreditDate.split('-')[2]) || 1 : 1;
-      return { amount: Number(month.incomeAmount), date: dateOn(ny, nm, day) };
+      return { amount: Number(month.incomeAmount), date: onPayday(dateOn(ny, nm, day)) };
     }
     return null;
   }

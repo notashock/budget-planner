@@ -161,7 +161,9 @@ export const MonthTransitions = {
     const bankAccounts = allAccounts.filter(a => a.type === 'bank');
     const wallets = allAccounts.filter(a => a.type === 'wallet');
 
-    const targetBank = (month.salaryAccountId ? allAccounts.find(b => String(b.id) === String(month.salaryAccountId)) : null) ||
+    const chosenId = options.bankAccountId || options.accountId;
+    const targetBank = allAccounts.find((a) => a.id === chosenId && a.type !== 'credit_card') ||
+                       (month.salaryAccountId ? allAccounts.find(b => String(b.id) === String(month.salaryAccountId)) : null) ||
                        allAccounts.find(b => b.isPrimary) ||
                        allAccounts[0];
 

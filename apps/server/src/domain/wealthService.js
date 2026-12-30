@@ -1,5 +1,5 @@
 import { and, asc, eq, inArray } from 'drizzle-orm';
-import { HOLDING_KINDS, HOLDING_TYPES, buildBalanceSheet, buildCashAllocation, describeSheet, getEmergencyFund, getGoalMonthlyReserve, getMoneyMonths, getMoneyPattern, getShownMonth, listLoggedInvestments, planMoney } from '@budget/engine';
+import { HOLDING_KINDS, HOLDING_TYPES, buildBalanceSheet, buildCashAllocation, describeSheet, getEmergencyFund, getGoalMonthlyReserve, getMoneyMonth, getMoneyMonths, getMoneyPattern, getShownMonth, listLoggedInvestments, planMoney } from '@budget/engine';
 import { db } from '../db/index.js';
 import * as s from '../db/schema.js';
 import { isValidUuid } from '../middleware/auth.js';
@@ -10,7 +10,8 @@ import { CardService } from './cardService.js';
 import { PersonFundService } from './personFundService.js';
 import { accountMinimums } from './minimumBalance.js';
 import { MonthLifecycle } from './monthLifecycle.js';
-import { settledByCategory } from './reportsExecution.js';
+import { listOpenCycles } from './openCycle.js';
+import { ReportsExecution, settledByCategory } from './reportsExecution.js';
 
 /**
  * The balance sheet and the money plan (ADR 0098). Nothing here moves money or writes entries:
@@ -140,10 +141,7 @@ export const WealthService = {
     const [allAccounts, holdings, periods, entries, funds, debtOn, goals, everyCard] = await Promise.all([
       db.query.accounts.findMany({ where: and(eq(s.accounts.userId, userId), eq(s.accounts.isArchived, false)), orderBy: [asc(s.accounts.createdAt)] }),
       db.query.holdings.findMany({ where: eq(s.holdings.userId, userId), orderBy: [asc(s.holdings.createdAt)] }),
-      db.query.months.findMany({
-        columns: { id: true, year: true, month: true, startDate: true, endDate: true, safetyFloor: true, incomeAmount: true },
-        where: eq(s.months.userId, userId)
-      }),
+      listOpenCycles(userId),
       settledByCategory(userId, null),
       PersonFundService.listFunds(userId),
       CardService.loadDebtByDate(userId),
@@ -176,6 +174,25 @@ export const WealthService = {
         .map((a) => ({ id: a.id, name: a.name, type: a.type, balance: a.currentBalance })),
       cards: cards.filter((c) => c.billed > 0).map((c) => ({ id: c.id, name: nameOf.get(c.id) || 'Card', owed: c.billed })),
       holdings: holdings.map(describeHolding)
+    };
+  },
+
+  /**
+   * A past month's part in the user's wealth (ADR 0099): the net cash it began and ended with, and its
+   * needs, wants and savings. Holdings keep no history, so they are not in it. Null figures without entries.
+   */
+  async month(userId, year, month) {
+    const key = `${year}-${String(month).padStart(2, '0')}`;
+    const [breakdown, periods, entries] = await Promise.all([
+      ReportsExecution.getBreakdown(userId),
+      listOpenCycles(userId),
+      settledByCategory(userId, null)
+    ]);
+    const own = breakdown.months.find((m) => m.key === key);
+    return {
+      key,
+      month: getMoneyMonth({ entries, periods, today: todayIso(), key }),
+      close: own ? { on: own.end, netCash: own.endBalance, opening: own.savedFrom.balance, saved: own.saved, income: own.income, spent: own.spent, invested: own.invested } : null
     };
   },
 

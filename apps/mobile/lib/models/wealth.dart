@@ -196,6 +196,39 @@ class MoneyMonth {
   }
 }
 
+/// GET /api/v1/wealth/:year/:month: a past month's part in the user's wealth (ADR 0099).
+class WealthMonth {
+  const WealthMonth({required this.key, this.month, this.close});
+  final String key;
+
+  /// Its needs, wants and savings; null when nothing came in or went out.
+  final MoneyMonth? month;
+
+  /// How it began and ended; null before the first entry.
+  final ({String on, int netCash, int opening, int saved, int income, int spent, int invested})? close;
+
+  factory WealthMonth.fromJson(Object? source) {
+    final r = JsonReader('WealthMonth', source);
+    final close = r.json['close'];
+    final c = close == null ? null : JsonReader('WealthMonth.close', close);
+    return WealthMonth(
+      key: r.string('key'),
+      month: r.json['month'] == null ? null : MoneyMonth.fromJson(r.json['month']),
+      close: c == null
+          ? null
+          : (
+              on: c.date('on'),
+              netCash: c.money('netCash'),
+              opening: c.money('opening'),
+              saved: c.money('saved'),
+              income: c.money('income'),
+              spent: c.money('spent'),
+              invested: c.money('invested'),
+            ),
+    );
+  }
+}
+
 /// How much the emergency fund holds of what it has to, and what goes in each month.
 class EmergencyFund {
   final int have, target, left, months, monthly;

@@ -82,6 +82,31 @@ class SalaryWindow {
       date.compareTo(opensOn) >= 0 && date.compareTo(lastCreditedDate) > 0 && date.compareTo(today) <= 0;
 }
 
+/// The reminder starts this many days before the payday, and stays until the salary is logged.
+const int kSalaryReminderDays = 3;
+
+int _daysBetween(String from, String to) {
+  DateTime day(String iso) => DateTime.utc(int.parse(iso.substring(0, 4)), int.parse(iso.substring(5, 7)), int.parse(iso.substring(8, 10)));
+  return day(to).difference(day(from)).inDays;
+}
+
+/// The predicted payday in a month's `nextSalary` (the server sends it for the cycle in force), or null.
+String? expectedSalaryDate(Map<String, dynamic> month) {
+  final next = month['nextSalary'];
+  final date = next is Map ? next['expectedDate'] : null;
+  return date is String && date.length == 10 ? date : null;
+}
+
+/// Web's getSalaryReminder: what to say on [today], or null when it is too early.
+({String title, bool isLate})? salaryReminder(String? expectedDate, String today) {
+  if (expectedDate == null) return null;
+  final days = _daysBetween(today, expectedDate);
+  if (days > kSalaryReminderDays) return null;
+  if (days < 0) return (title: 'Salary not logged yet', isLate: true);
+  final when = days == 0 ? 'today' : (days == 1 ? 'tomorrow' : 'in $days days');
+  return (title: 'Salary expected $when', isLate: false);
+}
+
 /// What the next cycle gets from this one's plans (the server's carry rules):
 /// unpaid one-time and Fixed plans move in, unpaid Variable monthly ones drop, monthly ones repeat.
 ({List<String> moved, List<String> dropped, List<String> repeated}) carryPreview(List<Transaction> txs) {

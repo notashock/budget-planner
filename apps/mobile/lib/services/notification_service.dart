@@ -40,6 +40,17 @@ class NotificationService {
     styleInformation: BigTextStyleInformation(''),
   );
 
+  static const _salary = AndroidNotificationDetails(
+    'salary_reminders',
+    'Salary reminders',
+    channelDescription: 'Around the day your salary is expected',
+    importance: Importance.high,
+    priority: Priority.high,
+    icon: 'ic_stat_notify',
+    visibility: NotificationVisibility.private,
+    styleInformation: BigTextStyleInformation(''),
+  );
+
   Future<bool> _init() async {
     if (_ready) return true;
     if (!isSupported) return false;
@@ -75,7 +86,9 @@ class NotificationService {
           id: b.id,
           // The local wall time as an instant; Dart's DateTime already applies the phone's zone.
           scheduledDate: tz.TZDateTime.from(b.at, tz.UTC),
-          notificationDetails: NotificationDetails(android: b.kind == BriefKind.morning ? _morning : _bills),
+          notificationDetails: NotificationDetails(
+            android: switch (b.kind) { BriefKind.morning => _morning, BriefKind.bill => _bills, BriefKind.salary => _salary },
+          ),
           // Inexact: no exact-alarm permission needed, and Android may batch it by a few minutes.
           androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
           title: b.title,
@@ -92,7 +105,7 @@ class NotificationService {
     if (!await _init()) return;
     final pending = await _plugin.pendingNotificationRequests();
     for (final p in pending) {
-      if (p.id >= kMorningIdBase && p.id < kBillIdBase + 100) await _plugin.cancel(id: p.id);
+      if (p.id >= kMorningIdBase && p.id < kSalaryIdBase + 100) await _plugin.cancel(id: p.id);
     }
   }
 }

@@ -17,7 +17,7 @@ import { TransferService } from './transferService.js';
 import { newRecurringPlan } from './recurringPlans.js';
 import { attachRefunds, loadLinkedRefunds } from './refundLinks.js';
 import { locationFields } from './entryLocation.js';
-import { monthAfterSalary, salaryTxCondition } from './monthHelpers.js';
+import { monthAfterSalary, monthCovering, salaryTxCondition } from './monthHelpers.js';
 import { grownMinimumBalance } from './minimumBalance.js';
 import { loadRecommenderInputs } from './simulationService.js';
 import { localNow, pad, dateIso, todayIso } from '../utils/clock.js';
@@ -1492,19 +1492,7 @@ export const BudgetExecution = {
     });
     let linkedMonthId = namedMonth?.id || null;
     if (!linkedMonthId && txDate) {
-      const coveringMonth = await db.query.months.findFirst({
-        where: and(
-          eq(s.months.userId, userId),
-          lte(s.months.startDate, txDate),
-          gte(s.months.endDate, txDate)
-        )
-      });
-      // Calendar months created without explicit period dates: match on year and month
-      const [txYr, txMo] = String(txDate).split('-').map(Number);
-      const calendarMonth = !coveringMonth && txYr && txMo
-        ? await findMonth(userId, txYr, txMo)
-        : null;
-      const linkedMonth = await monthAfterSalary(userId, coveringMonth || calendarMonth, txDate, { settled: isSettledEntry(payload) });
+      const linkedMonth = await monthAfterSalary(userId, await monthCovering(userId, txDate), txDate, { settled: isSettledEntry(payload) });
       if (linkedMonth) {
         if (linkedMonth.isClosed) {
           throw new ValidationError(`Cannot log transactions dated inside closed review period ${linkedMonth.year}-${linkedMonth.month} (${linkedMonth.startDate} to ${linkedMonth.endDate}). Review periods are strictly read-only.`);

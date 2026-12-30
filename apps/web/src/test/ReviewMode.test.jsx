@@ -7,12 +7,15 @@ import { AccountsScreen } from '../screens/AccountsScreen.jsx';
 import { GoalsScreen } from '../screens/GoalsScreen.jsx';
 import { MonthMenu } from '../components/MonthMenu.jsx';
 import { BottomNav } from '../components/BottomNav.jsx';
+import { api } from '../api.js';
 import { MonthRolloverModal } from '../components/MonthRolloverModal.jsx';
 
 describe('Continuous Tracking & Read-Only Review Mode', () => {
   // Fixtures assume November 2026 is the current month.
   vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-15T12:00:00') });
-  afterAll(() => vi.useRealTimers());
+  vi.spyOn(api, 'getBreakdown').mockReturnValue(new Promise(() => {}));
+  vi.spyOn(api, 'getWealthMonth').mockReturnValue(new Promise(() => {}));
+  afterAll(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
   const closedMonth = {
     _id: 'month-closed',
     id: 'month-closed',
@@ -255,7 +258,6 @@ describe('Continuous Tracking & Read-Only Review Mode', () => {
       );
 
       expect(screen.queryByRole('button', { name: 'Add' })).toBeNull();
-      expect(screen.getByText(/Review Archive/i)).toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: /Headphones/ }));
       expect(screen.queryByRole('button', { name: /More actions/i })).toBeNull();
       expect(screen.queryByRole('button', { name: /Schedule/i })).toBeNull();

@@ -18,6 +18,8 @@ import { CardBills } from '../components/CardPlan.jsx';
 import { PlanCardSummary, cardHeadroom, isCardEvent } from '../components/PlanCards.jsx';
 import { BuildingLibraryIcon, CreditCardIcon, WalletIcon, ArrowRightLeftIcon, EyeIcon } from '../components/Icons.jsx';
 import { AccountPills } from '../components/AccountPills.jsx';
+import { PlanPreview } from '../components/MonthPreview.jsx';
+import { SalaryReminder } from '../components/SalaryReminder.jsx';
 import { ScreenHeader } from '../components/ScreenHeader.jsx';
 import { ErrorBoundary } from '../components/ErrorBoundary.jsx';
 import { liveBalance } from '../utils/liveBalance.js';
@@ -40,10 +42,13 @@ export function PlanScreen({
   settings = null,
   migrationEligible = false,
   isReviewMode = false,
+  // The month is over: it shows what happened instead of what is safe to spend
+  isPreview = isReviewMode,
   onOpenWealth = null,
   onOpenMigration = null,
   onOpenUnifiedEntry,
   onOpenSalarySafeline,
+  onLogSalary,
   onTogglePaid = null,
   onPayTransaction = null,
   onEditTransaction = null,
@@ -332,7 +337,7 @@ export function PlanScreen({
   const activeLowestDate = activeLow.date;
 
   // One verdict for the scope being viewed; the header shows the same one.
-  const scopeVerdict = month && !isIrregularDashboard
+  const scopeVerdict = month && !isIrregularDashboard && !isPreview
     ? getMonthVerdict({
       lowestBalance: activeLowestBalance,
       safetyFloor: activeSafetyFloor,
@@ -690,6 +695,8 @@ export function PlanScreen({
 
       <ScreenHeader title="Plan" actions={monthMenu} />
 
+      {!isPreview && onLogSalary && <SalaryReminder month={month} onLogSalary={onLogSalary} />}
+
       {/* Account Filter & Action Toolbar */}
       <div className="account-filter-wrapper plan-stack-2">
         <div className="account-filter-bar">
@@ -733,7 +740,16 @@ export function PlanScreen({
 
       {/* At a glance: one number, then what's due. Everything else is one tap deeper. */}
       <div className="plan-glance">
-        {selectedCard ? <PlanCardSummary card={selectedCard} currencySymbol={month.currencySymbol} detailsOpen={detailsOpen} onOpenDetails={openDetails} /> : (
+        {selectedCard ? <PlanCardSummary card={selectedCard} currencySymbol={month.currencySymbol} detailsOpen={detailsOpen} onOpenDetails={openDetails} /> : isPreview ? (
+          <PlanPreview
+            monthKey={`${month.year}-${pad2(month.month)}`}
+            accountId={isFilteringAccount ? selectedAccountId : null}
+            currencySymbol={month.currencySymbol}
+            version={simulation}
+            detailsOpen={detailsOpen}
+            onOpenDetails={openDetails}
+          />
+        ) : (
         <MonthHealthHero
           safeVelocity={activeSafeVelocity}
           daysLeft={daysLeft}
@@ -777,7 +793,7 @@ export function PlanScreen({
         </ErrorBoundary>
       )}
 
-      {(!selectedCard || cardHasDue) && (
+      {(selectedCard ? cardHasDue : !isPreview) && (
       <ErrorBoundary title="Upcoming payments unavailable">
         <UpcomingOutflows
           events={selectedCard ? cardDueEvents : activeEvents}

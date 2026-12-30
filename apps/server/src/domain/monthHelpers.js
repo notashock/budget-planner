@@ -5,6 +5,7 @@ import { LedgerService, settledEffect } from './ledgerService.js';
 import { moveUnpaidPlans } from './recurringPlans.js';
 import { localNow, pad, dateIso } from '../utils/clock.js';
 import { findMonth } from './monthLookup.js';
+import { waitingCycleOn } from './openCycle.js';
 
 /**
  * Resolves `currentDay` for `simulate()` using explicit cycle bounds (`startDate`/`endDate`)
@@ -83,6 +84,18 @@ export async function monthAfterSalary(userId, month, date, { settled = false, l
     ? await findMonth(userId, month.year - 1, 12)
     : await findMonth(userId, month.year, month.month - 1);
   return previous && !previous.isClosed ? previous : month;
+}
+
+/** The month a date belongs to: by its period, else its calendar month, else the cycle still waiting for its salary. */
+export async function monthCovering(userId, date) {
+  const byPeriod = await db.query.months.findFirst({
+    where: and(eq(s.months.userId, userId), lte(s.months.startDate, date), gte(s.months.endDate, date))
+  });
+  if (byPeriod) return byPeriod;
+  const [year, month] = String(date).split('-').map(Number);
+  // Calendar months created without explicit period dates
+  const byName = year && month ? await findMonth(userId, year, month) : null;
+  return byName || await waitingCycleOn(userId, date);
 }
 
 export function isHistoricalPastMonth(month, asOfDate = null) {

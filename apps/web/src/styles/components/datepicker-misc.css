@@ -392,11 +392,6 @@
   letter-spacing: -0.01em;
 }
 
-.review-mode-subtext {
-  font-size: var(--fs-2xs);
-  color: var(--text-secondary);
-}
-
 .review-mode-return-btn {
   font-size: var(--fs-xs);
   font-weight: 600;

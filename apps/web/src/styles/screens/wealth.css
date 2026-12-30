@@ -81,3 +81,4 @@
 .holding-delete { padding: 10px; border: none; background: none; color: var(--bad-ink); font: inherit; font-weight: 600; cursor: pointer; }
 .wealth-failed { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .holding-type .app-select-value { margin-left: auto; }
+.wealth-change { padding: 2px 14px; }

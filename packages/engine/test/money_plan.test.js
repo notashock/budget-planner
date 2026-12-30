@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildBalanceSheet, getLoggedInvestments, getEmergencyFund, getGoalMonthlyReserve, getMoneyMonths, getMoneyPart, getMoneyPattern, getShownMonth, planMoney } from '../src/index.js';
+import { buildBalanceSheet, getLoggedInvestments, getEmergencyFund, getGoalMonthlyReserve, getMoneyMonth, getMoneyMonths, getMoneyPart, getMoneyPattern, getShownMonth, planMoney } from '../src/index.js';
 
 const rupees = (n) => n * 100;
 
@@ -100,6 +100,15 @@ describe('getMoneyMonths', () => {
     expect(months[0].before).toBeNull();
     expect(months[3]).toMatchObject({ isRunning: false, needs: rupees(20000), wants: rupees(10000), saved: rupees(36000), before: { key: '2026-10', income: rupees(60000), saved: rupees(30000), isSameDays: false } });
     expect(months[4]).toMatchObject({ isRunning: true, needs: rupees(16000), needsShare: null, before: { end: '2026-11-10', isSameDays: true, needs: rupees(20000), wants: 0 } });
+  });
+
+  it('gives one month by its key, however old', () => {
+    const entries = ledger({ incomes: [60000, 60000, 60000, 60000, 60000, 60000, 60000, 60000, 60000] });
+    const params = { entries, today: '2026-12-10' };
+    const oldest = entries.map((t) => t.date.slice(0, 7)).sort()[0];
+    expect(getMoneyMonths(params).map((m) => m.key)).not.toContain(oldest);
+    expect(getMoneyMonth({ ...params, key: oldest })).toMatchObject({ key: oldest, income: rupees(60000), isRunning: false });
+    expect(getMoneyMonth({ ...params, key: '2020-01' })).toBeNull();
   });
 
   it('puts every entry in one part, and leaves out money that only moved', () => {
