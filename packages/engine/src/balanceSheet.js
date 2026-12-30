@@ -37,12 +37,15 @@ export function getLoggedInvestments(entries = [], holdings = []) {
   return Math.max(0, sum(listLoggedInvestments(entries, holdings).map((t) => toInt(t.amount))));
 }
 
-/** The entries getLoggedInvestments adds up. A refund linked to an investment is one: it takes it back. */
+/**
+ * The entries getLoggedInvestments adds up. A refund linked to an investment is one: it takes it back.
+ * One linked to a holding is in that holding's own figures.
+ */
 export function listLoggedInvestments(entries = [], holdings = []) {
   const covered = holdings
     .filter((h) => h.kind === 'investment' && h.coversEntriesTo)
     .reduce((last, h) => (h.coversEntriesTo > last ? h.coversEntriesTo : last), '');
-  return entries.filter((t) => t.date > covered && isInvestmentEntry(t.refundOf ? { ...t.refundOf, isIncome: false } : t));
+  return entries.filter((t) => !t.holdingId && t.date > covered && isInvestmentEntry(t.refundOf ? { ...t.refundOf, isIncome: false } : t));
 }
 
 /**

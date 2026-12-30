@@ -15,7 +15,7 @@ export function Section({ title, total = null, children }) {
 }
 
 /** A day, with its year unless it is this one. */
-const dayOf = (iso) => `${formatDisplayDate(iso, false)}${iso.slice(0, 4) === String(new Date().getFullYear()) ? '' : ` ${iso.slice(0, 4)}`}`;
+export const dayOf = (iso) => `${formatDisplayDate(iso, false)}${iso.slice(0, 4) === String(new Date().getFullYear()) ? '' : ` ${iso.slice(0, 4)}`}`;
 
 /** The figures behind a row, as the server words them: { label, amount | text, note?, date?, on? }. */
 export function Lines({ lines, money, link = null, onLink = null }) {

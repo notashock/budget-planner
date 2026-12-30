@@ -14,14 +14,16 @@ export const QUICK_INCREMENTS = {
 };
 
 /**
- * Ad-hoc income sources offered as pills. Salary is deliberately not one of them:
- * the salary schedule is the only source of salary, so logging it here would
- * count it twice.
+ * Income sources to start with. Once any source has been used, only the used ones are offered.
+ * Salary is deliberately not one of them: the salary schedule is the only source of salary, so
+ * logging it here would count it twice. What an investment paid is logged under Invest.
  */
-export const INCOME_CATEGORIES = ['Bonus', 'Freelance', 'Investment', 'Other'];
+export const INCOME_CATEGORIES = ['Freelance', 'Bonus', 'Gift'];
 
-/** Income source selected when the Income form opens: always one of the pills. */
+/** Income source until one is chosen, used or suggested. */
 export const DEFAULT_INCOME_TAG = 'Other';
+
+export const isSalaryName = (name) => /^\s*salary\s*$/i.test(name || '');
 
 // Every spend and income carries a place
 export const PLACE_REQUIRED = 'Add a place: type it, pick a recent one or use your location.';

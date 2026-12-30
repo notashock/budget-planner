@@ -72,7 +72,9 @@ describe('/api/v1/wealth', () => {
     expect(added.status).toBe(201);
     expect(added.body.data.holdings).toEqual([{
       id: expect.any(String), kind: 'asset', type: 'property', name: 'Flat', value: 200000000,
-      valuedOn: todayIso(), monthlyIncome: 1500000, rate: null, includesLogged: false
+      valuedOn: todayIso(), monthlyIncome: 1500000, rate: null, includesLogged: false,
+      // Nothing known of its cost, and no entries yet (ADR 0100)
+      putIn: null, inIt: null, gotBack: 0, paid: 0, gain: null, isClosed: false, moves: []
     }]);
     const loan = await add({ kind: 'loan', type: 'home', name: 'Home loan', value: 120000000, rate: 8.5 });
     expect(loan.body.data.sheet).toMatchObject({ assets: 200000000, loans: 120000000, netWorth: 85000000, monthlyIncome: 1500000 });

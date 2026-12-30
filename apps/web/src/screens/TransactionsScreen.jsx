@@ -17,6 +17,7 @@ import { MotionList } from '../components/motion/MotionList.jsx';
 import { Switcher } from '../components/ui/Switcher.jsx';
 import { isStill } from '../components/motion/springs.js';
 import { holdView, releaseView } from '../utils/viewing.js';
+import { holdingEntryType } from '../utils/holdingLabels.js';
 import { localTodayIso } from '../utils/localDate.js';
 
 // Held & Lent money (ADR 0069): moves cash, never income or spending
@@ -392,7 +393,7 @@ export function TransactionsScreen({
 
   const paidActions = (tx) => {
     const isPassThrough = PASS_THROUGH_IN.includes(tx.origin) || PASS_THROUGH_OUT.includes(tx.origin);
-    const canReclassify = !isPassThrough && tx.origin !== 'transfer' && tx.origin !== 'goal' && tx.origin !== 'salary' && !tx.goalId;
+    const canReclassify = !isPassThrough && tx.origin !== 'transfer' && tx.origin !== 'goal' && tx.origin !== 'salary' && !tx.goalId && !tx.holdingId;
     return isReviewMode ? [] : [
       !isPassThrough && { label: 'Edit', icon: EditIcon, onClick: () => onEditTransaction?.(tx) },
       isPassThrough && onRelogHeldLent && {
@@ -453,7 +454,7 @@ export function TransactionsScreen({
         <Fold open={openId === idOf(tx)} reveal className="tx-row-fold">
           <TransactionDetails
             rows={[
-              ['Type', isTransfer ? 'Transfer' : isPassThrough ? `Held or lent, money ${isCredit ? 'in' : 'out'}` : isRefund ? 'Refund' : isIncome ? 'Income' : 'Spend'],
+              ['Type', isTransfer ? 'Transfer' : isPassThrough ? `Held or lent, money ${isCredit ? 'in' : 'out'}` : holdingEntryType(tx) || (isRefund ? 'Refund' : isIncome ? 'Income' : 'Spend')],
               ['Date', [formatDisplayDate(tx.date, true), time].filter(Boolean).join(', ')],
               isTransfer ? ['From', accountName(tx.accountId) || 'Source'] : ['Category', tx.category || 'Uncategorised'],
               isTransfer ? ['To', accountName(tx.destinationAccountId) || 'Destination'] : ['Account', accountText],

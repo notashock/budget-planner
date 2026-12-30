@@ -12,7 +12,8 @@
 }
 
 .hl-form .modal-amount-dock .hl-fill {
-  margin: 0;
+  align-self: center;
+  margin: 0 14px 0 0;
   flex-shrink: 0;
 }
 
@@ -189,7 +190,8 @@
 }
 
 .hl-form .modal-amount-dock .hl-fill {
-  margin: 0;
+  align-self: center;
+  margin: 0 14px 0 0;
   flex-shrink: 0;
 }
 

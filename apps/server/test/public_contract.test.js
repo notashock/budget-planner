@@ -70,7 +70,7 @@ describe('Public API contract', () => {
     ]);
     expect(sorted(bodies.monthTx.find((t) => t.name === 'Rent'))).toEqual([
       '_id', 'account', 'accountId', 'accountType', 'amount', 'bankAccountId', 'category', 'date', 'day',
-      'dayOfMonth', 'derivedStatus', 'destinationAccount', 'destinationAccountId', 'goalId', 'id',
+      'dayOfMonth', 'derivedStatus', 'destinationAccount', 'destinationAccountId', 'goalId', 'holdingId', 'holdingRole', 'id',
       'isFixed', 'isIncome', 'legacyItemId', 'location', 'locationLat', 'locationLng', 'loggedAt', 'monthId', 'name', 'note', 'origin', 'originalDay', 'personFundId',
       'plannedAmount', 'plannedDate', 'plannedItemId', 'recurrence', 'recurrenceDay', 'refundTargetTransactionId',
       'seriesId', 'status', 'tag', 'transferId'

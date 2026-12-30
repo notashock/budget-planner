@@ -10,6 +10,7 @@ import { monthAfterSalary, monthCovering } from './monthHelpers.js';
 import { safeError } from '../utils/safeError.js';
 import { pad, dateIso, todayIso } from '../utils/clock.js';
 import { findMonth } from './monthLookup.js';
+import { assertNotHoldingEntry } from './holdingLinks.js';
 import { assertMonthOpen } from './entryGuards.js';
 
 /**
@@ -446,6 +447,7 @@ export const PersonFundService = {
     if (['transfer', 'salary', 'goal'].includes(tx.origin) || tx.goalId || tx.transferId) {
       throw new ValidationError('Transfers, salary and goal payments cannot be reclassified as held or lent money');
     }
+    assertNotHoldingEntry(tx, 'held or lent money');
     if (PASS_THROUGH_ORIGINS.includes(tx.origin)) {
       throw new ValidationError('This entry is already held or lent money');
     }

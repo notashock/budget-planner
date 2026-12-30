@@ -21,6 +21,7 @@ import { monthAfterSalary, monthCovering, salaryTxCondition } from './monthHelpe
 import { grownMinimumBalance } from './minimumBalance.js';
 import { loadRecommenderInputs } from './simulationService.js';
 import { localNow, pad, dateIso, todayIso } from '../utils/clock.js';
+import { afterHoldingEntryDeleted, holdingEditOf } from './holdingLinks.js';
 import { findMonth, findMonthById, assertNotClosed } from './monthLookup.js';
 
 /** The goal, transfer and month an entry names must be the user's own. Returns the month, if named. */
@@ -911,6 +912,7 @@ export const BudgetExecution = {
     if (tx) {
       await assertMonthOpen(userId, tx.monthId, 'modify transactions');
 
+      payload = holdingEditOf(tx, payload);
       assertKeepsAccount(tx, payload);
       await assertEditKeepsRefunds(userId, tx, payload);
 
@@ -1288,6 +1290,8 @@ export const BudgetExecution = {
       }
       // Also delete any item that shares the exact same id
       await db.delete(s.items).where(and(eq(s.items.id, txId), eq(s.items.userId, userId)));
+
+      await afterHoldingEntryDeleted(userId, existing);
 
       // A held/lent entry changes what is outstanding with that person
       if (existing.personFundId) {

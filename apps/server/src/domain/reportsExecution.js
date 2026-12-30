@@ -57,6 +57,7 @@ export function settledByCategory(userId, accountId) {
     accountId: t.accountId,
     destinationAccountId: t.destinationAccountId,
     goalId: t.goalId,
+    holdingId: t.holdingId,
     isBill: sql`${billOf(t)}`.as('is_bill'),
     refundOf: {
       date: spend.date,
@@ -74,7 +75,7 @@ export function settledByCategory(userId, accountId) {
     .from(t)
     .leftJoin(spend, and(eq(spend.id, t.refundTargetTransactionId), eq(spend.userId, userId), eq(spend.status, 'successful'), lt(t.amount, 0), eq(t.isIncome, false)))
     .where(and(...conditions))
-    .groupBy(t.date, t.monthId, t.category, t.origin, t.isIncome, t.accountId, t.destinationAccountId, t.goalId, sql`is_bill`, sql`food_name`, spend.id)
+    .groupBy(t.date, t.monthId, t.category, t.origin, t.isIncome, t.accountId, t.destinationAccountId, t.goalId, t.holdingId, sql`is_bill`, sql`food_name`, spend.id)
     .orderBy(asc(t.date));
 }
 

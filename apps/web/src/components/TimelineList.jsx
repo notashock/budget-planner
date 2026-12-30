@@ -1,3 +1,4 @@
+import { holdingEntryType } from '../utils/holdingLabels.js';
 import React, { useMemo, useState } from 'react';
 import { formatCurrency, formatDisplayDate, formatEntryTime, isLinkedRefund, linkRefunds } from '@budget/engine';
 import {
@@ -509,7 +510,7 @@ export function TimelineList({
                   <Fold open={isOpen} reveal className="tx-row-fold">
                     <TransactionDetails
                       rows={[
-                        ['Type', isTransfer ? 'Transfer' : isLinkedRefund(target) ? 'Refund' : isCredit ? 'Income' : 'Spend'],
+                        ['Type', isTransfer ? 'Transfer' : holdingEntryType(target) || (isLinkedRefund(target) ? 'Refund' : isCredit ? 'Income' : 'Spend')],
                         // An overdue payment sits on the day the forecast expects it: say when it was due
                         ['Date', [formatDisplayDate((evt.isPending && evt.dueDate) || evt.date, true), entryTime].filter(Boolean).join(', ')],
                         !isTransfer && ['Category', evt.category || target?.category],

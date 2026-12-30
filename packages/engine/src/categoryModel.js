@@ -31,6 +31,18 @@ export const CATEGORY_WORDS = {
   Health: 'doctor hospital pharmacy medicine medicines medical clinic apollo dental dentist lab checkup gym health chemist physio insurance haircut salon'
 };
 
+/** The same for where income came from. Salary is left out: it is logged from its own schedule. */
+export const INCOME_WORDS = {
+  Freelance: 'freelance freelancing client project invoice gig consulting',
+  Bonus: 'bonus incentive joining performance',
+  Interest: 'interest fd deposit',
+  Dividend: 'dividend dividends',
+  Cashback: 'cashback reward rewards',
+  Gift: 'gift gifted birthday wedding pocket',
+  Rent: 'rent tenant',
+  Sale: 'sold sale olx resale'
+};
+
 const HALF_LIFE_DAYS = 120;
 const SEED_WEIGHT = 0.5; // each built-in word, against 1 for a real entry
 const GRAM_WEIGHT = 0.2;
@@ -41,7 +53,7 @@ const START_CONFIDENCE = 0.5;
 const CONFIDENCE_STEPS = [0.4, 0.5, 0.6, 0.7, 0.8, 0.9];
 const MIN_CHECKS = 10;
 /** Says nothing about what a spend was for, so it is never learned or suggested. */
-const NO_LESSON = new Set(['', 'other', 'general', 'refund', 'transfer', 'held & lent']);
+const NO_LESSON = new Set(['', 'other', 'general', 'refund', 'transfer', 'held & lent', 'income', 'salary']);
 
 const keyOf = (text) => String(text || '').toLowerCase().replace(/\s+/g, ' ').trim();
 
@@ -130,11 +142,11 @@ export function learnCategory(model, { name, category, at }) {
 /**
  * A model of one user's categories.
  * @param {Array<{ name: string, category: string, at?: string|number }>} entries - oldest first
- * @param {{ now?: number }} [options]
+ * @param {{ now?: number, words?: object }} [options] - words to start from, CATEGORY_WORDS by default
  */
-export function trainCategoryModel(entries = [], { now = Date.now() } = {}) {
+export function trainCategoryModel(entries = [], { now = Date.now(), words: starting = CATEGORY_WORDS } = {}) {
   const model = { now, categories: new Map(), vocabulary: new Set(), remembered: new Map(), checks: [], needed: START_CONFIDENCE };
-  for (const [category, words] of Object.entries(CATEGORY_WORDS)) {
+  for (const [category, words] of Object.entries(starting)) {
     words.split(' ').forEach((word) => count(model, category, word, SEED_WEIGHT));
   }
   entries.forEach((entry) => learnCategory(model, entry));
