@@ -319,6 +319,8 @@ export const api = {
   getMonthDetail: (year, month) => request(`${V1}/periods/${year}/${month}`),
   getMonthSummary: (year, month) => request(`${V1}/periods/${year}/${month}/summary`, { bypassCache: true }),
   updateMonth: (year, month, updates) => request(`${V1}/periods/${year}/${month}`, { method: 'PATCH', body: JSON.stringify(updates) }),
+  // advance: false keeps a cycle open when the salary logged is its own
+  creditSalary: (year, month, salary) => request(`${V1}/periods/${year}/${month}/credit-salary`, { method: 'POST', body: JSON.stringify({ ...salary, advance: false }) }),
   getSalaryWindow: () => request(`${V1}/periods/salary-window`),
   rolloverMonth: (year, month, carryBalance = true, rolloverUnpaidOneTimeItems = false) => request(`${V1}/periods/${year}/${month}/rollover`, { method: 'POST', body: JSON.stringify({ carryBalance, rolloverUnpaidOneTimeItems }) }),
 

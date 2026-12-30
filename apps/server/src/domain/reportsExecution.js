@@ -12,6 +12,7 @@ import { CardService } from './cardService.js';
 import { PersonFundService } from './personFundService.js';
 import { todayIso } from '../utils/clock.js';
 import { findMonth } from './monthLookup.js';
+import { listOpenCycles } from './openCycle.js';
 
 /**
  * Settled entries added up by day and kind, for calculateIrregularMetrics: it only sums
@@ -314,10 +315,7 @@ export const ReportsExecution = {
 
     const today = todayIso();
     const [periods, entries, planned, repeating, funds, debtOn] = await Promise.all([
-      db.query.months.findMany({
-        columns: { id: true, year: true, month: true, startDate: true, endDate: true },
-        where: eq(s.months.userId, userId)
-      }),
+      listOpenCycles(userId),
       settledByCategory(userId, accountId),
       plannedEntries(userId, accountId),
       repeatingBills(userId, accountId),
@@ -340,10 +338,7 @@ export const ReportsExecution = {
   async getBreakdownEntries(userId, year, month, query = {}) {
     const accountId = query.accountId && query.accountId !== 'all' ? String(query.accountId) : null;
     const [periods, linkedRefunds, account] = await Promise.all([
-      db.query.months.findMany({
-        columns: { id: true, year: true, month: true, startDate: true, endDate: true },
-        where: eq(s.months.userId, userId)
-      }),
+      listOpenCycles(userId),
       loadLinkedRefunds(userId),
       accountId ? db.query.accounts.findFirst({ columns: { id: true }, where: and(eq(s.accounts.userId, userId), eq(s.accounts.id, accountId)) }) : null
     ]);

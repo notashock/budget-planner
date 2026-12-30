@@ -208,7 +208,7 @@ export function recommendPurchaseDate(
   if (typeof settings.currentDay === 'number') {
     currentDay = Math.floor(settings.currentDay);
     // currentDay is a day of the month; inside a cycle it means that date's day in the cycle
-    if (frame && currentDay >= 1) currentDay = frame.domDay(currentDay);
+    if (frame && currentDay >= 1) currentDay = frame.todayDay(currentDay, settings.todayDate);
     // Active month: today onward (ADR 0006: d >= currentDay). Future month (currentDay 0): Day 1 onward.
     candidateStartDay = currentDay >= 1 ? currentDay : 1;
   } else if (settings.currentDay === null) {

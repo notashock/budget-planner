@@ -1,4 +1,4 @@
-import { eq, and, or, lte, gte, lt, ne, isNull, isNotNull, inArray, desc } from 'drizzle-orm';
+import { eq, and, or, lte, lt, ne, isNull, isNotNull, inArray, desc } from 'drizzle-orm';
 import { db, transactional, savepoint } from '../db/index.js';
 import * as s from '../db/schema.js';
 import { PASS_THROUGH_ORIGINS, passThroughDeltas } from '@budget/engine';
@@ -6,7 +6,7 @@ import { validateUserAccount } from '../services/accountValidation.js';
 import { serialize } from '../utils/serializer.js';
 import { NotFoundError, ValidationError } from '../utils/errors.js';
 import { isValidUuid } from '../middleware/auth.js';
-import { monthAfterSalary } from './monthHelpers.js';
+import { monthAfterSalary, monthCovering } from './monthHelpers.js';
 import { safeError } from '../utils/safeError.js';
 import { pad, dateIso, todayIso } from '../utils/clock.js';
 import { findMonth } from './monthLookup.js';
@@ -78,16 +78,7 @@ function summarize(fund, txs) {
 }
 
 export async function resolveCoveringMonth(userId, date, entry) {
-  let month = await db.query.months.findFirst({
-    where: and(eq(s.months.userId, userId), lte(s.months.startDate, date), gte(s.months.endDate, date))
-  });
-  if (!month) {
-    // Calendar months created without explicit period dates: match on year and month
-    const [yr, mo] = String(date).split('-').map(Number);
-    if (yr && mo) {
-      month = await findMonth(userId, yr, mo);
-    }
-  }
+  const month = await monthCovering(userId, date);
   if (month && month.isClosed) {
     throw new ValidationError(`Cannot log money dated inside closed review period ${month.year}-${month.month}. Review periods are read-only.`);
   }

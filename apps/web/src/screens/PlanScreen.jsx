@@ -18,6 +18,7 @@ import { CardBills } from '../components/CardPlan.jsx';
 import { PlanCardSummary, cardHeadroom, isCardEvent } from '../components/PlanCards.jsx';
 import { BuildingLibraryIcon, CreditCardIcon, WalletIcon, ArrowRightLeftIcon, EyeIcon } from '../components/Icons.jsx';
 import { AccountPills } from '../components/AccountPills.jsx';
+import { SalaryReminder } from '../components/SalaryReminder.jsx';
 import { ScreenHeader } from '../components/ScreenHeader.jsx';
 import { ErrorBoundary } from '../components/ErrorBoundary.jsx';
 import { liveBalance } from '../utils/liveBalance.js';
@@ -44,6 +45,7 @@ export function PlanScreen({
   onOpenMigration = null,
   onOpenUnifiedEntry,
   onOpenSalarySafeline,
+  onLogSalary,
   onTogglePaid = null,
   onPayTransaction = null,
   onEditTransaction = null,
@@ -689,6 +691,8 @@ export function PlanScreen({
       )}
 
       <ScreenHeader title="Plan" actions={monthMenu} />
+
+      {!isReviewMode && onLogSalary && <SalaryReminder month={month} onLogSalary={onLogSalary} />}
 
       {/* Account Filter & Action Toolbar */}
       <div className="account-filter-wrapper plan-stack-2">

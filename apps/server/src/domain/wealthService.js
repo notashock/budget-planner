@@ -10,6 +10,7 @@ import { CardService } from './cardService.js';
 import { PersonFundService } from './personFundService.js';
 import { accountMinimums } from './minimumBalance.js';
 import { MonthLifecycle } from './monthLifecycle.js';
+import { listOpenCycles } from './openCycle.js';
 import { settledByCategory } from './reportsExecution.js';
 
 /**
@@ -121,10 +122,7 @@ export const WealthService = {
     const [allAccounts, holdings, periods, entries, funds, debtOn, goals] = await Promise.all([
       db.query.accounts.findMany({ where: and(eq(s.accounts.userId, userId), eq(s.accounts.isArchived, false)), orderBy: [asc(s.accounts.createdAt)] }),
       db.query.holdings.findMany({ where: eq(s.holdings.userId, userId), orderBy: [asc(s.holdings.createdAt)] }),
-      db.query.months.findMany({
-        columns: { id: true, year: true, month: true, startDate: true, endDate: true, safetyFloor: true },
-        where: eq(s.months.userId, userId)
-      }),
+      listOpenCycles(userId),
       settledByCategory(userId, null),
       PersonFundService.listFunds(userId),
       CardService.loadDebtByDate(userId),

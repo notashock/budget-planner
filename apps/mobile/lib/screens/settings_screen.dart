@@ -255,6 +255,13 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
                   value: notify.billsOn,
                   onChanged: notify.setBills,
                 ),
+                _SwitchRow(
+                  switchKey: const ValueKey('notify-salary'),
+                  icon: Icons.payments_outlined,
+                  label: 'Salary reminders',
+                  value: notify.salaryOn,
+                  onChanged: notify.setSalary,
+                ),
               ]),
             ),
           if (isTestBuild || (updates != null && updates.isSupported && updates.installed != null))

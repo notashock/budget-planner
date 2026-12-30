@@ -46,6 +46,7 @@ const deferredChunks = {
   AssistantScreen: () => import('./screens/AssistantScreen.jsx'),
   UnifiedEntryModal: () => import('./components/UnifiedEntryModal.jsx'),
   SalarySafelineModal: () => import('./components/SalarySafelineModal.jsx'),
+  LogSalarySheet: () => import('./components/SalaryReminder.jsx'),
   TransferCalculationsModal: () => import('./components/TransferCalculationsModal.jsx'),
   MonthRolloverModal: () => import('./components/MonthRolloverModal.jsx'),
   OnboardingModal: () => import('./components/OnboardingModal.jsx'),
@@ -54,6 +55,7 @@ const lazyNamed = (name) => lazy(() => deferredChunks[name]().then((m) => ({ def
 const AssistantScreen = lazyNamed('AssistantScreen');
 const UnifiedEntryModal = lazyNamed('UnifiedEntryModal');
 const SalarySafelineModal = lazyNamed('SalarySafelineModal');
+const LogSalarySheet = lazyNamed('LogSalarySheet');
 const TransferCalculationsModal = lazyNamed('TransferCalculationsModal');
 const MonthRolloverModal = lazyNamed('MonthRolloverModal');
 const OnboardingModal = lazyNamed('OnboardingModal');
@@ -184,6 +186,7 @@ export default function App() {
   const cancellingIdsRef = useRef(new Set());
   const [autoOpenAddBank, setAutoOpenAddBank] = useState(false);
   const [isSalarySafelineOpen, setIsSalarySafelineOpen] = useState(false);
+  const [logSalaryOpen, setLogSalaryOpen] = useState(false);
   const [accountSheet, setAccountSheet] = useState(null); // 'password' | 'email' | 'confirm'
   const [profileOpen, setProfileOpen] = useState(false);
   const [migrationModalOpen, setMigrationModalOpen] = useState(false);
@@ -586,6 +589,7 @@ export default function App() {
         safetyFloor: currentMonth.safetyFloor,
         unplannedAllowance: currentMonth.unplannedAllowance || 0,
         currentDay,
+        todayDate: todayIso,
         scale: 100,
         accounts: { bankAccounts, wallets },
         accountOpeningBalances: currentMonth.accountOpeningBalances || [],
@@ -1261,6 +1265,14 @@ export default function App() {
   };
 
 
+  // The next salary: the server ends this cycle and opens the one it pays for
+  const handleLogSalary = async (period, salary) => {
+    const res = await api.creditSalary(period.year, period.month, salary);
+    const opened = res?.advancedMonth || period;
+    await loadMonths(opened.year, opened.month);
+    await loadAccounts();
+  };
+
   // A salary for someone without months: the server opens the first one, from the last payday
   const handleSetUpSalary = async ({ amount, accountId, paidOn, loggedSalaryId }) => {
     await api.saveSalaryTemplate({
@@ -1536,6 +1548,7 @@ export default function App() {
                 irregularReport={currentMonth ? null : irregularReport}
                 onTogglePaid={handleTogglePaid}
                 onOpenSalarySafeline={() => setIsSalarySafelineOpen(true)}
+                onLogSalary={() => setLogSalaryOpen(true)}
                 onPayTransaction={handleQuickPay}
                 onEditTransaction={handleEditItem}
                 onCancelTransaction={handleCancelTransaction}
@@ -1724,6 +1737,17 @@ export default function App() {
           currencySymbol={currentMonth?.currencySymbol || settings?.currencySymbol || '₹'}
           onSave={handleSaveSalarySafeline}
           loadSalaryWindow={api.getSalaryWindow}
+        />
+      </OnceOpened>
+
+      <OnceOpened open={logSalaryOpen}>
+        <LogSalarySheet
+          isOpen={logSalaryOpen}
+          onClose={() => setLogSalaryOpen(false)}
+          bankAccounts={bankAccounts}
+          currencySymbol={currentMonth?.currencySymbol || settings?.currencySymbol || '₹'}
+          loadSalaryWindow={api.getSalaryWindow}
+          onLog={handleLogSalary}
         />
       </OnceOpened>
 

@@ -25,6 +25,7 @@ import '../widgets/account_pills.dart';
 import '../widgets/transaction_details.dart';
 import '../widgets/motion.dart';
 import '../widgets/swipe_switch.dart';
+import '../widgets/salary_reminder.dart';
 
 class PlanScreen extends StatefulWidget {
   const PlanScreen({super.key});
@@ -168,6 +169,7 @@ class _PlanScreenState extends State<PlanScreen> {
               // Web's "Move your balance into a bank account" banner: only a user with no accounts can need it
               if (budget.bankAccountModels.isEmpty && budget.walletModels.isEmpty)
                 MoveBalanceBanner(todayBalance: _unifiedSimulation(budget).todaysBalance),
+              SalaryReminder(month: month, today: realToday),
               // 1. Account Filter Pill Track (Horizontal Scroll)
               _accountFilterBar(pills),
               const SizedBox(height: 10),
