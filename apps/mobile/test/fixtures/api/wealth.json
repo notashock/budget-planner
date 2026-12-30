@@ -32,7 +32,21 @@
     "largestWant": {
       "name": "Shopping",
       "amount": 3200000
-    }
+    },
+    "cards": {
+      "spent": 1200000,
+      "wants": 0,
+      "otherWant": {
+        "name": "Shopping",
+        "amount": 3200000
+      }
+    },
+    "recent": {
+      "income": 8000000,
+      "spent": 6800000
+    },
+    "incomeTrend": null,
+    "spentTrend": null
   },
   "months": [
     {
@@ -85,12 +99,12 @@
       "end": "2026-11-30",
       "isRunning": true,
       "income": 1500000,
-      "needs": 263000,
-      "wants": 350000,
+      "needs": 245000,
+      "wants": 368000,
       "saved": 887000,
       "invested": 0,
-      "needsShare": 18,
-      "wantsShare": 23,
+      "needsShare": 16,
+      "wantsShare": 25,
       "savedShare": 59,
       "before": {
         "key": "2026-10",
@@ -103,9 +117,10 @@
       }
     }
   ],
+  "shownMonth": "2026-11",
   "plan": {
     "reserve": 3837000,
-    "reserveTarget": 10800000,
+    "reserveTarget": 20400000,
     "reserveMonths": 3,
     "monthly": 1600000,
     "steps": [
@@ -113,6 +128,7 @@
         "kind": "trim",
         "name": "Shopping",
         "spends": 3200000,
+        "isOffCard": false,
         "monthly": 400000,
         "now": 0,
         "title": "Spend less on Shopping",
@@ -133,37 +149,81 @@
         ]
       },
       {
-        "kind": "loan",
-        "id": "00000000-0000-4000-8000-000000000021",
-        "name": "Laptop loan",
-        "rate": 14.5,
-        "owed": 4000000,
-        "now": 230000,
+        "kind": "reserve",
+        "have": 3837000,
+        "target": 20400000,
+        "month": 6800000,
+        "monthsHeld": 0.5,
+        "monthsWanted": 3,
         "monthly": 1600000,
-        "title": "Pay off Laptop loan",
-        "why": "14.5% interest a year",
+        "now": 0,
+        "title": "Build an emergency fund",
+        "why": "Covers 0.5 of 3 months",
         "lines": [
           {
-            "label": "Still owed",
-            "amount": 4000000
+            "label": "A month to cover",
+            "amount": 6800000
           },
           {
-            "label": "Interest in a year",
-            "amount": 580000
+            "label": "Total, 3 months",
+            "amount": 20400000
           },
           {
-            "label": "Pay from your accounts now",
-            "amount": 230000
+            "label": "You have",
+            "amount": 3837000
           },
           {
-            "label": "Then each month",
-            "amount": 1600000
+            "label": "Still to save",
+            "amount": 16563000
           },
           {
             "label": "Done in",
-            "text": "3 months"
+            "text": "11 months"
           }
         ]
+      }
+    ]
+  },
+  "emergencyFund": {
+    "have": 3837000,
+    "target": 20400000,
+    "left": 16563000,
+    "months": 3,
+    "monthly": 1600000,
+    "needed": 800000,
+    "monthsHeld": 0.5,
+    "lines": [
+      {
+        "label": "Recent monthly income",
+        "amount": 8000000
+      },
+      {
+        "label": "Recent monthly spending",
+        "amount": 6800000
+      },
+      {
+        "label": "A month to cover",
+        "amount": 6800000
+      },
+      {
+        "label": "Months to keep",
+        "text": "3 months"
+      },
+      {
+        "label": "Total",
+        "amount": 20400000
+      },
+      {
+        "label": "You have",
+        "amount": 3837000
+      },
+      {
+        "label": "Still to save",
+        "amount": 16563000
+      },
+      {
+        "label": "Done in",
+        "text": "11 months"
       }
     ]
   },
@@ -203,7 +263,8 @@
         "label": "Asha",
         "amount": 50000
       }
-    ]
+    ],
+    "logged": []
   },
   "accounts": [
     {
@@ -228,7 +289,7 @@
   ],
   "holdings": [
     {
-      "id": "00000000-0000-4000-8000-000000000022",
+      "id": "00000000-0000-4000-8000-000000000021",
       "kind": "investment",
       "type": "mutual_fund",
       "name": "Index fund",
@@ -239,7 +300,7 @@
       "includesLogged": false
     },
     {
-      "id": "00000000-0000-4000-8000-000000000023",
+      "id": "00000000-0000-4000-8000-000000000022",
       "kind": "asset",
       "type": "vehicle",
       "name": "Scooter",
@@ -250,7 +311,7 @@
       "includesLogged": false
     },
     {
-      "id": "00000000-0000-4000-8000-000000000021",
+      "id": "00000000-0000-4000-8000-000000000023",
       "kind": "loan",
       "type": "personal",
       "name": "Laptop loan",

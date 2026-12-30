@@ -35,20 +35,35 @@ Fixed rules, not a trained model. One person's few months are too little to trai
 | --- | --- |
 | Pay yourself first; own things that pay you | Investing is set aside from income before goals; a holding records what it pays a month |
 | Half on needs, up to 30% on wants, at least 20% kept | The usual month is measured against 50/30/20 |
-| A cushion before risk | One month of needs in reserve first, then 3 months (6 if income is uneven) |
+| A cushion before risk | An emergency fund of 3 months (6 if income is uneven), its first month before costly debt; see below |
+| Cards make overspending easy | When too little is saved, wants paid by card come down first |
 | Costly debt before investing | Loans at 10% a year or more are paid first, dearest first |
 
 - The usual month is the median of the last six whole months, so one odd month does not move it. When income is uneven, the plan uses the leaner half of the months.
-- Order: trim the largest want when less than 20% of income is kept, cover what is overdue, starter reserve, costly loans, full reserve, invest, goals.
+- Order: spend less on cards, then on the largest want paid another way, when less than 20% of income is kept; cover what is overdue; the emergency fund's 10% of income; goals with a date; the fund's first month; costly loans; the rest of the fund; invest; goals.
 - Nothing is suggested before one whole month is recorded.
 - No product, fund or return is named or promised. Rich Dad Poor Dad's bolder advice (borrowing to invest, dismissing savings and retirement plans) is left out: [advisers dispute it](https://www.investmentnews.com/guides/rich-dad-poor-dad-in-the-context-of-modern-financial-advice/263252).
 
 ### Every figure opens to what it is made of (asked for by Ashok, 29 Dec 2026 IST)
 
 - The server puts each settled entry in one part of its month: income, need, want or invested, or none for money that only moved. The parts add up to that month's needs, wants and saved, and both apps list the entries by category under each.
-- `months` gives the last six whole months and the running one, each with the month before it. A running month is set against the same days of the month before. The usual month is set against the last whole one.
+- `months` gives the last six whole months and the running one, each with the month before it. A running month is set against the same days of the month before.
 - Savings, bills and spending, held and lent open in place to lines that add up to the row. They used to jump to another tab, which said nothing about the figure. A link inside still goes there.
 - The server words each next step: what to do, why, and the figures it comes from. The apps only draw them, so both say the same.
+
+### One month, a mandatory emergency fund and card advice (asked for by Ashok, 29 Dec 2026)
+
+- **One "Needs, wants and saved".** Tabs for each month and a usual one confused. The server names the month to show (`shownMonth`): the running one once its income is in, else the last whole one.
+- **Food is a want, groceries are a need.** Basic meals come with the user's lodging, so eating out and orders are wants. Groceries are recognised by words in the category or the entry's name. An entry not named that way counts as a want.
+- **The emergency fund is always shown**, in its own section, and moves with the user's months:
+  - A month to cover is the median spending of the last three whole months, but never more than their median income.
+  - Months to keep: 3, or 6 when income is uneven. One more when income fell by 10% or more, one more when spending rose by 10% or more (four whole months needed to tell).
+  - It gets 10% of income every month until it is full, before dated goals and loans. When a month does not leave that much, the section says how much it needs.
+  - Before the first whole month it is sized by the month's own salary.
+- **Cards.** When less than 20% is saved and wants are paid by card, the first step says how much less to put on cards: what is missing up to 20%, but at most half of those wants. Only then is another want trimmed, for what is still missing.
+- **Investments logged in Transactions** open to those entries (`details.logged`). The form to set today's value is behind a link inside.
+- Past months whose salary was never logged use the month's own income for the pattern, and months without spending are left out as missing data.
+- These are new fields only, so Android 1.13.1 keeps working. It still lists the emergency fund among the next steps; newer apps leave it out there.
 
 ## Consequences
 

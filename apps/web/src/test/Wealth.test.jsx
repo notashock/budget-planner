@@ -17,8 +17,10 @@ const entry = (id, part, category, amount) => ({ id, date: '2026-11-05', name: i
 const page = (over = {}) => ({
   sheet: { inAccounts: 5000000, savings: 1500000, minimumBalance: 1000000, goalSavings: 500000, everyday: 3500000, investments: 6200000, loggedInvestments: 2000000, assets: 0, lent: 300000, owned: 11500000, overdrawn: 100000, cardsOwed: 400000, loans: 3600000, held: 500000, owed: 4600000, netWorth: 6900000, monthlyIncome: 0 },
   pattern: { months: 3, income: 6500000, isUneven: false, needs: 3900000, wants: 1300000, saved: 1300000, invested: 0, needsShare: 60, wantsShare: 20, savedShare: 20, largestWant: null },
-  months,
+  months, shownMonth: '2026-12',
+  emergencyFund: { have: 1950000, target: 15600000, left: 13650000, months: 3, monthsHeld: 0.3, monthly: 650000, needed: 650000, lines: [{ label: 'Recent monthly income', amount: 6500000 }, { label: 'Months to keep', text: '3 months', note: 'Uneven income' }] },
   details: {
+    logged: [{ label: 'Tax saver', amount: 1500000, on: '2020-09-04' }, { label: 'Index SIP', amount: 500000, on: '2020-08-04' }],
     savings: [{ label: 'Minimum balance', amount: 1000000 }, { label: 'Goa trip', amount: 500000, date: '2027-12-20' }],
     everyday: [{ label: 'Held for people', amount: 500000 }, { label: 'Free to spend', amount: 3000000 }],
     held: [{ label: 'Asha', amount: 500000, note: 'Trip money', date: '2027-01-10' }],
@@ -28,6 +30,7 @@ const page = (over = {}) => ({
     monthly: 1300000, reserve: 1950000, reserveTarget: 11700000, reserveMonths: 3,
     steps: [
       { kind: 'trim', name: 'Shopping', spends: 1000000, now: 0, monthly: 200000, title: 'Spend less on Shopping', why: 'Your largest want', lines: [] },
+      { kind: 'cards', spends: 2000000, wants: 900000, now: 0, monthly: 300000, title: 'Spend less on cards', why: 'Cards take 31% of your income, you keep 10%', lines: [{ label: 'Saved after the cut', amount: 1000000 }] },
       { kind: 'reserve', have: 1950000, target: 11700000, monthsHeld: 0.5, monthsWanted: 3, now: 0, monthly: 600000, title: 'Build an emergency fund', why: 'Covers 0.5 months of needs, aim for 3', lines: [{ label: 'You have', amount: 1950000 }, { label: 'Done in', text: '17 months' }] },
       { kind: 'loan', id: 'l', name: 'Laptop loan', rate: 15, owed: 3600000, now: 900000, monthly: 700000, title: 'Pay off Laptop loan', why: '15% interest a year', lines: [{ label: 'Still owed', amount: 3600000 }] }
     ]
@@ -72,18 +75,45 @@ describe('Wealth', () => {
     expect(region('Assets').getByRole('button', { name: /Lent to people.*Ravi/ })).toBeInTheDocument();
   });
 
-  it('sets each month against the one before it', async () => {
-    show();
-    const card = within(await screen.findByRole('region', { name: 'Needs, wants and saved' }));
-    const notes = () => ['Needs', 'Wants', 'Saved'].map((n) => card.getByRole('button', { name: new RegExp(`^${n}`) }).querySelector('.wealth-part-note').firstChild.textContent);
-    expect(notes()).toEqual(['₹39,000 in Oct (−₹4,000)', '₹12,000 in Oct (+₹1,000)', '₹13,000 in Oct (same)']);
-    fireEvent.click(card.getByRole('tab', { name: 'Dec' }));
+  it('shows one month, set against the same days of the one before', async () => {
+    api.getWealth.mockResolvedValueOnce(page()).mockResolvedValueOnce(page({ shownMonth: '2026-11' }));
+    const { unmount } = show();
+    const notes = () => ['Needs', 'Wants', 'Saved'].map((n) => region('Needs, wants and saved').getByRole('button', { name: new RegExp(`^${n}`) }).querySelector('.wealth-part-note').firstChild.textContent);
+    expect(await screen.findByText('Dec · ₹65,000 in')).toBeInTheDocument();
+    expect(screen.queryByRole('tab')).not.toBeInTheDocument();
     expect(notes()[0]).toBe('₹35,000 by 28 Nov (+₹4,000)');
-    fireEvent.click(card.getByRole('tab', { name: 'Usual' }));
-    expect(notes()[0]).toBe('₹35,000 in Nov (+₹4,000)');
-    fireEvent.click(card.getByRole('button', { name: /^Needs/ }));
-    expect(card.getByText('Oct').closest('li')).toHaveTextContent('Oct₹39,000');
-    expect(api.getBreakdownEntries).not.toHaveBeenCalled();
+    unmount();
+    show();
+    expect(await screen.findByText('Nov · ₹65,000 in')).toBeInTheDocument();
+    expect(notes()).toEqual(['₹39,000 in Oct (−₹4,000)', '₹12,000 in Oct (+₹1,000)', '₹13,000 in Oct (same)']);
+  });
+
+  it('always has the emergency fund, with how its total is worked out inside', async () => {
+    api.getWealth
+      .mockResolvedValueOnce(page())
+      .mockResolvedValueOnce(page({ emergencyFund: { ...page().emergencyFund, monthly: 0 } }))
+      .mockResolvedValueOnce(page({ pattern: null, plan: null, months: [], emergencyFund: null }));
+    const first = show();
+    const fund = within(await screen.findByRole('region', { name: 'Emergency fund' }));
+    expect(fund.getByText('₹1,56,000')).toBeInTheDocument();
+    const row = fund.getByRole('button', { name: /₹19,500.*₹1,36,500 to go.*12%.*0.3 of 3 months.*Save ₹6,500 a month/ });
+    fireEvent.click(row);
+    expect(fund.getByText('Uneven income')).toBeInTheDocument();
+    first.unmount();
+    const second = show();
+    expect(await screen.findByText('Needs ₹6,500 a month')).toHaveClass('is-off');
+    second.unmount();
+    show();
+    expect(await screen.findByText('Ready once your income is logged')).toBeInTheDocument();
+  });
+
+  it('opens logged investments to their transactions, and to the form only from inside', async () => {
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: /Logged in Transactions.*Tax saver, Index SIP.*₹20,000/ }));
+    expect(screen.queryByTestId('holding-form')).not.toBeInTheDocument();
+    expect(region('Investments').getByText('4 Sep 2020').closest('li')).toHaveTextContent('Tax saver4 Sep 2020₹15,000');
+    fireEvent.click(region('Investments').getByRole('button', { name: /Update value/ }));
+    expect(await screen.findByTestId('holding-form')).toBeInTheDocument();
   });
 
   it('opens needs, wants and saved to their entries by category', async () => {
@@ -102,7 +132,7 @@ describe('Wealth', () => {
     fireEvent.click(card.getByRole('button', { name: /^Saved/ }));
     expect(await card.findByRole('button', { name: /Income: Salary/ })).toBeInTheDocument();
     expect(card.getByRole('button', { name: /Invested, part of saved.*₹2,000/ })).toBeInTheDocument();
-    expect(api.getBreakdownEntries.mock.calls).toEqual([[2026, 11], [2026, 11]]);
+    expect(api.getBreakdownEntries.mock.calls).toEqual([[2026, 12], [2026, 12]]);
   });
 
   it('lists the next steps in order, with their amounts', async () => {
@@ -110,12 +140,12 @@ describe('Wealth', () => {
     const next = within(await screen.findByRole('region', { name: 'Next steps' }));
     expect(next.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
       '1Spend less on ShoppingYour largest want₹2,000 less a month›',
-      '2Build an emergency fundCovers 0.5 months of needs, aim for 3₹6,000 a month›',
+      '2Spend less on cardsCards take 31% of your income, you keep 10%₹3,000 less a month›',
       '3Pay off Laptop loan15% interest a year₹9,000 now₹7,000 a month›'
     ]);
     expect(next.getByText('₹13,000 a month to use')).toBeInTheDocument();
-    fireEvent.click(next.getByRole('button', { name: /emergency fund/ }));
-    expect(next.getByText('Done in').closest('li')).toHaveTextContent('17 months');
+    fireEvent.click(next.getByRole('button', { name: /less on cards/ }));
+    expect(next.getByText('Saved after the cut').closest('li')).toHaveTextContent('₹10,000');
     const card = region('Needs, wants and saved');
     expect(card.getByText('60%')).toHaveClass('is-off');
     expect(card.getAllByText('20%')[1]).not.toHaveClass('is-off');
@@ -160,6 +190,7 @@ describe('Wealth', () => {
     api.addHolding.mockRejectedValue(new Error('No connection'));
     show();
     fireEvent.click(await screen.findByRole('button', { name: /Logged in Transactions/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Update value/ }));
     fireEvent.change(await screen.findByLabelText('Worth now'), { target: { value: '25000' } });
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Index fund' } });
     const saved = { kind: 'investment', name: 'Index fund', type: 'mutual_fund', value: 2500000, monthlyIncome: 0 };
