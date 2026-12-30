@@ -107,6 +107,7 @@ class NotificationProvider extends ChangeNotifier {
         currencySymbol: month.currencySymbol,
         settings: settings,
         showSafeSpend: b.userSettings['incomeMode'] != 'irregular',
+        month: month.raw,
       ),
       ...salaryBriefs(
         expectedDate: expectedSalaryDate(month.raw),

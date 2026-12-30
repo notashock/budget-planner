@@ -33,7 +33,7 @@ import { recentPlaces } from '../utils/places.js';
 import { clearEntryDraft, readEntryDraft, rememberEntryDraft } from '../utils/entryDraft.js';
 import { useBackLayer } from '../hooks/useBackLayer.js';
 import { api } from '../api.js';
-import { localTodayIso, pad2 } from '../utils/localDate.js';
+import { defaultPlanDate, localTodayIso, pad2 } from '../utils/localDate.js';
 import { ENTRY_TABS, EntryTypeTabs } from './entry/EntryTypeTabs.jsx';
 import { AmountSection } from './entry/AmountSection.jsx';
 import { CategorySection } from './entry/CategorySection.jsx';
@@ -979,16 +979,10 @@ export function UnifiedEntryModal({
         if (rec?.recommendedDate) {
           finalDate = rec.recommendedDate;
         } else {
-          const nowObj = new Date();
-          const isCurrentMonth = Number(year) === nowObj.getFullYear() && Number(monthNum) === (nowObj.getMonth() + 1);
-          const safeFutureDay = isCurrentMonth ? Math.min(nowObj.getDate() + 1, 28) : 1;
-          finalDate = `${year}-${pad2(monthNum)}-${pad2(safeFutureDay)}`;
+          finalDate = defaultPlanDate(month);
         }
       } catch {
-        const nowObj = new Date();
-        const isCurrentMonth = Number(year) === nowObj.getFullYear() && Number(monthNum) === (nowObj.getMonth() + 1);
-        const safeFutureDay = isCurrentMonth ? Math.min(nowObj.getDate() + 1, 28) : 1;
-        finalDate = `${year}-${pad2(monthNum)}-${pad2(safeFutureDay)}`;
+        finalDate = defaultPlanDate(month);
       }
     }
 

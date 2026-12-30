@@ -16,7 +16,7 @@ import '../widgets/tab_states.dart';
 import '../widgets/web_icons.dart';
 
 /// What is still to come in the month open on Plan, from its simulation.
-typedef PlanAhead = ({int billsLeft, int lowestBalance, String? lowestDate, int safetyFloor, int endBalance});
+typedef PlanAhead = ({int billsLeft, int lowestBalance, String? lowestDate, int safetyFloor, int endBalance, bool isCycle, bool isWaiting});
 
 enum _View { day, month, year }
 
@@ -281,15 +281,16 @@ class _BreakdownScreenState extends State<BreakdownScreen> {
       if (month.suggestedEveryday case final v?)
         FactList(title: 'Suggested for next month', facts: [(label: 'Everyday spending', value: _money(v), note: null, isBad: false)]),
       if (plan != null)
-        FactList(title: 'Rest of this month', facts: [
+        FactList(title: plan.isCycle ? 'Until the next salary' : 'Rest of this month', facts: [
           (label: 'Still to pay', value: _money(plan.billsLeft), note: null, isBad: false),
-          (
+          // How far these go is not known while the salary is awaited
+          if (!plan.isWaiting) (
             label: 'Lowest balance',
             value: _money(plan.lowestBalance),
             note: plan.lowestDate == null ? null : formatDisplayDate(plan.lowestDate, includeWeekday: false),
             isBad: plan.lowestBalance < plan.safetyFloor,
           ),
-          (label: 'Month-end balance', value: _money(plan.endBalance), note: null, isBad: false),
+          if (!plan.isWaiting) (label: plan.isCycle ? 'Balance before salary' : 'Month-end balance', value: _money(plan.endBalance), note: null, isBad: false),
         ]),
       if (!_isCard && context.read<BudgetProvider>().userSettings['aiAssistantEnabled'] == true)
         _Insight(key: ValueKey('insight-${month.key}'), month: month, accountId: widget.accountId),

@@ -185,7 +185,7 @@ export async function loadRecommenderInputs(userId, rawMonth, opts = {}) {
     transfers,
     accounts: serialize([...bankAccounts, ...wallets]),
     // Cycle dates let the recommender scan a salary cycle (26 Nov - 25 Dec) on its own days
-    period: { year: month.year, month: month.month, startDate: month.startDate, endDate: month.endDate }
+    period: { year: month.year, month: month.month, startDate: month.startDate, endDate: month.endDate, spendUntil: month.spendUntil, isWaiting: month.isWaiting }
   };
 }
 
@@ -227,7 +227,7 @@ export const SimulationService = {
     const simulation = simulate(
       buildSimulationSettings({ month, bankAccounts, wallets, accountOpenings, transfers, currentDay, heldContext, cardContext }),
       serialize(items),
-      { year: month.year, month: month.month, startDate: month.startDate, endDate: month.endDate },
+      { year: month.year, month: month.month, startDate: month.startDate, endDate: month.endDate, spendUntil: month.spendUntil, isWaiting: month.isWaiting },
       txsForSim,
       goals || [],
       serialize(transfers),

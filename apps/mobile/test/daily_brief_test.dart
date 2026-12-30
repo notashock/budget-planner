@@ -23,6 +23,19 @@ void main() {
     {'date': '2026-12-31', 'amount': 9000000, 'name': 'Salary', 'isSalary': true},
   ];
 
+  test('no pace is promised from the next payday on, or past it', () {
+    List<String> titles(Map<String, dynamic> month) => [
+          for (final b in planBriefs(sim: sim([]), now: DateTime(2026, 12, 28, 7), periodEnd: '2026-12-31', currencySymbol: '₹', month: month))
+            if (b.kind == BriefKind.morning) b.title,
+        ];
+    final cycle = titles({'spendUntil': '2026-12-29'});
+    expect(cycle.take(2), everyElement(endsWith('safe to spend today')));
+    expect(cycle.skip(2), everyElement('No bills due in the next 3 days'));
+    final waiting = titles({'isWaiting': true});
+    expect(waiting.first, endsWith('left to spend'));
+    expect(waiting.skip(1), everyElement('No bills due in the next 3 days'));
+  });
+
   test('morning summary: safe to spend (whole rupees) and the next 3 days of bills', () {
     final briefs = planBriefs(sim: sim(events), now: now, periodEnd: '2026-12-31', currencySymbol: '₹');
     final first = briefs.firstWhere((b) => b.kind == BriefKind.morning);

@@ -5,7 +5,7 @@ export { calculateFuelEfficiency } from './fuelLog.js';
 export { growMinimumBalance, MINIMUM_BALANCE_STEP } from './minimumBalance.js';
 export { buildBreakdown, getChange, listEntries } from './breakdown.js';
 export { DEFAULT_SPEND_CATEGORIES, trainCategoryModel, learnCategory, predictCategory } from './categoryModel.js';
-export { predictPayday, getSalaryReminder, SALARY_REMINDER_DAYS } from './payday.js';
+export { predictPayday, forecastPayday, getSalaryReminder, getSpendCaption, SALARY_REMINDER_DAYS } from './payday.js';
 export { getNetWorth } from './netWorth.js';
 export { HOLDING_KINDS, HOLDING_TYPES, buildBalanceSheet, describeSheet, getLoggedInvestments, isInvestmentEntry, listLoggedInvestments } from './balanceSheet.js';
 export { FOOD_CATEGORY, PLAN_RULES, getEmergencyFund, getMoneyMonth, getMoneyMonths, getMoneyPart, getMoneyPattern, getShownMonth, planMoney } from './moneyPlan.js';

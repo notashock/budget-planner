@@ -86,16 +86,18 @@ export async function monthAfterSalary(userId, month, date, { settled = false, l
   return previous && !previous.isClosed ? previous : month;
 }
 
-/** The month a date belongs to: by its period, else its calendar month, else the cycle still waiting for its salary. */
+/** The month a date belongs to: the cycle still waiting for its salary, else by its period, else its calendar month. */
 export async function monthCovering(userId, date) {
   const byPeriod = await db.query.months.findFirst({
     where: and(eq(s.months.userId, userId), lte(s.months.startDate, date), gte(s.months.endDate, date))
   });
-  if (byPeriod) return byPeriod;
+  if (byPeriod?.isSalaryCredited) return byPeriod;
+  // A cycle waiting for its salary comes before one made ahead of it, which has not begun
+  const waiting = await waitingCycleOn(userId, date);
+  if (waiting || byPeriod) return waiting || byPeriod;
   const [year, month] = String(date).split('-').map(Number);
   // Calendar months created without explicit period dates
-  const byName = year && month ? await findMonth(userId, year, month) : null;
-  return byName || await waitingCycleOn(userId, date);
+  return year && month ? findMonth(userId, year, month) : null;
 }
 
 export function isHistoricalPastMonth(month, asOfDate = null) {

@@ -42,7 +42,8 @@ export { deriveTransactionState, isDiscretionarySpend, summarizeLowPoints, cycle
  * @param {Array<object>} [settings.transfers=[]] - Logged Paired Account Transfers
  * 
  * @param {Array<object>} items - List of transactions or planned records for the month
- * @param {object} month - { year, month, startDate?, endDate? } (month 1 - 12). A period
+ * @param {object} month - { year, month, startDate?, endDate?, spendUntil?, isWaiting? } (month 1 - 12).
+ *   spendUntil is the last day before the next payday; isWaiting, that it passed with no salary. A period
  *   whose dates cross into the next month (a salary cycle, 26 Nov - 25 Dec) is counted
  *   from its start: day 1 is its first day, and day-of-month inputs (currentDay,
  *   dayOfMonth) mean that day's date inside the period.
@@ -215,7 +216,10 @@ export function simulate(
 
   // 11. Pace-Adaptive Safe Velocity and Dynamic Allowance
   const effectiveDay = currentDay || 1;
-  const daysLeft = Math.max(1, daysInMonth - effectiveDay + 1);
+  // A salary cycle's money lasts until the day before the next payday, which can be another day than
+  // the last one shown. Once that is over with no salary, it is not spread: all of it is what is left
+  const lastSpendDay = currentDay >= 1 && month.spendUntil ? getRelativeDay(month.spendUntil, year, monthNum) : daysInMonth;
+  const daysLeft = month.isWaiting ? 1 : Math.max(1, lastSpendDay - effectiveDay + 1);
   const daysElapsed = Math.max(1, effectiveDay);
 
   let committedUpcomingItems = 0;

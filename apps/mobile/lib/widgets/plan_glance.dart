@@ -48,7 +48,7 @@ class MonthHealthHero extends StatelessWidget {
   const MonthHealthHero({
     super.key,
     required this.rate,
-    required this.daysLeft,
+    required this.caption,
     required this.verdict,
     required this.balances,
     required this.currentDay,
@@ -59,7 +59,9 @@ class MonthHealthHero extends StatelessWidget {
   });
 
   final int rate;
-  final int daysLeft;
+
+  /// What [rate] is (spendCaption).
+  final ({String label, String? note}) caption;
   final MonthVerdict verdict;
   final List<int> balances;
   final int? currentDay;
@@ -75,11 +77,11 @@ class MonthHealthHero extends StatelessWidget {
     final p = context.palette;
     String whole(int v) => formatCurrencyWhole((v < 0 ? 0 : v) ~/ 100 * 100, symbol: currencySymbol);
     final amount = whole(rate);
-    final days = '$daysLeft ${daysLeft == 1 ? 'day' : 'days'} left';
+    final (:label, :note) = caption;
     final hero = Semantics(
       button: true,
       expanded: detailsOpen,
-      label: '$amount safe to spend today, ${verdict.label}, $days. ${detailsOpen ? 'Hide' : 'Show'} details',
+      label: '${['$amount $label', verdict.label, ?note].join(', ')}. ${detailsOpen ? 'Hide' : 'Show'} details',
       excludeSemantics: true,
       onTap: onToggleDetails,
       child: InkWell(
@@ -109,7 +111,7 @@ class MonthHealthHero extends StatelessWidget {
                       ),
                       const SizedBox(width: 6),
                       Flexible(
-                        child: Text('safe to spend today · $days',
+                        child: Text([label, ?note].join(' · '),
                             style: AppTypography.inter(fontSize: 13, color: p.textSecondary)),
                       ),
                     ],

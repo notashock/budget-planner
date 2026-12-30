@@ -50,6 +50,29 @@ void main() {
     expect(formatPeriodLabel({'startDate': '2026-11-30', 'endDate': '2027-01-01', 'plannedEndDate': '2026-12-29'}), 'Nov - Dec 2026');
   });
 
+  test('the amount on Plan says what it is, as web does', () {
+    final waiting = {'isWaiting': true, 'nextSalary': {'expectedDate': '2026-12-30'}};
+    expect(spendCaption(const {}, '2026-12-20', 10), (label: 'safe to spend today', note: '10 days left'));
+    expect(spendCaption(const {}, '2026-12-29', 1).note, '1 day left');
+    expect(spendCaption(waiting, '2026-12-30', 1), (label: 'left to spend', note: 'salary due today'));
+    expect(spendCaption(waiting, '2027-01-02', 1).note, 'salary 3 days late');
+    expect(spendCaption(const {'isWaiting': true}, '2027-01-02', 1).note, isNull);
+  });
+
+  testWidgets('waiting for a late salary: Plan shows all that is left and no days', (tester) async {
+    final today = DateTime.now();
+    final budget = await load(tester, (f) {
+      final due = today.subtract(const Duration(days: 1)).toIso8601String().substring(0, 10);
+      (f['month_detail']['month'] as Map)
+        ..['isWaiting'] = true
+        ..['nextSalary'] = {'expectedDate': due};
+    });
+    await pump(tester, budget, const PlanScreen());
+    expect(find.text('left to spend · salary 1 day late'), findsOneWidget);
+    expect(find.textContaining('safe to spend today'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   test('notifies two days before, on the day and two days after, never in the past', () {
     List<ScheduledBrief> briefs(DateTime now, {bool on = true}) =>
         salaryBriefs(expectedDate: '2026-12-30', now: now, amount: 8000000, currencySymbol: '₹', settings: BriefSettings(salaryOn: on));

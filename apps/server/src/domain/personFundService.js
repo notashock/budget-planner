@@ -10,6 +10,7 @@ import { monthAfterSalary, monthCovering } from './monthHelpers.js';
 import { safeError } from '../utils/safeError.js';
 import { pad, dateIso, todayIso } from '../utils/clock.js';
 import { findMonth } from './monthLookup.js';
+import { withOpenCycle } from './openCycle.js';
 import { assertMonthOpen } from './entryGuards.js';
 
 /**
@@ -170,7 +171,7 @@ export const PersonFundService = {
     if (hasCycle) {
       const y = Number(query.year);
       const m = Number(query.month);
-      targetMonth = await findMonth(userId, y, m);
+      targetMonth = await withOpenCycle(userId, await findMonth(userId, y, m));
       monthStart = targetMonth?.startDate || `${y}-${pad(m)}-01`;
       monthEnd = targetMonth?.endDate || `${y}-${pad(m)}-31`;
     }

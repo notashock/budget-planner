@@ -605,7 +605,7 @@ export default function App() {
         transfers
       },
       [], // Unified transactions is the sole source of truth
-      { year: currentMonth.year, month: currentMonth.month, startDate: currentMonth.startDate, endDate: currentMonth.endDate },
+      { year: currentMonth.year, month: currentMonth.month, startDate: currentMonth.startDate, endDate: currentMonth.endDate, spendUntil: currentMonth.spendUntil, isWaiting: currentMonth.isWaiting },
       transactions,
       goals,
       transfers,

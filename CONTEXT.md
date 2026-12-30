@@ -552,8 +552,12 @@ The security and budget consistency policy enforcing that once salary has been c
 _Avoid_: Inadvertent mutation of past or locked salary baselines.
 
 **Predicted Payday**:
-The date the next salary is expected, learned from the paydays already logged (ADR 0099). The salary window and the salary reminder are both set around it. The cycle in force stays open until that salary is logged, even past its stored end date.
+The date the next salary is expected, learned by a per-user model from the paydays already logged (ADR 0100). Safe to spend and Details run to the day before it. The salary window and the salary reminder are both set around it. The cycle in force stays open until that salary is logged, even past its stored end date.
 _Avoid_: Auto-logged salary, fixed salary date.
+
+**Waiting Cycle**:
+The cycle in force once its predicted payday has come and no salary is logged. Its money is not divided by days and nothing is projected (ADR 0100).
+_Avoid_: Overdue month, made-up days left.
 
 **Preview Month**:
 A month that is over. Plan and Wealth show what happened in it instead of today's figures (ADR 0099).

@@ -112,9 +112,9 @@ export function addPlannedEvents({
       const dateVal = isPlannedTx ? (item.plannedDate || item.date) : item.date;
       let targetDay = 1;
       let targetDate = '';
-      // A plan carried over from an earlier cycle is overdue, not due on that day of this one
-      const isCarriedOver = isPlannedTx && dateVal?.split('-').length === 3 && getRelativeDay(dateVal, year, monthNum) < 1;
-      if (typeof item.day === 'number' && !isCarriedOver) {
+      // A cycle that waits for its salary can hold the same day of the month twice, so the full date decides
+      const isDated = isPlannedTx && dateVal?.split('-').length === 3;
+      if (typeof item.day === 'number' && !isDated) {
         if (item.day < 0) {
           targetDay = item.day;
           targetDate = dateVal || getDateFromRelativeDay(item.day, year, monthNum);

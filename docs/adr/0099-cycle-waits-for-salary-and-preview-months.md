@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (asked for by Ashok, 30 Dec 2026)
+Accepted (asked for by Ashok, 30 Dec 2026). The two-day wait and the payday rule are replaced by ADR 0100.
 
 ## Context
 
