@@ -17,13 +17,36 @@ void main() {
 
   Map<String, dynamic> recorded() => Map<String, dynamic>.from(fixture('wealth') as Map);
 
+  /// The recorded page, with a card step and a loan step next to its own.
+  Map<String, dynamic> withSteps() {
+    final page = recorded(), plan = page['plan'] as Map;
+    return page
+      ..['plan'] = {
+        ...plan,
+        'steps': [
+          {'kind': 'cards', 'title': 'Spend less on cards', 'why': 'Cards take 31% of your income, you keep 10%', 'monthly': 300000, 'lines': []},
+          ...plan['steps'] as List,
+          {
+            'kind': 'loan',
+            'title': 'Pay off Laptop loan',
+            'why': '14.5% interest a year',
+            'monthly': 1600000,
+            'lines': [
+              {'label': 'Done in', 'text': '3 months'},
+            ],
+          },
+        ],
+      };
+  }
+
   Future<FixtureBudget> open(WidgetTester tester, {Object? page, double width = 393}) async {
     tester.view
-      ..physicalSize = Size(width, 3200)
+      ..physicalSize = Size(width, 5000)
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final fb = FixtureBudget();
-    await tester.runAsync(() => fb.load(edit: (f) => f[path] = page ?? recorded()));
+    await tester.pumpWidget(const SizedBox());
+    await tester.runAsync(() => fb.load(edit: (f) => f[path] = page ?? withSteps()));
     await tester.pumpWidget(ChangeNotifierProvider<BudgetProvider>.value(
       value: fb.budget,
       child: const MaterialApp(home: Scaffold(body: Column(children: [GoalsHeaderActions(), Expanded(child: GoalsScreen())]))),
@@ -38,9 +61,12 @@ void main() {
     final w = Wealth.fromJson(recorded());
     expect(w.sheet.netWorth, w.sheet.owned - w.sheet.owed);
     expect(w.pattern!.income, 8000000);
-    expect(w.steps.map((s) => s.kind), ['trim', 'loan']);
-    expect(w.steps.last.title, 'Pay off Laptop loan');
-    expect(w.steps.last.lines.last, (label: 'Done in', amount: null, text: '3 months', note: null, date: null));
+    expect(w.steps.map((s) => s.kind), ['trim', 'reserve']);
+    final fund = w.emergencyFund!;
+    expect((fund.have, fund.target, fund.months, fund.monthsHeld), (3837000, 20400000, 3, 0.5));
+    expect(fund.have + fund.left, fund.target);
+    expect(fund.lines.last, (label: 'Done in', amount: null, text: '11 months', note: null, date: null, on: null));
+    expect(w.shownMonth!.key, '2026-11');
     expect(w.months.map((m) => m.key), ['2026-09', '2026-10', '2026-11']);
     expect(w.months.last.before!.isSameDays, isTrue);
     expect(w.everyday.fold(0, (sum, l) => sum + l.amount!), w.sheet.everyday);
@@ -49,18 +75,20 @@ void main() {
   });
 
   test('before the first whole month there is no pattern and no steps', () {
-    final w = Wealth.fromJson(recorded()..['pattern'] = null..['plan'] = null);
+    final w = Wealth.fromJson(recorded()..['pattern'] = null..['plan'] = null..['emergencyFund'] = null);
+    expect(w.emergencyFund, isNull);
     expect(w.pattern, isNull);
     expect(w.steps, isEmpty);
   });
 
   testWidgets('shows net worth, the steps, the last month and every group', (tester) async {
     await open(tester);
-    for (final text in ['₹2,46,870', 'Spend less on Shopping', 'You keep 15% of your income, aim for 20%', 'Pay off Laptop loan', '14.5% interest a year', '₹16,000 a month to use', '₹80,000 in', '53%', '40%', '8%', 'Index fund', 'Scooter', 'Lent to people', 'Amex', 'Held for people']) {
+    for (final text in ['₹2,46,870', 'EMERGENCY FUND', '₹2,04,000', '18%', '0.5 of 3 months', 'Save ₹16,000 a month', 'Spend less on cards', '₹3,000 less a month', 'Spend less on Shopping', 'Pay off Laptop loan', '14.5% interest a year', '₹16,000 a month to use', 'Nov · ₹15,000 in', '16%', '25%', '59%', 'Index fund', 'Scooter', 'Lent to people', 'Amex', 'Held for people']) {
       expect(find.text(text), findsOneWidget, reason: text);
     }
     expect(find.text('Headphones'), findsOneWidget);
     expect(find.text('Overdrawn'), findsNothing);
+    expect(find.text('Build an emergency fund'), findsNothing, reason: 'it has its own place');
   });
 
   testWidgets('savings and money for bills open in place, with a way to their tab', (tester) async {
@@ -113,27 +141,55 @@ void main() {
     expect(find.text('3 months'), findsOneWidget);
   });
 
-  testWidgets('each month is set against the one before it, a usual one against the last', (tester) async {
+  testWidgets('one month is shown, set against the one before it', (tester) async {
     await open(tester);
+    expect(find.text('Usual'), findsNothing);
+    expect(find.text('₹42,000 by 21 Oct (−₹39,550)'), findsOneWidget);
+    await open(tester, page: withSteps()..['shownMonth'] = '2026-10');
+    expect(find.text('Oct · ₹80,000 in'), findsOneWidget);
     expect(find.text('₹30,000 in Sep (+₹12,000)'), findsOneWidget);
     expect(find.text('₹32,000 in Sep (same)'), findsOneWidget);
-    await tester.tap(find.text('Nov'));
+  });
+
+  testWidgets('the emergency fund is always there, with how its total is worked out inside', (tester) async {
+    await open(tester);
+    expect(find.text('A month to cover'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('emergency-fund')));
     await tester.pumpAndSettle();
-    expect(find.text('₹42,000 by 21 Oct (−₹39,370)'), findsOneWidget);
-    await tester.tap(find.text('Usual'));
+    expect(find.text('A month to cover'), findsOneWidget);
+    final page = recorded();
+    await open(tester, page: page..['emergencyFund'] = {...page['emergencyFund'] as Map, 'monthly': 0});
+    expect(find.text('Needs ₹8,000 a month'), findsOneWidget);
+    await open(tester, page: recorded()..['emergencyFund'] = null);
+    expect(find.text('Ready once your income is logged'), findsOneWidget);
+  });
+
+  testWidgets('logged investments open to their transactions, and to the form only from inside', (tester) async {
+    final page = recorded();
+    page['sheet'] = {...page['sheet'] as Map, 'loggedInvestments': 500000};
+    page['details'] = {
+      ...page['details'] as Map,
+      'logged': [
+        {'label': 'Index SIP', 'amount': 500000, 'on': '2020-09-04'},
+      ],
+    };
+    await open(tester, page: page);
+    expect(find.text('Index SIP'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('wealth-logged')));
     await tester.pumpAndSettle();
-    expect(find.text('₹42,000 in Oct (−₹6,000)'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('part-Needs')));
+    expect(find.text('Index SIP'), findsNWidgets(2));
+    expect(find.text('4 Sep 2020'), findsOneWidget);
+    expect(find.text('Add investment'), findsNothing);
+    await tester.tap(find.text('Update value ›'));
     await tester.pumpAndSettle();
-    expect(find.text('Sep'), findsOneWidget);
-    expect(find.text('₹30,000'), findsOneWidget);
+    expect(find.text('Add investment'), findsOneWidget);
   });
 
   testWidgets('needs, wants and saved open to their entries by category', (tester) async {
     Map<String, dynamic> entry(String name, String? part, String category, int amount) =>
         {'id': name, 'date': '2026-10-10', 'name': name, 'category': category, 'amount': amount, 'part': part};
     final fb = await open(tester);
-    const entries = '/api/v1/reports/breakdown/2026/10/entries';
+    const entries = '/api/v1/reports/breakdown/2026/11/entries';
     fb.fixtures[entries] = 'broken';
     await tester.tap(find.byKey(const ValueKey('part-Needs')));
     await tester.pumpAndSettle();

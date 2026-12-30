@@ -97,12 +97,14 @@ describe('/api/v1/wealth', () => {
         { ...row, name: 'SIP', date, amount: 500000, category: 'Investment' }
       ];
     }));
-    const { sheet, pattern, plan } = await page('ravi');
+    const { sheet, pattern, plan, emergencyFund, details } = await page('ravi');
+    expect(emergencyFund).toMatchObject({ target: 9000000, have: 9500000, left: 0, monthly: 0, months: 3 });
+    expect(details.logged.map((l) => [l.label, l.amount])).toEqual([['SIP', 500000], ['SIP', 500000], ['SIP', 500000]]);
     expect(sheet).toMatchObject({ loggedInvestments: 1500000, investments: 1500000, inAccounts: 12500000 });
     expect(pattern).toMatchObject({ months: 3, income: 6000000, needs: 2000000, wants: 1000000, saved: 3000000, invested: 500000 });
-    // 95,000 past a usual month: 60,000 is the full reserve, the rest can be invested
-    expect(plan).toMatchObject({ reserveTarget: 6000000, reserveMonths: 3 });
-    expect(plan.steps).toEqual([expect.objectContaining({ kind: 'invest', now: 3500000, monthly: 3000000 })]);
+    // 95,000 past a usual month: 90,000 is the full emergency fund, the rest can be invested
+    expect(plan).toMatchObject({ reserveTarget: 9000000, reserveMonths: 3 });
+    expect(plan.steps).toEqual([expect.objectContaining({ kind: 'invest', now: 500000, monthly: 3000000 })]);
 
     // A holding that includes the logged SIPs replaces them
     const fund = await add({ kind: 'investment', type: 'mutual_fund', name: 'Index fund', value: 1700000, includesLogged: true }, 'ravi');

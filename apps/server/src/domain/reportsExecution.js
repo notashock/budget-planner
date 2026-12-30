@@ -2,7 +2,7 @@ import { eq, ne, and, or, asc, gte, lt, lte, sql, inArray, isNotNull } from 'dri
 import { alias } from 'drizzle-orm/pg-core';
 import { db } from '../db/index.js';
 import * as s from '../db/schema.js';
-import { buildBreakdown, calculateIrregularMetrics, formatDate, getDaysInMonth, getMoneyPart, getNetWorth, linkRefunds, listEntries } from '@budget/engine';
+import { FOOD_CATEGORY, buildBreakdown, calculateIrregularMetrics, formatDate, getDaysInMonth, getMoneyPart, getNetWorth, linkRefunds, listEntries } from '@budget/engine';
 import { GeminiAssistantAdapter } from '../ai/geminiAdapter.js';
 import { config } from '../config.js';
 import { serialize } from '../utils/serializer.js';
@@ -42,6 +42,8 @@ export function settledByCategory(userId, accountId) {
   const t = s.transactions;
   const spend = alias(t, 'spend');
   const billOf = (row) => sql`(${row.origin} = 'planned' or ${row.plannedItemId} is not null or ${row.recurrence} is not null)`;
+  // Only food needs its name: it tells groceries from eating out
+  const nameOf = (row) => sql`(case when ${row.category} ~* '${sql.raw(FOOD_CATEGORY.source)}' then ${row.name} end)`;
   const conditions = [eq(t.userId, userId), eq(t.status, 'successful')];
   // A refund paid into another account still lowers what this account's spend came to
   if (accountId) conditions.push(or(eq(t.accountId, accountId), eq(t.destinationAccountId, accountId), eq(spend.accountId, accountId)));
@@ -49,6 +51,7 @@ export function settledByCategory(userId, accountId) {
     date: t.date,
     monthId: t.monthId,
     category: t.category,
+    name: sql`${nameOf(t)}`.as('food_name'),
     origin: t.origin,
     isIncome: t.isIncome,
     accountId: t.accountId,
@@ -59,6 +62,7 @@ export function settledByCategory(userId, accountId) {
       date: spend.date,
       monthId: spend.monthId,
       category: spend.category,
+      name: nameOf(spend),
       origin: spend.origin,
       goalId: spend.goalId,
       accountId: spend.accountId,
@@ -70,7 +74,7 @@ export function settledByCategory(userId, accountId) {
     .from(t)
     .leftJoin(spend, and(eq(spend.id, t.refundTargetTransactionId), eq(spend.userId, userId), eq(spend.status, 'successful'), lt(t.amount, 0), eq(t.isIncome, false)))
     .where(and(...conditions))
-    .groupBy(t.date, t.monthId, t.category, t.origin, t.isIncome, t.accountId, t.destinationAccountId, t.goalId, sql`is_bill`, spend.id)
+    .groupBy(t.date, t.monthId, t.category, t.origin, t.isIncome, t.accountId, t.destinationAccountId, t.goalId, sql`is_bill`, sql`food_name`, spend.id)
     .orderBy(asc(t.date));
 }
 
