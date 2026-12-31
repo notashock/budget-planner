@@ -7,6 +7,7 @@ import { CategoryService } from '../../domain/categoryService.js';
 export const v1CategoriesRouter = express.Router();
 v1CategoriesRouter.use(requireAuth);
 
-v1CategoriesRouter.get('/entries', route(async (req, res) => (
-  res.success({ entries: await CategoryService.entries(req.userId) }, 200, {}, { aliases: false })
-)));
+v1CategoriesRouter.get('/entries', route(async (req, res) => {
+  const [entries, incomes] = await Promise.all([CategoryService.entries(req.userId), CategoryService.incomes(req.userId)]);
+  res.success({ entries, incomes }, 200, {}, { aliases: false });
+}));

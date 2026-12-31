@@ -1,4 +1,4 @@
-import '../models/salary_window.dart' show salaryReminder;
+import '../models/salary_window.dart' show isAwaitingSalary, salaryReminder, spendUntil;
 import '../models/simulation.dart';
 import 'currency.dart';
 import 'plan_insights.dart';
@@ -58,6 +58,7 @@ String _billLine(UpcomingItem i, String symbol) => '${i.event.name} ${formatCurr
 /// [periodEnd] (yyyy-mm-dd) is the last day the loaded plan covers: nothing is
 /// set after it, since the next cycle's bills and pace aren't loaded yet.
 /// [showSafeSpend] is false for irregular income, where there is no pace.
+/// [month] is the loaded month as the server sent it: a salary cycle's pace holds up to its next payday.
 List<ScheduledBrief> planBriefs({
   required SimulationResult sim,
   required DateTime now,
@@ -65,7 +66,10 @@ List<ScheduledBrief> planBriefs({
   required String currencySymbol,
   BriefSettings settings = const BriefSettings(),
   bool showSafeSpend = true,
+  Map<String, dynamic> month = const {},
 }) {
+  final isWaiting = isAwaitingSalary(month);
+  final lastSpendDay = spendUntil(month);
   final out = <ScheduledBrief>[];
   final rate = sim.safeVelocity.safeDailyAmount;
   final today = DateTime(now.year, now.month, now.day);
@@ -85,7 +89,14 @@ List<ScheduledBrief> planBriefs({
           id: kMorningIdBase + i,
           kind: BriefKind.morning,
           at: at,
-          title: _morningTitle(showSafeSpend, rate, currencySymbol, upcoming.items),
+          title: _morningTitle(
+            // From the payday on, or once it has passed, nobody knows the amount of a day ahead
+            showSafeSpend && (isWaiting ? i == 0 : lastSpendDay == null || date.compareTo(lastSpendDay) <= 0),
+            rate,
+            currencySymbol,
+            upcoming.items,
+            isWaiting: isWaiting,
+          ),
           body: _morningBody(upcoming, date, currencySymbol),
         ));
       }
@@ -151,11 +162,11 @@ List<ScheduledBrief> salaryBriefs({
   return out;
 }
 
-String _morningTitle(bool showSafeSpend, int rate, String symbol, List<UpcomingItem> items) {
+String _morningTitle(bool showSafeSpend, int rate, String symbol, List<UpcomingItem> items, {bool isWaiting = false}) {
   if (!showSafeSpend) return items.isEmpty ? 'No bills due in the next 3 days' : 'Bills coming up';
-  if (rate <= 0) return 'Nothing safe to spend today';
+  if (rate <= 0) return isWaiting ? 'Nothing left to spend' : 'Nothing safe to spend today';
   // Whole units (paise dropped), as the Plan screen shows it.
-  return '${formatCurrencyWhole(rate ~/ 100 * 100, symbol: symbol)} safe to spend today';
+  return '${formatCurrencyWhole(rate ~/ 100 * 100, symbol: symbol)} ${isWaiting ? 'left to spend' : 'safe to spend today'}';
 }
 
 String _morningBody(({List<UpcomingItem> items, int total, int overdueCount, int? daysToSalary}) r, String date, String symbol) {

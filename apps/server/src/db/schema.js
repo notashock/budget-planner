@@ -228,6 +228,12 @@ export const transactions = pgTable(
     personFundId: uuid('person_fund_id').references(() => personFunds.id, {
       onDelete: 'set null'
     }),
+    // Money put into or taken out of a holding (ADR 0101). No foreign key: once the holding is deleted
+    // these entries still aren't investments waiting to be added to one.
+    holdingId: uuid('holding_id'),
+    holdingRole: text('holding_role'), // 'buy' | 'back' | 'gain' | 'payout'
+    holdingMoveId: uuid('holding_move_id'), // shared by the rows of one sale
+    holdingAt: timestamp('holding_at', { withTimezone: true }), // when it changed the value; null: the typed value had it
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull()
   },
@@ -495,6 +501,9 @@ export const holdings = pgTable(
     rate: doublePrecision('rate'), // a loan's yearly interest in percent
     // Investment entries up to this day are part of the value (null: none are)
     coversEntriesTo: text('covers_entries_to'),
+    cost: bigint('cost', { mode: 'number' }), // paid outside the linked entries (null: not known)
+    valueSetAt: timestamp('value_set_at', { withTimezone: true }), // entries linked after this move the value
+    closedMoveId: uuid('closed_move_id'), // the sale that ended it
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull()
   },

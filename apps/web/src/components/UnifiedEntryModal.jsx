@@ -9,9 +9,10 @@ import {
   getDateFromRelativeDay
 } from '@budget/engine';
 import { HeldLentForm } from './HeldLentForm.jsx';
+import { InvestForm } from './InvestForm.jsx';
 import { SettleForm } from './SettleForm.jsx';
-import { suggestCategory } from '../utils/categorySuggest.js';
-import { learnedUses, refreshCategoryModel, teachCategory } from '../utils/categoryLearner.js';
+import { suggestCategory, suggestIncomeSource } from '../utils/categorySuggest.js';
+import { learnedIncomeUses, learnedUses, refreshCategoryModel, teachCategory, teachIncome } from '../utils/categoryLearner.js';
 import { recommendationNotes } from '../utils/recommendationNotes.js';
 import { findBillMatch } from '../utils/entryAssists.js';
 import {
@@ -33,7 +34,7 @@ import { recentPlaces } from '../utils/places.js';
 import { clearEntryDraft, readEntryDraft, rememberEntryDraft } from '../utils/entryDraft.js';
 import { useBackLayer } from '../hooks/useBackLayer.js';
 import { api } from '../api.js';
-import { localTodayIso, pad2 } from '../utils/localDate.js';
+import { defaultPlanDate, localTodayIso, pad2 } from '../utils/localDate.js';
 import { ENTRY_TABS, EntryTypeTabs } from './entry/EntryTypeTabs.jsx';
 import { AmountSection } from './entry/AmountSection.jsx';
 import { CategorySection } from './entry/CategorySection.jsx';
@@ -50,7 +51,8 @@ import {
   DEFAULT_INCOME_TAG,
   PLACE_REQUIRED,
   placePayload,
-  isMonthlyPlan
+  isMonthlyPlan,
+  isSalaryName
 } from './entry/entryConstants.js';
 import { haptics } from '../utils/haptics.js';
 import { useEntrySheetMotion } from '../hooks/useEntrySheetMotion.js';
@@ -71,7 +73,7 @@ export function UnifiedEntryModal({
   onCreateTransfer,
   onOpenAddBank,
   initialItem = null,
-  initialMode = 'log', // 'log' | 'income' | 'plan' | 'transfer'
+  initialMode = 'log', // 'log' | 'income' | 'plan' | 'transfer' | 'invest'
   plannedItems = [],
   // Recorded transactions: a refund can be linked to the spend it reverses (ADR 0062)
   transactions = [],
@@ -82,10 +84,12 @@ export function UnifiedEntryModal({
   simulation = null,
   accountSimulations = {},
   onHeldLentSaved,
+  // An investment or asset was bought, sold, added or changed: (wealth page, { action, amount, name, entryId })
+  onHoldingSaved,
   // Settle a planned bill (mark as paid): (billId, { amount, date, accountId, remainder })
   onSettleTransaction,
   // Optional starting point, e.g. { sourceAccountId } from an account's "Transfer" button,
-  // { moveTarget: 'card', cardId } from a card's "Pay bill", or { heldLent: {...} } to log
+  // { invest: { action, holdingId, kind } } from Wealth, { moveTarget: 'card', cardId } from a card's "Pay bill", or { heldLent: {...} } to log
   // a held/lent entry again with the same details
   initialPreset = null,
   // Delete the record being edited: (initialItem) => Promise
@@ -144,6 +148,11 @@ export function UnifiedEntryModal({
   // "Other": the person names the category; it is learned once saved
   const [otherOpen, setOtherOpen] = useState(false);
   const [customCategory, setCustomCategory] = useState('');
+  // The same for the income source
+  const [sourceOpen, setSourceOpen] = useState(false);
+  const [customSource, setCustomSource] = useState('');
+  const [sourceTouched, setSourceTouched] = useState(false);
+  const [sourceSuggested, setSourceSuggested] = useState(false);
   const [itemType, setItemType] = useState('one-time'); // 'one-time' | 'recurring'
   const [dayOfMonth, setDayOfMonth] = useState(now.getDate() || 1);
   const [priority, setPriority] = useState(0);
@@ -279,6 +288,9 @@ export function UnifiedEntryModal({
     setOtherOpen(d.otherOpen);
     setCustomCategory(d.customCategory);
     setCategoryTouched(d.categoryTouched);
+    setSourceOpen(d.sourceOpen);
+    setCustomSource(d.customSource);
+    setSourceTouched(d.sourceTouched);
     setIsRefund(d.isRefund);
     setRefundTargetId(d.refundTargetId);
     setMatchedItemId(d.matchedItemId);
@@ -307,6 +319,10 @@ export function UnifiedEntryModal({
       setSession({ count: 0, total: 0 });
       setCategoryTouched(Boolean(initialItem));
       setTagSuggested(false);
+      setSourceOpen(false);
+      setCustomSource('');
+      setSourceTouched(Boolean(initialItem));
+      setSourceSuggested(false);
       setSettleItem(null);
       setSettleError('');
       setMoveTarget('account');
@@ -324,7 +340,9 @@ export function UnifiedEntryModal({
         const isTransferItem = initialItem.origin === 'transfer' || Boolean(initialItem.isTransfer);
         const isExpenseTx = initialItem.origin === 'spot' || initialItem.direction === 'expense';
 
-        const resolvedMode = isIncomeItem
+        const resolvedMode = initialItem.holdingId && initialItem.holdingRole && !initialItem.refundTargetTransactionId
+          ? 'invest'
+          : isIncomeItem
           ? 'income'
           : (isTransferItem
             ? 'transfer'
@@ -408,7 +426,7 @@ export function UnifiedEntryModal({
         setTag(firstSpendCategory);
         setOtherOpen(false);
         setCustomCategory('');
-        setIncomeTag(DEFAULT_INCOME_TAG);
+        setIncomeTag(firstSource);
         setDescription('');
         setMatchedItemId('');
         setRefundTargetId('');
@@ -547,7 +565,7 @@ export function UnifiedEntryModal({
     }
     rememberEntryDraft(draftKey, {
       mode, moveTarget, amount, description, date, place, accountType, accountId, destAccountType, destAccountId, cardId,
-      tag, incomeTag, otherOpen, customCategory, categoryTouched, isRefund, refundTargetId, matchedItemId,
+      tag, incomeTag, otherOpen, customCategory, categoryTouched, sourceOpen, customSource, sourceTouched, isRefund, refundTargetId, matchedItemId,
       itemType, dayOfMonth, priority, isFixed
     });
   });
@@ -613,12 +631,29 @@ export function UnifiedEntryModal({
     uses: learnedUses() || [...usesFromTransactions(transactions, 'expense'), ...localCategoryUses('spend')],
     defaults: SPEND_CATEGORIES
   }), [transactions, isOpen]); // eslint-disable-line react-hooks/exhaustive-deps
-  const knownSpendCategories = useMemo(() => [...spendCategories.top, ...spendCategories.rest], [spendCategories]);
   const firstSpendCategory = spendCategories.top[0] || 'Food';
 
+  // Rises when the learned model has loaded
+  const [modelLoads, setModelLoads] = useState(0);
+  // Income sources the same way: only the ones in use, or a few to start with
+  const incomeSources = useMemo(() => {
+    const uses = [...(learnedIncomeUses() || usesFromTransactions(transactions, 'income')), ...localCategoryUses('income')]
+      .filter((u) => !isSalaryName(u.name));
+    return rankCategories({ uses, defaults: uses.length > 0 ? [] : INCOME_CATEGORIES });
+  }, [transactions, isOpen, modelLoads]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Until a source is in use, nothing is chosen for them
+  const isSourceUsed = localCategoryUses('income').length + (learnedIncomeUses()?.length || 0) > 0;
+  const firstSource = (isSourceUsed && incomeSources.top[0]) || DEFAULT_INCOME_TAG;
+
   useEffect(() => {
-    if (isOpen) refreshCategoryModel();
+    if (!isOpen) return undefined;
+    let alive = true;
+    refreshCategoryModel().then((loaded) => { if (alive && loaded) setModelLoads((n) => n + 1); });
+    return () => { alive = false; };
   }, [isOpen]);
+  useEffect(() => {
+    if (modelLoads > 0 && !initialItem && !sourceTouched && !sourceSuggested) setIncomeTag(firstSource);
+  }, [modelLoads]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleSwitchMode = contextSafe((newMode) => {
     if (newMode === mode) return;
@@ -669,6 +704,11 @@ export function UnifiedEntryModal({
   // Description typed: suggest a category until the user picks one
   const handleDescriptionChange = (value) => {
     setDescription(value);
+    if (mode === 'income' && !sourceTouched) {
+      const suggested = suggestIncomeSource(value);
+      setIncomeTag(suggested || firstSource);
+      setSourceSuggested(Boolean(suggested));
+    }
     if ((mode === 'log' || mode === 'plan') && !categoryTouched) {
       const suggested = suggestCategory(value);
       if (suggested) {
@@ -695,6 +735,10 @@ export function UnifiedEntryModal({
         if (!isRefund) teachCategory(description, tag);
       }
     }
+    if (entryMode === 'income') {
+      rememberCategoryUse('income', incomeTag);
+      if (description.trim()) teachIncome(description, incomeTag);
+    }
     if (entryMode === 'plan') {
       rememberChoice('repeat', itemType);
       if (itemType === 'recurring') rememberChoice('rollover', isFixed);
@@ -714,6 +758,10 @@ export function UnifiedEntryModal({
     setTag(firstSpendCategory);
     setOtherOpen(false);
     setCustomCategory('');
+    setSourceTouched(false);
+    setSourceSuggested(false);
+    setSourceOpen(false);
+    setCustomSource('');
     setFormError('');
     requestAnimationFrame?.(() => amountInputRef.current?.focus?.());
   };
@@ -904,6 +952,10 @@ export function UnifiedEntryModal({
       return;
     }
 
+    if (isSalaryName(incomeTag) && !initialItem) {
+      setFormError('Salary is logged from its own schedule. Name another source.');
+      return;
+    }
     if (!accountId) {
       setFormError('Choose the account the money came into.');
       return;
@@ -979,16 +1031,10 @@ export function UnifiedEntryModal({
         if (rec?.recommendedDate) {
           finalDate = rec.recommendedDate;
         } else {
-          const nowObj = new Date();
-          const isCurrentMonth = Number(year) === nowObj.getFullYear() && Number(monthNum) === (nowObj.getMonth() + 1);
-          const safeFutureDay = isCurrentMonth ? Math.min(nowObj.getDate() + 1, 28) : 1;
-          finalDate = `${year}-${pad2(monthNum)}-${pad2(safeFutureDay)}`;
+          finalDate = defaultPlanDate(month);
         }
       } catch {
-        const nowObj = new Date();
-        const isCurrentMonth = Number(year) === nowObj.getFullYear() && Number(monthNum) === (nowObj.getMonth() + 1);
-        const safeFutureDay = isCurrentMonth ? Math.min(nowObj.getDate() + 1, 28) : 1;
-        finalDate = `${year}-${pad2(monthNum)}-${pad2(safeFutureDay)}`;
+        finalDate = defaultPlanDate(month);
       }
     }
 
@@ -1124,7 +1170,6 @@ export function UnifiedEntryModal({
     settleItem, simulation, accountSimulations
   });
 
-  const categoryRowLabel = mode === 'income' ? 'Source' : 'Category';
   const accountRowLabel = mode === 'log' ? 'Paid from' : mode === 'income' ? 'Into' : (mode === 'plan' || moveTarget === 'card') ? 'Pay from' : 'From';
   const sheetTitle = entrySheetTitle({ initialItem, mode, isRefund, itemType, moveTarget, settleItem });
   const sheetAction = isSubmitting
@@ -1243,6 +1288,32 @@ export function UnifiedEntryModal({
                   triggerExit();
                 }}
               />
+          ) : mode === 'invest' ? (
+            <InvestForm
+              key={initialItem ? initialItem.id || initialItem._id : 'new'}
+              preset={initialPreset?.invest}
+              entry={initialItem}
+              bankAccounts={bankAccounts}
+              wallets={wallets}
+              creditCards={creditCards}
+              currencySymbol={currencySymbol}
+              month={month}
+              simulation={simulation}
+              accountSimulations={accountSimulations}
+              initialValues={{ amount, date, note: initialItem ? initialItem.note || '' : description, accountType, accountId }}
+              onValuesChange={(values) => {
+                setAmount(values.amount);
+                setDate(values.date);
+                if (!initialItem) setDescription(values.note);
+                setAccountType(values.accountType);
+                setAccountId(values.accountId);
+              }}
+              onSaved={(page, saved) => {
+                onHoldingSaved?.(page, saved);
+                triggerExit();
+              }}
+              onDelete={onDeleteEntry && (async () => { await onDeleteEntry(initialItem); triggerExit(); })}
+            />
           ) : (
           <form autoComplete="off" className="entry-stack"
             id="entry-sheet-form"
@@ -1280,21 +1351,16 @@ export function UnifiedEntryModal({
                 {/* 2. INLINE 1-TAP CATEGORY / SOURCE PILLS */}
                 {mode !== 'transfer' && (
                   <CategorySection
-                    mode={mode}
-                    tag={tag}
-                    setTag={setTag}
-                    incomeTag={incomeTag}
-                    setIncomeTag={setIncomeTag}
-                    otherOpen={otherOpen}
-                    setOtherOpen={setOtherOpen}
-                    customCategory={customCategory}
-                    setCustomCategory={setCustomCategory}
-                    setCategoryTouched={setCategoryTouched}
-                    tagSuggested={tagSuggested}
-                    setTagSuggested={setTagSuggested}
-                    spendCategories={spendCategories}
-                    knownSpendCategories={knownSpendCategories}
-                    categoryRowLabel={categoryRowLabel}
+                    key={mode === 'income' ? 'source' : 'category'}
+                    {...(mode === 'income' ? {
+                      label: 'Source', hint: 'Name it: Tuition, Cashback…', ranked: incomeSources,
+                      tag: incomeTag, setTag: setIncomeTag, otherOpen: sourceOpen, setOtherOpen: setSourceOpen,
+                      customCategory: customSource, setCustomCategory: setCustomSource, setCategoryTouched: setSourceTouched,
+                      tagSuggested: sourceSuggested, setTagSuggested: setSourceSuggested
+                    } : {
+                      label: 'Category', hint: 'Name it: Rent, Pets, Gifts…', ranked: spendCategories,
+                      tag, setTag, otherOpen, setOtherOpen, customCategory, setCustomCategory, setCategoryTouched, tagSuggested, setTagSuggested
+                    })}
                   />
                 )}
 
@@ -1503,6 +1569,7 @@ export function UnifiedEntryModal({
                     place={place}
                     tag={tag}
                     setShowConvert={setShowConvert}
+                    onInvest={() => handleSwitchMode('invest')}
                   />
                 )}
 

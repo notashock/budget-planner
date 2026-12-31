@@ -44,7 +44,7 @@ void main() {
           accountId: accountId,
           accountName: accountId == null ? null : 'HDFC',
           allowance: const Text('allowance'),
-          plan: (billsLeft: 300000, lowestBalance: 100000, lowestDate: '2026-12-27', safetyFloor: 500000, endBalance: 900000),
+          plan: (billsLeft: 300000, lowestBalance: 100000, lowestDate: '2026-12-27', safetyFloor: 500000, endBalance: 900000, isCycle: false, isWaiting: false),
         ),
       ),
     ));

@@ -89,7 +89,7 @@ const isOwnTransfer = (t) => Boolean(t?.isTransfer || t?.origin === 'transfer' |
 /** Spends (or incomes) in the loaded transactions, as uses. */
 export function usesFromTransactions(transactions = [], kind = 'expense') {
   return transactions
-    .filter((t) => (t?.type || 'expense') === kind && Boolean(t?.isIncome) === (kind === 'income') && !isOwnTransfer(t) && (t?.category || t?.tag))
+    .filter((t) => (t?.type || 'expense') === kind && Boolean(t?.isIncome) === (kind === 'income') && !isOwnTransfer(t) && !t.holdingId && (t?.category || t?.tag))
     .map((t) => ({ name: t.category || t.tag, at: t.date || t.createdAt }));
 }
 

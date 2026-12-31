@@ -445,7 +445,7 @@ class _DetailView {
   });
 
   factory _DetailView.ofTransaction(Transaction t, BudgetProvider budget) {
-    final kindLabel = switch (t.kind) {
+    final kindLabel = t.holdingLabel ?? switch (t.kind) {
       TxKind.expense => 'Spend',
       TxKind.refund => 'Refund',
       TxKind.income => 'Income',
@@ -512,6 +512,8 @@ Future<void> openEditTransaction(BuildContext context, Transaction t) => showMod
       builder: (_) => UnifiedEntryModal(
         initialType: t.isPlanned
             ? EntryType.item
+            : t.isHoldingMove
+            ? EntryType.invest
             : (t.kind == TxKind.income ? EntryType.income : EntryType.transaction),
         initialTransaction: t,
       ),

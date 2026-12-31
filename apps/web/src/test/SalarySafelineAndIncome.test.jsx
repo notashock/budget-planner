@@ -257,7 +257,7 @@ describe('Salary Linking and Income Logging Integration', () => {
     // Verify the inline Source pills exclude Salary
     expect(screen.getByRole('option', { name: 'Bonus' })).toBeInTheDocument();
     expect(screen.getByRole('option', { name: 'Freelance' })).toBeInTheDocument();
-    expect(screen.getByRole('option', { name: 'Investment' })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'Investment' })).not.toBeInTheDocument();
     expect(screen.getByRole('option', { name: 'Other' })).toBeInTheDocument();
     expect(screen.queryByRole('option', { name: 'Salary' })).not.toBeInTheDocument();
   });

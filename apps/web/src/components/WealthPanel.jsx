@@ -5,7 +5,7 @@ import { RollingAmount } from './motion/RollingAmount.jsx';
 import { Fold } from './motion/Fold.jsx';
 import { holdingTypeLabel } from './HoldingForm.jsx';
 import { WealthMonths } from './WealthMonths.jsx';
-import { Lines, Row, Section } from './WealthRows.jsx';
+import { Lines, Row, Section, dayOf } from './WealthRows.jsx';
 
 /** How much the emergency fund holds of what it has to. Always there; opens to how its total is worked out. */
 function EmergencyFund({ fund, money }) {
@@ -68,26 +68,80 @@ function Steps({ plan, money }) {
   );
 }
 
+const ACTION_LABELS = { buy: 'Bought', sell: 'Sold', payout: 'Paid you' };
+
+/** What went into an investment or asset, what came back, and the entries behind it. */
+function HoldingDetails({ holding: h, money, onMove, onOpenMove, onEdit }) {
+  const [all, setAll] = useState(false);
+  const moves = all ? h.moves : h.moves.slice(0, 5);
+  const totals = [
+    h.putIn !== null && { label: 'Put in', amount: h.putIn },
+    h.gotBack > 0 && { label: 'Taken out', amount: h.gotBack },
+    h.paid > 0 && { label: 'Paid you', amount: h.paid },
+    h.gain !== null && h.gain !== 0 && { label: h.gain > 0 ? 'Gain' : 'Loss', amount: Math.abs(h.gain) }
+  ].filter(Boolean);
+  return (
+    <>
+      {totals.length > 0 && <Lines lines={totals} money={money} />}
+      {moves.length > 0 && <h4 className="wealth-moves-title">Entries</h4>}
+      {moves.length > 0 && (
+        <ul className="wealth-lines wealth-moves" aria-label={`Entries of ${h.name}`}>
+          {moves.map((m) => (
+            <li key={m.id}>
+              <button type="button" onClick={() => onOpenMove(m, h)}>
+                <span>{ACTION_LABELS[m.action]}<small>{[dayOf(m.date), m.note].filter(Boolean).join(' · ')}</small></span>
+                <strong className="tabular-nums">{money(m.amount)}</strong>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="wealth-links">
+        {h.moves.length > moves.length && <button type="button" className="wealth-link" onClick={() => setAll(true)}>All {h.moves.length}</button>}
+        {!h.isClosed && (
+          <>
+            <button type="button" className="wealth-link" onClick={() => onMove('buy', h)}>Add money</button>
+            <button type="button" className="wealth-link" onClick={() => onMove('sell', h)}>Take out</button>
+            <button type="button" className="wealth-link" onClick={() => onMove('payout', h)}>Paid me</button>
+          </>
+        )}
+        <button type="button" className="wealth-link" onClick={() => onEdit(h)}>Edit</button>
+      </div>
+    </>
+  );
+}
+
 const namesOf = (lines) => [...new Set(lines.map((l) => l.label))].join(', ');
 
-/** The balance sheet's figures and lists. `onAdd(kind)` and `onOpen(holding)` open the form; rows the app works out itself open in place to what they are made of. */
-export function WealthPanel({ wealth, currencySymbol = '₹', onAdd, onOpen, onOpenPlan = null, onOpenAccounts = null, children = null }) {
+/** The balance sheet's figures and lists. `onAdd(kind)` and `onOpen(holding)` open the form, `onMove(action, holding)` and `onOpenMove(move, holding)` the entry sheet; rows the app works out itself open in place to what they are made of. */
+export function WealthPanel({ wealth, currencySymbol = '₹', onAdd, onOpen, onMove, onOpenMove, onOpenPlan = null, onOpenAccounts = null, children = null }) {
   const money = (v) => formatCurrency(v, currencySymbol, 100, { decimals: 0 });
-  const { sheet, pattern, months, shownMonth, plan, emergencyFund, details, accounts, cards, holdings } = wealth;
+  const { sheet, pattern, months, shownMonth, plan, emergencyFund, details, accounts, cards, holdings, pastHoldings = [] } = wealth;
   const of = (kind) => holdings.filter((h) => h.kind === kind);
   const loans = of('loan');
   const overdrawn = accounts.filter((a) => a.balance < 0);
   const accountIcon = (a) => (a.type === 'bank' ? BuildingLibraryIcon : WalletIcon);
-  const holdingRow = (h, Icon) => (
+  const gainOf = (h) => (h.gain ? `${h.gain > 0 ? '+' : '−'}${money(Math.abs(h.gain))}` : null);
+  const holdingRow = (h, Icon) => (h.kind !== 'loan' ? (
     <Row
       key={h.id}
       Icon={Icon}
       title={h.name}
-      caption={[holdingTypeLabel(h.type), h.monthlyIncome > 0 && `pays ${money(h.monthlyIncome)} a month`, h.rate !== null && `${h.rate}%`].filter(Boolean).join(' · ')}
+      caption={[holdingTypeLabel(h.type), gainOf(h), h.monthlyIncome > 0 && `pays ${money(h.monthlyIncome)} a month`].filter(Boolean).join(' · ')}
+      amount={money(h.isClosed ? h.gotBack : h.value)}
+    >
+      <HoldingDetails holding={h} money={money} onMove={onMove} onOpenMove={onOpenMove} onEdit={onOpen} />
+    </Row>
+  ) : (
+    <Row
+      key={h.id}
+      Icon={Icon}
+      title={h.name}
+      caption={[holdingTypeLabel(h.type), h.rate !== null && `${h.rate}%`].filter(Boolean).join(' · ')}
       amount={money(h.value)}
       onClick={() => onOpen(h)}
     />
-  );
+  ));
   const empty = (label, kind) => (
     <div className="acct-inset acct-empty">
       <button type="button" className="acct-empty-add" onClick={() => onAdd(kind)}>+ {label}</button>
@@ -166,6 +220,12 @@ export function WealthPanel({ wealth, currencySymbol = '₹', onAdd, onOpen, onO
             </ul>
           )}
         </Section>
+
+        {pastHoldings.length > 0 && (
+          <Section title="Sold">
+            <ul className="acct-inset">{pastHoldings.map((h) => holdingRow(h, h.kind === 'asset' ? BanknoteIcon : TrendingUpIcon))}</ul>
+          </Section>
+        )}
 
         <Section title="You owe" total={money(sheet.owed)}>
           {sheet.owed === 0 && loans.length === 0 ? empty('Add a loan', 'loan') : (

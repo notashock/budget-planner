@@ -3,7 +3,7 @@
 // core resource, so a new database column fails CI until it is added to a response on purpose.
 const NEVER_SENT = new Set([
   // Internal to the server
-  'userId', 'passwordHash', 'createdAt', 'updatedAt',
+  'userId', 'passwordHash', 'createdAt', 'updatedAt', 'holdingAt', 'holdingMoveId',
   // No client reads these
   'heldByDay', 'itemNetMap', 'originalDate', 'username',
   // Simulation duplicates: accountSimulations[id].dailyBalances holds the per-account curves,

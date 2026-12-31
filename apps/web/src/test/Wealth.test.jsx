@@ -6,7 +6,7 @@ import { api } from '../api.js';
 
 vi.mock('../api.js', () => ({ api: { getWealth: vi.fn(), getWealthMonth: vi.fn(() => new Promise(() => {})), addHolding: vi.fn(), updateHolding: vi.fn(), deleteHolding: vi.fn(), getBreakdownEntries: vi.fn() } }));
 
-const holding = (over) => ({ id: 'h', kind: 'investment', type: 'gold', name: 'Gold bond', value: 4200000, valuedOn: '2026-12-01', monthlyIncome: 0, rate: null, includesLogged: false, ...over });
+const holding = (over) => ({ id: 'h', kind: 'investment', type: 'gold', name: 'Gold bond', value: 4200000, valuedOn: '2026-12-01', monthlyIncome: 0, rate: null, includesLogged: false, putIn: null, inIt: null, gotBack: 0, paid: 0, gain: null, isClosed: false, moves: [], ...over });
 const split = (key, over = {}) => ({ key, year: 2026, month: Number(key.slice(5)), start: `${key}-01`, end: `${key}-28`, isRunning: false, income: 6500000, needs: 3900000, wants: 1300000, saved: 1300000, invested: 0, needsShare: 60, wantsShare: 20, savedShare: 20, before: null, ...over });
 const months = [
   split('2026-10'),
@@ -107,13 +107,14 @@ describe('Wealth', () => {
     expect(await screen.findByText('Ready once your income is logged')).toBeInTheDocument();
   });
 
-  it('opens logged investments to their transactions, and to the form only from inside', async () => {
-    show();
+  it('opens logged investments to their transactions, and to the entry sheet only from inside', async () => {
+    const onOpenEntry = vi.fn();
+    show({ onOpenEntry });
     fireEvent.click(await screen.findByRole('button', { name: /Logged in Transactions.*Tax saver, Index SIP.*₹20,000/ }));
-    expect(screen.queryByTestId('holding-form')).not.toBeInTheDocument();
+    expect(onOpenEntry).not.toHaveBeenCalled();
     expect(region('Investments').getByText('4 Sep 2020').closest('li')).toHaveTextContent('Tax saver4 Sep 2020₹15,000');
     fireEvent.click(region('Investments').getByRole('button', { name: /Update value/ }));
-    expect(await screen.findByTestId('holding-form')).toBeInTheDocument();
+    expect(onOpenEntry).toHaveBeenCalledWith('invest', { invest: { action: 'own', kind: 'investment' } });
   });
 
   it('opens needs, wants and saved to their entries by category', async () => {
@@ -186,20 +187,23 @@ describe('Wealth', () => {
     await waitFor(() => expect(api.addHolding).toHaveBeenCalledWith({ kind: 'loan', name: 'Bike loan', type: 'home', value: 120050, rate: 9.5 }));
   });
 
-  it('counts logged investments inside a new one unless switched off', async () => {
-    api.addHolding.mockRejectedValue(new Error('No connection'));
-    show();
-    fireEvent.click(await screen.findByRole('button', { name: /Logged in Transactions/ }));
-    fireEvent.click(screen.getByRole('button', { name: /Update value/ }));
-    fireEvent.change(await screen.findByLabelText('Worth now'), { target: { value: '25000' } });
-    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Index fund' } });
-    const saved = { kind: 'investment', name: 'Index fund', type: 'mutual_fund', value: 2500000, monthlyIncome: 0 };
-    fireEvent.submit(screen.getByTestId('holding-form'));
-    expect(await screen.findByRole('alert')).toHaveTextContent('No connection');
-    expect(api.addHolding).toHaveBeenLastCalledWith({ ...saved, includesLogged: true });
-    fireEvent.click(screen.getByRole('switch', { name: 'Includes logged investments' }));
-    fireEvent.submit(screen.getByTestId('holding-form'));
-    await waitFor(() => expect(api.addHolding).toHaveBeenLastCalledWith(saved));
+  it('shows what an investment cost, gave back and gained, with its entries', async () => {
+    const onOpenEntry = vi.fn();
+    const move = { id: 'm', ids: ['e1', 'e2'], action: 'sell', amount: 600000, gain: 100000, date: '2020-11-03', accountId: 'a', note: '', closes: false };
+    api.getWealth.mockResolvedValue(page({
+      holdings: [holding({ putIn: 4000000, gotBack: 600000, paid: 50000, gain: 850000, moves: [move] })],
+      pastHoldings: [holding({ id: 'old', name: 'Old fund', value: 0, putIn: 1000000, gotBack: 900000, gain: -100000, isClosed: true })]
+    }));
+    show({ onOpenEntry });
+    fireEvent.click(await screen.findByRole('button', { name: /Gold bondGold · \+₹8,500₹42,000/ }));
+    expect(region('Investments').getAllByRole('listitem').map((li) => li.textContent)).toEqual(expect.arrayContaining(['Put in₹40,000', 'Taken out₹6,000', 'Paid you₹500', 'Gain₹8,500']));
+    fireEvent.click(region('Investments').getByRole('button', { name: /Sold3 Nov 2020₹6,000/ }));
+    expect(onOpenEntry).toHaveBeenLastCalledWith('invest', null, expect.objectContaining({ id: 'e1', holdingId: 'h', holdingRole: 'back', amount: 600000 }));
+    fireEvent.click(region('Investments').getByRole('button', { name: 'Take out' }));
+    expect(onOpenEntry).toHaveBeenLastCalledWith('invest', { invest: { action: 'sell', holdingId: 'h' } });
+    fireEvent.click(region('Sold').getByRole('button', { name: /Old fundGold · −₹1,000₹9,000/ }));
+    expect(region('Sold').getByText('Loss')).toBeInTheDocument();
+    expect(region('Sold').queryByRole('button', { name: 'Take out' })).not.toBeInTheDocument();
   });
 
   it('asks before deleting', async () => {
@@ -207,6 +211,7 @@ describe('Wealth', () => {
     const ask = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
     show();
     fireEvent.click(await screen.findByRole('button', { name: /Gold bond/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
     await waitFor(() => expect(ask).toHaveBeenCalledTimes(1));
     expect(api.deleteHolding).not.toHaveBeenCalled();

@@ -1,6 +1,7 @@
 import React from 'react';
-import { formatCurrencyWhole, getMonthVerdict } from '@budget/engine';
+import { formatCurrencyWhole, getMonthVerdict, getSpendCaption } from '@budget/engine';
 import { ChevronRightIcon } from './Icons.jsx';
+import { localTodayIso } from '../utils/localDate.js';
 import { RollingAmount } from './motion/RollingAmount.jsx';
 
 // Re-exported for existing imports; the verdict now lives in the engine.
@@ -26,13 +27,15 @@ export function Sparkline({ dailyBalances = [], currentDay = null }) {
 }
 
 /**
- * The top of the Plan page: one number (safe to spend today), one caption line and a sparkline.
+ * The top of the Plan page: one number (safe to spend today, or all that is left while the salary
+ * is awaited), one caption line and a sparkline.
  * Tapping it opens Details. `children` (the split of today's money) sit below, in the same card.
  */
 export function MonthHealthHero({
   safeVelocity = null,
   safeToSpendPerDay = 0,
   daysLeft = 1,
+  month = null,
   lowestBalance = 0,
   safetyFloor = 0,
   verdict: verdictProp = null,
@@ -49,13 +52,14 @@ export function MonthHealthHero({
   const verdict = verdictProp || getMonthVerdict({ lowestBalance, safetyFloor, paceStatus, safeRate: rate });
   const whole = (v) => formatCurrencyWhole(Math.floor(Math.max(0, v) / 100) * 100, currencySymbol);
   const amount = whole(rate);
+  const { label, note } = getSpendCaption(month, localTodayIso(), remainingDays);
 
   const body = (
     <>
       <span className="mh-value tabular-nums"><RollingAmount value={rate} format={whole} /></span>
       <span className="mh-caption">
         <span className={`mh-dot verdict-${verdict.key}`} aria-hidden="true" />
-        safe to spend today · {remainingDays} {remainingDays === 1 ? 'day' : 'days'} left
+        {note ? `${label} · ${note}` : label}
       </span>
       <Sparkline dailyBalances={dailyBalances} currentDay={currentDay} />
     </>
@@ -70,7 +74,7 @@ export function MonthHealthHero({
           onClick={onToggleDetails}
           aria-haspopup="dialog"
           aria-expanded={detailsOpen}
-          aria-label={`${amount} safe to spend today, ${verdict.label}, ${remainingDays} days left. ${detailsOpen ? 'Hide' : 'Show'} details`}
+          aria-label={`${[`${amount} ${label}`, verdict.label, note].filter(Boolean).join(', ')}. ${detailsOpen ? 'Hide' : 'Show'} details`}
         >
           {body}
           <span className="mh-more" aria-hidden="true"><ChevronRightIcon size={18} /></span>

@@ -1,10 +1,10 @@
 import crypto from 'crypto';
-import { and, eq, ne, desc, inArray, gte, lte, isNull, isNotNull } from 'drizzle-orm';
+import { and, eq, ne, desc, inArray, gte, lte } from 'drizzle-orm';
 import { db, transactional } from '../db/index.js';
 import * as s from '../db/schema.js';
 import { isValidUuid } from '../middleware/auth.js';
 import { ValidationError, NotFoundError, AppError } from '../utils/errors.js';
-import { predictCategory } from '@budget/engine';
+import { predictCategory, trainDetectionModel, predictDetection } from '@budget/engine';
 import { BudgetExecution } from './budgetExecution.js';
 import { CategoryService } from './categoryService.js';
 import { redact, SENDERS } from '../capture/parser.js';
@@ -143,24 +143,42 @@ export function resolveAccount(rows, d, learned = null, { digitsOnly = false } =
   return pool.length === 1 ? pool[0].id : null;
 }
 
-/** The account the user logged this bank and these digits to last time. */
-async function learnedAccount(userId, d) {
-  if (!d.bankCode) return null;
-  const [row] = await db
-    .select({ accountId: s.detections.accountId })
+const HISTORY_LIMIT = 500;
+
+/** How a logged entry was logged: spend, income, refund or transfer. */
+function kindOf(tx) {
+  if (tx.origin === 'transfer') return 'transfer';
+  if (tx.isIncome) return 'income';
+  return Number(tx.amount) < 0 ? 'refund' : 'spend';
+}
+
+/**
+ * The user's answers: each confirmed detection with how its entry stands now,
+ * so a later edit of the entry (another account, spend turned transfer) teaches too.
+ */
+async function answerHistory(userId) {
+  const rows = await db
+    .select({ d: s.detections, tx: s.transactions })
     .from(s.detections)
-    .where(
-      and(
-        eq(s.detections.userId, userId),
-        eq(s.detections.status, 'confirmed'),
-        eq(s.detections.bankCode, d.bankCode),
-        d.last4 ? eq(s.detections.last4, d.last4) : isNull(s.detections.last4),
-        isNotNull(s.detections.accountId)
-      )
-    )
+    .innerJoin(s.transactions, eq(s.transactions.id, s.detections.transactionId))
+    .where(and(eq(s.detections.userId, userId), eq(s.detections.status, 'confirmed')))
     .orderBy(desc(s.detections.updatedAt))
-    .limit(1);
-  return row?.accountId || null;
+    .limit(HISTORY_LIMIT);
+  return rows.reverse().map(({ d, tx }) => {
+    const kind = kindOf(tx);
+    const debitSide = d.direction === 'debit';
+    const own = kind === 'transfer' ? (debitSide ? tx.accountId : tx.destinationAccountId) : tx.accountId;
+    const other = kind === 'transfer' ? (debitSide ? tx.destinationAccountId : tx.accountId) : null;
+    return {
+      detection: d,
+      answer: { kind, accountId: own || d.accountId || null, otherAccountId: other || d.otherAccountId || null, at: d.updatedAt?.toISOString?.() || d.updatedAt }
+    };
+  });
+}
+
+/** The user's detection model (ADR 0103), built fresh from their answers. */
+export async function detectionModel(userId) {
+  return trainDetectionModel(await answerHistory(userId));
 }
 
 /** An earlier detection of the same transaction from another source (SMS vs email). */
@@ -236,14 +254,18 @@ async function findTransferLeg(userId, d, accountId) {
 }
 
 // `d` is already validated; `getAccounts` loads the user's accounts once per batch, only if needed
-async function insertOne(userId, d, getAccounts) {
+async function insertOne(userId, d, getAccounts, getModel) {
   const fingerprint = fingerprintOf(d);
   const existing = await db.query.detections.findFirst({
     where: and(eq(s.detections.userId, userId), eq(s.detections.fingerprint, fingerprint))
   });
   if (existing) return { detection: existing, duplicate: true };
 
-  const accountId = resolveAccount(await getAccounts(), d, await learnedAccount(userId, d));
+  const accounts = await getAccounts();
+  // Stored only when these digits were logged before; a softer guess is a preselection in list()
+  const guess = predictDetection(await getModel(), d, { accounts: accounts.map((a) => a.id) }).account;
+  const learned = guess?.from === 'remembered' ? guess.label : null;
+  const accountId = resolveAccount(accounts, d, learned);
   const twin = await findCrossSourceTwin(userId, d, accountId);
   const ownAccount = accountId || twin?.accountId || null;
   // "credited to A/c XX9012": one of the user's own accounts?
@@ -389,8 +411,10 @@ export const DetectionService = {
     const parsed = items.map(readDetection);
     let accounts;
     const getAccounts = async () => (accounts ??= await loadAccounts(userId));
+    let model;
+    const getModel = async () => (model ??= await detectionModel(userId));
     for (const d of parsed) {
-      const { detection, duplicate } = await insertOne(userId, d, getAccounts);
+      const { detection, duplicate } = await insertOne(userId, d, getAccounts, getModel);
       results.push({ ...serialize(detection), duplicate });
     }
     return { detections: results };
@@ -405,13 +429,31 @@ export const DetectionService = {
       .where(and(eq(s.detections.userId, userId), inArray(s.detections.status, wanted)))
       .orderBy(desc(s.detections.receivedAt))
       .limit(200);
-    // The user's category model names a likely category for each payee waiting (ADR 0095)
-    const toName = (r) => r.status === 'pending' && r.direction === 'debit' && Boolean(r.counterparty);
-    const model = rows.some(toName) ? await CategoryService.model(userId) : null;
+    // Preselections for what is waiting: the category model names the category (ADR 0095),
+    // the detection model the kind, account and other account (ADR 0103). All stay editable.
+    const pending = rows.filter((r) => r.status === 'pending');
+    if (!pending.length) return { detections: serialize(rows) };
+    const [categories, model, accounts] = await Promise.all([
+      pending.some((r) => r.counterparty) ? CategoryService.model(userId) : null,
+      detectionModel(userId),
+      loadAccounts(userId)
+    ]);
+    const ids = accounts.map((a) => a.id);
     return {
       detections: serialize(rows).map((r, i) => {
-        const category = toName(rows[i]) ? predictCategory(model, rows[i].counterparty)?.category : null;
-        return category ? { ...r, suggestedCategory: category } : r;
+        const row = rows[i];
+        if (row.status !== 'pending') return r;
+        const guess = predictDetection(model, row, { accounts: ids });
+        const kind = guess.kind?.label || null;
+        const out = { ...r };
+        if (kind) out.suggestedKind = kind;
+        if (!row.accountId && guess.account) out.suggestedAccountId = guess.account.label;
+        if (kind === 'transfer' && !row.otherAccountId && guess.other) out.suggestedOtherAccountId = guess.other.label;
+        if (row.counterparty && (kind || (row.direction === 'debit' ? 'spend' : 'income')) === 'spend') {
+          const category = predictCategory(categories, row.counterparty)?.category;
+          if (category) out.suggestedCategory = category;
+        }
+        return out;
       })
     };
   },

@@ -1,11 +1,11 @@
 import React from 'react';
 import { SwitcherTrack } from '../ui/Switcher.jsx';
 import { nextOption } from '../ui/CycleButton.jsx';
-import { ZapIcon, PlusIcon, ArrowRightLeftIcon, TrendingUpIcon, LockIcon } from '../Icons.jsx';
+import { ZapIcon, PlusIcon, ArrowRightLeftIcon, TargetIcon, TrendingUpIcon, LockIcon } from '../Icons.jsx';
 import { isMonthlyPlan } from './entryConstants.js';
 
 /** The tabs' order. */
-export const ENTRY_TABS = ['log', 'income', 'plan', 'transfer'];
+export const ENTRY_TABS = ['log', 'income', 'plan', 'transfer', 'invest'];
 
 /** What kind of entry this is: tabs for a new one, a fixed label while editing. */
 export function EntryTypeTabs({
@@ -19,7 +19,7 @@ export function EntryTypeTabs({
         <div className="entry-row-2">
           <div
             role="button"
-            aria-label={mode === 'income' ? 'Income' : (mode === 'log' ? 'Spending' : (mode === 'transfer' ? 'Transfer' : 'Plan Transaction'))}
+            aria-label={mode === 'income' ? 'Income' : (mode === 'log' ? 'Spending' : (mode === 'transfer' ? 'Transfer' : (mode === 'invest' ? 'Invest' : 'Plan Transaction')))}
             data-active="true"
             className={`entry-edit-type is-${mode}`}
           >
@@ -27,11 +27,13 @@ export function EntryTypeTabs({
             {mode === 'income' && <TrendingUpIcon size={14} />}
             {mode === 'plan' && <PlusIcon size={14} />}
             {mode === 'transfer' && <ArrowRightLeftIcon size={14} />}
+            {mode === 'invest' && <TargetIcon size={14} />}
             <span>
               {mode === 'log' && (isRefund ? 'Editing refund' : 'Editing spend')}
               {mode === 'income' && (initialItem.origin === 'salary' ? 'Editing salary' : 'Editing income')}
               {mode === 'plan' && (isMonthlyPlan(initialItem) ? 'Editing repeating plan' : 'Editing planned payment')}
               {mode === 'transfer' && 'Editing transfer'}
+              {mode === 'invest' && 'Editing investment'}
             </span>
             <span className="entry-note"
               title="To change the type, delete this entry and add a new one"
@@ -51,7 +53,7 @@ export function EntryTypeTabs({
             title="Log Spending"
           >
             <ZapIcon size={14} />
-            <span>Spending</span>
+            <span>Spend</span>
           </button>
           <button
             type="button"
@@ -95,6 +97,17 @@ export function EntryTypeTabs({
                 {moveOptions.map((o) => <span key={o.value} className={o.value === moveTarget ? 'is-on' : ''} />)}
               </span>
             )}
+          </button>
+          <button
+            type="button"
+            className={`switcher-tab ${mode === 'invest' ? 'active' : ''}`}
+            data-active={mode === 'invest' ? 'true' : 'false'}
+            onClick={() => handleSwitchMode('invest')}
+            aria-label="Invest"
+            title="Investments and assets"
+          >
+            <TargetIcon size={14} />
+            <span>Invest</span>
           </button>
         </SwitcherTrack>
       )}

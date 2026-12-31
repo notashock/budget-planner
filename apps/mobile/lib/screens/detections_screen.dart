@@ -311,11 +311,11 @@ class _DetectionsScreenState extends State<DetectionsScreen> {
     if (place != null && mounted) setState(() => _places[id] = place);
   }
 
-  /// The account a detection logs to: picked on the card, else the server's match.
+  /// The account a detection logs to: picked on the card, else the server's match or guess.
   String? _accountFor(Map<String, dynamic> d) {
     final picked = _accountPicks['${d['id']}'];
     if (picked != null) return picked;
-    final matched = d['accountId'];
+    final matched = d['accountId'] ?? d['suggestedAccountId'];
     final accounts = _accounts(context.read<BudgetProvider>());
     return matched != null && accounts.any((a) => a.id == '$matched') ? '$matched' : null;
   }
@@ -324,11 +324,13 @@ class _DetectionsScreenState extends State<DetectionsScreen> {
   Future<void> _editAll(Map<String, dynamic> d) async {
     final budget = context.read<BudgetProvider>();
     final debit = d['direction'] == 'debit';
-    final transfer = d['otherAccountId'] != null;
+    final otherId = _otherIdOf(d);
+    final transfer = otherId != null;
     final account = _accountFor(d);
+    final refund = !debit && (d['isReversal'] == true || _learnedKind(d) == 'refund');
     final type = transfer
         ? EntryType.transfer
-        : (debit || d['isReversal'] == true ? EntryType.transaction : EntryType.income);
+        : (debit || refund ? EntryType.transaction : EntryType.income);
     Account? acc;
     for (final a in _accounts(budget)) {
       if (a.id == account) acc = a;
@@ -346,7 +348,7 @@ class _DetectionsScreenState extends State<DetectionsScreen> {
       accountId: account,
       category: debit ? suggested : (type == EntryType.income ? 'Other' : 'Refund'),
       place: _places['${d['id']}'] ?? EntryPlace.none,
-      otherAccountId: transfer ? '${d['otherAccountId']}' : null,
+      otherAccountId: otherId,
     );
     await showModalBottomSheet<void>(
       context: context,
@@ -496,6 +498,15 @@ class _Empty extends StatelessWidget {
 
 bool _hasSmsLocation(Map<String, dynamic> d) => d['locationLat'] is num && d['locationLng'] is num;
 
+/// How the user's own answers say to log it (ADR 0103): spend, income, refund or transfer.
+String? _learnedKind(Map<String, dynamic> d) => d['suggestedKind'] == null ? null : '${d['suggestedKind']}';
+
+/// The other account of a transfer: named in the SMS, else the one the user's answers point to.
+String? _otherIdOf(Map<String, dynamic> d) {
+  final named = d['otherAccountId'] ?? (_learnedKind(d) == 'transfer' ? d['suggestedOtherAccountId'] : null);
+  return named == null ? null : '$named';
+}
+
 /// Every account a detection can land on or move money to.
 List<Account> _accounts(BudgetProvider b) {
   final seen = <String>{};
@@ -628,12 +639,12 @@ class _DetectionCard extends StatelessWidget {
     final snippet = '${d['snippet'] ?? ''}';
     final foreign = '${d['currency'] ?? 'INR'}' != 'INR';
     final who = '${d['counterparty'] ?? ''}'.trim();
-    final otherId = d['otherAccountId'] == null ? null : '${d['otherAccountId']}';
+    final otherId = _otherIdOf(d);
     final otherDigits = '${d['otherLast4'] ?? ''}';
     final other =
         accountName(otherId) ??
         (otherId == null ? null : (otherDigits.isEmpty ? 'other account' : 'account ··$otherDigits'));
-    final looksTransfer = d['isTransfer'] == true || other != null;
+    final looksTransfer = d['isTransfer'] == true || _learnedKind(d) == 'transfer' || other != null;
     final suggested = '${d['suggestedCategory'] ?? ''}'.trim();
     final cats = debit
         ? [
@@ -766,7 +777,13 @@ class _DetectionCard extends StatelessWidget {
                 child: ChoiceRail<String>(
                   key: const ValueKey('detection-category'),
                   label: debit ? 'Category' : 'Log as',
-                  value: suggested.isEmpty || !debit ? null : suggested,
+                  value: debit
+                      ? (suggested.isEmpty ? null : suggested)
+                      : switch (_learnedKind(d)) {
+                          'income' => 'Income',
+                          'refund' => 'Refund',
+                          _ => null,
+                        },
                   options: [
                     for (final c in cats) RailOption(c, c, key: ValueKey('detection-cat-$c'), enabled: !busy),
                     if (debit)

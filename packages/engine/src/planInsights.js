@@ -103,7 +103,7 @@ export function buildCashAllocation({
   };
 }
 
-const INVESTMENT_PATTERN = /invest|saving|\bsip\b|mutual fund|\bmf\b|fixed deposit|\bfd\b|recurring deposit|\brd\b|\bppf\b|\bnps\b|\belss\b|stock|equit|\bgold\b|retirement|pension/i;
+const INVESTMENT_PATTERN = /invest|saving|\bsip\b|mutual fund|\bmf\b|fixed deposit|\bfd\b|recurring deposit|\brd\b|\bppf\b|\bnps\b|\belss\b|stock|equit|\bgold\b|retirement|pension|\bassets?\b/i;
 
 /**
  * Whether an outflow is money set aside (saved or invested) rather than spent:

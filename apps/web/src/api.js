@@ -431,6 +431,9 @@ export const api = {
   getWealthMonth: (year, month) => request(`${V1}/wealth/${year}/${month}`),
   addHolding: (data) => request(`${V1}/wealth/holdings`, { method: 'POST', body: JSON.stringify(data) }),
   updateHolding: (id, data) => request(`${V1}/wealth/holdings/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  // Money put into, taken out of or paid by a holding (ADR 0101); `entryId` is any entry of the move
+  addHoldingMove: (data) => request(`${V1}/wealth/moves`, { method: 'POST', body: JSON.stringify(data) }),
+  updateHoldingMove: (entryId, data) => request(`${V1}/wealth/moves/${entryId}`, { method: 'PATCH', body: JSON.stringify(data) }),
   deleteHolding: (id) => request(`${V1}/wealth/holdings/${id}`, { method: 'DELETE' }),
 
   // Credit cards (ADR 0070): created and edited as accounts with type 'credit_card'

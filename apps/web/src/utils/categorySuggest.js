@@ -1,6 +1,6 @@
-import { trainCategoryModel, predictCategory } from '@budget/engine';
+import { INCOME_WORDS, trainCategoryModel, predictCategory } from '@budget/engine';
 import { rememberedCategory } from './entryMemory.js';
-import { learnedModel } from './categoryLearner.js';
+import { learnedIncomeModel, learnedModel } from './categoryLearner.js';
 
 let wordsOnly = null;
 
@@ -16,4 +16,12 @@ export function suggestCategory(description, { remembered = rememberedCategory, 
   if (model) return predictCategory(model, description)?.category || null;
   wordsOnly ||= trainCategoryModel();
   return remembered(description) || predictCategory(wordsOnly, description)?.category || null;
+}
+
+let incomeWordsOnly = null;
+
+/** The income source suggested for a description, the same way; null when unsure. */
+export function suggestIncomeSource(description, { model = learnedIncomeModel() } = {}) {
+  incomeWordsOnly ||= trainCategoryModel([], { words: INCOME_WORDS });
+  return predictCategory(model || incomeWordsOnly, description)?.category || null;
 }

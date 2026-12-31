@@ -753,6 +753,7 @@ export function PlanScreen({
         <MonthHealthHero
           safeVelocity={activeSafeVelocity}
           daysLeft={daysLeft}
+          month={month}
           safeToSpendPerDay={activeSafeToSpend}
           lowestBalance={activeLowestBalance}
           safetyFloor={activeSafetyFloor}
@@ -822,7 +823,9 @@ export function PlanScreen({
           lowestBalance: activeLowestBalance,
           lowestDate: activeLowestDate,
           safetyFloor: activeSafetyFloor,
-          endBalance: activeDailyBalances[activeDailyBalances.length - 1]?.balance ?? activeTodayBalance
+          endBalance: activeDailyBalances[activeDailyBalances.length - 1]?.balance ?? activeTodayBalance,
+          isCycle: Boolean(month?.spendUntil || month?.isWaiting),
+          isWaiting: Boolean(month?.isWaiting)
         }}
         canExplain={!selectedCard && settings?.aiAssistantEnabled === true}
         allowance={!selectedCard && (
@@ -831,7 +834,9 @@ export function PlanScreen({
               unplannedAllowance={activeSim?.unplannedAllowance ?? 0}
               totalUnplannedSpent={activeSim?.totalUnplannedSpent ?? 0}
               daysElapsed={activeSim?.daysElapsed ?? simulation?.daysElapsed ?? 1}
-              daysInMonth={activeSim?.daysInMonth ?? simulation?.daysInMonth ?? (activeDailyBalances.length || 30)}
+              daysInMonth={month?.spendUntil || month?.isWaiting
+                ? (simulation?.daysElapsed ?? 1) + (simulation?.daysLeft ?? 1) - 1
+                : activeSim?.daysInMonth ?? simulation?.daysInMonth ?? (activeDailyBalances.length || 30)}
               currencySymbol={month.currencySymbol}
             />
           </ErrorBoundary>

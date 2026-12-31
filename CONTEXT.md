@@ -93,8 +93,12 @@ What the user owns less what they owe today, on the Wealth tab (ADR 0098). Owned
 _Avoid_: Calling the Accounts total net worth; that one is **net cash** (accounts less billed card dues).
 
 **Holding**:
-An investment, asset or loan the user enters on the Wealth tab, at the value they last typed. It moves no money and creates no transaction.
+An investment, asset or loan on the Wealth tab, at the value the user last typed and what went in or came out since. Adding one that is already owned moves no money.
 _Avoid_: Account, portfolio.
+
+**Holding move**:
+Money put into an investment or asset, taken out by selling it, or paid by it (ADR 0101). Each move is one or two ordinary entries linked to the holding. A sale returns the cost of what was sold; anything above that is a **gain**, which is income.
+_Avoid_: Refund, for money that came back from a sale.
 
 **Needs, Wants and Saved**:
 How a month's income was used, on the Wealth tab (ADR 0098). Every settled entry that is spending is a **need** (a bill, an essential category or groceries) or a **want** (eating out included); **saved** is income less both, and what was invested is part of it. One month is shown: the running one once its income is in, else the last whole one. The **usual month**, which next steps are worked out from, is the median of the last six whole months.
@@ -552,8 +556,12 @@ The security and budget consistency policy enforcing that once salary has been c
 _Avoid_: Inadvertent mutation of past or locked salary baselines.
 
 **Predicted Payday**:
-The date the next salary is expected, learned from the paydays already logged (ADR 0099). The salary window and the salary reminder are both set around it. The cycle in force stays open until that salary is logged, even past its stored end date.
+The date the next salary is expected, learned by a per-user model from the paydays already logged (ADR 0100). Safe to spend and Details run to the day before it. The salary window and the salary reminder are both set around it. The cycle in force stays open until that salary is logged, even past its stored end date.
 _Avoid_: Auto-logged salary, fixed salary date.
+
+**Waiting Cycle**:
+The cycle in force once its predicted payday has come and no salary is logged. Its money is not divided by days and nothing is projected (ADR 0100).
+_Avoid_: Overdue month, made-up days left.
 
 **Preview Month**:
 A month that is over. Plan and Wealth show what happened in it instead of today's figures (ADR 0099).

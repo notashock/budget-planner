@@ -3,6 +3,7 @@ import '../engine/engine.dart';
 import '../providers/budget_provider.dart';
 import '../providers/budget_view.dart';
 import '../models/account.dart';
+import '../models/salary_window.dart' show endsWithSalary, isAwaitingSalary, spendCaption;
 import '../models/transaction.dart';
 import '../widgets/still_scroll_view.dart';
 import '../widgets/timeline_list.dart';
@@ -91,8 +92,10 @@ class _PlanScreenState extends State<PlanScreen> {
     final currentDay = engineDay != null ? (engineDay >= 1 ? engineDay : null) : (isCurrentMonth ? now.day : null);
 
     final sv = activeSimulation.safeVelocity;
+    // The lowest still ahead: what is past can no longer be avoided
+    final low = upcomingLow(activeSimulation, currentDay);
     final verdict = getMonthVerdict(
-      lowestBalance: upcomingLow(activeSimulation, currentDay),
+      lowestBalance: low,
       safetyFloor: activeSafetyFloor,
       paceStatus: sv.status,
       safeRate: sv.safeDailyAmount,
@@ -137,17 +140,23 @@ class _PlanScreenState extends State<PlanScreen> {
                 ? null
                 : (
                     billsLeft: splitPaidAndPlanned(activeEvents ?? activeSimulation.allEvents).planned,
-                    lowestBalance: activeSimulation.lowestBalance,
-                    lowestDate: activeSimulation.lowestDate ??
-                        activeSimulation.days.where((d) => d.day == activeSimulation.lowestBalanceDay).firstOrNull?.date,
+                    lowestBalance: low,
+                    lowestDate: activeSimulation.days
+                        .where((d) => d.closingBalance == low && (currentDay == null || d.day >= currentDay))
+                        .firstOrNull
+                        ?.date,
                     safetyFloor: activeSafetyFloor,
                     endBalance: activeSimulation.closingBalance,
+                    isCycle: endsWithSalary(month.raw),
+                    isWaiting: isAwaitingSalary(month.raw),
                   ),
             allowance: selectedCard != null ? null : AllowancePaceMeter(
               unplannedAllowance: activeSimulation.unplannedAllowance,
               totalUnplannedSpent: activeSimulation.totalUnplannedSpent,
               daysElapsed: activeSimulation.daysElapsed ?? _unifiedSimulation(budget).daysElapsed ?? 1,
-              daysInMonth: activeSimulation.daysInMonth ??
+              daysInMonth: endsWithSalary(month.raw)
+                  ? (_unifiedSimulation(budget).daysElapsed ?? 1) + _unifiedSimulation(budget).safeVelocity.remainingDays - 1
+                  : activeSimulation.daysInMonth ??
                   _unifiedSimulation(budget).daysInMonth ??
                   (activeSimulation.days.isNotEmpty ? activeSimulation.days.length : 30),
               currencySymbol: currencySymbol,
@@ -211,7 +220,7 @@ class _PlanScreenState extends State<PlanScreen> {
                     )
                   : MonthHealthHero(
                 rate: activeSimulation.safeVelocity.safeDailyAmount,
-                daysLeft: activeSimulation.safeVelocity.remainingDays,
+                caption: spendCaption(month.raw, realToday, activeSimulation.safeVelocity.remainingDays),
                 verdict: verdict,
                 balances: [for (final d in activeSimulation.days) d.closingBalance],
                 currentDay: currentDay,

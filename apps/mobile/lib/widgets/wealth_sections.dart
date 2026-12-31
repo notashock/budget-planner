@@ -574,12 +574,16 @@ class WealthChange extends StatelessWidget {
   }
 }
 
-/// Savings, investments, assets and what is owed. [onAdd] and [onOpen] open the form.
+/// Savings, investments, assets, what was sold and what is owed. [onAdd] and [onOpen] open the form.
 class WealthLists extends StatelessWidget {
-  const WealthLists(this.wealth, {super.key, required this.onAdd, required this.onOpen});
+  const WealthLists(this.wealth, {super.key, required this.onAdd, required this.onOpen, required this.onMove, required this.onOpenMove});
   final Wealth wealth;
   final ValueChanged<HoldingKind> onAdd;
   final ValueChanged<Holding> onOpen;
+
+  /// Opens the entry sheet: 'buy', 'sell' or 'payout' for a holding, or a move to change.
+  final void Function(String action, Holding holding) onMove;
+  final void Function(HoldingMove move, Holding holding) onOpenMove;
 
   @override
   Widget build(BuildContext context) {
@@ -594,11 +598,13 @@ class WealthLists extends StatelessWidget {
           title: h.name,
           caption: [
             holdingTypeLabel(h.type),
+            if ((h.gain ?? 0) != 0) '${h.gain! > 0 ? '+' : '−'}${_money(h.gain!.abs())}',
             if (h.monthlyIncome > 0) 'pays ${_money(h.monthlyIncome)} a month',
             if (h.rate != null) '${_number(h.rate!)}%',
           ].join(' · '),
-          amount: _money(h.value),
-          onTap: () => onOpen(h),
+          amount: _money(h.isClosed ? h.gotBack : h.value),
+          onTap: h.kind == HoldingKind.loan ? () => onOpen(h) : null,
+          inside: h.kind == HoldingKind.loan ? null : _HoldingDetails(h, onMove: onMove, onOpenMove: onOpenMove, onEdit: onOpen),
         );
     Widget overdrawn(({String id, String name, bool isBank, int balance}) a) => _Row(
           key: ValueKey('wealth-account-${a.id}'),
@@ -673,6 +679,13 @@ class WealthLists extends StatelessWidget {
           ],
           add: 'Add an asset',
           kind: HoldingKind.asset),
+      if (wealth.pastHoldings.isNotEmpty)
+        _Section(
+          title: 'Sold',
+          child: AcctInset(children: [
+            for (final h in wealth.pastHoldings) holding(h, h.kind == HoldingKind.asset ? WebIcons.banknote : WebIcons.trendingUp),
+          ]),
+        ),
       section(
           'You owe',
           sheet.owed,
@@ -698,16 +711,72 @@ class WealthLists extends StatelessWidget {
   }
 }
 
+const _actionLabels = {'buy': 'Bought', 'sell': 'Sold', 'payout': 'Paid you'};
+
+/// What went into an investment or asset, what came back, and the entries behind it.
+class _HoldingDetails extends StatefulWidget {
+  const _HoldingDetails(this.holding, {required this.onMove, required this.onOpenMove, required this.onEdit});
+  final Holding holding;
+  final void Function(String action, Holding holding) onMove;
+  final void Function(HoldingMove move, Holding holding) onOpenMove;
+  final ValueChanged<Holding> onEdit;
+
+  @override
+  State<_HoldingDetails> createState() => _HoldingDetailsState();
+}
+
+class _HoldingDetailsState extends State<_HoldingDetails> {
+  bool _all = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette, h = widget.holding;
+    final moves = _all ? h.moves : h.moves.take(5).toList();
+    final gain = h.gain ?? 0;
+    Widget action(String key, String label, VoidCallback onTap) =>
+        TextButton(key: ValueKey('holding-$key-${h.id}'), onPressed: onTap, child: Text(label));
+    return _Inside(children: [
+      if (h.putIn != null) _lineRow(context, _plain('Put in', h.putIn!)),
+      if (h.gotBack > 0) _lineRow(context, _plain('Taken out', h.gotBack)),
+      if (h.paid > 0) _lineRow(context, _plain('Paid you', h.paid)),
+      if (gain != 0) _lineRow(context, _plain(gain > 0 ? 'Gain' : 'Loss', gain.abs())),
+      if (moves.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.only(top: 14, bottom: 2),
+          child: Text('Entries', style: AppTypography.inter(fontSize: 12, fontWeight: FontWeight.w600, color: p.textMuted)),
+        ),
+      for (final m in moves)
+        InkWell(
+          key: ValueKey('holding-move-${m.id}'),
+          onTap: () => widget.onOpenMove(m, h),
+          child: _lineRow(context, (label: _actionLabels[m.action] ?? m.action, amount: m.amount, text: null, note: m.note.isEmpty ? null : m.note, date: null, on: m.date)),
+        ),
+      Wrap(children: [
+        if (h.moves.length > moves.length) action('all', 'All ${h.moves.length}', () => setState(() => _all = true)),
+        if (!h.isClosed) ...[
+          action('buy', 'Add money', () => widget.onMove('buy', h)),
+          action('sell', 'Take out', () => widget.onMove('sell', h)),
+          action('payout', 'Paid me', () => widget.onMove('payout', h)),
+        ],
+        action('edit', 'Edit', () => widget.onEdit(h)),
+      ]),
+    ]);
+  }
+}
+
 /// Like an [AcctRow], but the caption and the tap are optional. With [lines] it opens to what it is
 /// made of, ending in a way to the [link] tab.
 class _Row extends StatefulWidget {
-  const _Row({super.key, required this.icon, required this.title, this.caption, required this.amount, this.onTap, this.lines = const [], this.link, this.onLink});
+  const _Row({super.key, required this.icon, required this.title, this.caption, required this.amount, this.onTap, this.lines = const [], this.inside, this.link, this.onLink});
   final WebIconData icon;
   final String title;
   final String? caption;
   final String amount;
   final VoidCallback? onTap;
   final List<WealthLine> lines;
+
+  /// What it opens to when that is more than [lines].
+  final Widget? inside;
   final String? link;
 
   /// What the link does instead of opening a tab.
@@ -723,7 +792,7 @@ class _RowState extends State<_Row> {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final _Row(:icon, :title, :caption, :amount, :onTap, :lines, :link, :onLink) = widget;
+    final _Row(:icon, :title, :caption, :amount, :onTap, :lines, :inside, :link, :onLink) = widget;
     final row = Padding(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       child: Row(children: [
@@ -749,17 +818,17 @@ class _RowState extends State<_Row> {
         Text(amount, style: AppTypography.inter(fontSize: 14, fontWeight: FontWeight.w600, color: p.text)),
         SizedBox(
           width: 24,
-          child: onTap == null && lines.isEmpty
+          child: onTap == null && lines.isEmpty && inside == null
               ? null
               : Align(alignment: AlignmentDirectional.centerEnd, child: ExcludeSemantics(child: _Chevron(isOpen: _open))),
         ),
       ]),
     );
-    if (lines.isNotEmpty) {
+    if (lines.isNotEmpty || inside != null) {
       return _Opening(
         isOpen: _open,
         onTap: () => setState(() => _open = !_open),
-        inside: _Inside(children: [
+        inside: inside ?? _Inside(children: [
           for (final l in lines) _lineRow(context, l),
           if (link != null)
             TextButton(

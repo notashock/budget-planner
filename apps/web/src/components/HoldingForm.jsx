@@ -26,6 +26,7 @@ export function HoldingForm({ kind, holding = null, logged = 0, includeLogged = 
   const [type, setType] = useState(holding?.type || HOLDING_TYPES[kind][0]);
   const [income, setIncome] = useState(typed(holding?.monthlyIncome));
   const [rate, setRate] = useState(holding?.rate ?? '');
+  const [paid, setPaid] = useState(holding?.putIn === null || holding?.putIn === undefined ? '' : String(holding.putIn / 100));
   const [includes, setIncludes] = useState(includeLogged);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -49,6 +50,7 @@ export function HoldingForm({ kind, holding = null, logged = 0, includeLogged = 
       type,
       value: minor(value),
       ...(isLoan ? { rate: rate === '' ? null : Number(rate) } : { monthlyIncome: minor(income || 0) }),
+      ...(holding && !isLoan && { putIn: paid === '' ? null : minor(paid) }),
       ...(kind === 'investment' && logged > 0 && includes ? { includesLogged: true } : {})
     }));
   };
@@ -95,11 +97,20 @@ export function HoldingForm({ kind, holding = null, logged = 0, includeLogged = 
               min="0" max="100" step="0.01" placeholder="Optional" value={rate} onChange={(e) => setRate(e.target.value)} />
           </div>
         ) : (
+          <>
+          {holding && (
+            <div className="sheet-row">
+              <label className="sheet-row-label" htmlFor="holding-paid">You paid ({currencySymbol})</label>
+              <input {...FIELD} id="holding-paid" className="sheet-row-input tabular-nums" type="number" inputMode="decimal"
+                min="0" step="0.01" placeholder="Optional" value={paid} onChange={(e) => setPaid(e.target.value)} />
+            </div>
+          )}
           <div className="sheet-row">
             <label className="sheet-row-label" htmlFor="holding-income">Pays a month ({currencySymbol})</label>
             <input {...FIELD} id="holding-income" className="sheet-row-input tabular-nums" type="number" inputMode="decimal"
               min="0" step="0.01" placeholder="Optional" value={income} onChange={(e) => setIncome(e.target.value)} />
           </div>
+          </>
         )}
         {kind === 'investment' && logged > 0 && (
           <div className="sheet-row">

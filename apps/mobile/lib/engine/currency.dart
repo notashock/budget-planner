@@ -36,6 +36,12 @@ enum MoneyDigits {
   auto,
 }
 
+// Made once: reading the locale's pattern costs far more than formatting with it.
+final _money0 = NumberFormat.currency(symbol: '', locale: kMoneyLocale, decimalDigits: 0);
+final _money2 = NumberFormat.currency(symbol: '', locale: kMoneyLocale, decimalDigits: 2);
+final _dates = <String, DateFormat>{};
+DateFormat _dateFormat(String pattern) => _dates[pattern] ??= DateFormat(pattern, 'en_US');
+
 /// Indian grouping with the month's symbol: ₹1,30,000.00, −₹50.25.
 String formatCurrency(num minor, {String? symbol, int scale = 100, MoneyDigits digits = MoneyDigits.two}) {
   final major = toMajorUnits(minor, scale: scale);
@@ -45,9 +51,7 @@ String formatCurrency(num minor, {String? symbol, int scale = 100, MoneyDigits d
     MoneyDigits.whole => 0,
     MoneyDigits.auto => ((abs * 100).round() % 100 == 0) ? 0 : 2,
   };
-  final formatted = NumberFormat.currency(symbol: '', locale: kMoneyLocale, decimalDigits: decimals)
-      .format(abs)
-      .trim();
+  final formatted = (decimals == 0 ? _money0 : _money2).format(abs).trim();
   // No "-₹0" when a tiny negative rounds to zero
   final sign = major < 0 && formatted.replaceAll(RegExp(r'[0,.]'), '').isNotEmpty ? '−' : '';
   return '$sign${symbol ?? moneySymbol}$formatted';
@@ -89,7 +93,7 @@ String formatDisplayDate(String? dateStr, {bool includeWeekday = true}) {
   // Indian day-month order. en_US names are the same English words, and unlike
   // en_IN they need no initializeDateFormatting() before use.
   final pattern = includeWeekday ? 'EEE, d MMM' : 'd MMM';
-  return DateFormat(pattern, 'en_US').format(date);
+  return _dateFormat(pattern).format(date);
 }
 
 /// Web's formatEntryTime: '8:34 AM' when the entry was logged on its date, 'logged 23 Nov, 3:05 PM'
@@ -97,9 +101,9 @@ String formatDisplayDate(String? dateStr, {bool includeWeekday = true}) {
 String formatEntryTime(String date, DateTime? loggedAt) {
   if (loggedAt == null || date.isEmpty) return '';
   final at = loggedAt.toLocal();
-  final day = DateFormat('yyyy-MM-dd', 'en_US').format(at);
+  final day = _dateFormat('yyyy-MM-dd').format(at);
   if (day.compareTo(date) < 0) return '';
-  final time = DateFormat('h:mm a', 'en_US').format(at);
+  final time = _dateFormat('h:mm a').format(at);
   return day == date ? time : 'logged ${formatDisplayDate(day, includeWeekday: false)}, $time';
 }
 

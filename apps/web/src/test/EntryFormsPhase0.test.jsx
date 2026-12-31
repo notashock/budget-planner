@@ -45,7 +45,7 @@ describe('B2: editing a planned item keeps its category', () => {
 
 describe('B3: income opens with a category selected', () => {
   it('defaults to a category that is one of the pills (Salary stays in the salary schedule)', () => {
-    expect(INCOME_CATEGORIES).toContain(DEFAULT_INCOME_TAG);
+    expect(DEFAULT_INCOME_TAG).toBe('Other');
     expect(INCOME_CATEGORIES).not.toContain('Salary');
   });
 

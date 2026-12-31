@@ -20,6 +20,11 @@ import { api } from '../api.js';
 
 const PAST = new Set(['completed', 'achieved', 'cancelled', 'dropped']);
 const idOf = (g) => g._id || g.id;
+/** A move as the entry sheet takes an entry to edit. */
+const moveAsEntry = (move, holding) => ({
+  id: move.ids[0], name: holding.name, amount: move.amount, date: move.date, note: move.note, accountId: move.accountId,
+  holdingId: holding.id, holdingRole: { buy: 'buy', sell: 'back', payout: 'payout' }[move.action], isIncome: move.action === 'payout'
+});
 const priorityLabel = (p) => (p === 0 ? 'High' : p === 1 ? 'Medium' : 'Low');
 
 /**
@@ -42,6 +47,10 @@ export function GoalsScreen({
   isPreview = isReviewMode,
   onOpenPlan,
   onOpenAccounts,
+  // Opens the entry sheet: (mode, preset, item)
+  onOpenEntry,
+  // Rises when the entry sheet changed an investment or asset
+  wealthVersion = 0,
   onCreateGoal,
   onConvertGoalToItem,
   onDeferGoal,
@@ -81,7 +90,7 @@ export function GoalsScreen({
       .then((page) => { if (live) setWealth(page); })
       .catch(() => { if (live) setWealthFailed(true); });
     return () => { live = false; };
-  }, [isPreview, wealthKey, wealthRequest]);
+  }, [isPreview, wealthKey, wealthRequest, wealthVersion]);
 
   const allAccounts = [...bankAccounts, ...wallets];
   const primaryBank = bankAccounts.find((b) => b.isPrimary) || bankAccounts[0];
@@ -274,6 +283,9 @@ export function GoalsScreen({
     </>
   );
 
+  const openInvest = (action, about = {}) => onOpenEntry?.('invest', { invest: { action, ...about } });
+  // Already logged investments are given a value; the rest starts as money paid
+  const addHolding = (kind) => (kind === 'loan' ? setForm({ kind, holding: null }) : openInvest(kind === 'investment' && logged > 0 ? 'own' : 'buy', { kind }));
   const logged = wealth?.sheet.loggedInvestments || 0;
   // Both answer with the whole page
   const saveHolding = async (values, requestClose) => {
@@ -305,8 +317,8 @@ export function GoalsScreen({
                     triggerContent={<PlusIcon size={16} />}
                     items={[
                       { label: 'Goal', onClick: openNewGoal },
-                      { label: 'Investment', onClick: () => setForm({ kind: 'investment', holding: null }) },
-                      { label: 'Asset', onClick: () => setForm({ kind: 'asset', holding: null }) },
+                      { label: 'Investment', onClick: () => openInvest('buy', { kind: 'investment' }) },
+                      { label: 'Asset', onClick: () => openInvest('buy', { kind: 'asset' }) },
                       { label: 'Loan', onClick: () => setForm({ kind: 'loan', holding: null }) }
                     ]}
                   />
@@ -328,7 +340,9 @@ export function GoalsScreen({
             <WealthPanel
               wealth={wealth}
               currencySymbol={currencySymbol}
-              onAdd={(kind) => setForm({ kind, holding: null })}
+              onAdd={addHolding}
+              onMove={(action, holding) => openInvest(action, { holdingId: holding.id })}
+              onOpenMove={(move, holding) => onOpenEntry?.('invest', null, moveAsEntry(move, holding))}
               onOpenPlan={onOpenPlan}
               onOpenAccounts={onOpenAccounts}
               onOpen={(holding) => setForm({ kind: holding.kind, holding })}

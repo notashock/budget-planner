@@ -48,8 +48,10 @@ describe('the current cycle waits for the salary', () => {
   it('mid-cycle: its own dates, and when the salary is expected', async () => {
     expect(await december()).toMatchObject({
       startDate: '2026-11-30', endDate: '2026-12-29', isClosed: false,
-      nextSalary: { expectedDate: '2026-12-30', opensOn: '2026-12-25', state: 'before' }
+      nextSalary: { expectedDate: '2026-12-30', opensOn: '2026-12-25', state: 'before' }, spendUntil: '2026-12-29', isWaiting: false
     });
+    const { simulation } = await get('/api/v1/periods/2026/12');
+    expect(simulation.daysLeft).toBe(20); // 10 Dec up to 29 Dec
   });
 
   it('on payday and after it: still current, with today in the plan', async () => {
@@ -64,7 +66,13 @@ describe('the current cycle waits for the salary', () => {
       // The 30th is in this cycle twice: today is the second one
       const point = simulation.dailyBalances.find((d) => d.day === simulation.currentDay);
       expect(point.date).toBe(today);
-      expect(simulation.daysLeft).toBeGreaterThanOrEqual(2);
+      // Nobody knows when it comes, so what is left is not spread over made-up days
+      expect(month).toMatchObject({ isWaiting: true, spendUntil: null });
+      expect(simulation.daysLeft).toBe(1);
+      expect(simulation.safeVelocity.rate).toBe(simulation.safeVelocity.freeSurplus);
+      const details = (await get('/api/v1/reports/breakdown')).months.at(-1);
+      expect(details).toMatchObject({ key: '2026-12', end: today, isWaiting: true, projectedSaved: null });
+      expect(details.lengthDays).toBe(details.elapsedDays);
     }
   });
 
@@ -80,6 +88,31 @@ describe('the current cycle waits for the salary', () => {
     expect(res.status).toBe(201);
     const row = await db.query.transactions.findFirst({ where: and(eq(s.transactions.userId, userId), eq(s.transactions.name, 'Tea')) });
     expect(row.monthId).toBe((await december()).id);
+  });
+
+  it('a bill planned further ahead keeps its own date', async () => {
+    const res = await request(app).post('/api/v1/transactions').set(auth)
+      .send({ name: 'Insurance', amount: 90000, category: 'Health', date: '2027-01-09', accountId, status: 'planned', origin: 'planned', monthId: (await december()).id });
+    expect(res.status).toBe(201);
+    const { simulation } = await get('/api/v1/periods/2026/12');
+    expect(simulation.events.find((e) => (e.name || e.label) === 'Insurance').date).toBe('2027-01-09');
+    expect(simulation.safeVelocity.committedUpcomingItems).toBe(90000);
+    await db.delete(s.transactions).where(and(eq(s.transactions.userId, userId), eq(s.transactions.name, 'Insurance')));
+  });
+
+  it('a next month made ahead of its salary has not begun', async () => {
+    const [jan] = await db.insert(s.months).values({ userId, year: 2027, month: 1, startDate: '2026-12-30', endDate: '2027-01-29', incomeAmount: 8000000 }).returning();
+    const months = await get('/api/v1/periods');
+    expect(months.find((m) => m.month === 12)).toMatchObject({ isWaiting: true, nextSalary: { expectedDate: '2026-12-30' } });
+    expect(months.find((m) => m.month === 1).startDate > '2027-01-01').toBe(true);
+    const details = (await get('/api/v1/reports/breakdown')).months.at(-1);
+    expect(details).toMatchObject({ key: '2026-12', isRunning: true });
+    const res = await request(app).post('/api/v1/transactions').set(auth)
+      .send({ name: 'Coffee', amount: 2000, category: 'Food', date: '2027-01-01', accountId, origin: 'spot' });
+    expect(res.status).toBe(201);
+    const row = await db.query.transactions.findFirst({ where: and(eq(s.transactions.userId, userId), eq(s.transactions.name, 'Coffee')) });
+    expect(row.monthId).toBe((await december()).id);
+    await db.delete(s.months).where(eq(s.months.id, jan.id));
   });
 
   it('logging the salary ends it the day before and opens the next cycle', async () => {

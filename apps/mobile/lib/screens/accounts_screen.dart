@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import '../widgets/still_scroll_view.dart';
 import '../widgets/motion.dart';
 import 'package:provider/provider.dart';
 import '../providers/budget_provider.dart';
 import '../providers/budget_view.dart';
 import '../engine/engine.dart';
 import '../models/account.dart';
+import '../models/salary_window.dart' show isAwaitingSalary, spendUntil;
 import '../models/transaction.dart' show TxOrigin;
 import '../theme/app_menu.dart';
 import '../theme/app_palette.dart';
@@ -170,10 +172,9 @@ class _AccountsScreenState extends State<AccountsScreen> {
         );
 
     return Scaffold(
-      body: ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
+      body: StillScrollView.sections(
         padding: EdgeInsets.fromLTRB(14, 4, 14, MediaQuery.paddingOf(context).bottom + 16), // clears the dock
-        children: [...staggerIn([
+        sections: staggerIn([
           // Net cash hero (`.acct-hero`)
           Padding(
             padding: const EdgeInsets.only(bottom: 20),
@@ -196,7 +197,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
           list('Wallets', wallets, 'Add a wallet', () => showAccountForm(context, isBank: false)),
           CardsSection(reload: accountPanelsReload),
           HeldLentSection(reload: accountPanelsReload),
-        ])],
+        ]),
       ),
     );
   }
@@ -274,6 +275,7 @@ class AccountPage extends StatelessWidget {
       }
     }
 
+    final raw = budget.monthInfo?.raw ?? const <String, dynamic>{};
     return Scaffold(
       body: SafeArea(
         child: ListView(
@@ -324,14 +326,14 @@ class AccountPage extends StatelessWidget {
                 Text(r.balance == null ? '—' : formatCurrencyWhole(r.balance!),
                     style: AppTypography.inter(fontSize: 32, fontWeight: FontWeight.w700, letterSpacing: -0.64, height: 1.1, color: p.text)),
                 const SizedBox(height: 4),
-                Text('Projected end of month ${formatCurrencyWhole(ending)}', style: AppTypography.inter(fontSize: 12, color: p.textMuted)),
+                if (!isAwaitingSalary(raw)) Text('${spendUntil(raw) != null ? 'Projected before salary' : 'Projected end of month'} ${formatCurrencyWhole(ending)}', style: AppTypography.inter(fontSize: 12, color: p.textMuted)),
                 if (daily.length > 1) ...[
                   const SizedBox(height: 10),
                   SizedBox(
                     height: 48,
                     width: double.infinity,
                     child: CustomPaint(
-                      painter: BalanceSparkline(daily, isThisMonth ? DateTime.now().day : null, p.borderStrong, p.text),
+                      painter: BalanceSparkline(daily, isThisMonth ? budget.simulation?.currentDay ?? DateTime.now().day : null, p.borderStrong, p.text),
                     ),
                   ),
                   Text('This month', style: AppTypography.inter(fontSize: 12, color: p.textMuted)),

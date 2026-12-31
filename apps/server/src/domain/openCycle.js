@@ -3,6 +3,7 @@ import { isFuturePeriod, predictPayday } from '@budget/engine';
 import { db } from '../db/index.js';
 import * as s from '../db/schema.js';
 import { pad, todayIso } from '../utils/clock.js';
+import { dayInMonth } from './recurringPlans.js';
 
 /**
  * The cycle in force runs until the next salary is logged, not until its end date (ADR 0099).
@@ -15,7 +16,7 @@ import { pad, todayIso } from '../utils/clock.js';
 /** Payouts land up to this many days either side of the payday. */
 export const SALARY_WINDOW_DAYS = 5;
 
-/** Once the payday is over, how many days the money left has to last at least. */
+/** While the salary is awaited, how many days ahead the plan still shows. No figure is worked out from it. */
 const WAITING_DAYS = 2;
 
 export const addDays = (iso, n) => {
@@ -23,9 +24,34 @@ export const addDays = (iso, n) => {
   return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
 };
 
-/** Before, open (payday ± 5 days, both included) or late (after the window). */
-export function windowFor(expectedDate, today) {
-  const opensOn = addDays(expectedDate, -SALARY_WINDOW_DAYS);
+const daysBetween = (a, b) => Math.abs(Date.parse(a) - Date.parse(b)) / 86400000;
+
+/**
+ * The payday after a salary that landed on [lastIso]: the schedule's credit day in the
+ * month after, clamped to month end (31 -> 30 Nov). The month is the one whose payday is
+ * nearest a month after the last salary, so an early (28 Nov) or late (2 Dec) payout for a
+ * 30 Nov payday still points at 30 Dec. With no credit day, one month after the last salary.
+ */
+export function expectedPayday(lastIso, creditDay) {
+  const [y, m, d] = lastIso.split('-').map(Number);
+  const monthLater = dayInMonth(m === 12 ? y + 1 : y, m === 12 ? 1 : m + 1, d);
+  if (!creditDay) return monthLater;
+  let best = null;
+  for (let k = 0; k <= 2; k += 1) {
+    const mm = ((m - 1 + k) % 12) + 1;
+    const yy = y + Math.floor((m - 1 + k) / 12);
+    const c = dayInMonth(yy, mm, creditDay);
+    if (c > lastIso && (!best || daysBetween(c, monthLater) < daysBetween(best, monthLater))) best = c;
+  }
+  return best;
+}
+
+/**
+ * Before, open (payday ± 5 days, both included) or late (after the window). A salary can also be
+ * logged around the payday the user set ([setPayday]): a wrong prediction must not keep it out.
+ */
+export function windowFor(expectedDate, today, setPayday = null) {
+  const opensOn = addDays(setPayday && setPayday < expectedDate ? setPayday : expectedDate, -SALARY_WINDOW_DAYS);
   const closesOn = addDays(expectedDate, SALARY_WINDOW_DAYS);
   const state = today < opensOn ? 'before' : (today > closesOn ? 'late' : 'open');
   return { expectedDate, opensOn, closesOn, state };
@@ -34,10 +60,10 @@ export function windowFor(expectedDate, today) {
 /**
  * The user's months, the one in force and the next payday.
  * @returns {Promise<{ months: object[], current: object|null, isCycle: boolean, lastPaid: string|null,
- *   next: object|null, template: object|undefined, today: string }>}
+ *   next: object|null, lastPlanned: string|null, template: object|undefined, today: string }>}
  */
 export async function loadCycleState(userId) {
-  const [months, salaries, template, settings] = await Promise.all([
+  const [months, salaries, template, settings, planned] = await Promise.all([
     db.query.months.findMany({ where: eq(s.months.userId, userId), orderBy: [desc(s.months.year), desc(s.months.month)] }),
     db.query.transactions.findMany({
       columns: { date: true, monthId: true },
@@ -47,7 +73,11 @@ export async function loadCycleState(userId) {
       where: and(eq(s.salaryTemplates.userId, userId), eq(s.salaryTemplates.isActive, true)),
       orderBy: [desc(s.salaryTemplates.version), desc(s.salaryTemplates.createdAt)]
     }),
-    db.query.settings.findFirst({ where: eq(s.settings.userId, userId) })
+    db.query.settings.findFirst({ where: eq(s.settings.userId, userId) }),
+    db.query.transactions.findMany({
+      columns: { date: true, monthId: true },
+      where: and(eq(s.transactions.userId, userId), eq(s.transactions.status, 'planned'))
+    })
   ]);
   const today = todayIso();
 
@@ -58,39 +88,64 @@ export async function loadCycleState(userId) {
     ...salaries.filter((t) => creditedIds.has(t.monthId)).map((t) => t.date),
     ...credited.map((m) => m.salaryCreditedDate)
   ].filter(Boolean).sort();
-  const expected = predictPayday(paidOn, template?.expectedCreditDay || settings?.defaultIncomeCreditDay || null);
+  const setDay = template?.expectedCreditDay || settings?.defaultIncomeCreditDay || null;
+  const lastPaid = paidOn[paidOn.length - 1] || null;
+  const expected = predictPayday(paidOn, setDay);
+  // Until a third salary is logged, one odd payout can still pull the prediction away from the day the user set
+  const setPayday = expected && setDay && credited.length < 3 ? expectedPayday(lastPaid, setDay) : null;
 
   // The newest month that has begun. A closed one is history, whatever its dates.
-  const begun = months.find((m) => m.isSalaryCredited || !isFuturePeriod(m, today));
+  const newest = months.find((m) => m.isSalaryCredited || !isFuturePeriod(m, today));
+  const isCycle = template ? template.periodType === 'salary_cycle' : Boolean(newest?.startDate && !newest.startDate.endsWith('-01'));
+  // A salary cycle begins when its salary is logged: one made ahead of it is still to come
+  const paid = isCycle ? credited.find((m) => !m.isClosed) : null;
+  const begun = paid || newest;
   const hasSalary = Boolean(begun && (begun.isSalaryCredited || begun.incomeAmount > 0)) && settings?.incomeMode !== 'irregular';
   return {
     months,
     current: hasSalary && !begun.isClosed ? begun : null,
-    isCycle: template ? template.periodType === 'salary_cycle' : Boolean(begun?.startDate && !begun.startDate.endsWith('-01')),
-    lastPaid: paidOn[paidOn.length - 1] || null,
-    next: expected ? windowFor(expected, today) : null,
+    isCycle,
+    lastPlanned: begun ? planned.filter((t) => t.monthId === begun.id).map((t) => t.date).sort().pop() || null : null,
+    lastPaid,
+    next: expected ? windowFor(expected, today, setPayday) : null,
     template,
     today
   };
 }
 
-/** [month] as it is shown: the one in force stays open until the salary is logged, and says when that is expected. */
+const endOf = (month) => month.endDate
+  || `${month.year}-${pad(month.month)}-${pad(new Date(Date.UTC(month.year, month.month, 0)).getUTCDate())}`;
+
+/**
+ * [month] as it is shown. The one in force stays open until the salary is logged, and says:
+ * - `nextSalary`: when that is expected;
+ * - `spendUntil`: the last day its money has to last, the one before the next payday (salary cycles only);
+ * - `isWaiting`: that day is over and nothing is logged, so nobody knows how long the money has to last.
+ * A salary cycle made ahead of its salary begins after it.
+ */
 export function keepOpen(state, month) {
-  if (!month || !state.current || month.id !== state.current.id) return month;
-  const { next, today, isCycle } = state;
-  const key = `${month.year}-${pad(month.month)}`;
-  const end = month.endDate || `${key}-${pad(new Date(Date.UTC(month.year, month.month, 0)).getUTCDate())}`;
-
-  let until = end;
-  // A salary cycle has to last until the day before the next payday
-  if (isCycle && month.isSalaryCredited && next && today < next.expectedDate) {
-    const dayBefore = addDays(next.expectedDate, -1);
-    if (dayBefore > until) until = dayBefore;
+  const { current, next, today, isCycle, lastPlanned } = state;
+  if (!month || !current) return month;
+  if (month.id !== current.id) {
+    const isLater = month.year * 12 + month.month > current.year * 12 + current.month;
+    if (!isCycle || !isLater || month.isSalaryCredited || month.isClosed) return month;
+    const after = addDays(keepOpen(state, current).endDate || endOf(current), 1);
+    if (month.startDate && month.startDate >= after) return month;
+    const end = endOf(month);
+    return { ...month, startDate: after, endDate: end > after ? end : after, plannedEndDate: end };
   }
-  if (today > until) until = addDays(today, WAITING_DAYS);
 
-  const shown = { ...month, nextSalary: next };
-  return until === end ? shown : { ...shown, startDate: month.startDate || `${key}-01`, endDate: until, plannedEndDate: end };
+  const end = endOf(month);
+  const spendUntil = isCycle && next ? addDays(next.expectedDate, -1) : null;
+  const isWaiting = today > (spendUntil || end);
+  let until = spendUntil && spendUntil > end ? spendUntil : end;
+  if (isWaiting) {
+    // Bills still to come keep their own dates
+    until = [until, addDays(today, WAITING_DAYS), lastPlanned || ''].sort().pop();
+  }
+
+  const shown = { ...month, nextSalary: next, spendUntil: isWaiting ? null : spendUntil, isWaiting };
+  return until === end ? shown : { ...shown, startDate: month.startDate || `${month.year}-${pad(month.month)}-01`, endDate: until, plannedEndDate: end };
 }
 
 /** One month as it is shown (see keepOpen). */
@@ -104,9 +159,9 @@ export async function listOpenCycles(userId) {
   return state.months.map((m) => keepOpen(state, m));
 }
 
-/** The cycle still waiting for its salary, when it holds [date] past its own end date. */
+/** The cycle in force, when it holds [date] only because it waits for its salary. */
 export async function waitingCycleOn(userId, date) {
   const state = await loadCycleState(userId);
   const month = keepOpen(state, state.current);
-  return month && date >= (month.startDate || '') && date <= (month.endDate || '') ? state.current : null;
+  return month?.plannedEndDate && date > month.plannedEndDate && date <= month.endDate ? state.current : null;
 }

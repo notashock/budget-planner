@@ -85,6 +85,7 @@ function OnceOpened({ open, children }) {
 
 export function resolveEntryModeFromItem(item) {
   if (!item) return 'log';
+  if (item.holdingId && item.holdingRole && !item.refundTargetTransactionId) return 'invest';
   if (item.type === 'income' || item.direction === 'income' || Boolean(item.isIncome)) {
     return 'income';
   }
@@ -176,6 +177,8 @@ export default function App() {
   const [editingItem, setEditingItem] = useState(null);
   // Where the entry sheet starts, e.g. { sourceAccountId } from an account's Transfer button
   const [unifiedEntryPreset, setUnifiedEntryPreset] = useState(null);
+  // Raised when a holding changed, so the balance sheet is read again
+  const [wealthVersion, setWealthVersion] = useState(0);
   // "Saved ... Undo" confirmation after an entry is saved
   const [toast, setToast] = useState(null);
   // The planned payment whose details are open from Plan
@@ -605,7 +608,7 @@ export default function App() {
         transfers
       },
       [], // Unified transactions is the sole source of truth
-      { year: currentMonth.year, month: currentMonth.month, startDate: currentMonth.startDate, endDate: currentMonth.endDate },
+      { year: currentMonth.year, month: currentMonth.month, startDate: currentMonth.startDate, endDate: currentMonth.endDate, spendUntil: currentMonth.spendUntil, isWaiting: currentMonth.isWaiting },
       transactions,
       goals,
       transfers,
@@ -807,6 +810,20 @@ export default function App() {
       );
     }
     return created;
+  };
+
+  // An investment or asset was added, bought, sold or changed
+  const handleHoldingSaved = async (_page, { action, amount, name, entryId } = {}) => {
+    const wasEditing = Boolean(editingItem);
+    setUnifiedEntryOpen(false);
+    setEditingItem(null);
+    setWealthVersion((n) => n + 1);
+    if (action !== 'own') await refreshAfterEntry();
+    const what = { buy: 'Bought', sell: 'Sold', payout: 'Paid by', own: 'Added' }[action];
+    showSavedToast(
+      wasEditing ? 'Changes saved' : `${what} ${name}: ${entryMoney(amount)}`,
+      entryId ? async () => { await api.deleteTransaction(entryId); setWealthVersion((n) => n + 1); } : null
+    );
   };
 
   // Held & Lent money changed: balances and Safe-to-Spend come from the server simulation
@@ -1593,6 +1610,8 @@ export default function App() {
               simulation={activeSimulation}
               onOpenPlan={() => setActiveTab('plan')}
               onOpenAccounts={() => setActiveTab('accounts')}
+              onOpenEntry={(mode, preset, item) => (item ? handleEditItem(item) : handleOpenUnifiedEntry(mode, preset))}
+              wealthVersion={wealthVersion}
               bankAccounts={bankAccounts}
               wallets={wallets}
               isReviewMode={isReviewMode}
@@ -1690,6 +1709,7 @@ export default function App() {
           onSaveItem={handleSaveItem}
           onCreateTransfer={handleCreateTransfer}
           onHeldLentSaved={handleHeldLentChanged}
+          onHoldingSaved={handleHoldingSaved}
           creditCards={creditCards}
           onOpenAddBank={() => {
             setActiveTab('accounts');

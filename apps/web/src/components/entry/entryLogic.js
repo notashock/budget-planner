@@ -18,6 +18,7 @@ export function listRefundTargets(transactions, initialItem) {
         && t.origin !== 'transfer'
         && !t.isTransfer
         && t.origin !== 'salary'
+        && !t.holdingId
         && !PASS_THROUGH_ORIGINS.includes(t.origin);
     })
     .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))
@@ -94,6 +95,7 @@ export function findFloorBreach({
 export function entrySheetTitle({ initialItem, mode, isRefund, itemType, moveTarget, settleItem }) {
   return settleItem ? 'Mark paid'
     : (mode === 'transfer' && moveTarget === 'person') ? 'Held & Lent'
+    : mode === 'invest' ? 'Investment or asset'
     : mode === 'log' ? `${initialItem ? 'Edit' : 'New'} ${isRefund ? 'refund' : 'spend'}`
     : mode === 'income' ? `${initialItem ? 'Edit' : 'New'} income`
     : mode === 'plan' ? (initialItem ? 'Edit plan' : (itemType === 'recurring' ? 'New recurring bill' : 'New plan'))

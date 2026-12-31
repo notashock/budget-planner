@@ -70,6 +70,15 @@
 .wealth-group-name { min-width: 0; overflow-wrap: anywhere; font-weight: 500; }
 .wealth-inside .bd-entries { max-height: none; padding-left: 12px; border-top: 1px solid var(--border-subtle); font-size: var(--fs-sm); }
 .wealth-link { width: 100%; padding: 10px 0; border-width: 1px 0 0; background: none; color: var(--brand); font: inherit; font-size: var(--fs-sm); font-weight: 600; text-align: left; cursor: pointer; }
+.wealth-moves-title { margin: 0; padding: 14px 0 2px; font-size: var(--fs-caption); font-weight: 600; color: var(--text-muted); }
+.wealth-lines + .wealth-moves-title { border-top: 1px solid var(--border); }
+.wealth-moves > li { padding: 0; }
+.wealth-moves button { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; width: 100%; padding: 9px 0; border: none; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.wealth-moves button:focus-visible { outline: none; box-shadow: inset var(--focus-ring); }
+.wealth-moves button > span { min-width: 0; overflow-wrap: anywhere; color: var(--text-secondary); }
+.wealth-links { display: flex; flex-wrap: wrap; gap: 0 20px; }
+.wealth-lines + .wealth-links { border-top: 1px solid var(--border); }
+.wealth-links .wealth-link { width: auto; border: none; }
 .wealth-none { margin: 0; padding: 9px 0; font-size: var(--fs-sm); color: var(--text-muted); }
 
 .wealth-track { position: relative; display: block; height: 6px; border-radius: var(--radius-xs); background: var(--surface-subtle); }

@@ -10,6 +10,7 @@ import { resolveCoveringMonth } from './personFundService.js';
 import { safeError } from '../utils/safeError.js';
 import { pad, dateIso, todayIso } from '../utils/clock.js';
 import { findMonth } from './monthLookup.js';
+import { withOpenCycle } from './openCycle.js';
 
 /**
  * Credit cards (ADR 0070).
@@ -309,7 +310,7 @@ export const CardService = {
     if (year && month) {
       const y = Number(year);
       const m = Number(month);
-      targetMonth = await findMonth(userId, y, m);
+      targetMonth = await withOpenCycle(userId, await findMonth(userId, y, m));
       const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
       monthEnd = targetMonth?.endDate || dateOn(y, m, lastDay);
     }
@@ -593,7 +594,8 @@ export const CardService = {
         ]);
 
         const monthIdx = Number(month.year) * 12 + Number(month.month);
-        const isSuperseded = userMonths.some((m) => {
+        // The cycle in force holds the debt, also when the next one was made ahead of its salary
+        const isSuperseded = month.nextSalary === undefined && userMonths.some((m) => {
           if (m.id === month.id) return false;
           const mIdx = Number(m.year) * 12 + Number(m.month);
           const started = Boolean(

@@ -1,32 +1,10 @@
 import { ValidationError } from '../utils/errors.js';
-import { dayInMonth } from './recurringPlans.js';
 import { grownMinimumBalance } from './minimumBalance.js';
 import { loadCycleState } from './openCycle.js';
 
-export { SALARY_WINDOW_DAYS, addDays, windowFor } from './openCycle.js';
+export { SALARY_WINDOW_DAYS, addDays, windowFor, expectedPayday } from './openCycle.js';
 
 const parts = (dateIso) => dateIso.split('-').map(Number);
-const daysBetween = (a, b) => { const [ay, am, ad] = parts(a); const [by, bm, bd] = parts(b); return Math.abs(Date.UTC(ay, am - 1, ad) - Date.UTC(by, bm - 1, bd)) / 86400000; };
-
-/**
- * The payday after a salary that landed on [lastIso]: the schedule's credit day in the
- * month after, clamped to month end (31 -> 30 Nov). The month is the one whose payday is
- * nearest a month after the last salary, so an early (28 Nov) or late (2 Dec) payout for a
- * 30 Nov payday still points at 30 Dec. With no credit day, one month after the last salary.
- */
-export function expectedPayday(lastIso, creditDay) {
-  const [y, m, d] = parts(lastIso);
-  const monthLater = dayInMonth(m === 12 ? y + 1 : y, m === 12 ? 1 : m + 1, d);
-  if (!creditDay) return monthLater;
-  let best = null;
-  for (let k = 0; k <= 2; k += 1) {
-    const mm = ((m - 1 + k) % 12) + 1;
-    const yy = y + Math.floor((m - 1 + k) / 12);
-    const c = dayInMonth(yy, mm, creditDay);
-    if (c > lastIso && (!best || daysBetween(c, monthLater) < daysBetween(best, monthLater))) best = c;
-  }
-  return best;
-}
 
 /**
  * The user's next salary window, around the payday their past salaries point to. Null when no salary has
@@ -34,9 +12,9 @@ export function expectedPayday(lastIso, creditDay) {
  * `minimumBalance` is what logging it now sets (ADR 0084); null while it can't be logged.
  */
 export async function getSalaryWindow(userId) {
-  const { months, lastPaid, next, template, today } = await loadCycleState(userId);
+  const { months, current, lastPaid, next, template, today } = await loadCycleState(userId);
   if (!next) return null;
-  const open = months.find((m) => !m.isClosed);
+  const open = current || months.find((m) => !m.isClosed);
   return {
     lastCreditedDate: lastPaid,
     ...next,
