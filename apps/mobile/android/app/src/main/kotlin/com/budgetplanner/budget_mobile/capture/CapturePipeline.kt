@@ -31,17 +31,20 @@ object CapturePipeline {
         if (header.isEmpty() || AlertParser.isPersonalNumber(header)) return Result(Outcome.NOT_BANK)
         if (header in config.ignoredBanks) return Result(Outcome.NOT_BANK)
 
-        val bank = config.directory().bankFor(header)
+        val directory = config.directory()
+        val bank = directory.bankForSms(header, body)
         if (bank != null && bank.code in config.ignoredBanks) return Result(Outcome.NOT_BANK)
         if (bank == null && !looksLikeBankHeader(header)) return Result(Outcome.NOT_BANK)
 
         val parsed = AlertParser.parse(body, receivedAt) ?: return Result(Outcome.NOT_TRANSACTION)
         // An unknown sender only counts when it names an account or card, like a bank does.
         if (bank == null && parsed.last4 == null) return Result(Outcome.NOT_TRANSACTION)
+        val payload = payloadOf(parsed, bank?.code, body, receivedAt)
+        // A new sender whose message names a bank: tracking it files its alerts under that bank
+        if (bank == null) directory.bankInText(body)?.let { payload.put("namedBank", it.code) }
 
         val owner = config.owner
         val store = CaptureStore.get(context)
-        val payload = payloadOf(parsed, bank?.code, body, receivedAt)
         val locating = AlertLocation.isRecent(receivedAt)
         val kind = if (bank == null) CaptureStore.KIND_NEW_BANK else CaptureStore.KIND_TXN
         val alreadyAsked = bank == null && store.held(owner, header).isNotEmpty()
@@ -113,9 +116,10 @@ object CapturePipeline {
         val store = CaptureStore.get(context)
         val item = store.get(itemId) ?: return
         val header = item.sender
-        val code = header.uppercase().replace(Regex("[^A-Z0-9_]"), "_")
+        val named = config.directory().byCode(item.payload.optString("namedBank", ""))
+        val code = named?.code ?: header.uppercase().replace(Regex("[^A-Z0-9_]"), "_")
         if (config.directory().bankFor(header) == null) {
-            config.customBanks = config.customBanks + Bank(code, header, "bank", listOf(header))
+            config.customBanks = config.customBanks + Bank(code, named?.name ?: header, named?.type ?: "bank", listOf(header))
         }
         config.trackedBanks = config.trackedBanks + code
         config.ignoredBanks = config.ignoredBanks - header - code

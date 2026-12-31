@@ -96,9 +96,9 @@ object SmsSource {
                 seen++
                 val header = AlertParser.normalizeSender(c.getString(0))
                 if (header.isEmpty() || AlertParser.isPersonalNumber(header)) continue
-                val bank = directory.bankFor(header)
-                if (bank == null && !CapturePipeline.looksLikeBankHeader(header)) continue
                 // The body is read only for senders that could be a bank.
+                if (directory.bankFor(header) == null && !CapturePipeline.looksLikeBankHeader(header)) continue
+                val bank = directory.bankForSms(header, c.getString(2))
                 val at = c.getLong(1)
                 val parsed = AlertParser.parse(c.getString(2), at) ?: continue
                 val key = bank?.code ?: header

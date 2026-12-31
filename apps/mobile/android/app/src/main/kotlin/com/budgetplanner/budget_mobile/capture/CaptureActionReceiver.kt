@@ -135,7 +135,9 @@ class CaptureActionReceiver : BroadcastReceiver() {
             return JSONObject().apply {
                 put("as", kind)
                 put("category", category)
-                if (!name.isNullOrBlank()) put("name", name)
+                // The name typed in the reply, else the one the server learned for this payee
+                val entryName = name?.trim().orEmpty().ifEmpty { item.payload.optString("suggestedNote", "") }
+                if (entryName.isNotEmpty()) put("name", entryName)
             }
         }
     }

@@ -7,6 +7,8 @@ export { buildBreakdown, getChange, listEntries } from './breakdown.js';
 export { DEFAULT_SPEND_CATEGORIES, INCOME_WORDS, trainCategoryModel, learnCategory, predictCategory } from './categoryModel.js';
 export { predictPayday, forecastPayday, getSalaryReminder, getSpendCaption, SALARY_REMINDER_DAYS } from './payday.js';
 export { DETECTION_KINDS, detectionFeatures, trainDetectionModel, learnDetection, predictDetection } from './detectionModel.js';
+export { trainPaymentModel, recallPayment, predictFromHabits } from './paymentCategory.js';
+export { tidyPayee } from './payeeName.js';
 export { getNetWorth } from './netWorth.js';
 export { measureHolding, splitSale } from './holdings.js';
 export { HOLDING_KINDS, HOLDING_TYPES, buildBalanceSheet, describeSheet, getLoggedInvestments, isInvestmentEntry, listLoggedInvestments } from './balanceSheet.js';

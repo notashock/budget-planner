@@ -25,14 +25,24 @@
         "last4": "567",
         "instrument": "account",
         "reference": "634599887766",
-        "txnDate": "2026-12-08"
+        "txnDate": "2026-12-08",
+        "counterparty": "AMAZON PAY"
       }
     },
     {
       "sender": "JD-SBIUPI-S",
       "text": "Dear UPI user A/C X9012 debited by 300.0 on date 07Dec26 trf to RAVI KUMAR Refno 634500112233 If not u? call 1800111109. -SBI",
-      "expect": null,
-      "why": "SBI UPI alerts give the amount without Rs/INR; not supported until a per-bank template exists"
+      "expect": {
+        "direction": "debit",
+        "amount": 30000,
+        "last4": "9012",
+        "instrument": "account",
+        "counterparty": "RAVI KUMAR",
+        "reference": "634500112233",
+        "txnDate": "2026-12-07",
+        "isTransfer": false
+      },
+      "why": "SBI UPI gives the amount without Rs/INR"
     },
     {
       "sender": "VK-AXISBK-S",
@@ -233,7 +243,8 @@
         "amount": 245000,
         "last4": "1005",
         "instrument": "card",
-        "counterparty": "UBER INDIA"
+        "counterparty": "UBER INDIA",
+        "txnDate": "2026-12-06"
       },
       "why": "Amex shows 5 digits; the last 4 are kept"
     },
@@ -270,7 +281,7 @@
         "last4": "2211",
         "instrument": "card",
         "txnDate": "2026-12-06",
-        "counterparty": ""
+        "counterparty": "ZOMATO"
       }
     },
     {
@@ -344,6 +355,201 @@
         "counterparty": "chaipoint@ybl",
         "reference": "634511330001",
         "txnDate": "2026-12-24"
+      }
+    },
+    {
+      "sender": "VM-PNBSMS-S",
+      "text": "A/c X0298 debited INR 80.00 Dt 20-12-26 21:25:48 to VARISH thru UPI:650693182061.Bal INR 165.00 Not u?Fwd this SMS to 9264092640 to block UPI.-PNB",
+      "expect": {
+        "direction": "debit",
+        "amount": 8000,
+        "last4": "0298",
+        "counterparty": "VARISH",
+        "reference": "650693182061",
+        "txnDate": "2026-12-20",
+        "balanceAfter": 16500
+      }
+    },
+    {
+      "sender": "AX-ICICIT-S",
+      "text": "ICICI Bank Acct XX280 debited for Rs 598.10 on 02-Dec-26; Dominos Pizza credited. UPI:207554339160. Call 18002662 for dispute.",
+      "expect": {
+        "direction": "debit",
+        "amount": 59810,
+        "last4": "280",
+        "counterparty": "Dominos Pizza",
+        "reference": "207554339160"
+      }
+    },
+    {
+      "sender": "AX-ICICIT-S",
+      "text": "Dear Customer, Acct XX280 is credited with Rs 21000.00 on 04-Dec-26 from ASHA MEHTA. UPI:122599212796-ICICI Bank.",
+      "expect": {
+        "direction": "credit",
+        "amount": 2100000,
+        "last4": "280",
+        "counterparty": "ASHA MEHTA",
+        "reference": "122599212796"
+      }
+    },
+    {
+      "sender": "VM-BOBTXN-S",
+      "text": "Rs.200.00 Dr. from A/C XXXXXX1234 and Cr. to chaipoint@ybl. Ref:634511330002. AvlBal:Rs5000.00(2026:12:10 10:11:12). Not you? Call 18005700/5000-BOB",
+      "expect": {
+        "direction": "debit",
+        "amount": 20000,
+        "last4": "1234",
+        "counterparty": "chaipoint@ybl",
+        "reference": "634511330002"
+      },
+      "why": "Dr. and Cr. are the only verbs"
+    },
+    {
+      "sender": "AD-UNIONB-S",
+      "text": "A/c *7788 Debited for Rs:50.00 on 10-12-2026 11:22:33 by Mob Bk ref no 634511330003 Avl Bal Rs:1234.56.Never Share OTP/PIN/CVV-Union Bank of India",
+      "expect": {
+        "direction": "debit",
+        "amount": 5000,
+        "last4": "7788",
+        "counterparty": "",
+        "reference": "634511330003",
+        "balanceAfter": 123456
+      },
+      "why": "\"Never share OTP\" is advice after the alert; Mob Bk is a channel, not a payee"
+    },
+    {
+      "sender": "VM-CANBNK-S",
+      "text": "An amount of INR 1,500.00 has been DEBITED to your account XXX123 on 10/12/2026. Total Avail.bal INR 8,000.00.- Canara Bank",
+      "expect": {
+        "direction": "debit",
+        "amount": 150000,
+        "last4": "123",
+        "txnDate": "2026-12-10",
+        "balanceAfter": 800000
+      }
+    },
+    {
+      "sender": "VM-HDFCBK-S",
+      "text": "Rs.500.00 debited from a/c **1234 on 10-12-26 to VPA q99887766@ybl FRESH MART (UPI Ref No 634511330004). Not you? Call 18002586161. Never share your OTP.",
+      "expect": {
+        "direction": "debit",
+        "amount": 50000,
+        "last4": "1234",
+        "counterparty": "FRESH MART",
+        "reference": "634511330004"
+      },
+      "why": "the name after a UPI id is the payee"
+    },
+    {
+      "sender": "VM-KOTAKB-S",
+      "text": "Received Rs.750.00 in your Kotak Bank AC X5555 from ravi.k@okaxis on 10-12-26.UPI Ref:634511330005.",
+      "expect": {
+        "direction": "credit",
+        "amount": 75000,
+        "last4": "5555",
+        "counterparty": "ravi.k@okaxis",
+        "reference": "634511330005"
+      }
+    },
+    {
+      "sender": "VM-HDFCBK-S",
+      "text": "Spent Rs.349 On HDFC Bank Card 5678 At SWIGGY*ORDER On 2026-12-10:14:22:01",
+      "expect": {
+        "direction": "debit",
+        "amount": 34900,
+        "counterparty": "SWIGGY*ORDER",
+        "last4": "5678"
+      }
+    },
+    {
+      "sender": "VM-IDFCFB-S",
+      "text": "Avl Bal Rs.900.00. Your A/c XX4545 is debited by Rs.100.00 on 10-12-26 towards EMI.",
+      "expect": {
+        "direction": "debit",
+        "amount": 10000,
+        "last4": "4545",
+        "counterparty": "EMI",
+        "balanceAfter": 90000
+      },
+      "why": "the balance comes first"
+    },
+    {
+      "sender": "VM-SBIINB-S",
+      "text": "Your A/c XX9012 is credited by 125.50 on 10Dec26 being interest. -SBI",
+      "expect": {
+        "direction": "credit",
+        "amount": 12550,
+        "last4": "9012",
+        "counterparty": "Interest"
+      },
+      "why": "nobody is named: what it was for"
+    },
+    {
+      "sender": "VM-SBIINB-S",
+      "text": "Your A/c XX9012 is debited by 9876543210 services. -SBI",
+      "expect": null,
+      "why": "a phone number is not an amount"
+    },
+    {
+      "sender": "VM-AXISBK-S",
+      "text": "1250.00 INR debited from A/c no. XX3456 on 10-12-26. Remarks: hostel mess fee. - Axis Bank",
+      "expect": {
+        "direction": "debit",
+        "amount": 125000,
+        "last4": "3456",
+        "counterparty": "hostel mess fee"
+      }
+    },
+    {
+      "sender": "VM-HDFCBK-S",
+      "text": "Refund of Rs 499 for your order is approved and will be credited to card 5678 in 5 days.",
+      "expect": null,
+      "why": "it has not happened yet"
+    },
+    {
+      "sender": "hdfcbank.bank.in",
+      "text": "Dear Customer, Greetings from HDFC Bank! Rs.120.00 is debited from your account ending 1234 towards VPA q12345678@ybl (CHAI CORNER) on December 10, 2026. UPI transaction reference no.: 634511330006. If you did not authorize this transaction, please report it.",
+      "expect": {
+        "direction": "debit",
+        "amount": 12000,
+        "last4": "1234",
+        "reference": "634511330006",
+        "txnDate": "2026-12-10",
+        "counterparty": "CHAI CORNER"
+      },
+      "why": "email wording"
+    },
+    {
+      "sender": "VM-HDFCBK-S",
+      "text": "Money Transfer:Rs 300.00 from HDFC Bank A/c **1234 on 10-12-26 to RAVI KUMAR UPI: 634511330010 Not you? Call 18002586161",
+      "expect": {
+        "direction": "debit",
+        "amount": 30000,
+        "last4": "1234",
+        "counterparty": "RAVI KUMAR",
+        "reference": "634511330010"
+      }
+    },
+    {
+      "sender": "VM-HDFCBK-S",
+      "text": "Money Received - INR 5,000.00 in your HDFC Bank A/c xx1234 on 10-12-26 by A/c linked to mobile no XX3210. IMPS Ref No. 634511330011",
+      "expect": {
+        "direction": "credit",
+        "amount": 500000,
+        "last4": "1234",
+        "otherLast4": null,
+        "counterparty": "",
+        "reference": "634511330011"
+      },
+      "why": "a masked phone number is not a second account"
+    },
+    {
+      "sender": "VM-HDFCBK-S",
+      "text": "Rs.99 paid to Dr. Mehta Clinic from A/c XX1234 on 10-12-26",
+      "expect": {
+        "direction": "debit",
+        "amount": 9900,
+        "counterparty": "Dr. Mehta Clinic"
       }
     }
   ]

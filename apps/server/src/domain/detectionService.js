@@ -4,9 +4,9 @@ import { db, transactional } from '../db/index.js';
 import * as s from '../db/schema.js';
 import { isValidUuid } from '../middleware/auth.js';
 import { ValidationError, NotFoundError, AppError } from '../utils/errors.js';
-import { predictCategory, trainDetectionModel, predictDetection } from '@budget/engine';
+import { predictCategory, predictFromHabits, recallPayment, tidyPayee, trainDetectionModel, trainPaymentModel, predictDetection } from '@budget/engine';
 import { BudgetExecution } from './budgetExecution.js';
-import { CategoryService } from './categoryService.js';
+import { CategoryService, UNNAMED } from './categoryService.js';
 import { redact, SENDERS } from '../capture/parser.js';
 import { serialize } from '../utils/serializer.js';
 import { reverseGeocode } from '../services/reverseGeocode.js';
@@ -171,14 +171,70 @@ async function answerHistory(userId) {
     const other = kind === 'transfer' ? (debitSide ? tx.destinationAccountId : tx.accountId) : null;
     return {
       detection: d,
+      name: tx.name,
       answer: { kind, accountId: own || d.accountId || null, otherAccountId: other || d.otherAccountId || null, at: d.updatedAt?.toISOString?.() || d.updatedAt }
     };
   });
 }
 
-/** The user's detection model (ADR 0103), built fresh from their answers. */
-export async function detectionModel(userId) {
-  return trainDetectionModel(await answerHistory(userId));
+/** A detection the way the payment models see it. */
+const paymentOf = (d, accountId) => ({ payee: d.counterparty, amount: d.amount, accountId: accountId || d.accountId || null, paidAt: d.receivedAt });
+
+/** The user's detection model (ADR 0103) and what they called each payee, built fresh from their answers. */
+async function detectionModels(userId) {
+  const history = await answerHistory(userId);
+  const named = history.filter((h) => h.name && h.name.toLowerCase() !== h.detection.counterparty.toLowerCase() && !Object.values(UNNAMED).includes(h.name));
+  return {
+    kinds: trainDetectionModel(history),
+    names: trainPaymentModel(named.map((h) => ({ ...paymentOf(h.detection, h.answer.accountId), label: h.name, at: h.answer.at })))
+  };
+}
+
+export const detectionModel = async (userId) => (await detectionModels(userId)).kinds;
+
+/**
+ * Pure: the category for a spend, by how sure each source is: what this person picked for the same
+ * payee (at this amount, account and time), what the payee's words say, then their habits (ADR 0106).
+ */
+export function suggestCategory({ words, payments }, payment) {
+  return recallPayment(payments, payment)
+    || (payment.payee && predictCategory(words, payment.payee)?.category)
+    || predictFromHabits(payments, payment)?.category
+    || null;
+}
+
+/**
+ * Preselections for what is waiting: the detection model names the kind, account and other account
+ * (ADR 0103), the category models the category, and the payee gives the note. All stay editable.
+ */
+async function withSuggestions(userId, rows, { models, accounts } = {}) {
+  const pending = rows.filter((r) => r.status === 'pending');
+  const out = serialize(rows);
+  if (!pending.length) return out;
+  const [categories, { kinds, names }, own] = await Promise.all([
+    pending.some((r) => r.direction === 'debit') ? CategoryService.models(userId) : null,
+    models || detectionModels(userId),
+    accounts || loadAccounts(userId)
+  ]);
+  const ids = own.map((a) => a.id);
+  return out.map((r, i) => {
+    const row = rows[i];
+    if (row.status !== 'pending') return r;
+    const guess = predictDetection(kinds, row, { accounts: ids });
+    const kind = guess.kind?.label || null;
+    const payment = paymentOf(row, guess.account?.label);
+    const shown = { ...r };
+    if (kind) shown.suggestedKind = kind;
+    if (!row.accountId && guess.account) shown.suggestedAccountId = guess.account.label;
+    if (kind === 'transfer' && !row.otherAccountId && guess.other) shown.suggestedOtherAccountId = guess.other.label;
+    const note = recallPayment(names, payment) || tidyPayee(row.counterparty);
+    if (note) shown.suggestedNote = note;
+    if (row.direction === 'debit' && (kind || 'spend') === 'spend') {
+      const category = suggestCategory(categories, payment);
+      if (category) shown.suggestedCategory = category;
+    }
+    return shown;
+  });
 }
 
 /** An earlier detection of the same transaction from another source (SMS vs email). */
@@ -386,7 +442,7 @@ function ledgerPayload(det, body) {
   // The detection's own account (for a transfer, the side the message was about)
   const ownAccountId = accountId || null;
   const base = {
-    name: str(body.name, 80) || det.counterparty || (det.direction === 'debit' ? 'Bank debit' : 'Bank credit'),
+    name: str(body.name, 80) || det.counterparty || UNNAMED[det.direction],
     note: str(body.note, 500) || '',
     date,
     accountId
@@ -425,13 +481,15 @@ export const DetectionService = {
     const parsed = items.map(readDetection);
     let accounts;
     const getAccounts = async () => (accounts ??= await loadAccounts(userId));
-    let model;
-    const getModel = async () => (model ??= await detectionModel(userId));
+    let models;
+    const getModel = async () => (models ??= await detectionModels(userId)).kinds;
     for (const d of parsed) {
       const { detection, duplicate } = await insertOne(userId, d, getAccounts, getModel);
-      results.push({ ...serialize(detection), duplicate });
+      results.push({ detection, duplicate });
     }
-    return { detections: results };
+    // The phone puts these on its notification's buttons
+    const shown = await withSuggestions(userId, results.map((r) => r.detection), { models, accounts });
+    return { detections: shown.map((d, i) => ({ ...d, duplicate: results[i].duplicate })) };
   },
 
   async list(userId, query = {}) {
@@ -443,33 +501,7 @@ export const DetectionService = {
       .where(and(eq(s.detections.userId, userId), inArray(s.detections.status, wanted)))
       .orderBy(desc(s.detections.receivedAt))
       .limit(200);
-    // Preselections for what is waiting: the category model names the category (ADR 0095),
-    // the detection model the kind, account and other account (ADR 0103). All stay editable.
-    const pending = rows.filter((r) => r.status === 'pending');
-    if (!pending.length) return { detections: serialize(rows) };
-    const [categories, model, accounts] = await Promise.all([
-      pending.some((r) => r.counterparty) ? CategoryService.model(userId) : null,
-      detectionModel(userId),
-      loadAccounts(userId)
-    ]);
-    const ids = accounts.map((a) => a.id);
-    return {
-      detections: serialize(rows).map((r, i) => {
-        const row = rows[i];
-        if (row.status !== 'pending') return r;
-        const guess = predictDetection(model, row, { accounts: ids });
-        const kind = guess.kind?.label || null;
-        const out = { ...r };
-        if (kind) out.suggestedKind = kind;
-        if (!row.accountId && guess.account) out.suggestedAccountId = guess.account.label;
-        if (kind === 'transfer' && !row.otherAccountId && guess.other) out.suggestedOtherAccountId = guess.other.label;
-        if (row.counterparty && (kind || (row.direction === 'debit' ? 'spend' : 'income')) === 'spend') {
-          const category = predictCategory(categories, row.counterparty)?.category;
-          if (category) out.suggestedCategory = category;
-        }
-        return out;
-      })
-    };
+    return { detections: await withSuggestions(userId, rows) };
   },
 
   /** Logs a pending detection as a spend, income, refund, transfer or mark-paid. Safe to retry. */
