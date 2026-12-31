@@ -1,15 +1,19 @@
 import 'package:flutter/material.dart';
 
+import '../modals/scan_pay_sheet.dart';
 import '../modals/unified_entry_modal.dart';
+import '../services/upi_service.dart';
 import '../theme/app_tokens.dart';
 import 'app_dock.dart';
+import 'glass.dart';
 import 'motion.dart';
 
 export 'add_button_scroll.dart';
 
 /// The round + at the bottom right, just above the dock's profile bubble: it
-/// opens the entry sheet. It tucks away while [visible] is false (see
-/// AddButtonScroll) and while the keyboard is up.
+/// opens the entry sheet. On Android the scan and pay button sits above it.
+/// They tuck away while [visible] is false (see AddButtonScroll) and while the
+/// keyboard is up.
 class AddButton extends StatelessWidget {
   const AddButton({super.key, required this.visible});
 
@@ -55,9 +59,33 @@ class AddButton extends StatelessWidget {
           ),
         );
       },
-      child: _button(context),
+      child: UpiService.isSupported
+          ? Column(mainAxisSize: MainAxisSize.min, children: [_scanButton(context), const SizedBox(height: 10), _button(context)])
+          : _button(context),
     );
   }
+
+  Widget _scanButton(BuildContext context) => Semantics(
+        button: true,
+        label: 'Scan and pay',
+        excludeSemantics: true,
+        onTap: () => ScanPay.start(context),
+        child: GestureDetector(
+          key: const ValueKey('scan-pay'),
+          behavior: HitTestBehavior.opaque,
+          onTap: () => ScanPay.start(context),
+          child: PressScale(
+            child: Glass(
+              radius: BorderRadius.circular(24),
+              child: SizedBox(
+                width: 48,
+                height: 48,
+                child: Icon(Icons.qr_code_scanner_rounded, size: 22, color: Theme.of(context).colorScheme.primary),
+              ),
+            ),
+          ),
+        ),
+      );
 
   Widget _button(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;

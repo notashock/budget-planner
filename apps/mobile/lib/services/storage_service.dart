@@ -17,6 +17,10 @@ class StorageService {
   static const String keyMonthCache = 'budget_month_cache_v1';
   static const String keyUser = 'budget_user';
 
+  /// Scan and pay (upi_service.dart): the UPI app used last, and a payment still to be answered.
+  static const String keyUpiApp = 'budget_upi_app';
+  static const String keyPendingPayment = 'budget_upi_pending';
+
   /// The build's server. Only a test build can pick another in the app. Set per build:
   /// `flutter build apk --dart-define=API_BASE_URL=https://api.example.com`.
   /// Release builds block plain HTTP, so give them an https:// URL.
@@ -70,6 +74,7 @@ class StorageService {
     if (prefs.containsKey(keyToken)) await prefs.remove(keyToken);
     // A new session (sign-in, sign-out, expiry) never sees the last one's month.
     await prefs.remove(keyMonthCache);
+    await prefs.remove(keyPendingPayment);
     if (token == null || token.isEmpty) await prefs.remove(keyUser);
   }
 
