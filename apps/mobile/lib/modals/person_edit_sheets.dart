@@ -102,6 +102,7 @@ class _PersonEditSheetState extends State<PersonEditSheet> {
             label: held ? 'Give back by' : 'Back by',
             value: DateTime.tryParse(_expected ?? ''),
             empty: 'No date',
+            notBefore: DateTime.now(),
             onChanged: (d) => setState(() => _expected = d == null ? null : _ymd(d)),
           ),
         ),

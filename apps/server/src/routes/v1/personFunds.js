@@ -23,7 +23,7 @@ v1PersonFundsRouter.delete('/:id', route(async (req, res) => res.success(
   await PersonFundService.deleteFund(req.userId, req.params.id, { withEntries: req.query.withEntries === 'true' })
 )));
 
-// POST /api/v1/person-funds/:id/entries { flow: 'in'|'out', amount, date?, accountId?, note?, status?, allowExceed? }
+// POST /api/v1/person-funds/:id/entries { flow: 'in'|'out', amount, date?, accountId?, note?, status?, allowExceed?, expectedSettleDate? }
 v1PersonFundsRouter.post('/:id/entries', route(async (req, res) => (
   res.success(await PersonFundService.addEntry(req.userId, req.params.id, req.body), 201)
 )));

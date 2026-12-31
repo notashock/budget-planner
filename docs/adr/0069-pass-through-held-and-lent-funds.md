@@ -34,7 +34,7 @@ Users regularly keep someone else's money for a while (a friend's cash, a family
 - `GET /api/v1/person-funds?status=&direction=` → `{ funds, totals: { held, lent } }`
 - `POST /api/v1/person-funds` `{ personName, direction, note?, expectedSettleDate?, amount?, date?, accountId? }` (optional first entry)
 - `GET|PATCH|DELETE /api/v1/person-funds/:id` (delete only when nothing was logged)
-- `POST /api/v1/person-funds/:id/entries` `{ flow: 'in'|'out', amount, date?, accountId?, note?, status?, allowExceed? }`
+- `POST /api/v1/person-funds/:id/entries` `{ flow: 'in'|'out', amount, date?, accountId?, note?, status?, allowExceed?, expectedSettleDate? }`. New money (held in, lent out) takes the date sent with it, null for none. Without one the person keeps their date only while it is still ahead and money is outstanding.
 - `POST /api/v1/transactions/:id/reclassify` `{ personFundId }` or `{ personName, direction }`
 
 Simulation output gains `heldReserve`, `heldForOthers`, `lentOutstanding`, `heldByDay`, `passThrough`, `safeVelocity.heldReserve`, per-account `heldForOthers`, and per-day `heldForOthers`. The month-end review gains `passThrough: { heldIn, heldReturned, lentOut, lentRepaid }`.

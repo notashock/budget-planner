@@ -37,6 +37,17 @@ function flowOf(origin) {
   return origin === 'held_in' || origin === 'lent_repaid' ? 'in' : 'out';
 }
 
+/**
+ * The return date a fund keeps when new money is held or lent on it: the one sent with the
+ * money (null for none), else the fund's own while it still stands. A date from money already
+ * settled, or one that has passed, was never meant for the new money.
+ */
+function settleDateForNewMoney(fund, sent) {
+  if (sent !== undefined) return sent || null;
+  const current = fund.expectedSettleDate;
+  return fund.status !== 'settled' && current >= todayIso() ? current : null;
+}
+
 /** Outstanding on a fund from its settled rows: held -> what you owe, lent -> what they owe. */
 function summarize(fund, txs) {
   let outstanding = 0;
@@ -288,6 +299,7 @@ export const PersonFundService = {
         date: body.date,
         accountId: body.accountId,
         note: body.entryNote,
+        expectedSettleDate: body.expectedSettleDate,
         year: body.year,
         month: body.month,
         allowDuplicate: body.allowDuplicate
@@ -341,7 +353,8 @@ export const PersonFundService = {
 
   /**
    * Logs a cash movement on a fund.
-   * @param {object} body { flow: 'in'|'out', amount, date, accountId, note, status?: 'successful'|'planned', allowExceed? }
+   * @param {object} body { flow: 'in'|'out', amount, date, accountId, note, status?: 'successful'|'planned', allowExceed?,
+   *   expectedSettleDate? (new money only; null for no date) }
    */
   async addEntry(userId, fundId, body = {}) {
     const fund = await loadOwnedFund(userId, fundId);
@@ -412,8 +425,15 @@ export const PersonFundService = {
       personFundId: fund.id
     }).returning();
 
+    if (!isSettling) await this.setSettleDateForNewMoney(fund, body.expectedSettleDate);
     await this.refreshStatus(fund.id);
     return serialize(tx);
+  },
+
+  async setSettleDateForNewMoney(fund, sent) {
+    const expectedSettleDate = settleDateForNewMoney(fund, sent);
+    if (expectedSettleDate === fund.expectedSettleDate) return;
+    await db.update(s.personFunds).set({ expectedSettleDate }).where(eq(s.personFunds.id, fund.id));
   },
 
   /** open while anything is outstanding or planned; settled once it nets to zero. */
@@ -491,6 +511,7 @@ export const PersonFundService = {
       throw new ValidationError('This entry is already held or lent money');
     }
 
+    if (origin === 'held_in' || origin === 'lent_out') await this.setSettleDateForNewMoney(fund);
     await this.refreshStatus(fund.id);
     return serialize({ transaction: updated, fund: await this.getFund(userId, fund.id) });
   },

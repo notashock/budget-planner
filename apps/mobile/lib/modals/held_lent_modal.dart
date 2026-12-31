@@ -132,6 +132,7 @@ class _HeldLentFormState extends State<HeldLentForm> {
           _action = fav;
           _syncFund();
           _applySettleAccount();
+          _applyExpectedDate();
         });
       });
     }
@@ -160,6 +161,7 @@ class _HeldLentFormState extends State<HeldLentForm> {
         _funds = res.funds;
         _syncFund();
         _applySettleAccount();
+        _applyExpectedDate();
       });
     }).catchError((Object _) {
       // Without the list, a Return or Got back would wrongly say no one owes you.
@@ -245,6 +247,7 @@ class _HeldLentFormState extends State<HeldLentForm> {
           'date': _ymd(_date),
           'accountId': _accountId,
           'note': _noteCtrl.text.trim(),
+          if (_current.startsNew) 'expectedSettleDate': _expectedDate == null ? null : _ymd(_expectedDate!),
           ...monthRef,
         });
       }
@@ -330,6 +333,7 @@ class _HeldLentFormState extends State<HeldLentForm> {
                 _action = v;
                 _syncFund();
                 _applySettleAccount();
+                _applyExpectedDate();
               }),
             ),
           ),
@@ -363,6 +367,7 @@ class _HeldLentFormState extends State<HeldLentForm> {
             onSelected: (v) => setState(() {
               _fundId = v;
               _applySettleAccount();
+              _applyExpectedDate();
             }),
           ),
         if (selected != null && selected.outstanding > 0)
@@ -481,8 +486,8 @@ class _HeldLentFormState extends State<HeldLentForm> {
           semanticsLabel: '$label: ${other ? shown : 'pick another date'}',
           selected: other,
           onTap: () async {
-            final d = await showAppDatePicker(context, picked ?? week);
-            if (d == null || !mounted || d.isBefore(today)) return;
+            final d = await showAppDatePicker(context, picked ?? week, firstDate: today);
+            if (d == null || !mounted) return;
             setState(() => _expectedDate = DateTime(d.year, d.month, d.day));
           },
         ),
@@ -515,6 +520,15 @@ class _HeldLentFormState extends State<HeldLentForm> {
         enabledBorder: InputBorder.none,
       ),
     );
+  }
+
+  /// More money for someone keeps the date already agreed. One that has passed,
+  /// or was for money already settled, is not reused.
+  void _applyExpectedDate() {
+    final fund = _current.startsNew ? _selected : null;
+    final by = fund != null && fund.outstanding > 0 ? DateTime.tryParse(fund.expectedSettleDate ?? '') : null;
+    final now = DateTime.now();
+    _expectedDate = by == null || by.isBefore(DateTime(now.year, now.month, now.day)) ? null : by;
   }
 
   /// Return / Got back: move to the account the person's money sits in.

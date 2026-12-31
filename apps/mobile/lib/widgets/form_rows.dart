@@ -136,9 +136,9 @@ class RowDate extends StatelessWidget {
       onTap: () async {
         final floor = notBefore;
         final start = v ?? (floor == null ? DateTime.now() : floor.add(const Duration(days: 7)));
-        final picked = await showAppDatePicker(context, start);
+        final picked = await showAppDatePicker(context, start,
+            firstDate: floor == null ? null : DateTime(floor.year, floor.month, floor.day));
         if (picked == null) return;
-        if (floor != null && picked.isBefore(DateTime(floor.year, floor.month, floor.day))) return;
         onChanged(picked);
       },
       child: ConstrainedBox(

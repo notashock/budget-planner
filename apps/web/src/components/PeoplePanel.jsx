@@ -53,7 +53,7 @@ function PersonForm({ fund, month, onSaved }) {
         <div className="sheet-row">
           <span className="sheet-row-label">{fund.direction === 'held' ? 'Give back by' : 'Back by'}</span>
           <div className="sheet-row-value">
-            <DatePicker compact value={expected} onChange={setExpected} month={month} placeholder="No date" />
+            <DatePicker compact value={expected} onChange={setExpected} month={month} minDate={localTodayIso()} placeholder="No date" />
           </div>
         </div>
       </div>
