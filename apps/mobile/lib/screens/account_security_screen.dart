@@ -12,7 +12,10 @@ import '../widgets/screen_header.dart';
 enum AccountChange {
   password('Change password'),
   email('Change email'),
-  confirmEmail('Confirm email');
+  confirmEmail('Confirm email'),
+
+  /// Google came back; the password connects it.
+  google('Connect Google');
 
   const AccountChange(this.title);
   final String title;
@@ -38,11 +41,15 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen> {
   String? _error;
 
   bool get _isPassword => widget.change == AccountChange.password;
+  bool get _isGoogle => widget.change == AccountChange.google;
+
+  /// Signed up with Google: a code stands in for the current password.
+  late final bool _setting = _isPassword && !context.read<AuthProvider>().hasPassword;
 
   @override
   void initState() {
     super.initState();
-    if (widget.change == AccountChange.confirmEmail) {
+    if (widget.change == AccountChange.confirmEmail || _setting) {
       _email.text = context.read<AuthProvider>().user?['email']?.toString() ?? '';
     }
   }
@@ -70,34 +77,47 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen> {
   }
 
   Future<void> _sendCode() async {
-    await context.read<AuthProvider>().requestEmailChange(_email.text, _password.text);
+    final auth = context.read<AuthProvider>();
+    await (_setting ? auth.sendPasswordCode() : auth.requestEmailChange(_email.text, _password.text));
     if (!mounted) return;
     _code.clear();
     setState(() => _codeSent = true);
   }
 
   Future<void> _submit() async {
-    if (!_isPassword && !_codeSent) return _sendCode();
+    if ((!_isPassword || _setting) && !_isGoogle && !_codeSent) return _sendCode();
     final auth = context.read<AuthProvider>();
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
-    if (_isPassword) {
-      await auth.changePassword(_password.text, _newPassword.text);
+    if (_isGoogle) {
+      await auth.linkGoogle(_password.text);
+    } else if (_isPassword) {
+      await auth.changePassword(_password.text, _newPassword.text, code: _setting ? _code.text : null);
     } else {
       await auth.confirmEmailChange(_code.text);
     }
-    messenger.showSnackBar(SnackBar(content: Text(_isPassword ? 'Password changed' : 'Email confirmed')));
+    messenger.showSnackBar(SnackBar(content: Text(_isGoogle
+        ? 'Google connected'
+        : _setting
+            ? 'Password set'
+            : _isPassword
+                ? 'Password changed'
+                : 'Email confirmed')));
     if (mounted) navigator.pop();
   }
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final label = _isPassword
-        ? 'Change password'
-        : _codeSent
-            ? 'Confirm'
-            : 'Send code';
+    final label = _isGoogle
+        ? 'Connect'
+        : _isPassword && !_setting
+            ? 'Change password'
+            : !_codeSent
+                ? 'Send code'
+                : _setting
+                    ? 'Set password'
+                    : 'Confirm';
 
     Widget row(String label, String key, AuthFieldKind kind, TextEditingController c, {bool enabled = true}) => FormRow(
           label: label,
@@ -106,7 +126,7 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen> {
         );
 
     return SubPage(
-      title: widget.change.title,
+      title: _setting ? 'Set password' : widget.change.title,
       child: AutofillGroup(
         child: ListView(padding: const EdgeInsets.all(16), children: [
           if (_codeSent)
@@ -115,14 +135,15 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen> {
               child: Text('Code sent to ${_email.text.trim()}', style: AppTypography.inter(fontSize: 14, color: p.textSecondary)),
             ),
           FormGroup(children: [
-            if (_codeSent)
-              row('Code', 'account-code', AuthFieldKind.code, _code)
-            else ...[
-              if (!_isPassword)
+            if (_codeSent) ...[
+              row('Code', 'account-code', AuthFieldKind.code, _code),
+              if (_setting) row('New password', 'account-new-password', AuthFieldKind.newPassword, _newPassword),
+            ] else ...[
+              if ((!_isPassword || _setting) && !_isGoogle)
                 row(widget.change == AccountChange.email ? 'New email' : 'Email', 'account-email', AuthFieldKind.email, _email,
                     enabled: widget.change == AccountChange.email),
-              row(_isPassword ? 'Current password' : 'Password', 'account-password', AuthFieldKind.password, _password),
-              if (_isPassword) row('New password', 'account-new-password', AuthFieldKind.newPassword, _newPassword),
+              if (!_setting) row(_isPassword ? 'Current password' : 'Password', 'account-password', AuthFieldKind.password, _password),
+              if (_isPassword && !_setting) row('New password', 'account-new-password', AuthFieldKind.newPassword, _newPassword),
             ],
           ]),
           if (_error != null)

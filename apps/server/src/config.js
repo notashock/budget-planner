@@ -120,6 +120,12 @@ export const config = {
     clientId: (process.env.GOOGLE_CLIENT_ID || '').trim(),
     clientSecret: (process.env.GOOGLE_CLIENT_SECRET || '').trim()
   },
+  // "Continue with Google" (services/googleSignIn.js). A client of its own, not the Gmail one: that
+  // one may be limited to its owner, and this one must stay open to everyone. Off until both are set.
+  googleSignIn: {
+    clientId: (process.env.GOOGLE_SIGNIN_CLIENT_ID || '').trim(),
+    clientSecret: (process.env.GOOGLE_SIGNIN_CLIENT_SECRET || '').trim()
+  },
   // Sends the email codes (services/mailer.js). Off until the user and password are set.
   mail: {
     host: process.env.SMTP_HOST || 'smtp.gmail.com',

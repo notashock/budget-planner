@@ -74,10 +74,11 @@ export const GmailService = {
   },
 
   /** Where to send the user to give read-only access. `from`: 'web' or 'app'. */
-  start(userId, { from, redirectUri }) {
+  async start(userId, { from, redirectUri }) {
     assertAvailable();
+    const user = await db.query.users.findFirst({ where: eq(s.users.id, userId) });
     const state = signToken({ scope: 'gmail', userId, from: from === 'app' ? 'app' : 'web', redirectUri }, config.jwtSecret, STATE_DAYS);
-    return { url: gmail.consentUrl({ state, redirectUri }) };
+    return { url: gmail.consentUrl({ state, redirectUri, loginHint: user?.googleEmail }) };
   },
 
   readState(state) {

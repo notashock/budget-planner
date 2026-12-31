@@ -26,8 +26,8 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterFragmentActivity() {
     // SMS capture: what the tapped notification asked to open ("inbox"), read once by Flutter.
     private var launchTarget: String? = null
-    // The link the browser came back with after Google's permission page, read once by Flutter.
-    private var gmailReturn: String? = null
+    // The links the browser came back with after Google's pages, by host, each read once by Flutter.
+    private val googleReturns = mutableMapOf<String, String>()
     private var permissionCallback: ((Boolean) -> Unit)? = null
 
     private val permissionRequest = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
@@ -128,8 +128,8 @@ class MainActivity : FlutterFragmentActivity() {
 
     private fun readLaunchTarget(intent: Intent?) {
         if (intent?.action == CaptureNotifier.ACTION_OPEN_INBOX) launchTarget = "inbox"
-        intent?.data?.takeIf { it.scheme == "budgetplanner" && it.host == "gmail" }?.let {
-            gmailReturn = it.toString()
+        intent?.data?.takeIf { it.scheme == "budgetplanner" && it.host in setOf("gmail", "signin") }?.let {
+            googleReturns[it.host!!] = it.toString()
             intent.data = null // a recreated activity gets the same intent again
         }
     }
@@ -174,12 +174,14 @@ class MainActivity : FlutterFragmentActivity() {
             }
 
         // Opens a place in Google Maps (its app when installed, else the browser) or Google's permission
-        // page (lib/services/link_service.dart), and hands over the link that page came back with.
+        // pages (lib/services/link_service.dart), and hands over the link those came back with.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "budget_planner/links")
             .setMethodCallHandler { call, result ->
                 val uri = (call.arguments as? String)?.let(Uri::parse)
                 if (call.method == "takeGmailReturn") {
-                    result.success(gmailReturn.also { gmailReturn = null })
+                    result.success(googleReturns.remove("gmail"))
+                } else if (call.method == "takeSignInReturn") {
+                    result.success(googleReturns.remove("signin"))
                 } else if (call.method == "open" && uri != null && uri.scheme == "https") {
                     result.success(open(Intent(Intent.ACTION_VIEW, uri)))
                 } else {
