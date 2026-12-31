@@ -1,10 +1,11 @@
-import { and, desc, eq, gt, inArray, ne } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, isNull, ne } from 'drizzle-orm';
 import { trainCategoryModel } from '@budget/engine';
 import { db } from '../db/index.js';
 import * as s from '../db/schema.js';
 
 const MAX_ENTRIES = 1000;
 const SKIPPED = ['other', 'general', 'refund', 'transfer'];
+const NOT_A_SOURCE = ['salary', 'income'];
 const teaches = (r) => r.name.trim() && r.name !== 'Expense' && r.category && !SKIPPED.includes(r.category.trim().toLowerCase());
 
 export const CategoryService = {
@@ -24,6 +25,7 @@ export const CategoryService = {
           eq(s.transactions.isIncome, false),
           ne(s.transactions.status, 'cancelled'),
           inArray(s.transactions.origin, ['spot', 'planned']),
+          isNull(s.transactions.holdingId),
           gt(s.transactions.amount, 0)
         ))
         .orderBy(desc(s.transactions.updatedAt))
@@ -50,6 +52,22 @@ export const CategoryService = {
       .slice(0, MAX_ENTRIES)
       .reverse()
       .map(({ name, category, at }) => ({ name, category, at }));
+  },
+
+  /**
+   * Where this user's money came from besides the salary, oldest first: the sources they use, for
+   * the income form's chips and suggestions. What a holding paid is logged with the holding.
+   */
+  async incomes(userId) {
+    const t = s.transactions;
+    const rows = await db.select({ name: t.name, category: t.category, at: t.date })
+      .from(t)
+      .where(and(
+        eq(t.userId, userId), eq(t.isIncome, true), eq(t.status, 'successful'), eq(t.origin, 'spot'), gt(t.amount, 0), isNull(t.holdingId)
+      ))
+      .orderBy(desc(t.date), desc(t.createdAt))
+      .limit(MAX_ENTRIES);
+    return rows.filter((r) => teaches(r) && !NOT_A_SOURCE.includes(r.category.trim().toLowerCase())).reverse();
   },
 
   /** The user's model, built fresh from their entries (a few milliseconds). */

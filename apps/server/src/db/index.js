@@ -487,6 +487,20 @@ export async function syncHoldingsSchema() {
   `);
 }
 
+/** Entries linked to a holding, and what it cost (ADR 0101). Nullable columns: metadata-only. Idempotent. */
+export async function syncHoldingMovesSchema() {
+  await pool.query(`
+    ALTER TABLE "holdings" ADD COLUMN IF NOT EXISTS "cost" bigint;
+    ALTER TABLE "holdings" ADD COLUMN IF NOT EXISTS "value_set_at" timestamp with time zone;
+    ALTER TABLE "holdings" ADD COLUMN IF NOT EXISTS "closed_move_id" uuid;
+    ALTER TABLE "transactions" ADD COLUMN IF NOT EXISTS "holding_id" uuid;
+    ALTER TABLE "transactions" ADD COLUMN IF NOT EXISTS "holding_role" text;
+    ALTER TABLE "transactions" ADD COLUMN IF NOT EXISTS "holding_move_id" uuid;
+    ALTER TABLE "transactions" ADD COLUMN IF NOT EXISTS "holding_at" timestamp with time zone;
+    CREATE INDEX IF NOT EXISTS "idx_transactions_holding" ON "transactions" ("holding_id") WHERE "holding_id" IS NOT NULL;
+  `);
+}
+
 /** A goal may have no month (ADR 0082). Only drops a constraint, so no row changes. Idempotent. */
 export async function syncGoalWithoutMonthSchema() {
   await pool.query(`ALTER TABLE "goals" ALTER COLUMN "month_id" DROP NOT NULL;`);
@@ -799,6 +813,7 @@ export async function runMigrations() {
     await syncEmailCodesSchema();
     await syncProfilesSchema();
     await syncHoldingsSchema();
+    await syncHoldingMovesSchema();
     await syncGoalWithoutMonthSchema();
     await syncPlannedItemsToTransactions();
     await syncDatabaseNormalFormsAndConstraints();
@@ -858,6 +873,7 @@ export async function readSchemaState() {
       EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'users' AND column_name = 'email_verified_at') AS has_email_codes,
       EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'follow_records') AS has_profiles,
       EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'holdings') AS has_holdings,
+      EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'transactions' AND column_name = 'holding_at') AS has_holding_moves,
       EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'goals' AND column_name = 'month_id' AND is_nullable = 'NO') AS goal_month_required,
       EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'trg_transactions_sync_balance') AS has_balance_trigger,
       EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = $1) AS has_opening_trigger,
@@ -947,6 +963,10 @@ export async function ensureDatabaseInitialized() {
         if (!state.has_holdings) {
           console.log('[DevOps Auto-Init] Adding the holdings table...');
           await syncHoldingsSchema();
+        }
+        if (!state.has_holding_moves) {
+          console.log('[DevOps Auto-Init] Adding the columns that link entries to holdings...');
+          await syncHoldingMovesSchema();
         }
         if (state.goal_month_required) {
           console.log('[DevOps Auto-Init] Allowing goals without a month...');

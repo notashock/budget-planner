@@ -5,6 +5,24 @@
    (every state also has an icon/label, every bar part a legend entry).
    ========================================================================= */
 
+/* ---- Salary reminder: payday is close, or over and not logged ---- */
+.salary-reminder {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  color: var(--text);
+}
+.salary-reminder > svg { flex-shrink: 0; }
+.salary-reminder.is-late > svg { color: var(--warn-ink); }
+.salary-reminder > .btn { flex-shrink: 0; }
+.salary-reminder-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-sm); }
+.salary-reminder-text strong { font-weight: 600; }
+.salary-reminder-text span { font-size: var(--fs-xs); color: var(--text-muted); }
+
 /* ---- Month Health hero: one number, one caption, a sparkline ---- */
 .month-health-hero {
   gap: 0;

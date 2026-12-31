@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import fixture from './fixtures/category_model.json';
-import { trainCategoryModel, learnCategory, predictCategory, DEFAULT_SPEND_CATEGORIES } from '../src/index.js';
+import { INCOME_WORDS, trainCategoryModel, learnCategory, predictCategory, DEFAULT_SPEND_CATEGORIES } from '../src/index.js';
 import { CATEGORY_WORDS } from '../src/categoryModel.js';
 
 const now = Date.parse(fixture.now);
@@ -40,6 +40,16 @@ describe('category model', () => {
     expect(pick(model, 'Green Mart')).toBe('Shopping');
     ['Petrol', 'Petrol Activa', 'Petrol full tank', 'Bike petrol'].forEach((name) => learnCategory(model, { name, category: 'Bike', at: now }));
     expect(pick(model, 'Petrol today')).toBe('Bike');
+  });
+
+  it('learns income sources from their own words, never the salary', () => {
+    const model = trainCategoryModel([
+      { name: 'Tuition for Anu', category: 'Tuition', at: now }, { name: 'Tuition fees March', category: 'Tuition', at: now }, { name: 'Pay', category: 'Salary', at: now }
+    ], { now, words: INCOME_WORDS });
+    expect(pick(model, 'Client project')).toBe('Freelance');
+    expect(pick(model, 'Tuition April')).toBe('Tuition');
+    expect(pick(model, 'Pay')).toBeNull();
+    expect(pick(model, 'Lunch')).not.toBe('Food');
   });
 
   it('learns nothing from entries left under Other', () => {

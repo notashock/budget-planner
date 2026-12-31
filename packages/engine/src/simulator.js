@@ -35,13 +35,15 @@ export { deriveTransactionState, isDiscretionarySpend, summarizeLowPoints, cycle
  * @param {number} [settings.unplannedAllowance=0] - Monthly unplanned allowance in minor units
  * @param {boolean} [settings.salaryNeedsLogging] - An expected salary counts as money only once it is logged
  * @param {number} [settings.currentDay] - Current day of month for today's balance (1 - 31)
+ * @param {string} [settings.todayDate] - The same day as 'YYYY-MM-DD', for a period longer than a month
  * @param {number} [settings.scale=100] - Scale factor (100 for cents, 1 for whole units)
  * @param {Array<object>} [settings.accountOpeningBalances=[]] - Per-account opening balances breakdown
  * @param {Array<object>} [settings.accounts=[]] - List of bank accounts and wallets
  * @param {Array<object>} [settings.transfers=[]] - Logged Paired Account Transfers
  * 
  * @param {Array<object>} items - List of transactions or planned records for the month
- * @param {object} month - { year, month, startDate?, endDate? } (month 1 - 12). A period
+ * @param {object} month - { year, month, startDate?, endDate?, spendUntil?, isWaiting? } (month 1 - 12).
+ *   spendUntil is the last day before the next payday; isWaiting, that it passed with no salary. A period
  *   whose dates cross into the next month (a salary cycle, 26 Nov - 25 Dec) is counted
  *   from its start: day 1 is its first day, and day-of-month inputs (currentDay,
  *   dayOfMonth) mean that day's date inside the period.
@@ -62,7 +64,7 @@ export function simulate(
   accounts = []
 ) {
   const cal = createCalendar(month);
-  const { year, monthNum, daysInMonth, getRelativeDay, formatDate, domDay, frame } = cal;
+  const { year, monthNum, daysInMonth, getRelativeDay, formatDate, frame } = cal;
 
   const openingBalance = Math.round(settings.openingBalance ?? 0);
   const rawIncomeAmount = Math.round(settings.incomeAmount ?? 0);
@@ -97,7 +99,7 @@ export function simulate(
 
   // Determine current day for today's balance calculation (0 = future month opening, null = past month ending, 1-31 = today)
   const currentDay = typeof settings.currentDay === 'number'
-    ? (settings.currentDay === 0 ? 0 : (frame ? domDay(Math.floor(settings.currentDay)) : Math.max(1, Math.min(daysInMonth, Math.floor(settings.currentDay)))))
+    ? (settings.currentDay === 0 ? 0 : (frame ? frame.todayDay(settings.currentDay, settings.todayDate) : Math.max(1, Math.min(daysInMonth, Math.floor(settings.currentDay)))))
     : null;
 
   /** @type {Array<object>} */
@@ -214,7 +216,10 @@ export function simulate(
 
   // 11. Pace-Adaptive Safe Velocity and Dynamic Allowance
   const effectiveDay = currentDay || 1;
-  const daysLeft = Math.max(1, daysInMonth - effectiveDay + 1);
+  // A salary cycle's money lasts until the day before the next payday, which can be another day than
+  // the last one shown. Once that is over with no salary, it is not spread: all of it is what is left
+  const lastSpendDay = currentDay >= 1 && month.spendUntil ? getRelativeDay(month.spendUntil, year, monthNum) : daysInMonth;
+  const daysLeft = month.isWaiting ? 1 : Math.max(1, lastSpendDay - effectiveDay + 1);
   const daysElapsed = Math.max(1, effectiveDay);
 
   let committedUpcomingItems = 0;

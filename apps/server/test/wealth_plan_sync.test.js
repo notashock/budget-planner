@@ -63,6 +63,9 @@ describe('Wealth agrees with Plan, Accounts and Goals', () => {
     };
   }
 
+  /** Steps that spend less, not steps that use money. */
+  const CUTS = ['trim', 'cards'];
+
   /** Reads every screen's figures and checks that they agree. Answers with Wealth's page and Plan's simulation. */
   async function check(p) {
     const [page, detail, summary] = [
@@ -91,6 +94,7 @@ describe('Wealth agrees with Plan, Accounts and Goals', () => {
     expect(page.details.everyday.at(-1)).toEqual({ label: 'Free to spend', amount: kept.free });
     expect(total(page.details.held)).toBe(sheet.held);
     expect(total(page.details.lent)).toBe(sheet.lent);
+    expect(total(page.details.logged)).toBe(sheet.loggedInvestments);
     // A month's needs, wants and income are the entries listed under them
     for (const m of page.months) {
       const entries = await p.call('get', `/reports/breakdown/${m.year}/${m.month}/entries`);
@@ -99,11 +103,15 @@ describe('Wealth agrees with Plan, Accounts and Goals', () => {
         .toEqual({ income: m.income, needs: m.needs, wants: m.wants, invested: m.invested });
       expect(m.saved).toBe(m.income - m.needs - m.wants);
     }
+    if (pattern) expect(page.months.map((m) => m.key)).toContain(page.shownMonth);
     // The steps share out one month's leftovers once
     if (plan) {
+      const { emergencyFund: fund } = page;
+      expect(fund).toMatchObject({ target: plan.reserveTarget, months: plan.reserveMonths, have: plan.reserve });
+      expect(fund.monthly).toBe(plan.steps.find((step) => step.kind === 'reserve')?.monthly ?? 0);
       const of = (kind) => plan.steps.find((step) => step.kind === kind);
-      const given = plan.steps.filter((step) => step.kind !== 'trim').reduce((total, step) => total + step.monthly, 0);
-      expect(plan.monthly).toBe(Math.max(0, pattern.saved + (of('trim')?.monthly || 0)));
+      const given = plan.steps.filter((step) => !CUTS.includes(step.kind)).reduce((total, step) => total + step.monthly, 0);
+      expect(plan.monthly).toBe(Math.max(0, pattern.saved + CUTS.reduce((total, kind) => total + (of(kind)?.monthly || 0), 0)));
       expect(given).toBeLessThanOrEqual(plan.monthly);
       plan.steps.forEach((step) => expect([step.title, step.why, step.lines.length > 0].every(Boolean)).toBe(true));
       expect(plan.steps.reduce((total, step) => total + step.now, 0)).toBeLessThanOrEqual(sheet.minimumBalance + v.freeSurplus);
@@ -141,7 +149,7 @@ describe('Wealth agrees with Plan, Accounts and Goals', () => {
     await p.call('patch', `/goals/${goal.id}`, { targetDate: '2027-04-10' }); // six months, November included
     now = await check(p);
     expect(now.sheet.goalSavings).toBe(rupees(15000));
-    expect(now.step('goals')).toMatchObject({ needed: rupees(15000), monthly: rupees(15000) });
+    expect(now.step('goals')).toMatchObject({ needed: rupees(15000), monthly: rupees(14000) }); // the emergency fund's 6,000 goes first);
     expect((await p.goals())[0].targetDate).toBe('2027-04-10');
 
     await p.call('patch', `/goals/${goal.id}`, { name: 'Laptop 14' }); // leaves the date alone
@@ -234,13 +242,18 @@ describe('Wealth agrees with Plan, Accounts and Goals', () => {
   it('logged investments, a refund of one, and money moved between accounts', async () => {
     const p = await person();
     const worth = (await check(p)).sheet.netWorth;
-    await p.spend('SIP', 5000, { category: 'Investment' });
-    let { sheet } = await check(p);
+    const sip = await p.spend('SIP', 5000, { category: 'Investment' });
+    let { sheet, page } = await check(p);
+    expect(page.details.logged).toEqual([{ label: 'SIP', amount: rupees(5000), on: TODAY }]);
     expect(sheet).toMatchObject({ investments: rupees(5000), inAccounts: rupees(95000), netWorth: worth });
     const second = await p.call('post', '/accounts', { name: 'Second', type: 'bank', openingBalance: 0, openingBalanceDate: '2026-11-01' });
     await p.call('post', '/transfers', { sourceAccountId: p.bank.id, destinationAccountId: second.id, amount: rupees(30000), date: TODAY });
     sheet = (await check(p)).sheet;
     expect(sheet).toMatchObject({ inAccounts: rupees(95000), investments: rupees(5000), netWorth: worth });
+    await p.call('post', '/transactions', { name: 'SIP back', amount: -rupees(1000), origin: 'spot', category: 'Refund', date: TODAY, accountId: p.bank.id, refundTargetTransactionId: sip.id });
+    ({ sheet, page } = await check(p));
+    expect(sheet.loggedInvestments).toBe(rupees(4000));
+    expect(page.details.logged.map((l) => l.amount).sort((a, b) => a - b)).toEqual([-rupees(1000), rupees(5000)]);
   });
 
   it('income that moves around, spending above income and a loan at once', async () => {
@@ -288,16 +301,31 @@ describe('Wealth agrees with Plan, Accounts and Goals', () => {
     const shoes = await p.spend('Boots', 9000, { category: 'Shopping', date: '2026-11-05' });
     await p.call('post', '/transactions', { name: 'Boots back', amount: -rupees(2000), origin: 'spot', category: 'Refund', date: TODAY, accountId: p.bank.id, refundTargetTransactionId: shoes.id });
     await p.spend('Lunch', 500);
+    await p.spend('Vegetables', 300);
     await p.spend('Index fund', 5000, { category: 'Investment' });
     await p.call('post', '/person-funds', { personName: 'Asha', direction: 'held', amount: rupees(3000), accountId: p.bank.id, date: TODAY, note: 'Trip money', expectedSettleDate: '2026-12-05' });
     await p.call('post', '/person-funds', { personName: 'Ravi', direction: 'lent', amount: rupees(1000), accountId: p.bank.id, date: TODAY });
     const { page } = await check(p);
     const now = page.months.at(-1);
-    expect(now).toMatchObject({ key: '2026-11', isRunning: true, needs: rupees(500), wants: rupees(7000), invested: rupees(5000) });
+    expect(now).toMatchObject({ key: '2026-11', isRunning: true, needs: rupees(300), wants: rupees(7500), invested: rupees(5000) });
     expect(now.before).toMatchObject({ key: '2026-10', isSameDays: true, needs: rupees(25000), wants: rupees(15000) });
     expect(page.months.map((m) => m.key)).toEqual(['2026-09', '2026-10', '2026-11']); // August is recorded from the 10th
     expect(page.details.held).toEqual([{ label: 'Asha', amount: rupees(3000), note: 'Trip money', date: '2026-12-05' }]);
     expect(page.details.lent).toEqual([{ label: 'Ravi', amount: rupees(1000) }]);
     expect(page.details.everyday).toContainEqual({ label: 'Held for people', amount: rupees(3000) });
+  });
+
+  it('wants on a card that leave too little saved are asked to come down', async () => {
+    const p = await person({ balance: 200000 });
+    await p.history();
+    const card = await p.call('post', '/accounts', { name: 'Card', type: 'credit_card', creditLimit: rupees(100000), statementDay: 5, dueDay: 25 });
+    expect((await check(p)).step('cards')).toBeUndefined();
+    await db.insert(s.transactions).values(['2026-08', '2026-09', '2026-10'].map((m) => ({
+      userId: p.id, accountId: card.id, status: 'successful', origin: 'spot', name: 'Dinner', amount: rupees(12000), category: 'Food', isIncome: false, date: `${m}-12`
+    })));
+    // 60,000 in, 52,000 out: 8,000 saved of the 12,000 wanted
+    const now = await check(p);
+    expect(now.step('cards')).toMatchObject({ spends: rupees(12000), wants: rupees(12000), monthly: rupees(4000) });
+    expect(now.step('trim')).toBeUndefined();
   });
 });

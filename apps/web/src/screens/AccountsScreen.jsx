@@ -385,7 +385,9 @@ export function AccountsScreen({
         <section className="acct-hero" aria-label="Balance">
           {r.snap && <div className="acct-hero-label">Closing Balance (Snapshotted)</div>}
           <div className="acct-hero-value tabular-nums">{whole(r.balance)}</div>
-          {!isReviewMode && <p className="acct-hero-caption tabular-nums">Projected end of month {whole(endingBal)}</p>}
+          {!isReviewMode && !month?.isWaiting && (
+            <p className="acct-hero-caption tabular-nums">{month?.spendUntil ? 'Projected before salary' : 'Projected end of month'} {whole(endingBal)}</p>
+          )}
           {daily.length > 1 && (
             <div className="acct-spark">
               <Sparkline dailyBalances={daily} currentDay={todayIdx >= 0 ? todayIdx + 1 : null} />

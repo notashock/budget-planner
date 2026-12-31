@@ -4,10 +4,13 @@ export { scoreCardPayability, projectCycleSpend, splitCardDebt, unbilledPayoff, 
 export { calculateFuelEfficiency } from './fuelLog.js';
 export { growMinimumBalance, MINIMUM_BALANCE_STEP } from './minimumBalance.js';
 export { buildBreakdown, getChange, listEntries } from './breakdown.js';
-export { DEFAULT_SPEND_CATEGORIES, trainCategoryModel, learnCategory, predictCategory } from './categoryModel.js';
+export { DEFAULT_SPEND_CATEGORIES, INCOME_WORDS, trainCategoryModel, learnCategory, predictCategory } from './categoryModel.js';
+export { predictPayday, forecastPayday, getSalaryReminder, getSpendCaption, SALARY_REMINDER_DAYS } from './payday.js';
+export { DETECTION_KINDS, detectionFeatures, trainDetectionModel, learnDetection, predictDetection } from './detectionModel.js';
 export { getNetWorth } from './netWorth.js';
-export { HOLDING_KINDS, HOLDING_TYPES, buildBalanceSheet, describeSheet, getLoggedInvestments, isInvestmentEntry } from './balanceSheet.js';
-export { PLAN_RULES, getMoneyMonths, getMoneyPart, getMoneyPattern, planMoney } from './moneyPlan.js';
+export { measureHolding, splitSale } from './holdings.js';
+export { HOLDING_KINDS, HOLDING_TYPES, buildBalanceSheet, describeSheet, getLoggedInvestments, isInvestmentEntry, listLoggedInvestments } from './balanceSheet.js';
+export { FOOD_CATEGORY, PLAN_RULES, getEmergencyFund, getMoneyMonth, getMoneyMonths, getMoneyPart, getMoneyPattern, getShownMonth, planMoney } from './moneyPlan.js';
 export { getRefundedAmount, getRefundableRemaining, isLinkedRefund, linkRefunds, nestRefunds } from './refunds.js';
 export { recommendPurchaseDate, evaluateGoalsWithReservation, unplannedDailyRate } from './recommender.js';
 export { getDaysInMonth, clampDayToMonth, formatDate, getRelativeDay, getDateFromRelativeDay, getSalaryWindowStatus, formatPeriodLabel } from './calendar.js';

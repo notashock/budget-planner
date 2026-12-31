@@ -1,11 +1,12 @@
 import 'json_read.dart';
 
-/// One figure behind a row, as the server words it: an [amount] or a [text], with a note and a date.
-typedef WealthLine = ({String label, int? amount, String? text, String? note, String? date});
+/// One figure behind a row, as the server words it: an [amount] or a [text], with a note and a date: [date] is still
+/// to come, [on] is the day it was logged.
+typedef WealthLine = ({String label, int? amount, String? text, String? note, String? date, String? on});
 
 WealthLine _line(Object? source) {
   final r = JsonReader('WealthLine', source);
-  return (label: r.string('label'), amount: r.optMoney('amount'), text: r.optString('text'), note: r.optString('note'), date: r.optString('date'));
+  return (label: r.string('label'), amount: r.optMoney('amount'), text: r.optString('text'), note: r.optString('note'), date: r.optString('date'), on: r.optString('on'));
 }
 
 enum HoldingKind {
@@ -50,28 +51,41 @@ class Wealth {
   /// The whole months behind [pattern] and the one still running, oldest first.
   final List<MoneyMonth> months;
 
+  /// The month of [months] to show; null without any.
+  final MoneyMonth? shownMonth;
+
+  /// Null until income or spending says how big it has to be.
+  final EmergencyFund? emergencyFund;
+
   /// What each row the app works out itself is made of.
-  final List<WealthLine> savings, everyday, held, lent;
+  final List<WealthLine> savings, everyday, held, lent, logged;
   final List<({String id, String name, bool isBank, int balance})> accounts;
   final List<({String id, String name, int owed})> cards;
   final List<Holding> holdings;
 
-  const Wealth({required this.sheet, this.pattern, this.steps = const [], this.monthly = 0, this.months = const [], this.savings = const [], this.everyday = const [], this.held = const [], this.lent = const [], this.accounts = const [], this.cards = const [], this.holdings = const []});
+  /// Investments and assets that were sold.
+  final List<Holding> pastHoldings;
+
+  const Wealth({required this.sheet, this.pattern, this.steps = const [], this.monthly = 0, this.months = const [], this.shownMonth, this.emergencyFund, this.savings = const [], this.everyday = const [], this.held = const [], this.lent = const [], this.logged = const [], this.accounts = const [], this.cards = const [], this.holdings = const [], this.pastHoldings = const []});
 
   factory Wealth.fromJson(Object? source) {
     final r = JsonReader('Wealth', source);
     final plan = r.json['plan'];
+    final months = r.list('months', MoneyMonth.fromJson);
     final details = JsonReader('Wealth.details', r.json['details'] ?? const <String, dynamic>{});
     return Wealth(
       sheet: BalanceSheet.fromJson(r.json['sheet']),
       pattern: r.json['pattern'] == null ? null : MoneyPattern.fromJson(r.json['pattern']),
       steps: plan == null ? const [] : JsonReader('Wealth.plan', plan).list('steps', PlanStep.fromJson),
       monthly: plan == null ? 0 : JsonReader('Wealth.plan', plan).optMoney('monthly') ?? 0,
-      months: r.list('months', MoneyMonth.fromJson),
+      months: months,
+      shownMonth: months.where((m) => m.key == r.optString('shownMonth')).firstOrNull ?? months.lastOrNull,
+      emergencyFund: r.json['emergencyFund'] == null ? null : EmergencyFund.fromJson(r.json['emergencyFund']),
       savings: details.list('savings', _line),
       everyday: details.list('everyday', _line),
       held: details.list('held', _line),
       lent: details.list('lent', _line),
+      logged: details.list('logged', _line),
       accounts: r.list('accounts', (item) {
         final a = JsonReader('Wealth.account', item);
         return (id: a.string('id'), name: a.string('name'), isBank: a.string('type') == 'bank', balance: a.money('balance'));
@@ -81,6 +95,7 @@ class Wealth {
         return (id: c.string('id'), name: c.string('name'), owed: c.money('owed'));
       }),
       holdings: r.list('holdings', Holding.fromJson),
+      pastHoldings: r.list('pastHoldings', Holding.fromJson),
     );
   }
 
@@ -185,9 +200,79 @@ class MoneyMonth {
   }
 }
 
+/// GET /api/v1/wealth/:year/:month: a past month's part in the user's wealth (ADR 0099).
+class WealthMonth {
+  const WealthMonth({required this.key, this.month, this.close});
+  final String key;
+
+  /// Its needs, wants and savings; null when nothing came in or went out.
+  final MoneyMonth? month;
+
+  /// How it began and ended; null before the first entry.
+  final ({String on, int netCash, int opening, int saved, int income, int spent, int invested})? close;
+
+  factory WealthMonth.fromJson(Object? source) {
+    final r = JsonReader('WealthMonth', source);
+    final close = r.json['close'];
+    final c = close == null ? null : JsonReader('WealthMonth.close', close);
+    return WealthMonth(
+      key: r.string('key'),
+      month: r.json['month'] == null ? null : MoneyMonth.fromJson(r.json['month']),
+      close: c == null
+          ? null
+          : (
+              on: c.date('on'),
+              netCash: c.money('netCash'),
+              opening: c.money('opening'),
+              saved: c.money('saved'),
+              income: c.money('income'),
+              spent: c.money('spent'),
+              invested: c.money('invested'),
+            ),
+    );
+  }
+}
+
+/// How much the emergency fund holds of what it has to, and what goes in each month.
+class EmergencyFund {
+  final int have, target, left, months, monthly;
+
+  /// The least to put in each month; more than [monthly] when a month does not leave it.
+  final int needed;
+  final double monthsHeld;
+
+  /// How the total is worked out.
+  final List<WealthLine> lines;
+
+  const EmergencyFund({
+    required this.have,
+    required this.target,
+    required this.left,
+    required this.months,
+    this.monthly = 0,
+    this.needed = 0,
+    this.monthsHeld = 0,
+    this.lines = const [],
+  });
+
+  factory EmergencyFund.fromJson(Object? source) {
+    final r = JsonReader('EmergencyFund', source);
+    return EmergencyFund(
+      have: r.money('have'),
+      target: r.money('target'),
+      left: r.money('left'),
+      months: r.money('months'),
+      monthly: r.optMoney('monthly') ?? 0,
+      needed: r.optMoney('needed') ?? 0,
+      monthsHeld: r.optDouble('monthsHeld') ?? 0,
+      lines: r.list('lines', _line),
+    );
+  }
+}
+
 /// One next step. [now] is money to move once, [monthly] goes out of each month's income.
 class PlanStep {
-  /// 'trim' | 'overdue' | 'reserve' | 'loan' | 'invest' | 'goals'
+  /// 'cards' | 'trim' | 'overdue' | 'reserve' | 'loan' | 'invest' | 'goals'
   final String kind;
 
   /// In words from the server: what to do, and the reason.
@@ -197,28 +282,51 @@ class PlanStep {
   final List<WealthLine> lines;
   final int now, monthly;
 
-  /// How far along an emergency fund is, 0 to 1.
-  final double? progress;
-
-  const PlanStep({required this.kind, required this.title, this.why = '', this.lines = const [], this.now = 0, this.monthly = 0, this.progress});
+  const PlanStep({required this.kind, required this.title, this.why = '', this.lines = const [], this.now = 0, this.monthly = 0});
 
   factory PlanStep.fromJson(Object? source) {
     final r = JsonReader('PlanStep', source);
-    final kind = r.string('kind');
-    final target = r.optMoney('target') ?? 0;
     return PlanStep(
-      kind: kind,
+      kind: r.string('kind'),
       title: r.string('title'),
       why: r.optString('why') ?? '',
       lines: r.list('lines', _line),
       now: r.optMoney('now') ?? 0,
       monthly: r.optMoney('monthly') ?? 0,
-      progress: kind != 'reserve' ? null : (target > 0 ? (r.optMoney('have') ?? 0) / target : 1),
     );
   }
 }
 
-/// An investment, another asset or a loan, at the value the user last typed.
+/// Money that went into a holding ('buy'), came out of it ('sell') or was paid by it ('payout').
+class HoldingMove {
+  /// [ids] are its entries: a sale can have two.
+  final String id, action, date, note;
+  final List<String> ids;
+  final int amount, gain;
+  final String? accountId;
+
+  /// It sold all of the holding.
+  final bool closes;
+
+  const HoldingMove({required this.id, required this.ids, required this.action, required this.amount, this.gain = 0, required this.date, this.accountId, this.note = '', this.closes = false});
+
+  factory HoldingMove.fromJson(Object? source) {
+    final r = JsonReader('HoldingMove', source);
+    return HoldingMove(
+      id: r.string('id'),
+      ids: r.list('ids', (id) => '$id'),
+      action: r.string('action'),
+      amount: r.money('amount'),
+      gain: r.optMoney('gain') ?? 0,
+      date: r.date('date'),
+      accountId: r.optString('accountId'),
+      note: r.optString('note') ?? '',
+      closes: r.flag('closes'),
+    );
+  }
+}
+
+/// An investment, another asset or a loan, at what it is worth now.
 class Holding {
   final String id, type, name;
   final HoldingKind kind;
@@ -227,6 +335,16 @@ class Holding {
 
   /// Investments logged in Transactions are part of [value].
   final bool includesLogged;
+
+  /// All that was paid for it, and the part still in it; null when not known. [gain] too.
+  final int? putIn, inIt, gain;
+
+  /// Taken out of it by selling, and [paid] by it as interest, dividend or rent.
+  final int gotBack, paid;
+  final bool isClosed;
+
+  /// Newest first.
+  final List<HoldingMove> moves;
 
   const Holding({
     required this.id,
@@ -237,6 +355,13 @@ class Holding {
     this.monthlyIncome = 0,
     this.rate,
     this.includesLogged = false,
+    this.putIn,
+    this.inIt,
+    this.gain,
+    this.gotBack = 0,
+    this.paid = 0,
+    this.isClosed = false,
+    this.moves = const [],
   });
 
   factory Holding.fromJson(Object? source) {
@@ -251,6 +376,13 @@ class Holding {
       monthlyIncome: r.optMoney('monthlyIncome') ?? 0,
       rate: r.optDouble('rate'),
       includesLogged: r.flag('includesLogged'),
+      putIn: r.optMoney('putIn'),
+      inIt: r.optMoney('inIt'),
+      gain: r.optMoney('gain'),
+      gotBack: r.optMoney('gotBack') ?? 0,
+      paid: r.optMoney('paid') ?? 0,
+      isClosed: r.flag('isClosed'),
+      moves: r.list('moves', HoldingMove.fromJson),
     );
   }
 }

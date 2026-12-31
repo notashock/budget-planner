@@ -47,12 +47,19 @@ export function cycleFrame(month) {
   const dateOf = (d) => iso(start + (d >= 1 ? d - 1 : d) * DAY);
   const domDay = (dom) => {
     if (!(dom >= 1)) return 1;
-    // The one date in the period with this day of month (a period is at most a month long)
+    // The first date in the period with this day of month
     for (let d = 1; d <= length; d++) if (Number(dateOf(d).slice(8)) === dom) return d;
     // A day the short month lacks (the 31st): its month's last day in the period
     const s = new Date(start);
     const firstMonthEnd = new Date(Date.UTC(s.getUTCFullYear(), s.getUTCMonth() + 1, 0)).getUTCDate();
     return dom > firstMonthEnd && dom >= s.getUTCDate() ? dayOf(iso(Date.UTC(s.getUTCFullYear(), s.getUTCMonth(), firstMonthEnd))) : length;
   };
-  return { length, dayOf, dateOf, domDay };
+  // Today as a day of this period. A cycle waiting for its salary is longer than a month, so
+  // the 30th can be in it twice: the date itself decides when it is known
+  const todayDay = (dom, todayDate) => (
+    typeof todayDate === 'string' && Number(todayDate.slice(8, 10)) === Math.floor(dom)
+      ? clampDayToMonth(dayOf(todayDate), length)
+      : domDay(Math.floor(dom))
+  );
+  return { length, dayOf, dateOf, domDay, todayDay };
 }

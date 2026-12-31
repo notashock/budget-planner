@@ -28,6 +28,16 @@ describe('SummaryCards components', () => {
       expect(container.textContent.split(/s+/).filter(Boolean).length).toBeLessThanOrEqual(10);
     });
 
+    it('shows what is left, not a daily amount, while the salary is awaited', () => {
+      render(
+        <MonthHealthHero safeVelocity={{ ...baseVelocity, daysLeft: 1, safeVelocityPerDay: 540000 }} lowestBalance={1600000} safetyFloor={1000000}
+          currencySymbol="₹" month={{ isWaiting: true, nextSalary: { expectedDate: '2020-01-01' } }} />
+      );
+      expect(screen.getByText('₹5,400')).toBeInTheDocument();
+      expect(screen.getByText(/left to spend · salary \d+ days late/)).toBeInTheDocument();
+      expect(screen.queryByText(/safe to spend/)).not.toBeInTheDocument();
+    });
+
     it('opens the details on tap and says so to screen readers', () => {
       const onToggle = vi.fn();
       render(

@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:budget_mobile/widgets/fade.dart';
 import 'package:budget_mobile/widgets/motion.dart';
 
 double _opacity(WidgetTester tester) =>
-    tester.widget<Opacity>(find.descendant(of: find.byType(FadeSlideIn), matching: find.byType(Opacity))).opacity;
+    tester.widget<Fade>(find.descendant(of: find.byType(FadeSlideIn), matching: find.byType(Fade))).opacity;
 
 void main() {
   testWidgets('FadeSlideIn fades in over the base duration', (tester) async {
@@ -47,7 +48,7 @@ void main() {
     await tester.pumpWidget(app(0));
     await tester.pumpWidget(app(1));
     await tester.pump(const Duration(milliseconds: 60));
-    expect(find.ancestor(of: find.byType(BackdropFilter), matching: find.byType(Opacity)), findsNothing);
+    expect(find.ancestor(of: find.byType(BackdropFilter), matching: find.byWidgetPredicate((w) => w is Opacity || w is Fade)), findsNothing);
     expect(find.byKey(const ValueKey('tab-fade-scrim')), findsOneWidget, reason: 'the switch still fades in');
     final scrim = tester.widget<ColoredBox>(find.byKey(const ValueKey('tab-fade-scrim'))).color;
     expect(scrim.computeLuminance(), greaterThan(0.8), reason: 'a light page never flashes dark');

@@ -95,7 +95,9 @@ function layOutPeriods(periods, entries, today) {
     const cal = calendarPeriod(p.year, p.month);
     const start = p.startDate || cal.start;
     if (start > today) return;
-    const row = add({ ...cal, id: p.id, start, end: p.endDate || cal.end });
+    // Up to the next payday; waiting for a late salary, it ends today as far as anyone knows
+    const end = p.isWaiting ? today : p.spendUntil || p.endDate || cal.end;
+    const row = add({ ...cal, id: p.id, start, end, isWaiting: Boolean(p.isWaiting) });
     if (p.id) byId.set(p.id, row);
   });
   const own = [...byKey.values()];
@@ -236,7 +238,8 @@ function addTotals(list) {
  * @param {Array} params.entries - settled entries (rows may be pre-added by day): date, monthId, amount,
  *   isIncome, origin, category, goalId, isBill, accountId, destinationAccountId, count (entries in the row),
  *   and for a refund linked to a spend, refundOf: the spend's date, monthId, category, origin, goalId, isBill, accountId
- * @param {Array} params.periods - the user's months: id, year, month, startDate, endDate
+ * @param {Array} params.periods - the user's months: id, year, month, startDate, endDate, and for the one in
+ *   force spendUntil (the day before the next payday) or isWaiting (that day passed with no salary logged)
  * @param {string} params.today - 'YYYY-MM-DD'
  * @param {number} params.balanceNow - net worth now, or the account's balance when accountId is set
  * @param {(date: string) => number} [params.unbilledOn] - card spending not billed yet on a date; net worth
@@ -250,7 +253,7 @@ function addTotals(list) {
  * A period still running is compared with the same number of days of the one before.
  * `endBalance` walks back from balanceNow, so it always ends on today's real figure.
  * `saved` is endBalance less the close before it (`savedFrom`), so far for a period still running.
- * `projectedSaved` takes a running month to its end: what is planned, and everyday spending at its usual pace.
+ * `projectedSaved` (null while the salary is awaited: the end is not known) takes a running month to its end: what is planned, and everyday spending at its usual pace.
  * A year's averageSaved and bestMonth are always what months left over: income less spending.
  */
 export function buildBreakdown({ entries = [], periods = [], today, balanceNow = 0, unbilledOn = () => 0, planned = [], toBeBilledBy = () => 0, repeating = [], accountId = null }) {
@@ -313,12 +316,13 @@ export function buildBreakdown({ entries = [], periods = [], today, balanceNow =
       start: p.start,
       end: p.end,
       isRunning: p.isRunning,
+      isWaiting: Boolean(p.isWaiting),
       isPartial: isPartial(p),
       lengthDays: p.lengthDays,
       elapsedDays: p.elapsedDays,
       ...figures(p.totals),
       ...asSavings(p, p.totals.income),
-      projectedSaved: p.isRunning ? projectSaved(p) : null,
+      projectedSaved: p.isRunning && !p.isWaiting ? projectSaved(p) : null,
       perDay: p.totals.perDay,
       noSpendDays: p.totals.noSpendDays,
       suggestedEveryday: p.isRunning || isPartial(p) ? null : suggestEveryday(p.totals.everyday),

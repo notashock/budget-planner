@@ -3,17 +3,20 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:budget_mobile/engine/category_book.dart';
 import 'package:budget_mobile/engine/category_model.dart';
+import 'package:budget_mobile/engine/category_suggest.dart';
 import 'package:budget_mobile/services/api_service.dart';
 import 'package:budget_mobile/services/category_learner.dart';
 
 /// Answers with a fixed list of labelled spends, or fails as an unreachable server would.
 class FakeApi extends Fake implements ApiService {
-  FakeApi(this.entries);
-  List<dynamic>? entries;
+  FakeApi(this.entries, [this.incomes = const []]);
+  List<dynamic>? entries, incomes;
 
   @override
-  Future<List<dynamic>> getCategoryEntries() async => entries ?? (throw const SocketException('offline'));
+  Future<Map<String, dynamic>> getCategoryEntries() async =>
+      entries == null ? throw const SocketException('offline') : {'entries': entries, 'incomes': incomes};
 }
 
 void main() {
@@ -68,5 +71,26 @@ void main() {
       expect(CategoryLearner.model, isNull);
       expect((await SharedPreferences.getInstance()).getString('bp.categoryEntries.v1'), isNull);
     });
+  });
+
+  test('learns income sources from their own words, never the salary', () async {
+    SharedPreferences.setMockInitialValues({});
+    await CategoryLearner.clear();
+    addTearDown(CategoryLearner.clear);
+    final at = DateTime.now().toIso8601String();
+    await CategoryLearner.refresh(FakeApi([], [
+      for (final name in ['Tuition for Anu', 'Tuition fees March']) {'name': name, 'category': 'Tuition', 'at': at},
+      {'name': 'Pay', 'category': 'Salary', 'at': at},
+    ]));
+    expect(suggestIncomeSource('Tuition April', model: CategoryLearner.incomeModel), 'Tuition');
+    expect(suggestIncomeSource('Client project', model: CategoryLearner.incomeModel), 'Freelance');
+    expect(suggestIncomeSource('Pay', model: CategoryLearner.incomeModel), isNull);
+    final sources = CategoryBook.rankSources(CategoryLearner.incomeUses!);
+    expect([...sources.top, ...sources.rest], ['Tuition']);
+    expect(CategoryBook.rankSources(const []).top, CategoryBook.startingSources);
+    // Kept on the phone with the spends, and forgotten with them
+    await CategoryLearner.clear();
+    expect(CategoryLearner.incomeUses, isNull);
+    expect((await SharedPreferences.getInstance()).getKeys(), isEmpty);
   });
 }

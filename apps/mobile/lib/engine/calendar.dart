@@ -163,7 +163,8 @@ String formatPeriodLabel(Map? period, {bool longNames = false}) {
   }
 
   final s = parseYm(period['startDate']);
-  final e = parseYm(period['endDate']);
+  // A cycle still waiting for its salary keeps its name (ADR 0099)
+  final e = parseYm(period['plannedEndDate'] ?? period['endDate']);
   if (s != null && e != null) {
     if (s.$1 == e.$1 && s.$2 == e.$2) return '${_longMonths[s.$2 - 1]} ${s.$1}';
     if (s.$1 == e.$1) return '${names[s.$2 - 1]} - ${names[e.$2 - 1]} ${s.$1}';

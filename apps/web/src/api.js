@@ -319,6 +319,8 @@ export const api = {
   getMonthDetail: (year, month) => request(`${V1}/periods/${year}/${month}`),
   getMonthSummary: (year, month) => request(`${V1}/periods/${year}/${month}/summary`, { bypassCache: true }),
   updateMonth: (year, month, updates) => request(`${V1}/periods/${year}/${month}`, { method: 'PATCH', body: JSON.stringify(updates) }),
+  // advance: false keeps a cycle open when the salary logged is its own
+  creditSalary: (year, month, salary) => request(`${V1}/periods/${year}/${month}/credit-salary`, { method: 'POST', body: JSON.stringify({ ...salary, advance: false }) }),
   getSalaryWindow: () => request(`${V1}/periods/salary-window`),
   rolloverMonth: (year, month, carryBalance = true, rolloverUnpaidOneTimeItems = false) => request(`${V1}/periods/${year}/${month}/rollover`, { method: 'POST', body: JSON.stringify({ carryBalance, rolloverUnpaidOneTimeItems }) }),
 
@@ -425,8 +427,13 @@ export const api = {
 
   // The balance sheet and money plan (ADR 0098). Each call answers the whole page.
   getWealth: () => request(`${V1}/wealth`, { bypassCache: true }),
+  // One past month: what it began and ended with, and its needs, wants and savings
+  getWealthMonth: (year, month) => request(`${V1}/wealth/${year}/${month}`),
   addHolding: (data) => request(`${V1}/wealth/holdings`, { method: 'POST', body: JSON.stringify(data) }),
   updateHolding: (id, data) => request(`${V1}/wealth/holdings/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  // Money put into, taken out of or paid by a holding (ADR 0101); `entryId` is any entry of the move
+  addHoldingMove: (data) => request(`${V1}/wealth/moves`, { method: 'POST', body: JSON.stringify(data) }),
+  updateHoldingMove: (entryId, data) => request(`${V1}/wealth/moves/${entryId}`, { method: 'PATCH', body: JSON.stringify(data) }),
   deleteHolding: (id) => request(`${V1}/wealth/holdings/${id}`, { method: 'DELETE' }),
 
   // Credit cards (ADR 0070): created and edited as accounts with type 'credit_card'

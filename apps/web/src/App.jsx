@@ -46,6 +46,7 @@ const deferredChunks = {
   AssistantScreen: () => import('./screens/AssistantScreen.jsx'),
   UnifiedEntryModal: () => import('./components/UnifiedEntryModal.jsx'),
   SalarySafelineModal: () => import('./components/SalarySafelineModal.jsx'),
+  LogSalarySheet: () => import('./components/SalaryReminder.jsx'),
   TransferCalculationsModal: () => import('./components/TransferCalculationsModal.jsx'),
   MonthRolloverModal: () => import('./components/MonthRolloverModal.jsx'),
   OnboardingModal: () => import('./components/OnboardingModal.jsx'),
@@ -54,6 +55,7 @@ const lazyNamed = (name) => lazy(() => deferredChunks[name]().then((m) => ({ def
 const AssistantScreen = lazyNamed('AssistantScreen');
 const UnifiedEntryModal = lazyNamed('UnifiedEntryModal');
 const SalarySafelineModal = lazyNamed('SalarySafelineModal');
+const LogSalarySheet = lazyNamed('LogSalarySheet');
 const TransferCalculationsModal = lazyNamed('TransferCalculationsModal');
 const MonthRolloverModal = lazyNamed('MonthRolloverModal');
 const OnboardingModal = lazyNamed('OnboardingModal');
@@ -83,6 +85,7 @@ function OnceOpened({ open, children }) {
 
 export function resolveEntryModeFromItem(item) {
   if (!item) return 'log';
+  if (item.holdingId && item.holdingRole && !item.refundTargetTransactionId) return 'invest';
   if (item.type === 'income' || item.direction === 'income' || Boolean(item.isIncome)) {
     return 'income';
   }
@@ -174,6 +177,8 @@ export default function App() {
   const [editingItem, setEditingItem] = useState(null);
   // Where the entry sheet starts, e.g. { sourceAccountId } from an account's Transfer button
   const [unifiedEntryPreset, setUnifiedEntryPreset] = useState(null);
+  // Raised when a holding changed, so the balance sheet is read again
+  const [wealthVersion, setWealthVersion] = useState(0);
   // "Saved ... Undo" confirmation after an entry is saved
   const [toast, setToast] = useState(null);
   // The planned payment whose details are open from Plan
@@ -184,6 +189,7 @@ export default function App() {
   const cancellingIdsRef = useRef(new Set());
   const [autoOpenAddBank, setAutoOpenAddBank] = useState(false);
   const [isSalarySafelineOpen, setIsSalarySafelineOpen] = useState(false);
+  const [logSalaryOpen, setLogSalaryOpen] = useState(false);
   const [accountSheet, setAccountSheet] = useState(null); // 'password' | 'email' | 'confirm'
   const [profileOpen, setProfileOpen] = useState(false);
   const [migrationModalOpen, setMigrationModalOpen] = useState(false);
@@ -206,6 +212,15 @@ export default function App() {
 
     return Boolean(currentMonth.isClosed);
   }, [currentMonth]);
+
+  // The month picker's "Preview": over, whether or not it was closed
+  const isPreview = useMemo(() => {
+    if (!currentMonth || isReviewMode) return isReviewMode;
+    const now = new Date();
+    return currentMonth.endDate
+      ? currentMonth.endDate < localTodayIso(now)
+      : currentMonth.year * 12 + currentMonth.month < now.getFullYear() * 12 + now.getMonth() + 1;
+  }, [currentMonth, isReviewMode]);
 
   const activePlanningMonth = useMemo(() => {
     const now = new Date();
@@ -586,13 +601,14 @@ export default function App() {
         safetyFloor: currentMonth.safetyFloor,
         unplannedAllowance: currentMonth.unplannedAllowance || 0,
         currentDay,
+        todayDate: todayIso,
         scale: 100,
         accounts: { bankAccounts, wallets },
         accountOpeningBalances: currentMonth.accountOpeningBalances || [],
         transfers
       },
       [], // Unified transactions is the sole source of truth
-      { year: currentMonth.year, month: currentMonth.month, startDate: currentMonth.startDate, endDate: currentMonth.endDate },
+      { year: currentMonth.year, month: currentMonth.month, startDate: currentMonth.startDate, endDate: currentMonth.endDate, spendUntil: currentMonth.spendUntil, isWaiting: currentMonth.isWaiting },
       transactions,
       goals,
       transfers,
@@ -794,6 +810,20 @@ export default function App() {
       );
     }
     return created;
+  };
+
+  // An investment or asset was added, bought, sold or changed
+  const handleHoldingSaved = async (_page, { action, amount, name, entryId } = {}) => {
+    const wasEditing = Boolean(editingItem);
+    setUnifiedEntryOpen(false);
+    setEditingItem(null);
+    setWealthVersion((n) => n + 1);
+    if (action !== 'own') await refreshAfterEntry();
+    const what = { buy: 'Bought', sell: 'Sold', payout: 'Paid by', own: 'Added' }[action];
+    showSavedToast(
+      wasEditing ? 'Changes saved' : `${what} ${name}: ${entryMoney(amount)}`,
+      entryId ? async () => { await api.deleteTransaction(entryId); setWealthVersion((n) => n + 1); } : null
+    );
   };
 
   // Held & Lent money changed: balances and Safe-to-Spend come from the server simulation
@@ -1261,6 +1291,14 @@ export default function App() {
   };
 
 
+  // The next salary: the server ends this cycle and opens the one it pays for
+  const handleLogSalary = async (period, salary) => {
+    const res = await api.creditSalary(period.year, period.month, salary);
+    const opened = res?.advancedMonth || period;
+    await loadMonths(opened.year, opened.month);
+    await loadAccounts();
+  };
+
   // A salary for someone without months: the server opens the first one, from the last payday
   const handleSetUpSalary = async ({ amount, accountId, paidOn, loggedSalaryId }) => {
     await api.saveSalaryTemplate({
@@ -1392,7 +1430,7 @@ export default function App() {
       months={months}
       currentMonth={currentMonth}
       onSelectMonth={(y, m) => loadMonthDetails(y, m)}
-      isReviewMode={isReviewMode}
+      isReviewMode={isPreview}
       onOpenRollover={() => (months.length === 0 ? setIsSalarySafelineOpen(true) : setRolloverModalOpen(true))}
       nextMonthLabel={nextMonthLabel}
     />
@@ -1449,10 +1487,7 @@ export default function App() {
               <span className="review-mode-icon"><EyeIcon size={16} /></span>
               <div className="review-mode-text">
                 <div className="review-mode-title">
-                  Previewing {currentMonth ? `${['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][currentMonth.month - 1]} ${currentMonth.year}` : 'Archive'} (Historical Snapshot)
-                </div>
-                <div className="review-mode-subtext">
-                  This historical period is completed and closed. Figures and account closing balances are strictly snapshotted.
+                  Previewing {currentMonth ? `${['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][currentMonth.month - 1]} ${currentMonth.year}` : 'Archive'}
                 </div>
               </div>
             </div>
@@ -1530,12 +1565,14 @@ export default function App() {
                 monthMenu={monthMenu}
                 migrationEligible={migrationEligible}
                 isReviewMode={isReviewMode}
+                isPreview={isPreview}
                 onOpenWealth={() => setActiveTab('goals')}
                 onOpenMigration={() => setMigrationModalOpen(true)}
                 onOpenUnifiedEntry={handleOpenUnifiedEntry}
                 irregularReport={currentMonth ? null : irregularReport}
                 onTogglePaid={handleTogglePaid}
                 onOpenSalarySafeline={() => setIsSalarySafelineOpen(true)}
+                onLogSalary={() => setLogSalaryOpen(true)}
                 onPayTransaction={handleQuickPay}
                 onEditTransaction={handleEditItem}
                 onCancelTransaction={handleCancelTransaction}
@@ -1573,9 +1610,12 @@ export default function App() {
               simulation={activeSimulation}
               onOpenPlan={() => setActiveTab('plan')}
               onOpenAccounts={() => setActiveTab('accounts')}
+              onOpenEntry={(mode, preset, item) => (item ? handleEditItem(item) : handleOpenUnifiedEntry(mode, preset))}
+              wealthVersion={wealthVersion}
               bankAccounts={bankAccounts}
               wallets={wallets}
               isReviewMode={isReviewMode}
+              isPreview={isPreview}
               onCreateGoal={handleCreateGoal}
               onConvertGoalToItem={handleScheduleGoal}
               onScheduleGoal={handleScheduleGoal}
@@ -1669,6 +1709,7 @@ export default function App() {
           onSaveItem={handleSaveItem}
           onCreateTransfer={handleCreateTransfer}
           onHeldLentSaved={handleHeldLentChanged}
+          onHoldingSaved={handleHoldingSaved}
           creditCards={creditCards}
           onOpenAddBank={() => {
             setActiveTab('accounts');
@@ -1724,6 +1765,17 @@ export default function App() {
           currencySymbol={currentMonth?.currencySymbol || settings?.currencySymbol || '₹'}
           onSave={handleSaveSalarySafeline}
           loadSalaryWindow={api.getSalaryWindow}
+        />
+      </OnceOpened>
+
+      <OnceOpened open={logSalaryOpen}>
+        <LogSalarySheet
+          isOpen={logSalaryOpen}
+          onClose={() => setLogSalaryOpen(false)}
+          bankAccounts={bankAccounts}
+          currencySymbol={currentMonth?.currencySymbol || settings?.currencySymbol || '₹'}
+          loadSalaryWindow={api.getSalaryWindow}
+          onLog={handleLogSalary}
         />
       </OnceOpened>
 

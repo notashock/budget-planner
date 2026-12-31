@@ -294,6 +294,25 @@ describe('Detected Transactions API', () => {
     expect(row.suggestedCategory).toBe('Groceries');
   });
 
+  it('preselects how a payee was logged before, and follows a changed answer', async () => {
+    const pending = async (id) => (await request(app).get('/api/v1/detections').set(auth)).body.data.detections.find((x) => x.id === id);
+    // Rent to a landlord, logged as a transfer to the savings account
+    const rent = (await post(sms({ bankCode: 'YES', last4: '5151', counterparty: 'LANDLORD R', amount: 1500000, reference: '634551510001' }))).body.data.detections[0];
+    expect((await pending(rent.id)).suggestedKind).not.toBe('transfer');
+    await request(app).post(`/api/v1/detections/${rent.id}/confirm`).set(auth).send({ as: 'transfer', accountId: hdfcId, otherAccountId: sbiId });
+
+    const again = (await post(sms({ bankCode: 'YES', last4: '5151', counterparty: 'LANDLORD R', amount: 1500000, reference: '634551510002' }))).body.data.detections[0];
+    expect(again.accountId).toBe(hdfcId);
+    expect(await pending(again.id)).toMatchObject({ suggestedKind: 'transfer', suggestedOtherAccountId: sbiId });
+
+    // Changed to a spend: the next one is preselected as a spend
+    await request(app).post(`/api/v1/detections/${again.id}/confirm`).set(auth).send({ as: 'spend', category: 'Utilities', accountId: hdfcId });
+    const third = (await post(sms({ bankCode: 'YES', last4: '5151', counterparty: 'LANDLORD R', amount: 1500000, reference: '634551510003' }))).body.data.detections[0];
+    const row = await pending(third.id);
+    expect(row.suggestedKind).toBe('spend');
+    expect(row.suggestedOtherAccountId).toBeUndefined();
+  });
+
   it('pairs a self transfer between banks by its UPI reference, even with no saved digits', async () => {
     const out = (await post(sms({ bankCode: 'KOTAK', last4: '3333', direction: 'debit', amount: 777700, counterparty: 'ASHOK', reference: '436577770001' }))).body.data.detections[0];
     const into = (await post(sms({ bankCode: 'IDFC', last4: '4444', direction: 'credit', amount: 777700, counterparty: '', reference: '436577770001' }))).body.data.detections[0];

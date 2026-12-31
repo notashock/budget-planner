@@ -82,6 +82,53 @@ class SalaryWindow {
       date.compareTo(opensOn) >= 0 && date.compareTo(lastCreditedDate) > 0 && date.compareTo(today) <= 0;
 }
 
+/// The reminder starts this many days before the payday, and stays until the salary is logged.
+const int kSalaryReminderDays = 3;
+
+int _daysBetween(String from, String to) {
+  DateTime day(String iso) => DateTime.utc(int.parse(iso.substring(0, 4)), int.parse(iso.substring(5, 7)), int.parse(iso.substring(8, 10)));
+  return day(to).difference(day(from)).inDays;
+}
+
+/// The predicted payday in a month's `nextSalary` (the server sends it for the cycle in force), or null.
+String? expectedSalaryDate(Map<String, dynamic> month) {
+  final next = month['nextSalary'];
+  final date = next is Map ? next['expectedDate'] : null;
+  return date is String && date.length == 10 ? date : null;
+}
+
+/// Web's getSalaryReminder: what to say on [today], or null when it is too early.
+({String title, bool isLate})? salaryReminder(String? expectedDate, String today) {
+  if (expectedDate == null) return null;
+  final days = _daysBetween(today, expectedDate);
+  if (days > kSalaryReminderDays) return null;
+  if (days < 0) return (title: 'Salary not logged yet', isLate: true);
+  final when = days == 0 ? 'today' : (days == 1 ? 'tomorrow' : 'in $days days');
+  return (title: 'Salary expected $when', isLate: false);
+}
+
+/// The salary has not been logged by its predicted date: how long the money left has to last is not known.
+bool isAwaitingSalary(Map<String, dynamic> month) => month['isWaiting'] == true;
+
+/// The last day a salary cycle's money has to last, or null for a month that ends on its own date.
+String? spendUntil(Map<String, dynamic> month) => month['spendUntil'] is String ? month['spendUntil'] as String : null;
+
+/// A salary cycle: it ends with the next salary, not with a month.
+bool endsWithSalary(Map<String, dynamic> month) => isAwaitingSalary(month) || spendUntil(month) != null;
+
+/// Web's getSpendCaption: what the amount at the top of Plan is.
+({String label, String? note}) spendCaption(Map<String, dynamic> month, String today, int daysLeft) {
+  if (!isAwaitingSalary(month)) {
+    return (label: 'safe to spend today', note: '$daysLeft ${daysLeft == 1 ? 'day' : 'days'} left');
+  }
+  final expected = expectedSalaryDate(month);
+  final late = expected == null ? -1 : _daysBetween(expected, today);
+  return (
+    label: 'left to spend',
+    note: late < 0 ? null : (late == 0 ? 'salary due today' : 'salary $late ${late == 1 ? 'day' : 'days'} late'),
+  );
+}
+
 /// What the next cycle gets from this one's plans (the server's carry rules):
 /// unpaid one-time and Fixed plans move in, unpaid Variable monthly ones drop, monthly ones repeat.
 ({List<String> moved, List<String> dropped, List<String> repeated}) carryPreview(List<Transaction> txs) {

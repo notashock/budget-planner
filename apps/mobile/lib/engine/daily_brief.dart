@@ -1,3 +1,4 @@
+import '../models/salary_window.dart' show isAwaitingSalary, salaryReminder, spendUntil;
 import '../models/simulation.dart';
 import 'currency.dart';
 import 'plan_insights.dart';
@@ -10,7 +11,7 @@ import 'plan_insights.dart';
 /// sync. Days after the first assume today's safe-to-spend pace holds, which
 /// is what the pace means: spend about that much a day and it stays the same.
 
-enum BriefKind { morning, bill }
+enum BriefKind { morning, bill, salary }
 
 class ScheduledBrief {
   const ScheduledBrief({required this.id, required this.kind, required this.at, required this.title, required this.body});
@@ -25,9 +26,10 @@ class ScheduledBrief {
 }
 
 class BriefSettings {
-  const BriefSettings({this.morningOn = true, this.billsOn = true, this.morningMinutes = 8 * 60, this.billMinutes = 19 * 60});
+  const BriefSettings({this.morningOn = true, this.billsOn = true, this.salaryOn = true, this.morningMinutes = 8 * 60, this.billMinutes = 19 * 60});
   final bool morningOn;
   final bool billsOn;
+  final bool salaryOn;
 
   /// Minutes after midnight: when the morning summary shows.
   final int morningMinutes;
@@ -36,9 +38,13 @@ class BriefSettings {
   final int billMinutes;
 }
 
-/// Ids the app owns: morning summaries 7100+, bill reminders 7200+.
+/// Ids the app owns: morning summaries 7100+, bill reminders 7200+, salary reminders 7300+.
 const int kMorningIdBase = 7100;
 const int kBillIdBase = 7200;
+const int kSalaryIdBase = 7300;
+
+/// Salary reminders, in days from the predicted payday.
+const List<int> kSalaryBriefDays = [-2, 0, 2];
 const int kBriefDays = 7;
 
 String _iso(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
@@ -52,6 +58,7 @@ String _billLine(UpcomingItem i, String symbol) => '${i.event.name} ${formatCurr
 /// [periodEnd] (yyyy-mm-dd) is the last day the loaded plan covers: nothing is
 /// set after it, since the next cycle's bills and pace aren't loaded yet.
 /// [showSafeSpend] is false for irregular income, where there is no pace.
+/// [month] is the loaded month as the server sent it: a salary cycle's pace holds up to its next payday.
 List<ScheduledBrief> planBriefs({
   required SimulationResult sim,
   required DateTime now,
@@ -59,7 +66,10 @@ List<ScheduledBrief> planBriefs({
   required String currencySymbol,
   BriefSettings settings = const BriefSettings(),
   bool showSafeSpend = true,
+  Map<String, dynamic> month = const {},
 }) {
+  final isWaiting = isAwaitingSalary(month);
+  final lastSpendDay = spendUntil(month);
   final out = <ScheduledBrief>[];
   final rate = sim.safeVelocity.safeDailyAmount;
   final today = DateTime(now.year, now.month, now.day);
@@ -79,7 +89,14 @@ List<ScheduledBrief> planBriefs({
           id: kMorningIdBase + i,
           kind: BriefKind.morning,
           at: at,
-          title: _morningTitle(showSafeSpend, rate, currencySymbol, upcoming.items),
+          title: _morningTitle(
+            // From the payday on, or once it has passed, nobody knows the amount of a day ahead
+            showSafeSpend && (isWaiting ? i == 0 : lastSpendDay == null || date.compareTo(lastSpendDay) <= 0),
+            rate,
+            currencySymbol,
+            upcoming.items,
+            isWaiting: isWaiting,
+          ),
           body: _morningBody(upcoming, date, currencySymbol),
         ));
       }
@@ -114,11 +131,42 @@ List<ScheduledBrief> planBriefs({
   return out;
 }
 
-String _morningTitle(bool showSafeSpend, int rate, String symbol, List<UpcomingItem> items) {
+/// The salary reminders around [expectedDate]: before it, on it, and after it if the salary is
+/// still not logged (logging it loads a new plan, which sets these again for the next payday).
+List<ScheduledBrief> salaryBriefs({
+  required String? expectedDate,
+  required DateTime now,
+  required int amount,
+  required String currencySymbol,
+  BriefSettings settings = const BriefSettings(),
+}) {
+  if (expectedDate == null || !settings.salaryOn) return const [];
+  final payday = DateTime.parse(expectedDate);
+  final out = <ScheduledBrief>[];
+  for (final (i, offset) in kSalaryBriefDays.indexed) {
+    final day = DateTime(payday.year, payday.month, payday.day + offset);
+    final at = _at(day, settings.morningMinutes);
+    final reminder = salaryReminder(expectedDate, _iso(day));
+    if (reminder == null || !at.isAfter(now)) continue;
+    out.add(ScheduledBrief(
+      id: kSalaryIdBase + i,
+      kind: BriefKind.salary,
+      at: at,
+      title: reminder.title,
+      body: [
+        if (amount > 0) formatCurrencyWhole(amount, symbol: currencySymbol),
+        formatDisplayDate(expectedDate),
+      ].join(' · '),
+    ));
+  }
+  return out;
+}
+
+String _morningTitle(bool showSafeSpend, int rate, String symbol, List<UpcomingItem> items, {bool isWaiting = false}) {
   if (!showSafeSpend) return items.isEmpty ? 'No bills due in the next 3 days' : 'Bills coming up';
-  if (rate <= 0) return 'Nothing safe to spend today';
+  if (rate <= 0) return isWaiting ? 'Nothing left to spend' : 'Nothing safe to spend today';
   // Whole units (paise dropped), as the Plan screen shows it.
-  return '${formatCurrencyWhole(rate ~/ 100 * 100, symbol: symbol)} safe to spend today';
+  return '${formatCurrencyWhole(rate ~/ 100 * 100, symbol: symbol)} ${isWaiting ? 'left to spend' : 'safe to spend today'}';
 }
 
 String _morningBody(({List<UpcomingItem> items, int total, int overdueCount, int? daysToSalary}) r, String date, String symbol) {

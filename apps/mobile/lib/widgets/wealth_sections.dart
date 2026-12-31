@@ -13,7 +13,6 @@ import 'acct_inset.dart';
 import 'app_dock.dart' show tabRequest;
 import 'breakdown_charts.dart' show EntryRow, monthNameOf;
 import 'springs.dart';
-import 'switcher.dart';
 import 'web_icons.dart';
 
 /// The Wealth tab's balance sheet (web's WealthPanel, ADR 0098). The server does the sums.
@@ -159,13 +158,20 @@ class _Inside extends StatelessWidget {
   }
 }
 
+/// Without a decimal when it is whole.
+String _number(double n) => n == n.roundToDouble() ? '${n.round()}' : '$n';
+
+/// A day, with its year unless it is this one.
+String _dayOf(String iso) =>
+    '${formatDisplayDate(iso, includeWeekday: false)}${iso.startsWith('${DateTime.now().year}') ? '' : ' ${iso.substring(0, 4)}'}';
+
 /// A figure of [_Inside]: its name, a small note and the amount.
 Widget _lineRow(BuildContext context, WealthLine line, {bool isTotal = false}) {
   final p = context.palette;
-  final date = line.date;
   final small = [
     if (line.note != null) line.note!,
-    if (date != null) 'by ${formatDisplayDate(date, includeWeekday: false)}${date.startsWith('${DateTime.now().year}') ? '' : ' ${date.substring(0, 4)}'}',
+    if (line.date != null) 'by ${_dayOf(line.date!)}',
+    if (line.on != null) _dayOf(line.on!),
   ].join(' · ');
   return MergeSemantics(
     child: Padding(
@@ -186,7 +192,7 @@ Widget _lineRow(BuildContext context, WealthLine line, {bool isTotal = false}) {
   );
 }
 
-WealthLine _plain(String label, int amount) => (label: label, amount: amount, text: null, note: null, date: null);
+WealthLine _plain(String label, int amount) => (label: label, amount: amount, text: null, note: null, date: null, on: null);
 
 /// A row that opens to [inside] in place.
 class _Opening extends StatelessWidget {
@@ -205,13 +211,76 @@ class _Opening extends StatelessWidget {
       ]);
 }
 
+/// How much the emergency fund holds of what it has to. Always there; opens to how its total is worked out.
+class EmergencyFundCard extends StatefulWidget {
+  const EmergencyFundCard(this.fund, {super.key});
+  final EmergencyFund? fund;
+
+  @override
+  State<EmergencyFundCard> createState() => _EmergencyFundCardState();
+}
+
+class _EmergencyFundCardState extends State<EmergencyFundCard> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette, fund = widget.fund;
+    if (fund == null) {
+      return const _Section(title: 'Emergency fund', child: AcctEmpty(label: 'Ready once your income is logged'));
+    }
+    final part = (fund.have / fund.target).clamp(0.0, 1.0);
+    final isShort = fund.needed > fund.monthly;
+    final small = AppTypography.inter(fontSize: 12, color: p.textMuted);
+    return _Section(
+      title: 'Emergency fund',
+      total: _money(fund.target),
+      child: AcctInset(children: [
+        _Opening(
+          key: const ValueKey('emergency-fund'),
+          isOpen: _open,
+          onTap: () => setState(() => _open = !_open),
+          inside: _Inside(children: [for (final l in fund.lines) _lineRow(context, l)]),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Row(children: [
+                Expanded(child: Text(_money(fund.have), style: AppTypography.inter(fontSize: 15, fontWeight: FontWeight.w500, color: p.text))),
+                Flexible(
+                  child: Text(fund.left > 0 ? '${_money(fund.left)} to go' : 'Full',
+                      textAlign: TextAlign.end, style: AppTypography.inter(fontSize: 15, color: p.textSecondary)),
+                ),
+                const SizedBox(width: 12),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minWidth: 44),
+                  child: Text('${(part * 100).floor()}%',
+                      textAlign: TextAlign.end, style: AppTypography.inter(fontSize: 15, fontWeight: FontWeight.w600, color: p.text)),
+                ),
+                const SizedBox(width: 8),
+                _Chevron(isOpen: _open),
+              ]),
+              const SizedBox(height: 4),
+              ExcludeSemantics(child: _Track(value: part)),
+              const SizedBox(height: 2),
+              Wrap(alignment: WrapAlignment.spaceBetween, spacing: 12, children: [
+                Text('${_number(fund.monthsHeld)} of ${fund.months} months', style: small),
+                if (fund.left > 0)
+                  Text('${isShort ? 'Needs' : 'Save'} ${_money(isShort ? fund.needed : fund.monthly)} a month',
+                      style: isShort ? small.copyWith(color: p.badInk) : small),
+              ]),
+            ]),
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
 /// What to do first, with the reason. A step opens to the figures it comes from.
 class NextSteps extends StatefulWidget {
   const NextSteps(this.steps, {super.key, this.monthly = 0});
   final List<PlanStep> steps;
   final int monthly;
-
-  static String _number(double n) => n == n.roundToDouble() ? '${n.round()}' : '$n';
 
   @override
   State<NextSteps> createState() => _NextStepsState();
@@ -258,13 +327,9 @@ class _NextStepsState extends State<NextSteps> {
                   const SizedBox(width: 12),
                   Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
                     if (s.now > 0) amount(_money(s.now), 'now'),
-                    if (s.monthly > 0) amount(_money(s.monthly), s.kind == 'trim' ? 'less a month' : 'a month'),
+                    if (s.monthly > 0) amount(_money(s.monthly), const ['trim', 'cards'].contains(s.kind) ? 'less a month' : 'a month'),
                   ]),
                 ]),
-                if (s.progress != null) ...[
-                  const SizedBox(height: 4),
-                  ExcludeSemantics(child: _Track(value: s.progress!)),
-                ],
               ]),
             ),
             const SizedBox(width: 8),
@@ -272,11 +337,14 @@ class _NextStepsState extends State<NextSteps> {
           ]),
         );
 
+    // The emergency fund has its own place
+    final steps = [for (final s in widget.steps) if (s.kind != 'reserve') s];
+    if (steps.isEmpty) return const SizedBox.shrink();
     return _Section(
       title: 'Next steps',
       total: widget.monthly > 0 ? '${_money(widget.monthly)} a month to use' : null,
       child: AcctInset(children: [
-        for (final (i, s) in widget.steps.indexed)
+        for (final (i, s) in steps.indexed)
           _Opening(
             key: ValueKey('step-${s.title}'),
             isOpen: _open == s.title,
@@ -289,54 +357,46 @@ class _NextStepsState extends State<NextSteps> {
   }
 }
 
-/// Needs, wants and savings of this month, the last one or a usual one, each next to the month
-/// before and against the share it is measured by (the engine's PLAN_RULES: 50, 30 and 20 percent).
-/// A tap on one shows the entries counted in it, by category; for a usual month, what each month came to.
+/// Needs, wants and savings of one month, each next to the month before and against the share it is
+/// measured by (the engine's PLAN_RULES: 50, 30 and 20 percent). A tap on one shows the entries
+/// counted in it, by category.
 class WealthMonths extends StatefulWidget {
-  const WealthMonths(this.wealth, {super.key});
-  final Wealth wealth;
+  const WealthMonths({super.key, required this.shownMonth, required this.page});
+  final MoneyMonth? shownMonth;
+
+  /// The answer the month came in: another one means its entries may have changed.
+  final Object page;
 
   @override
   State<WealthMonths> createState() => _WealthMonthsState();
 }
 
 class _WealthMonthsState extends State<WealthMonths> {
-  static const _usual = 'usual';
-
-  String? _chosen, _open, _openGroup;
+  String? _open, _openGroup;
   bool _failed = false;
-  final _entries = <String, List<BreakdownEntry>>{};
+  List<BreakdownEntry>? _entries;
 
-  Wealth get _wealth => widget.wealth;
-
-  List<String> get _tabs => [
-        for (final m in [_last, _running]) ?m?.key,
-        if (_wealth.pattern != null) _usual,
-      ];
-  MoneyMonth? get _last => _wealth.months.where((m) => !m.isRunning).lastOrNull;
-  MoneyMonth? get _running => _wealth.months.where((m) => m.isRunning).firstOrNull;
-  String get _tab => _tabs.contains(_chosen) ? _chosen! : _tabs.first;
-  MoneyMonth? get _month => _wealth.months.where((m) => m.key == _tab).firstOrNull;
+  MoneyMonth? get _month => widget.shownMonth;
 
   @override
   void didUpdateWidget(WealthMonths old) {
     super.didUpdateWidget(old);
     // Read again once the page's figures changed
-    if (old.wealth != _wealth) {
-      _entries.clear();
-      if (_open != null && _tabs.isNotEmpty) _load();
+    if (old.page != widget.page) {
+      _entries = null;
+      if (_open != null) _load();
     }
   }
 
   Future<void> _load() async {
-    final month = _month, page = _wealth;
-    if (month == null || _entries.containsKey(month.key)) return;
+    final page = widget.page, month = _month;
+    if (month == null || _entries != null) return;
     _failed = false;
     try {
       final list = await context.read<BudgetProvider>().api.getBreakdownEntries(month.year, month.month);
-      if (mounted && page == _wealth) setState(() => _entries[month.key] = list);
+      if (mounted && page == widget.page) setState(() => _entries = list);
     } catch (_) {
-      if (mounted && page == _wealth) setState(() => _failed = true);
+      if (mounted && page == widget.page) setState(() => _failed = true);
     }
   }
 
@@ -348,52 +408,33 @@ class _WealthMonthsState extends State<WealthMonths> {
     if (_open != null) _load();
   }
 
-  static String _nameOf(String key) => monthNameOf(key);
-
   @override
   Widget build(BuildContext context) {
-    if (_tabs.isEmpty) return const SizedBox.shrink();
     final month = _month;
-    final shown = month?.split ?? _wealth.pattern!;
+    if (month == null) return const SizedBox.shrink();
+    final shown = month.split;
     return _Section(
       title: 'Needs, wants and saved',
-      total: '${_money(shown.income)} in',
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (_tabs.length > 1) ...[
-          Switcher.of(
-            value: _tab,
-            options: [for (final t in _tabs) (t, t == _usual ? 'Usual' : _nameOf(t), null)],
-            keyPrefix: 'wealth-month',
-            semanticsLabel: 'Month',
-            onChanged: (t) => setState(() {
-              _chosen = t;
-              _open = _openGroup = null;
-              _failed = false;
-            }),
-          ),
-          const SizedBox(height: 10),
-        ],
-        AcctInset(children: [
-          _part('Needs', month, shown, (s) => s.needs, shown.needsShare, 50),
-          _part('Wants', month, shown, (s) => s.wants, shown.wantsShare, 30),
-          _part('Saved', month, shown, (s) => s.saved, shown.savedShare, 20, atLeast: true),
-        ]),
+      total: '${monthNameOf(month.key)} · ${_money(shown.income)} in',
+      child: AcctInset(children: [
+        _part('Needs', month, (s) => s.needs, shown.needsShare, 50),
+        _part('Wants', month, (s) => s.wants, shown.wantsShare, 30),
+        _part('Saved', month, (s) => s.saved, shown.savedShare, 20, atLeast: true),
       ]),
     );
   }
 
-  Widget _part(String name, MoneyMonth? month, MoneyPattern shown, int Function(MoneyPattern) of, int? share, int mark, {bool atLeast = false}) {
+  Widget _part(String name, MoneyMonth month, int Function(MoneyPattern) of, int? share, int mark, {bool atLeast = false}) {
     final p = context.palette;
     final isOff = share != null && (atLeast ? share < mark : share > mark);
     final isOpen = _open == name;
-    final isLoading = isOpen && month != null && !_failed && !_entries.containsKey(month.key);
-    // A usual month is set against the last one, any other against the one before it
-    final before = month != null ? month.before : (_last == null ? null : (key: _last!.key, end: '', isSameDays: false, split: _last!.split));
+    final isLoading = isOpen && !_failed && _entries == null;
+    final shown = month.split, before = month.before;
     String? compared;
     if (before != null) {
       final diff = of(shown) - of(before.split);
       compared = '${_money(of(before.split))} '
-          '${before.isSameDays ? 'by ${formatDisplayDate(before.end, includeWeekday: false)}' : 'in ${_nameOf(before.key)}'} '
+          '${before.isSameDays ? 'by ${formatDisplayDate(before.end, includeWeekday: false)}' : 'in ${monthNameOf(before.key)}'} '
           '(${diff == 0 ? 'same' : '${diff > 0 ? '+' : '−'}${_money(diff.abs())}'})';
     }
     final small = AppTypography.inter(fontSize: 12, color: p.textMuted);
@@ -402,7 +443,7 @@ class _WealthMonthsState extends State<WealthMonths> {
       isOpen: isOpen,
       onTap: () => _toggle(name),
       // It unfolds once there is something in it, so it opens at its full height
-      inside: isLoading ? null : _Inside(children: _insideOf(name, month, of)),
+      inside: isLoading ? null : _Inside(children: _insideOf(name, month)),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -430,12 +471,9 @@ class _WealthMonthsState extends State<WealthMonths> {
     );
   }
 
-  List<Widget> _insideOf(String name, MoneyMonth? month, int Function(MoneyPattern) of) {
-    if (month == null) {
-      return [for (final m in _wealth.months.reversed) if (!m.isRunning) _lineRow(context, _plain(_nameOf(m.key), of(m.split)))];
-    }
+  List<Widget> _insideOf(String name, MoneyMonth month) {
     final s = month.split;
-    final entries = _entries[month.key];
+    final entries = _entries;
     return [
       if (name == 'Saved') ...[
         _lineRow(context, _plain('Income', s.income)),
@@ -510,12 +548,42 @@ class _WealthMonthsState extends State<WealthMonths> {
   }
 }
 
-/// Savings, investments, assets and what is owed. [onAdd] and [onOpen] open the form.
+/// How a past month took its opening net cash to its closing one.
+class WealthChange extends StatelessWidget {
+  const WealthChange(this.close, {super.key});
+  final ({String on, int netCash, int opening, int saved, int income, int spent, int invested}) close;
+
+  @override
+  Widget build(BuildContext context) {
+    // Card spending leaves net cash when it is billed, not on the day it is spent
+    final rest = close.saved - (close.income - close.spent - close.invested);
+    return AcctSection(
+      title: 'What changed',
+      child: AcctInset(children: [
+        for (final (label, amount, isTotal) in [
+          ('Started with', close.opening, false),
+          ('Income', close.income, false),
+          ('Spent', -close.spent, false),
+          if (close.invested != 0) ('Invested', -close.invested, false),
+          if (rest != 0) ('Card bill timing', rest, false),
+          ('Ended with', close.netCash, true),
+        ])
+          Padding(padding: const EdgeInsets.symmetric(horizontal: 14), child: _lineRow(context, _plain(label, amount), isTotal: isTotal)),
+      ]),
+    );
+  }
+}
+
+/// Savings, investments, assets, what was sold and what is owed. [onAdd] and [onOpen] open the form.
 class WealthLists extends StatelessWidget {
-  const WealthLists(this.wealth, {super.key, required this.onAdd, required this.onOpen});
+  const WealthLists(this.wealth, {super.key, required this.onAdd, required this.onOpen, required this.onMove, required this.onOpenMove});
   final Wealth wealth;
   final ValueChanged<HoldingKind> onAdd;
   final ValueChanged<Holding> onOpen;
+
+  /// Opens the entry sheet: 'buy', 'sell' or 'payout' for a holding, or a move to change.
+  final void Function(String action, Holding holding) onMove;
+  final void Function(HoldingMove move, Holding holding) onOpenMove;
 
   @override
   Widget build(BuildContext context) {
@@ -530,11 +598,13 @@ class WealthLists extends StatelessWidget {
           title: h.name,
           caption: [
             holdingTypeLabel(h.type),
+            if ((h.gain ?? 0) != 0) '${h.gain! > 0 ? '+' : '−'}${_money(h.gain!.abs())}',
             if (h.monthlyIncome > 0) 'pays ${_money(h.monthlyIncome)} a month',
-            if (h.rate != null) '${NextSteps._number(h.rate!)}%',
+            if (h.rate != null) '${_number(h.rate!)}%',
           ].join(' · '),
-          amount: _money(h.value),
-          onTap: () => onOpen(h),
+          amount: _money(h.isClosed ? h.gotBack : h.value),
+          onTap: h.kind == HoldingKind.loan ? () => onOpen(h) : null,
+          inside: h.kind == HoldingKind.loan ? null : _HoldingDetails(h, onMove: onMove, onOpenMove: onOpenMove, onEdit: onOpen),
         );
     Widget overdrawn(({String id, String name, bool isBank, int balance}) a) => _Row(
           key: ValueKey('wealth-account-${a.id}'),
@@ -582,8 +652,11 @@ class WealthLists extends StatelessWidget {
                 key: const ValueKey('wealth-logged'),
                 icon: WebIcons.trendingUp,
                 title: 'Logged in Transactions',
+                caption: wealth.logged.isEmpty ? null : {for (final l in wealth.logged) l.label}.join(', '),
                 amount: _money(sheet.loggedInvestments),
-                onTap: () => onAdd(HoldingKind.investment),
+                lines: wealth.logged,
+                link: 'Update value',
+                onLink: () => onAdd(HoldingKind.investment),
               ),
           ],
           add: 'Add an investment',
@@ -606,6 +679,13 @@ class WealthLists extends StatelessWidget {
           ],
           add: 'Add an asset',
           kind: HoldingKind.asset),
+      if (wealth.pastHoldings.isNotEmpty)
+        _Section(
+          title: 'Sold',
+          child: AcctInset(children: [
+            for (final h in wealth.pastHoldings) holding(h, h.kind == HoldingKind.asset ? WebIcons.banknote : WebIcons.trendingUp),
+          ]),
+        ),
       section(
           'You owe',
           sheet.owed,
@@ -631,17 +711,76 @@ class WealthLists extends StatelessWidget {
   }
 }
 
+const _actionLabels = {'buy': 'Bought', 'sell': 'Sold', 'payout': 'Paid you'};
+
+/// What went into an investment or asset, what came back, and the entries behind it.
+class _HoldingDetails extends StatefulWidget {
+  const _HoldingDetails(this.holding, {required this.onMove, required this.onOpenMove, required this.onEdit});
+  final Holding holding;
+  final void Function(String action, Holding holding) onMove;
+  final void Function(HoldingMove move, Holding holding) onOpenMove;
+  final ValueChanged<Holding> onEdit;
+
+  @override
+  State<_HoldingDetails> createState() => _HoldingDetailsState();
+}
+
+class _HoldingDetailsState extends State<_HoldingDetails> {
+  bool _all = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette, h = widget.holding;
+    final moves = _all ? h.moves : h.moves.take(5).toList();
+    final gain = h.gain ?? 0;
+    Widget action(String key, String label, VoidCallback onTap) =>
+        TextButton(key: ValueKey('holding-$key-${h.id}'), onPressed: onTap, child: Text(label));
+    return _Inside(children: [
+      if (h.putIn != null) _lineRow(context, _plain('Put in', h.putIn!)),
+      if (h.gotBack > 0) _lineRow(context, _plain('Taken out', h.gotBack)),
+      if (h.paid > 0) _lineRow(context, _plain('Paid you', h.paid)),
+      if (gain != 0) _lineRow(context, _plain(gain > 0 ? 'Gain' : 'Loss', gain.abs())),
+      if (moves.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.only(top: 14, bottom: 2),
+          child: Text('Entries', style: AppTypography.inter(fontSize: 12, fontWeight: FontWeight.w600, color: p.textMuted)),
+        ),
+      for (final m in moves)
+        InkWell(
+          key: ValueKey('holding-move-${m.id}'),
+          onTap: () => widget.onOpenMove(m, h),
+          child: _lineRow(context, (label: _actionLabels[m.action] ?? m.action, amount: m.amount, text: null, note: m.note.isEmpty ? null : m.note, date: null, on: m.date)),
+        ),
+      Wrap(children: [
+        if (h.moves.length > moves.length) action('all', 'All ${h.moves.length}', () => setState(() => _all = true)),
+        if (!h.isClosed) ...[
+          action('buy', 'Add money', () => widget.onMove('buy', h)),
+          action('sell', 'Take out', () => widget.onMove('sell', h)),
+          action('payout', 'Paid me', () => widget.onMove('payout', h)),
+        ],
+        action('edit', 'Edit', () => widget.onEdit(h)),
+      ]),
+    ]);
+  }
+}
+
 /// Like an [AcctRow], but the caption and the tap are optional. With [lines] it opens to what it is
 /// made of, ending in a way to the [link] tab.
 class _Row extends StatefulWidget {
-  const _Row({super.key, required this.icon, required this.title, this.caption, required this.amount, this.onTap, this.lines = const [], this.link});
+  const _Row({super.key, required this.icon, required this.title, this.caption, required this.amount, this.onTap, this.lines = const [], this.inside, this.link, this.onLink});
   final WebIconData icon;
   final String title;
   final String? caption;
   final String amount;
   final VoidCallback? onTap;
   final List<WealthLine> lines;
+
+  /// What it opens to when that is more than [lines].
+  final Widget? inside;
   final String? link;
+
+  /// What the link does instead of opening a tab.
+  final VoidCallback? onLink;
 
   @override
   State<_Row> createState() => _RowState();
@@ -653,7 +792,7 @@ class _RowState extends State<_Row> {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final _Row(:icon, :title, :caption, :amount, :onTap, :lines, :link) = widget;
+    final _Row(:icon, :title, :caption, :amount, :onTap, :lines, :inside, :link, :onLink) = widget;
     final row = Padding(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       child: Row(children: [
@@ -679,23 +818,23 @@ class _RowState extends State<_Row> {
         Text(amount, style: AppTypography.inter(fontSize: 14, fontWeight: FontWeight.w600, color: p.text)),
         SizedBox(
           width: 24,
-          child: onTap == null && lines.isEmpty
+          child: onTap == null && lines.isEmpty && inside == null
               ? null
               : Align(alignment: AlignmentDirectional.centerEnd, child: ExcludeSemantics(child: _Chevron(isOpen: _open))),
         ),
       ]),
     );
-    if (lines.isNotEmpty) {
+    if (lines.isNotEmpty || inside != null) {
       return _Opening(
         isOpen: _open,
         onTap: () => setState(() => _open = !_open),
-        inside: _Inside(children: [
+        inside: inside ?? _Inside(children: [
           for (final l in lines) _lineRow(context, l),
           if (link != null)
             TextButton(
               key: ValueKey('see-$title'),
-              onPressed: () => tabRequest.value = link,
-              child: Text('See ${link == 'Plan' ? link : link.toLowerCase()} ›'),
+              onPressed: onLink ?? () => tabRequest.value = link,
+              child: Text(onLink != null ? '$link ›' : 'See ${link == 'Plan' ? link : link.toLowerCase()} ›'),
             ),
         ]),
         child: row,

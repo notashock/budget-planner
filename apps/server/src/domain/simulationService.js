@@ -6,10 +6,11 @@ import { serialize } from '../utils/serializer.js';
 import { loadAccountTypeMap, attachAccountTypes } from '../utils/accountTypes.js';
 import { LedgerService } from './ledgerService.js';
 import { attachAccountOpeningsToMonth, resolveCurrentDay } from './monthHelpers.js';
+import { withOpenCycle } from './openCycle.js';
 import { PersonFundService } from './personFundService.js';
 import { CardService } from './cardService.js';
 import { safeError } from '../utils/safeError.js';
-import { localNow } from '../utils/clock.js';
+import { localNow, todayIso } from '../utils/clock.js';
 
 /**
  * Loads a user's goals for simulation. The engine only reserves money for open,
@@ -58,6 +59,7 @@ export function buildSimulationSettings({
     safetyFloor: month.safetyFloor,
     unplannedAllowance: month.unplannedAllowance || 0,
     currentDay,
+    todayDate: todayIso(),
     scale: 100,
     accounts: { bankAccounts: serialize(bankAccounts), wallets: serialize(wallets) },
     accountOpeningBalances: accountOpenings || [],
@@ -137,7 +139,7 @@ export async function loadBurnHistory(userId, month, count = 3) {
  * @param {{ currentDay?: number|null }} [opts] - override for today's day (defaults to the server clock)
  */
 export async function loadRecommenderInputs(userId, rawMonth, opts = {}) {
-  const month = await attachAccountOpeningsToMonth(rawMonth);
+  const month = await attachAccountOpeningsToMonth(rawMonth.nextSalary === undefined ? await withOpenCycle(userId, rawMonth) : rawMonth);
   const byMonth = (table) => and(eq(table.userId, userId), eq(table.monthId, month.id));
   const [rawItems, rawTransactions, rawTransfers, allAccounts, accountTypes, heldContext, cardContext, burnHistory, goals] = await Promise.all([
     db.query.items.findMany({ where: byMonth(schema.items) }),
@@ -183,7 +185,7 @@ export async function loadRecommenderInputs(userId, rawMonth, opts = {}) {
     transfers,
     accounts: serialize([...bankAccounts, ...wallets]),
     // Cycle dates let the recommender scan a salary cycle (26 Nov - 25 Dec) on its own days
-    period: { year: month.year, month: month.month, startDate: month.startDate, endDate: month.endDate }
+    period: { year: month.year, month: month.month, startDate: month.startDate, endDate: month.endDate, spendUntil: month.spendUntil, isWaiting: month.isWaiting }
   };
 }
 
@@ -225,7 +227,7 @@ export const SimulationService = {
     const simulation = simulate(
       buildSimulationSettings({ month, bankAccounts, wallets, accountOpenings, transfers, currentDay, heldContext, cardContext }),
       serialize(items),
-      { year: month.year, month: month.month, startDate: month.startDate, endDate: month.endDate },
+      { year: month.year, month: month.month, startDate: month.startDate, endDate: month.endDate, spendUntil: month.spendUntil, isWaiting: month.isWaiting },
       txsForSim,
       goals || [],
       serialize(transfers),

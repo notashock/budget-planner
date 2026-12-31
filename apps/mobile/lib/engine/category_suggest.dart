@@ -1,6 +1,7 @@
 import 'category_model.dart';
 
 final _wordsOnly = CategoryModel(const []);
+final _incomeWordsOnly = CategoryModel(const [], words: incomeWords);
 
 /// Category suggested for a spend or planned bill from its description, by the
 /// user's own [model] (ADR 0095). Before that has loaded: what the user picked
@@ -16,3 +17,6 @@ String? suggestCategory(
     model != null
         ? model.predict(description)?.category
         : remembered?.call(description) ?? _wordsOnly.predict(description)?.category;
+
+/// The income source suggested for a description, the same way; null when unsure.
+String? suggestIncomeSource(String description, {CategoryModel? model}) => (model ?? _incomeWordsOnly).predict(description)?.category;

@@ -1,4 +1,4 @@
-import { eq, and, asc, lte, gte } from 'drizzle-orm';
+import { eq, and, asc } from 'drizzle-orm';
 import { db, transactional } from '../db/index.js';
 import * as s from '../db/schema.js';
 import { validateUserAccount } from '../services/accountValidation.js';
@@ -6,7 +6,7 @@ import { assertTransferDate } from './entryDateRules.js';
 import { NotFoundError, ValidationError } from '../utils/errors.js';
 import { serialize } from '../utils/serializer.js';
 import { loadAccountTypeMap, attachAccountTypes } from '../utils/accountTypes.js';
-import { monthAfterSalary } from './monthHelpers.js';
+import { monthAfterSalary, monthCovering } from './monthHelpers.js';
 import { findMonth } from './monthLookup.js';
 import { assertMonthOpen } from './entryGuards.js';
 
@@ -38,16 +38,7 @@ async function resolveMonth(userId, body) {
     });
   }
   if (!month && date) {
-    month = await db.query.months.findFirst({
-      where: and(eq(s.months.userId, userId), lte(s.months.startDate, date), gte(s.months.endDate, date))
-    });
-  }
-  if (!month && date) {
-    // Calendar months created without explicit period dates
-    const [yr, mo] = String(date).split('-').map(Number);
-    if (yr && mo) {
-      month = await findMonth(userId, yr, mo);
-    }
+    month = await monthCovering(userId, date);
   }
   if (!month && body.year && body.month) {
     month = await findMonth(userId, Number(body.year), Number(body.month));

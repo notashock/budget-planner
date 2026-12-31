@@ -9,6 +9,7 @@ import { resolveCurrentDay } from './monthHelpers.js';
 import { loadRecommenderInputs } from './simulationService.js';
 import { localNow, pad, todayIso } from '../utils/clock.js';
 import { findMonth, findMonthById } from './monthLookup.js';
+import { withOpenCycle } from './openCycle.js';
 
 /**
  * Money a user without months can spend today: bank and wallet balances, less what
@@ -42,7 +43,7 @@ export const GoalExecution = {
    * Evaluates active purchase goals with strict priority reservation (ADR 0063).
    */
   async listGoals(userId, year, monthNum) {
-    const month = await findMonth(userId, year, monthNum);
+    const month = await withOpenCycle(userId, await findMonth(userId, year, monthNum));
 
     if (!month) {
       throw new NotFoundError(`Month ${year}-${monthNum} not found`);

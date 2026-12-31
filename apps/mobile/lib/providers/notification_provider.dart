@@ -4,11 +4,12 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../engine/daily_brief.dart';
+import '../models/salary_window.dart' show expectedSalaryDate;
 import '../models/simulation.dart';
 import '../services/notification_service.dart';
 import 'budget_provider.dart';
 
-/// The morning summary and bill reminders: the two switches and the morning
+/// The morning summary, bill and salary reminders: the switches and the morning
 /// time (Settings > Notifications), and setting them again whenever the current
 /// month's plan loads, so they carry the latest safe-to-spend and bills.
 class NotificationProvider extends ChangeNotifier {
@@ -18,6 +19,7 @@ class NotificationProvider extends ChangeNotifier {
 
   static const _keyMorning = 'budget_notify_morning';
   static const _keyBills = 'budget_notify_bills';
+  static const _keySalary = 'budget_notify_salary';
   static const _keyMorningMinutes = 'budget_notify_morning_minutes';
   static const _keyAsked = 'budget_notify_asked';
 
@@ -27,6 +29,7 @@ class NotificationProvider extends ChangeNotifier {
   bool get isSupported => NotificationService.isSupported;
   bool morningOn = true;
   bool billsOn = true;
+  bool salaryOn = true;
   int morningMinutes = 8 * 60;
 
   /// Android's own switch for this app; false until checked.
@@ -36,13 +39,14 @@ class NotificationProvider extends ChangeNotifier {
   SimulationResult? _scheduledFrom;
   Timer? _debounce;
 
-  BriefSettings get settings => BriefSettings(morningOn: morningOn, billsOn: billsOn, morningMinutes: morningMinutes);
+  BriefSettings get settings => BriefSettings(morningOn: morningOn, billsOn: billsOn, salaryOn: salaryOn, morningMinutes: morningMinutes);
 
   Future<void> init() async {
     if (!isSupported) return;
     final prefs = await SharedPreferences.getInstance();
     morningOn = prefs.getBool(_keyMorning) ?? true;
     billsOn = prefs.getBool(_keyBills) ?? true;
+    salaryOn = prefs.getBool(_keySalary) ?? true;
     morningMinutes = prefs.getInt(_keyMorningMinutes) ?? 8 * 60;
     notifyListeners();
   }
@@ -92,17 +96,27 @@ class NotificationProvider extends ChangeNotifier {
     if (month.isClosed || today.compareTo(period.start) < 0 || today.compareTo(period.end) > 0) return;
     _scheduledFrom = sim;
 
-    if (!morningOn && !billsOn) return _service.cancelAll();
+    if (!morningOn && !billsOn && !salaryOn) return _service.cancelAll();
     if (askPermission) await _askOnce();
 
-    await _service.replaceAll(planBriefs(
-      sim: sim,
-      now: now,
-      periodEnd: period.end,
-      currencySymbol: month.currencySymbol,
-      settings: settings,
-      showSafeSpend: b.userSettings['incomeMode'] != 'irregular',
-    ));
+    await _service.replaceAll([
+      ...planBriefs(
+        sim: sim,
+        now: now,
+        periodEnd: period.end,
+        currencySymbol: month.currencySymbol,
+        settings: settings,
+        showSafeSpend: b.userSettings['incomeMode'] != 'irregular',
+        month: month.raw,
+      ),
+      ...salaryBriefs(
+        expectedDate: expectedSalaryDate(month.raw),
+        now: now,
+        amount: month.incomeAmount,
+        currencySymbol: month.currencySymbol,
+        settings: settings,
+      ),
+    ]);
   }
 
   Future<void> _askOnce() async {
@@ -132,6 +146,7 @@ class NotificationProvider extends ChangeNotifier {
 
   Future<void> setMorning(bool on) => _save(() => morningOn = on, (p) => p.setBool(_keyMorning, on));
   Future<void> setBills(bool on) => _save(() => billsOn = on, (p) => p.setBool(_keyBills, on));
+  Future<void> setSalary(bool on) => _save(() => salaryOn = on, (p) => p.setBool(_keySalary, on));
   Future<void> setMorningMinutes(int minutes) =>
       _save(() => morningMinutes = minutes, (p) => p.setInt(_keyMorningMinutes, minutes));
 

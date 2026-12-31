@@ -16,6 +16,7 @@ import { MonthTransitions } from './monthTransitions.js';
 import { grownMinimumBalance, inheritedMinimumBalance } from './minimumBalance.js';
 import { localNow, pad, dateIso, todayIso } from '../utils/clock.js';
 import { findMonth } from './monthLookup.js';
+import { listOpenCycles, withOpenCycle } from './openCycle.js';
 
 // Re-exported for existing importers
 export { isHistoricalPastMonth, attachAccountOpeningsToMonth } from './monthHelpers.js';
@@ -109,12 +110,7 @@ export const MonthLifecycle = {
    * Lists all months for a user with account opening balances attached (Idempotent read)
    */
   async listMonths(userId) {
-    const monthsList = await db.query.months.findMany({
-      where: eq(s.months.userId, userId),
-      orderBy: [desc(s.months.year), desc(s.months.month)]
-    });
-
-    return Promise.all(monthsList.map(attachAccountOpeningsToMonth));
+    return Promise.all((await listOpenCycles(userId)).map(attachAccountOpeningsToMonth));
   },
 
   /**
@@ -122,13 +118,14 @@ export const MonthLifecycle = {
    */
   async getMonthDetails(userId, year, monthNum) {
     // Parallelize month header lookup and user account discovery
-    const [rawMonth, everyAccount] = await Promise.all([
-      findMonth(userId, year, monthNum),
+    const [cycles, everyAccount] = await Promise.all([
+      listOpenCycles(userId),
       db.query.accounts.findMany({
         where: eq(s.accounts.userId, userId),
         orderBy: [desc(s.accounts.isPrimary), asc(s.accounts.createdAt)]
       })
     ]);
+    const rawMonth = cycles.find((m) => m.year === Number(year) && m.month === Number(monthNum));
     const allAccounts = everyAccount.filter((a) => !a.isArchived);
 
     if (!rawMonth) {
@@ -560,7 +557,7 @@ export const MonthLifecycle = {
       .where(eq(s.months.id, existingMonth.id))
       .returning();
 
-    const month = await attachAccountOpeningsToMonth(updatedMonth);
+    const month = await attachAccountOpeningsToMonth(await withOpenCycle(userId, updatedMonth));
 
     const [items, transactions, transfers, allAccounts] = await Promise.all([
       db.query.items.findMany({ where: and(eq(s.items.userId, userId), eq(s.items.monthId, month.id)) }),
@@ -703,7 +700,7 @@ export const MonthLifecycle = {
       throw new ValidationError('Valid positive amount is required');
     }
 
-    const rawMonth = await findMonth(userId, year, monthNum);
+    const rawMonth = await withOpenCycle(userId, await findMonth(userId, year, monthNum));
     if (!rawMonth) throw new NotFoundError(`Month ${year}-${monthNum} not found`);
 
     // The period's own dates decide whether it is past, current or future (a salary cycle

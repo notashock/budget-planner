@@ -26,7 +26,7 @@ describe('/api/v1/wealth', () => {
     await ensureDatabaseInitialized();
     await syncHoldingsSchema(); // safe to run again
     app = createApp();
-    for (const who of ['asha', 'ravi']) {
+    for (const who of ['asha', 'ravi', 'mira']) {
       const reg = await request(app).post('/api/auth/register')
         .send({ email: `wealth_${who}_${Date.now()}@example.com`, password: 'Password123!' });
       people[who] = { id: reg.body.data.user.id, auth: { Authorization: `Bearer ${reg.body.data.token}` } };
@@ -48,12 +48,33 @@ describe('/api/v1/wealth', () => {
     });
   });
 
+  it('gives one past month: how it began and ended, and its split', async () => {
+    const [y, m] = monthStart(1).split('-').map(Number);
+    const empty = await call('mira', 'get', `/wealth/${y}/${m}`);
+    expect(empty.body.data).toEqual({ key: monthStart(1).slice(0, 7), month: null, close: null });
+    for (const body of [
+      { type: 'income', name: 'Pay', amount: 6000000, isIncome: true, category: 'Salary' },
+      { name: 'Shoes', amount: 1000000, category: 'Shopping' }
+    ]) {
+      const made = await call('mira', 'post', '/transactions', { ...body, date: monthStart(1), accountId: people.mira.accountId, status: 'successful' });
+      expect(made.status, JSON.stringify(made.body)).toBe(201);
+    }
+    const { month, close } = (await call('mira', 'get', `/wealth/${y}/${m}`)).body.data;
+    expect(month).toMatchObject({ income: 6000000, needs: 0, wants: 1000000, saved: 5000000 });
+    expect(close).toMatchObject({ income: 6000000, spent: 1000000, invested: 0, saved: 5000000 });
+    expect(close.netCash - close.opening).toBe(close.saved);
+    expect((await call('mira', 'get', `/wealth/${y}/13`)).status).toBe(400);
+    expect((await request(app).get(`/api/v1/wealth/${y}/${m}`)).status).toBe(401);
+  });
+
   it('adds, changes and removes holdings, and each answer is the whole page', async () => {
     const added = await add({ kind: 'asset', type: 'property', name: ' Flat ', value: 200000000, monthlyIncome: 1500000 });
     expect(added.status).toBe(201);
     expect(added.body.data.holdings).toEqual([{
       id: expect.any(String), kind: 'asset', type: 'property', name: 'Flat', value: 200000000,
-      valuedOn: todayIso(), monthlyIncome: 1500000, rate: null, includesLogged: false
+      valuedOn: todayIso(), monthlyIncome: 1500000, rate: null, includesLogged: false,
+      // Nothing known of its cost, and no entries yet (ADR 0101)
+      putIn: null, inIt: null, gotBack: 0, paid: 0, gain: null, isClosed: false, moves: []
     }]);
     const loan = await add({ kind: 'loan', type: 'home', name: 'Home loan', value: 120000000, rate: 8.5 });
     expect(loan.body.data.sheet).toMatchObject({ assets: 200000000, loans: 120000000, netWorth: 85000000, monthlyIncome: 1500000 });
@@ -97,12 +118,14 @@ describe('/api/v1/wealth', () => {
         { ...row, name: 'SIP', date, amount: 500000, category: 'Investment' }
       ];
     }));
-    const { sheet, pattern, plan } = await page('ravi');
+    const { sheet, pattern, plan, emergencyFund, details } = await page('ravi');
+    expect(emergencyFund).toMatchObject({ target: 9000000, have: 9500000, left: 0, monthly: 0, months: 3 });
+    expect(details.logged.map((l) => [l.label, l.amount])).toEqual([['SIP', 500000], ['SIP', 500000], ['SIP', 500000]]);
     expect(sheet).toMatchObject({ loggedInvestments: 1500000, investments: 1500000, inAccounts: 12500000 });
     expect(pattern).toMatchObject({ months: 3, income: 6000000, needs: 2000000, wants: 1000000, saved: 3000000, invested: 500000 });
-    // 95,000 past a usual month: 60,000 is the full reserve, the rest can be invested
-    expect(plan).toMatchObject({ reserveTarget: 6000000, reserveMonths: 3 });
-    expect(plan.steps).toEqual([expect.objectContaining({ kind: 'invest', now: 3500000, monthly: 3000000 })]);
+    // 95,000 past a usual month: 90,000 is the full emergency fund, the rest can be invested
+    expect(plan).toMatchObject({ reserveTarget: 9000000, reserveMonths: 3 });
+    expect(plan.steps).toEqual([expect.objectContaining({ kind: 'invest', now: 500000, monthly: 3000000 })]);
 
     // A holding that includes the logged SIPs replaces them
     const fund = await add({ kind: 'investment', type: 'mutual_fund', name: 'Index fund', value: 1700000, includesLogged: true }, 'ravi');

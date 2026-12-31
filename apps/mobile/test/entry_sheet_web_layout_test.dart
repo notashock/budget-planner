@@ -107,12 +107,12 @@ void main() {
     expect(chip().selected, isFalse);
   });
 
-  testWidgets('a new entry: Cancel, title and Add in the top bar; Spending tab first', (tester) async {
+  testWidgets('a new entry: Cancel, title and Add in the top bar; Spend tab first', (tester) async {
     await pumpSheet(tester, const UnifiedEntryModal());
     expect(find.text('Cancel'), findsOneWidget);
     expect(find.text('New spend'), findsOneWidget);
     expect(find.text('Add'), findsOneWidget);
-    expect(find.text('Spend'), findsOneWidget);
+    expect(find.descendant(of: find.byKey(const ValueKey('entry-refund-toggle')), matching: find.text('Spend')), findsOneWidget);
     expect(find.text('Add another'), findsOneWidget);
 
     await tapKey(tester, 'entry-refund-toggle');
@@ -120,11 +120,11 @@ void main() {
     expect(find.text('Refund'), findsOneWidget);
   });
 
-  testWidgets('income: its own quick amounts and the salary note, no salary card', (tester) async {
+  testWidgets('income: its own quick amounts, no note and no salary card', (tester) async {
     await pumpSheet(tester, const UnifiedEntryModal(initialType: EntryType.income));
     expect(find.text('New income'), findsOneWidget);
     expect(find.text('${moneySymbol}10k'), findsOneWidget);
-    expect(find.byKey(const ValueKey('entry-income-note')), findsOneWidget);
+    expect(find.byKey(const ValueKey('entry-income-note')), findsNothing);
     expect(find.text('SCHEDULED MONTHLY SALARY'), findsNothing);
     expect(find.text('INTO'), findsOneWidget);
   });

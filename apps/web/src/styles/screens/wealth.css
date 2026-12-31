@@ -47,7 +47,6 @@
 .wealth-step-caption { margin-top: 2px; font-size: var(--fs-caption); color: var(--text-muted); }
 .wealth-step-amounts { display: flex; flex-direction: column; align-items: flex-end; font-size: var(--fs-caption); color: var(--text-muted); white-space: nowrap; }
 .wealth-step-amounts strong { font-size: var(--fs-body); font-weight: 600; color: var(--text); }
-.wealth-step > .wealth-track { grid-column: 2 / -1; }
 
 .wealth-part { grid-template-columns: minmax(0, 1fr) auto 48px 12px; gap: 8px 12px; padding: 12px 14px; font-size: var(--fs-body); }
 .wealth-part-name { font-weight: 500; }
@@ -56,7 +55,7 @@
 .wealth-part-share.is-off { color: var(--bad-ink); }
 .wealth-part > .wealth-track, .wealth-part-note { grid-column: 1 / -1; }
 .wealth-part-note { display: flex; justify-content: space-between; gap: 12px; font-size: var(--fs-caption); color: var(--text-muted); }
-.acct-section .switcher { margin-bottom: 10px; }
+.wealth-part-note .is-off { color: var(--bad-ink); }
 
 /* What a row is made of, set into it */
 .wealth-inside { margin: 0 14px 14px; padding: 2px 12px; border-radius: var(--radius-md); background: var(--surface-subtle); }
@@ -71,6 +70,15 @@
 .wealth-group-name { min-width: 0; overflow-wrap: anywhere; font-weight: 500; }
 .wealth-inside .bd-entries { max-height: none; padding-left: 12px; border-top: 1px solid var(--border-subtle); font-size: var(--fs-sm); }
 .wealth-link { width: 100%; padding: 10px 0; border-width: 1px 0 0; background: none; color: var(--brand); font: inherit; font-size: var(--fs-sm); font-weight: 600; text-align: left; cursor: pointer; }
+.wealth-moves-title { margin: 0; padding: 14px 0 2px; font-size: var(--fs-caption); font-weight: 600; color: var(--text-muted); }
+.wealth-lines + .wealth-moves-title { border-top: 1px solid var(--border); }
+.wealth-moves > li { padding: 0; }
+.wealth-moves button { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; width: 100%; padding: 9px 0; border: none; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.wealth-moves button:focus-visible { outline: none; box-shadow: inset var(--focus-ring); }
+.wealth-moves button > span { min-width: 0; overflow-wrap: anywhere; color: var(--text-secondary); }
+.wealth-links { display: flex; flex-wrap: wrap; gap: 0 20px; }
+.wealth-lines + .wealth-links { border-top: 1px solid var(--border); }
+.wealth-links .wealth-link { width: auto; border: none; }
 .wealth-none { margin: 0; padding: 9px 0; font-size: var(--fs-sm); color: var(--text-muted); }
 
 .wealth-track { position: relative; display: block; height: 6px; border-radius: var(--radius-xs); background: var(--surface-subtle); }
@@ -82,3 +90,4 @@
 .holding-delete { padding: 10px; border: none; background: none; color: var(--bad-ink); font: inherit; font-weight: 600; cursor: pointer; }
 .wealth-failed { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .holding-type .app-select-value { margin-left: auto; }
+.wealth-change { padding: 2px 14px; }

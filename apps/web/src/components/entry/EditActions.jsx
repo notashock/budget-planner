@@ -32,7 +32,7 @@ export function EditSummary({
 
 /** Pick another type for the entry being edited. */
 export function ConvertMenu({
-  initialItem, onConvertEntry, mode, amount, accountId, description, date, place, tag, setShowConvert
+  initialItem, onConvertEntry, mode, amount, accountId, description, date, place, tag, setShowConvert, onInvest
 }) {
   return (
     <div className="inline-confirm convert-menu" role="group" aria-label="Change type to" data-testid="convert-menu">
@@ -62,6 +62,10 @@ export function ConvertMenu({
             {label}
           </button>
         ))}
+        {/* The same entry, put into an investment or asset */}
+        {mode === 'log' && initialItem.amount > 0 && initialItem.origin !== 'goal' && (
+          <button type="button" className="btn-subtle" onClick={() => { setShowConvert(false); onInvest(); }}>Investment</button>
+        )}
       </div>
       <span className="field-hint">The {mode === 'income' ? 'income' : 'spend'} is replaced once the new entry is saved.</span>
     </div>

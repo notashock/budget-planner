@@ -216,11 +216,12 @@ function MonthView({ month, months, onSelect, plan, accountId, currencySymbol, i
           <FactList title="Suggested for next month" facts={[month.suggestedEveryday && { label: 'Everyday spending', value: money(month.suggestedEveryday) }]} />
           {plan && (
             <FactList
-              title="Rest of this month"
+              title={plan.isCycle ? 'Until the next salary' : 'Rest of this month'}
               facts={[
                 { label: 'Still to pay', value: money(plan.billsLeft) },
-                { label: 'Lowest balance', value: money(plan.lowestBalance), note: plan.lowestDate ? formatDisplayDate(plan.lowestDate, false) : null, isBad: plan.lowestBalance < plan.safetyFloor },
-                { label: 'Month-end balance', value: money(plan.endBalance) }
+                // How far these go is not known while the salary is awaited
+                !plan.isWaiting && { label: 'Lowest balance', value: money(plan.lowestBalance), note: plan.lowestDate ? formatDisplayDate(plan.lowestDate, false) : null, isBad: plan.lowestBalance < plan.safetyFloor },
+                !plan.isWaiting && { label: plan.isCycle ? 'Balance before salary' : 'Month-end balance', value: money(plan.endBalance) }
               ]}
             />
           )}

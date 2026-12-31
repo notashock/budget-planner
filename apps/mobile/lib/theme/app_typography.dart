@@ -19,6 +19,22 @@ class AppTypography {
     });
   }
 
+  /// Styles already made: a row asks for the same few each time it is built,
+  /// and GoogleFonts looks the font up again on every call.
+  static final _styles = <(double, FontWeight, Color?, double, double?, bool), TextStyle>{};
+
+  static TextStyle _inter(double size, FontWeight weight, Color? color, double spacing, double? height, bool tabular) {
+    if (_styles.length > 500) _styles.clear(); // colours that animate make many
+    return _styles[(size, weight, color, spacing, height, tabular)] ??= GoogleFonts.inter(
+      fontSize: size,
+      fontWeight: weight,
+      color: color,
+      letterSpacing: spacing,
+      height: height,
+      fontFeatures: tabular ? const [FontFeature.tabularFigures()] : null,
+    );
+  }
+
   // Sans-serif / Inter styles
   static TextStyle inter({
     double fontSize = 13.0,
@@ -27,15 +43,7 @@ class AppTypography {
     // Not null: a null would inherit Material's wider default spacing
     double letterSpacing = 0,
     double? height,
-  }) {
-    return GoogleFonts.inter(
-      fontSize: fontSize,
-      fontWeight: fontWeight,
-      color: color,
-      letterSpacing: letterSpacing,
-      height: height,
-    );
-  }
+  }) => _inter(fontSize, fontWeight, color, letterSpacing, height, false);
 
   // Amounts: Inter with tabular figures
   static TextStyle mono({
@@ -45,16 +53,7 @@ class AppTypography {
     // Not null: a null would inherit Material's wider default spacing
     double letterSpacing = 0,
     double? height,
-  }) {
-    return GoogleFonts.inter(
-      fontSize: fontSize,
-      fontWeight: fontWeight,
-      color: color,
-      letterSpacing: letterSpacing,
-      height: height,
-      fontFeatures: const [FontFeature.tabularFigures()],
-    );
-  }
+  }) => _inter(fontSize, fontWeight, color, letterSpacing, height, true);
 
   // Common Typography Hierarchy
   static TextStyle hero({Color? color}) => GoogleFonts.inter(

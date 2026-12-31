@@ -14,13 +14,16 @@ export function Section({ title, total = null, children }) {
   );
 }
 
-/** The figures behind a row, as the server words them: { label, amount | text, note?, date? }. */
+/** A day, with its year unless it is this one. */
+export const dayOf = (iso) => `${formatDisplayDate(iso, false)}${iso.slice(0, 4) === String(new Date().getFullYear()) ? '' : ` ${iso.slice(0, 4)}`}`;
+
+/** The figures behind a row, as the server words them: { label, amount | text, note?, date?, on? }. */
 export function Lines({ lines, money, link = null, onLink = null }) {
   return (
     <>
       <ul className="wealth-lines">
-        {lines.map(({ label, amount, text, note, date, isTotal }, i) => {
-          const small = [note, date && `by ${formatDisplayDate(date, false)}${date.slice(0, 4) === String(new Date().getFullYear()) ? '' : ` ${date.slice(0, 4)}`}`].filter(Boolean).join(' · ');
+        {lines.map(({ label, amount, text, note, date, on, isTotal }, i) => {
+          const small = [note, date && `by ${dayOf(date)}`, on && dayOf(on)].filter(Boolean).join(' · ');
           return (
             <li key={`${label}-${i}`} className={isTotal ? 'is-total' : undefined}>
               <span>{label}{small && <small>{small}</small>}</span>
