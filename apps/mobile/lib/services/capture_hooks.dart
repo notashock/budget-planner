@@ -5,7 +5,9 @@ import '../engine/category_book.dart';
 import '../engine/category_model.dart';
 import '../providers/auth_provider.dart';
 import '../providers/budget_provider.dart';
+import '../screens/account_security_screen.dart';
 import '../screens/detections_screen.dart';
+import 'api_service.dart';
 import 'capture_service.dart';
 import 'category_learner.dart';
 import 'entry_memory.dart';
@@ -31,6 +33,8 @@ Future<void> onShellOpened(BuildContext context, {bool firstOpen = false}) async
   finishGmail().then((message) {
     if (message != null) messenger?.showSnackBar(SnackBar(content: Text(message)));
   });
+  final auth = context.read<AuthProvider?>();
+  if (auth != null) _finishConnectingGoogle(auth, messenger, Navigator.of(context));
   final capture = CaptureService.instance;
   if (!capture.isSupported) return;
   final target = await capture.takeLaunchTarget();
@@ -43,4 +47,18 @@ Future<void> onShellOpened(BuildContext context, {bool firstOpen = false}) async
   if (userId == null) return;
   final cats = await captureCategories(context.read<BudgetProvider>());
   await capture.syncOnOpen(userId: userId, quickCategories: cats.quick, knownCategories: cats.known);
+}
+
+/// Back from connecting Google (Settings): says how it went, or asks for the password.
+Future<void> _finishConnectingGoogle(AuthProvider auth, ScaffoldMessengerState? messenger, NavigatorState navigator) async {
+  void say(String text) => messenger?.showSnackBar(SnackBar(content: Text(text)));
+  try {
+    final connected = await auth.finishConnectingGoogle();
+    if (connected == true) say('Google connected');
+    if (connected == false && navigator.mounted) {
+      await navigator.push<void>(MaterialPageRoute(builder: (_) => const AccountSecurityScreen(AccountChange.google)));
+    }
+  } on ApiException catch (e) {
+    say(e.message);
+  }
 }

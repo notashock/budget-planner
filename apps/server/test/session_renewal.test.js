@@ -77,7 +77,8 @@ describe('Sign-in rules', () => {
     await request(app).post('/api/auth/logout-everywhere').set('Authorization', `Bearer ${data(reg).token}`);
 
     const cancelled = await me(tokenFrom(8, { ...claims, sessionVersion: 0 }));
-    expect(data(cancelled)).toEqual({ user: null });
+    expect(data(cancelled).user).toBeNull();
+    expect(data(cancelled).settings).toBeUndefined();
     expect(cookieFrom(cancelled)).toBeUndefined();
 
     const renewed = data(await me(tokenFrom(8, { ...claims, sessionVersion: 1 }))).token;

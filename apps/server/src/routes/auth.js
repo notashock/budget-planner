@@ -12,13 +12,15 @@ import { serialize } from '../utils/serializer.js';
 import { sharedRateLimitStore } from '../middleware/rateLimitStore.js';
 import { safeError } from '../utils/safeError.js';
 import {
-  createUser, endLogins, hashPassword, isDuplicate, isValidEmail, normalizeEmail, passwordProblem, publicUser, startLogin
+  createUser, endLogins, googleSignInEnabled, hashPassword, isDuplicate, isValidEmail, normalizeEmail, passwordProblem, publicUser, startLogin
 } from '../utils/credentials.js';
 import { mailer } from '../services/mailer.js';
 import { authEmailRouter, codeSendLimits, sendSignupCode } from './authEmail.js';
+import { authGoogleRouter } from './authGoogle.js';
 
 export const authRouter = express.Router();
 authRouter.use(authEmailRouter);
+authRouter.use('/google', authGoogleRouter);
 
 const DAY_SEC = 24 * 60 * 60;
 
@@ -133,8 +135,8 @@ authRouter.post('/login', loginLimiter, loginEmailLimiter, async (req, res) => {
     const user = await db.query.users.findFirst({
       where: eq(s.users.email, normalizedEmail)
     });
-    const isValid = await bcrypt.compare(password, user ? user.passwordHash : NO_ACCOUNT_HASH);
-    if (!user || !isValid) {
+    const isValid = await bcrypt.compare(password, user?.passwordHash || NO_ACCOUNT_HASH);
+    if (!user?.passwordHash || !isValid) {
       return res.status(401).json({ error: 'Invalid credentials' });
     }
 
@@ -166,19 +168,22 @@ authRouter.post('/logout-everywhere', requireAuth, async (req, res) => {
   }
 });
 
+// With nobody signed in, what the sign-in screen can offer
+const nobody = () => ({ user: null, google: { available: googleSignInEnabled() } });
+
 // Current User & Settings
 authRouter.get('/me', async (req, res) => {
   try {
     const auth = resolveAuthUser(req);
     if (!auth || !auth.userId || !isValidUuid(auth.userId)) {
-      return res.json({ user: null });
+      return res.json(nobody());
     }
 
     const user = await db.query.users.findFirst({
       where: eq(s.users.id, auth.userId)
     });
     if (!user) {
-      return res.json({ user: null });
+      return res.json(nobody());
     }
 
     const userSettings = await db.query.settings.findFirst({

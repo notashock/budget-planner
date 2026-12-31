@@ -14,6 +14,7 @@ import { AppToast } from './components/AppToast.jsx';
 import { SettleSheet, needsPayDetails } from './components/SettleSheet.jsx';
 import { CancelGoalSheet } from './components/CancelGoalSheet.jsx';
 import { AuthScreen } from './components/AuthScreen.jsx';
+import { takeGoogleReturn } from './utils/googleReturn.js';
 import { ProfileSheet } from './components/ProfileSheet.jsx';
 import { AccountSecuritySheet } from './components/AccountSecuritySheet.jsx';
 import { ErrorBoundary } from './components/ErrorBoundary.jsx';
@@ -288,18 +289,45 @@ export default function App() {
     setSessionError('');
     return api.getMe()
       .then((res) => {
+        setGoogleAvailable(Boolean((res.user || res).google?.available));
         if (res.user) {
           setUser(res.user);
           setSettings(res.settings);
         }
+        return res.user;
       })
       .catch((err) => {
         if (err?.status !== 401) setSessionError(err?.message || 'Could not reach the server.');
       })
       .finally(() => setAuthLoading(false));
   };
+  // Continue with Google (ADR 0107)
+  const [googleAvailable, setGoogleAvailable] = useState(false);
+  const [googleAsk, setGoogleAsk] = useState(null); // { email, ticket }: the password is needed to connect
+  const finishGoogle = async (back) => {
+    let result = null;
+    let problem = '';
+    try {
+      result = await api.finishGoogle(back);
+    } catch (err) {
+      problem = err?.message || 'Google sign-in failed';
+    }
+    const ask = result?.needsPassword ? { email: result.email, ticket: result.ticket } : null;
+    setGoogleAsk(ask);
+    setSessionNotice(problem); // the sign-in screen reads it as it opens
+    if (!(await checkSession())) return;
+    setSessionNotice('');
+    if (ask) setAccountSheet('google');
+    else if (problem || result.connected) {
+      setToast({ id: Date.now(), message: problem || 'Google connected', failed: Boolean(problem) });
+    }
+  };
+  const openGoogle = async (start) => window.location.assign((await start()).url);
+
   useEffect(() => {
-    checkSession();
+    const back = takeGoogleReturn();
+    if (back) finishGoogle(back);
+    else checkSession();
   }, []);
 
   // Back from Google's screens (/?gmail=connected or failed)
@@ -665,9 +693,31 @@ export default function App() {
   const handleConfirmRegister = async (details) => enterAccount(await api.confirmRegister(details));
   const handleResetPassword = async (details) => enterAccount(await api.resetPassword(details));
 
-  const handleChangePassword = async (currentPassword, newPassword) => {
-    await api.changePassword(currentPassword, newPassword);
-    setToast({ id: Date.now(), message: 'Password changed' });
+  const handleChangePassword = async (currentPassword, newPassword, code) => {
+    const { user: changed } = await api.changePassword(currentPassword, newPassword, code);
+    setUser((u) => ({ ...u, ...changed }));
+    setToast({ id: Date.now(), message: code ? 'Password set' : 'Password changed' });
+  };
+
+  const handleLinkGoogle = async (password) => {
+    const res = await api.linkGoogle(googleAsk.ticket, password);
+    setGoogleAsk(null);
+    if (!user) return enterAccount(res);
+    // Another tab may have signed in as someone else meanwhile
+    if (res.user.id !== user.id) return window.location.reload();
+    setUser((u) => ({ ...u, ...res.user }));
+    return setToast({ id: Date.now(), message: 'Google connected' });
+  };
+
+  const handleDisconnectGoogle = async () => {
+    const { user: changed } = await api.disconnectGoogle();
+    setUser((u) => ({ ...u, ...changed }));
+    setToast({ id: Date.now(), message: 'Google disconnected' });
+  };
+
+  const handleOpenAccount = (kind) => {
+    if (kind !== 'google' || user.google?.email) return setAccountSheet(kind);
+    return openGoogle(api.connectGoogle).catch((err) => setToast({ id: Date.now(), message: err?.message || 'Could not open Google', failed: true }));
   };
 
   const handleConfirmEmail = async (code) => {
@@ -730,7 +780,7 @@ export default function App() {
   const handleLogoutEverywhere = async () => {
     if (!(await confirm({
       title: 'Sign out everywhere?',
-      message: "Every phone and browser signed in to your account is signed out, including this one. You'll need your email and password to sign back in.",
+      message: "Every phone and browser signed in to your account is signed out, including this one. You'll need to sign in again.",
       confirmLabel: 'Sign out everywhere',
       danger: true
     }))) return;
@@ -1391,6 +1441,9 @@ export default function App() {
         onConfirmRegister={handleConfirmRegister}
         onForgotPassword={api.forgotPassword}
         onResetPassword={handleResetPassword}
+        onGoogle={googleAvailable ? () => openGoogle(api.startGoogle) : null}
+        googleAsk={googleAsk}
+        onLinkGoogle={handleLinkGoogle}
         notice={sessionNotice}
       />
     );
@@ -1458,7 +1511,7 @@ export default function App() {
       onOpenSalarySafeline={() => setIsSalarySafelineOpen(true)}
       onLogout={handleLogout}
       onLogoutEverywhere={handleLogoutEverywhere}
-      onOpenAccount={setAccountSheet}
+      onOpenAccount={handleOpenAccount}
       onOpenDetected={() => setDetectedOpen(true)}
       onOpenProfile={() => setProfileOpen(true)}
       loadProfile={api.getProfile}
@@ -1764,7 +1817,11 @@ export default function App() {
       <AccountSecuritySheet
         kind={accountSheet}
         user={user}
-        onClose={() => setAccountSheet(null)}
+        googleAsk={googleAsk}
+        onClose={() => { setAccountSheet(null); setGoogleAsk(null); }}
+        onSendPasswordCode={() => api.forgotPassword(user.email)}
+        onLinkGoogle={handleLinkGoogle}
+        onDisconnectGoogle={handleDisconnectGoogle}
         onChangePassword={handleChangePassword}
         onRequestEmail={api.requestEmailChange}
         onConfirmEmail={handleConfirmEmail}

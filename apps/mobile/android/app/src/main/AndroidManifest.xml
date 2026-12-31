@@ -40,13 +40,15 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
-            <!-- Back from Google's permission page in the browser (lib/services/gmail_link.dart).
-                 Any app can open this link; the server only accepts one it signed for this user. -->
+            <!-- Back from Google's pages in the browser: bank emails (lib/services/gmail_link.dart) and
+                 sign-in (lib/services/google_sign_in.dart). Any app can open these links; the server
+                 only accepts one it signed for this user, or whose secret this app holds. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
                 <category android:name="android.intent.category.BROWSABLE"/>
                 <data android:scheme="budgetplanner" android:host="gmail"/>
+                <data android:scheme="budgetplanner" android:host="signin"/>
             </intent-filter>
             <!-- MainActivity reads the link itself; Flutter would take it for a page name. -->
             <meta-data android:name="flutter_deeplinking_enabled" android:value="false"/>

@@ -447,6 +447,15 @@ export async function syncEmailCodesSchema() {
   `);
 }
 
+/** A connected Google account, and accounts without a password (ADR 0107). Nullable columns only. Idempotent. */
+export async function syncGoogleSignInSchema() {
+  await pool.query(`
+    ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "google_email" text;
+    ALTER TABLE "users" ALTER COLUMN "password_hash" DROP NOT NULL;
+    ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "google_sub" text CONSTRAINT "users_google_sub_unique" UNIQUE;
+  `);
+}
+
 /** Profiles and following (ADR 0094). Only adds tables. Idempotent. */
 export async function syncProfilesSchema() {
   await pool.query(`
@@ -829,6 +838,7 @@ export async function runMigrations() {
     await syncSessionVersionSchema();
     await syncEmailCodesSchema();
     await syncGmailSchema();
+    await syncGoogleSignInSchema();
     await syncProfilesSchema();
     await syncHoldingsSchema();
     await syncHoldingMovesSchema();
@@ -890,6 +900,7 @@ export async function readSchemaState() {
       EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'users' AND column_name = 'session_version') AS has_session_version,
       EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'users' AND column_name = 'email_verified_at') AS has_email_codes,
       EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'gmail_connections') AS has_gmail_connections,
+      EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'users' AND column_name = 'google_sub') AS has_google_sign_in,
       EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'follow_records') AS has_profiles,
       EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'holdings') AS has_holdings,
       EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'transactions' AND column_name = 'holding_at') AS has_holding_moves,
@@ -978,6 +989,10 @@ export async function ensureDatabaseInitialized() {
         if (!state.has_gmail_connections) {
           console.log('[DevOps Auto-Init] Adding the Gmail connections table...');
           await syncGmailSchema();
+        }
+        if (!state.has_google_sign_in) {
+          console.log('[DevOps Auto-Init] Adding the Google sign-in columns...');
+          await syncGoogleSignInSchema();
         }
         if (!state.has_profiles) {
           console.log('[DevOps Auto-Init] Adding the profile and follow tables...');

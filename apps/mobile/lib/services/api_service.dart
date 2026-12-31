@@ -330,13 +330,36 @@ class ApiService {
 
   /// Signs out every other device and stops their SMS capture; this one gets a
   /// new login and keeps its own capture, [captureTokenId].
-  Future<Map<String, dynamic>> changePassword(String current, String next, {String? captureTokenId}) =>
-      _authPost('password/change', {'currentPassword': current, 'newPassword': next, 'captureTokenId': ?captureTokenId});
+  /// [code]: emailed by [forgotPassword], instead of [current] for an account that has no password.
+  Future<Map<String, dynamic>> changePassword(String current, String next, {String? code, String? captureTokenId}) =>
+      _authPost('password/change',
+          {'currentPassword': current, 'newPassword': next, 'code': ?code, 'captureTokenId': ?captureTokenId});
 
   Future<Map<String, dynamic>> requestEmailChange(String newEmail, String password) =>
       _authPost('email/change', {'newEmail': _email(newEmail), 'password': password});
 
   Future<Map<String, dynamic>> confirmEmailChange(String code) => _authPost('email/confirm', {'code': code});
+
+  // Continue with Google (ADR 0107)
+
+  Future<bool> googleAvailable() async {
+    final data = await _request('GET', '/api/auth/google');
+    return data is Map && data['available'] == true;
+  }
+
+  /// Google's page. [connect]: for the account that is signed in, not to sign in.
+  Future<String> startGoogle({required bool connect, required String challenge}) async =>
+      '${(await _authPost(connect ? 'google/connect' : 'google/start', {'from': 'app', 'challenge': challenge}))['url']}';
+
+  /// A login, the `connected` user, or `needsPassword` with the `email` and the `ticket` for [linkGoogle].
+  Future<Map<String, dynamic>> finishGoogle({required String code, required String state, required String verifier}) =>
+      _authPost('google/finish', {'code': code, 'state': state, 'verifier': verifier});
+
+  Future<Map<String, dynamic>> linkGoogle(String ticket, String password) =>
+      _authPost('google/link', {'ticket': ticket, 'password': password});
+
+  Future<Map<String, dynamic>> disconnectGoogle() async =>
+      Map<String, dynamic>.from(await _request('DELETE', '/api/auth/google'));
 
   Future<void> logout() async {
     try {

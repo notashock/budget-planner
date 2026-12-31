@@ -37,7 +37,7 @@ class _AppLockScreenState extends State<AppLockScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Sign out?'),
-        content: const Text("You'll need your email and password to sign back in."),
+        content: const Text("You'll need to sign in again."),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
           FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Sign out')),

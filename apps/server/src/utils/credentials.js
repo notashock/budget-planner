@@ -53,13 +53,21 @@ export function endLogins(userId, changes = {}, keepCaptureToken = null) {
 
 /** The user as both apps see it. */
 export const publicUser = (user) => ({
-  id: user.id, _id: user.id, email: user.email, emailVerified: Boolean(user.emailVerifiedAt)
+  id: user.id,
+  _id: user.id,
+  email: user.email,
+  emailVerified: Boolean(user.emailVerifiedAt),
+  hasPassword: Boolean(user.passwordHash),
+  // `available`: this server offers Google sign-in. `email`: the connected Google account, or null
+  google: { available: googleSignInEnabled(), email: user.googleEmail || null }
 });
 
-/** A new user with default settings. Throws 23505 when the email is taken. */
-export async function createUser(email, passwordHash, { emailVerifiedAt = null } = {}) {
+export const googleSignInEnabled = () => Boolean(config.googleSignIn.clientId && config.googleSignIn.clientSecret);
+
+/** A new user with default settings. `more`: other columns. Throws 23505 when the email is taken. */
+export async function createUser(email, passwordHash, more = {}) {
   return withTransaction(async () => {
-    const [user] = await db.insert(s.users).values({ email, passwordHash, emailVerifiedAt }).returning();
+    const [user] = await db.insert(s.users).values({ ...more, email, passwordHash }).returning();
     await db.insert(s.settings).values({
       userId: user.id,
       defaultIncomeAmount: 0,

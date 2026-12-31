@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../services/api_service.dart';
 import '../services/capture_service.dart';
+import '../services/google_sign_in.dart';
 import '../services/storage_service.dart';
 
 class AuthProvider with ChangeNotifier {
@@ -143,6 +144,92 @@ class AuthProvider with ChangeNotifier {
     }
   }
 
+  // Continue with Google (ADR 0107)
+
+  /// The server offers it. Asked when the sign-in screen opens.
+  bool get googleAvailable => _googleAvailable;
+  bool _googleAvailable = false;
+
+  /// Google came back, and this account's password is needed to connect it.
+  ({String email, String ticket})? get googleAsk => _googleAsk;
+  ({String email, String ticket})? _googleAsk;
+
+  /// The account connected to this user: its address, or null.
+  String? get googleEmail => (_user?['google'] as Map?)?['email'] as String?;
+  bool get canConnectGoogle => (_user?['google'] as Map?)?['available'] == true;
+
+  /// False only for someone who signed up with Google and set none.
+  bool get hasPassword => _user?['hasPassword'] != false;
+
+  Future<void> loadGoogle() async {
+    try {
+      final available = await _api.googleAvailable();
+      if (available == _googleAvailable) return;
+      _googleAvailable = available;
+      notifyListeners();
+    } catch (_) {
+      // Offline or an older server: email and password are still there
+    }
+  }
+
+  /// Opens Google's page in the browser. [finishGoogle] goes on when the user is back.
+  Future<bool> startGoogle() => _signIn(() async {
+        await openGoogle(connect: false, api: _api);
+        return {};
+      });
+
+  /// Finishes a sign-in the user just came back from; nothing when they didn't.
+  Future<void> finishGoogle() async {
+    final back = await takeGoogleReturn(connect: false);
+    if (back == null) return;
+    await _signIn(() async {
+      final res = await _api.finishGoogle(code: back.code, state: back.state, verifier: back.verifier);
+      _keepAsk(res);
+      return res;
+    });
+  }
+
+  void _keepAsk(Map<String, dynamic> res) =>
+      _googleAsk = res['needsPassword'] == true ? (email: '${res['email']}', ticket: '${res['ticket']}') : null;
+
+  void forgetGoogleAsk() {
+    _googleAsk = null;
+    notifyListeners();
+  }
+
+  /// The password that was asked for: connects Google and signs in.
+  Future<bool> signInLinkingGoogle(String password) => _signIn(() async {
+        final res = await _api.linkGoogle(_googleAsk!.ticket, password);
+        _googleAsk = null;
+        return res;
+      });
+
+  // These throw an [ApiException] when the server refuses; the login stays.
+
+  Future<void> startConnectingGoogle() => openGoogle(connect: true, api: _api);
+
+  /// Null: the user didn't come from there. False: [googleAsk] now waits for the password.
+  Future<bool?> finishConnectingGoogle() async {
+    final back = await takeGoogleReturn(connect: true);
+    if (back == null) return null;
+    final res = await _api.finishGoogle(code: back.code, state: back.state, verifier: back.verifier);
+    _keepAsk(res);
+    if (_googleAsk != null) return false;
+    await _keepUser(res);
+    notifyListeners();
+    return true;
+  }
+
+  Future<void> linkGoogle(String password) async {
+    await _keepUser(await _api.linkGoogle(_googleAsk!.ticket, password));
+    forgetGoogleAsk();
+  }
+
+  Future<void> disconnectGoogle() async {
+    await _keepUser(await _api.disconnectGoogle());
+    notifyListeners();
+  }
+
   Future<void> _keepUser(Map<String, dynamic> res) async {
     _user = Map<String, dynamic>.from(res['user'] as Map);
     await StorageService.setUser(_user);
@@ -155,11 +242,14 @@ class AuthProvider with ChangeNotifier {
   }
 
   /// These throw an [ApiException] when the server refuses; the login stays.
-  Future<void> changePassword(String current, String next) async {
+  /// [code]: from [sendPasswordCode], when the account has no password yet.
+  Future<void> changePassword(String current, String next, {String? code}) async {
     final capture = await CaptureService.instance.tokenId();
-    await _keepUser(await _api.changePassword(current, next, captureTokenId: capture));
+    await _keepUser(await _api.changePassword(current, next, code: code, captureTokenId: capture));
     notifyListeners();
   }
+
+  Future<void> sendPasswordCode() => _api.forgotPassword('${_user?['email']}');
 
   /// Emails a code to [newEmail]; the account moves there on [confirmEmailChange].
   Future<void> requestEmailChange(String newEmail, String password) => _api.requestEmailChange(newEmail, password);
