@@ -40,6 +40,16 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- Back from Google's permission page in the browser (lib/services/gmail_link.dart).
+                 Any app can open this link; the server only accepts one it signed for this user. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="budgetplanner" android:host="gmail"/>
+            </intent-filter>
+            <!-- MainActivity reads the link itself; Flutter would take it for a page name. -->
+            <meta-data android:name="flutter_deeplinking_enabled" android:value="false"/>
         </activity>
         <!-- SMS capture: buttons on the "log this debit?" prompt (capture/CaptureActionReceiver.kt).
              The SMS receiver itself is in src/sms/AndroidManifest.xml. -->
