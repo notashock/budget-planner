@@ -416,6 +416,27 @@ export async function syncSessionVersionSchema() {
   await pool.query(`ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "session_version" integer DEFAULT 0 NOT NULL;`);
 }
 
+/**
+ * Gmail connections for bank emails (ADR 0105). Only adds a table. Idempotent. The lock is held for
+ * the whole query: two servers starting together would otherwise both create it, and one would fail.
+ */
+export async function syncGmailSchema() {
+  await pool.query(`
+    SELECT pg_advisory_xact_lock(hashtextextended('schema:gmail_connections', 0));
+    CREATE TABLE IF NOT EXISTS "gmail_connections" (
+      "user_id" uuid PRIMARY KEY REFERENCES "users"("id") ON DELETE CASCADE,
+      "email" text NOT NULL,
+      "refresh_token_enc" text NOT NULL,
+      "status" text DEFAULT 'active' NOT NULL,
+      "connected_at" timestamp with time zone DEFAULT now() NOT NULL,
+      "checked_until" timestamp with time zone DEFAULT now() NOT NULL,
+      "last_checked_at" timestamp with time zone,
+      CONSTRAINT "chk_gmail_status" CHECK (status IN ('active', 'broken'))
+    );
+    ALTER TABLE "gmail_connections" ENABLE ROW LEVEL SECURITY;
+  `);
+}
+
 /** Email codes and when an email was confirmed (ADR 0092). Only adds a table and a nullable column. Idempotent. */
 export async function syncEmailCodesSchema() {
   await pool.query(`
@@ -721,6 +742,7 @@ export const CORE_APP_TABLES = [
   'card_statements',
   'idempotency_keys',
   'email_codes',
+  'gmail_connections',
   'profiles',
   'follows',
   'follow_records',
@@ -811,6 +833,7 @@ export async function runMigrations() {
     await syncDetectionTransferSchema();
     await syncSessionVersionSchema();
     await syncEmailCodesSchema();
+    await syncGmailSchema();
     await syncProfilesSchema();
     await syncHoldingsSchema();
     await syncHoldingMovesSchema();
@@ -871,6 +894,7 @@ export async function readSchemaState() {
       EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'detections' AND column_name = 'location_lng') AS has_detection_transfer_columns,
       EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'users' AND column_name = 'session_version') AS has_session_version,
       EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'users' AND column_name = 'email_verified_at') AS has_email_codes,
+      EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'gmail_connections') AS has_gmail_connections,
       EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'follow_records') AS has_profiles,
       EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'holdings') AS has_holdings,
       EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'transactions' AND column_name = 'holding_at') AS has_holding_moves,
@@ -955,6 +979,10 @@ export async function ensureDatabaseInitialized() {
         if (!state.has_email_codes) {
           console.log('[DevOps Auto-Init] Adding the email codes table and column...');
           await syncEmailCodesSchema();
+        }
+        if (!state.has_gmail_connections) {
+          console.log('[DevOps Auto-Init] Adding the Gmail connections table...');
+          await syncGmailSchema();
         }
         if (!state.has_profiles) {
           console.log('[DevOps Auto-Init] Adding the profile and follow tables...');
