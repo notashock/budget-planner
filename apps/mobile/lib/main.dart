@@ -14,6 +14,7 @@ import 'providers/user_scope.dart';
 import 'services/capture_hooks.dart';
 import 'theme/app_theme.dart';
 import 'theme/app_typography.dart';
+import 'modals/scan_pay_sheet.dart';
 import 'screens/auth_screen.dart';
 import 'screens/onboarding_screen.dart';
 import 'screens/plan_screen.dart';
@@ -212,6 +213,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       context.read<UpdateProvider?>()?.autoCheck();
       // Bank SMS capture: open a tapped prompt's inbox, keep the phone's capture current.
       onShellOpened(context, firstOpen: true);
+      // A UPI payment that Android closed the app in the middle of.
+      ScanPay.resume(context);
     });
     WidgetsBinding.instance.addObserver(this);
     tabRequest.addListener(_showRequestedTab);

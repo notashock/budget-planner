@@ -106,6 +106,8 @@ dependencies {
     // SMS capture: background sends to the server (capture/CaptureSendWorker.kt)
     implementation("androidx.work:work-runtime:2.10.1")
     implementation("androidx.core:core:1.13.1")
+    // Scan and pay: Google's code scanner, run by Play services (UpiPay.kt)
+    implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
     // Kotlin parser vs the server corpus (src/test, AlertParserTest)
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")

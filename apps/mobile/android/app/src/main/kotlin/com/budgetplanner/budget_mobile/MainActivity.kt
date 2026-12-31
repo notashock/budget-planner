@@ -26,6 +26,7 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterFragmentActivity() {
     // SMS capture: what the tapped notification asked to open ("inbox"), read once by Flutter.
     private var launchTarget: String? = null
+    private val upiPay = UpiPay(this)
     private var permissionCallback: ((Boolean) -> Unit)? = null
 
     private val permissionRequest = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
@@ -180,6 +181,8 @@ class MainActivity : FlutterFragmentActivity() {
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "budget_planner/app_update")
             .setMethodCallHandler(AppUpdater(applicationContext))
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "budget_planner/upi").setMethodCallHandler(upiPay)
 
         // SMS capture (docs/SMS_EMAIL_CAPTURE_PLAN.md, lib/services/capture_service.dart)
         val capture = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "budget_planner/capture")
