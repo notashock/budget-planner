@@ -17,8 +17,7 @@ class StorageService {
   static const String keyMonthCache = 'budget_month_cache_v1';
   static const String keyUser = 'budget_user';
 
-  /// Scan and pay (upi_service.dart): the UPI app used last, and a payment still to be answered.
-  static const String keyUpiApp = 'budget_upi_app';
+  /// Scan and pay (upi_service.dart): a payment still to be answered.
   static const String keyPendingPayment = 'budget_upi_pending';
 
   /// The build's server. Only a test build can pick another in the app. Set per build:

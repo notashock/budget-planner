@@ -36,32 +36,22 @@ abstract final class UpiService {
   static Future<String?> scan() => _channel.invokeMethod<String>('scan');
 
   /// The UPI apps on this phone, read again each time so new ones just appear.
-  /// The one used last comes first.
+  /// Always in the same order, so a habit doesn't tap the wrong one.
   static Future<List<UpiApp>> apps() async {
     final rows = await _channel.invokeListMethod<Map<Object?, Object?>>('apps') ?? const [];
-    final last = (await SharedPreferences.getInstance()).getString(StorageService.keyUpiApp);
-    final apps = [
+    return [
       for (final r in rows) UpiApp(package: r['package']! as String, name: r['name']! as String, icon: r['icon'] as Uint8List?),
-    ]..sort((a, b) {
-        if (a.package == last) return -1;
-        if (b.package == last) return 1;
-        return a.name.toLowerCase().compareTo(b.name.toLowerCase());
-      });
-    return apps;
+    ]..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
   }
 
   /// Opens [link] on [app]'s payment page and waits for the user to come back.
   static Future<UpiResult> pay(UpiApp app, String link) async {
-    await _remember(app);
     final reply = await _channel.invokeMethod<String>('pay', {'package': app.package, 'link': link});
     return readReply(reply);
   }
 
   /// Opens [app] itself, for a payee it won't take from another app.
-  static Future<bool> open(UpiApp app) async {
-    await _remember(app);
-    return await _channel.invokeMethod<bool>('open', app.package) ?? false;
-  }
+  static Future<bool> open(UpiApp app) async => await _channel.invokeMethod<bool>('open', app.package) ?? false;
 
   /// `txnId=…&responseCode=00&Status=SUCCESS&txnRef=…` (UPI linking spec).
   @visibleForTesting
@@ -73,9 +63,6 @@ abstract final class UpiService {
       _ => UpiResult.unknown,
     };
   }
-
-  static Future<void> _remember(UpiApp app) async =>
-      (await SharedPreferences.getInstance()).setString(StorageService.keyUpiApp, app.package);
 
   /// Kept on the phone while the UPI app is open: Android may close this app meanwhile.
   static Future<void> setPending(PendingPayment? payment) async {

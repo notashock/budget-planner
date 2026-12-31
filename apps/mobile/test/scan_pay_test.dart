@@ -81,8 +81,8 @@ void main() {
     expect(amountIn(tester), '250');
     expect(find.text('Corner Shop'), findsWidgets);
     expect(await UpiService.pending(), isNull);
-    // The app used last leads the next time
-    expect((await UpiService.apps()).first.package, 'app.two');
+    // The order never changes
+    expect([for (final a in await UpiService.apps()) a.package], ['app.one', 'app.two']);
   });
 
   testWidgets('no amount in the QR: it has to be typed', (tester) async {

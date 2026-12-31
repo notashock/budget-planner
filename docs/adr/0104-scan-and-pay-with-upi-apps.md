@@ -18,7 +18,7 @@ What is allowed:
 - **Payee:** `engine/upi_qr.dart` reads UPI links, Bharat QR, a bare UPI ID and an Indian mobile number. A merchant code, or a UPI ID shaped like a known shop provider's, makes it a shop. Everything else is a person.
 - **Shop:** the scanned link opens in the chosen app. Only a missing or changeable amount is written into it. A signed link is never changed.
 - **Person or phone number:** the UPI ID or number is copied and the app is opened. We don't send a link that has to be refused, and never dress a person up as a shop.
-- **Apps:** read from Android on every scan (`UpiPay.kt`), so a new one just appears. The one used last comes first.
+- **Apps:** read from Android on every scan (`UpiPay.kt`), so a new one just appears. They keep one order, so a habit doesn't tap the wrong one.
 - **Afterwards:** a success opens the entry sheet filled in; a failure says so; anything else asks whether it went through. Saving stays the user's tap. The open payment is kept on the phone, so the question survives Android closing the app, and goes away on sign-out.
 
 ## Consequences
