@@ -53,6 +53,21 @@ describe('CardsPanel', () => {
     })));
   });
 
+  it('leaves the rest unbilled when the bank billed less, unless told to log it', async () => {
+    api.getCards.mockResolvedValue([draftCard]);
+    api.confirmCardStatement.mockResolvedValue({});
+    render(<CardsPanel bankAccounts={[bank]} />);
+    fireEvent.click(await screen.findByRole('button', { name: /^Visa/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm' }));
+    fireEvent.change(await screen.findByLabelText(/Bill amount/), { target: { value: '1500' } });
+    expect(screen.getByRole('button', { name: /Just update the bill/ })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.submit(screen.getByTestId('confirm-bill-form'));
+    await waitFor(() => expect(api.confirmCardStatement).toHaveBeenCalledWith('s1', expect.objectContaining({
+      statementAmount: 150000,
+      logChargesDifference: false
+    })));
+  });
+
   it('pays the full open bill from the chosen account', async () => {
     api.getCards.mockResolvedValue([{ ...draftCard, openBill: { ...draftCard.openBill, isDraft: false }, statements: [{ ...draftCard.statements[0], isDraft: false }] }]);
     api.payCardStatement.mockResolvedValue({});

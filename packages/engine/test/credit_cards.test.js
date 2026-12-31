@@ -145,6 +145,21 @@ describe('a confirmed bill', () => {
     expect(r.cardUnbilled).toBe(200000);
   });
 
+  it('sets nothing aside for a draft: it is unbilled until the user generates it (ADR 0104)', () => {
+    const draft = { statementId: 'st2', remaining: 1000000, dueDate: '2026-11-25', isDraft: true };
+    const r = run([swipe('s1', 200000, '2026-11-05')], [card({ openingOutstanding: 800000, openBill: draft })]);
+    expect(r.cardReserve).toBe(0);
+    expect(r.cardUnbilled).toBe(1000000);
+    expect(r.events.some((e) => e.itemType === 'card-bill')).toBe(false);
+
+    // An earlier bill the user did generate is still owed meanwhile
+    const generatedBill = { statementId: 'st1', remaining: 300000, dueDate: '2026-11-15' };
+    const both = run([swipe('s1', 200000, '2026-11-05')], [card({ openingOutstanding: 800000, openBill: draft, generatedBill })]);
+    expect(both.cardReserve).toBe(300000);
+    expect(both.cardUnbilled).toBe(700000);
+    expect(both.events.find((e) => e.itemType === 'card-bill')).toMatchObject({ amount: -300000, date: '2026-11-15', statementId: 'st1' });
+  });
+
   it('sets everything owed aside in a period that has not started', () => {
     const r = run([], [card({ openingOutstanding: 300000 })], { currentDay: 0 });
     expect(r.cardReserve).toBe(300000);

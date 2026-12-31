@@ -237,7 +237,8 @@ class SplitBar extends StatelessWidget {
 
   Color _colour(AppPalette p, String key) => switch (key) {
         'committed' || 'held' => p.indigo,
-        'cards' => p.accent,
+        'cards' => p.cyan,
+        'everyday' => p.accent,
         'floor' => p.borderStrong,
         'goals' => p.goal,
         'free' => p.good,
@@ -251,7 +252,7 @@ class SplitBar extends StatelessWidget {
         color: _colour(p, key),
         child: switch (key) {
           'floor' => CustomPaint(painter: _Pattern(p.textMuted, dots: false)),
-          'cards' => Center(child: FractionallySizedBox(widthFactor: 1, heightFactor: 0.3, child: ColoredBox(color: p.surface))),
+          'cards' || 'everyday' => Center(child: FractionallySizedBox(widthFactor: 1, heightFactor: 0.3, child: ColoredBox(color: p.surface))),
           'held' => CustomPaint(painter: _Pattern(p.surface.withValues(alpha: 0.6), dots: true)),
           _ => null,
         },

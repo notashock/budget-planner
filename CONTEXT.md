@@ -61,11 +61,11 @@ Spending on a credit card. It counts as an expense on the swipe day and raises w
 _Avoid_: Card expense deferral, pending card debit.
 
 **Card Liability**:
-What is owed on all credit cards today, in two parts. The billed part is set aside from Safe-to-Spend, so paying the bill leaves Safe-to-Spend unchanged. The unbilled part belongs to the next bill: it is shown as a notice on Plan and never set aside or taken off net worth (ADR 0083).
+What is owed on all credit cards today, in two parts. The billed part is set aside from Safe-to-Spend, so paying the bill leaves Safe-to-Spend unchanged. The unbilled part is everything no generated bill holds, also after the bill date until the user generates the bill (ADR 0104): it is shown as a notice on Plan and never set aside or taken off net worth (ADR 0083).
 _Avoid_: Card balance reserve, credit hold.
 
 **Card Statement (Bill)**:
-A bill generated on the card's bill generation day from the card's own entries, as a draft the user confirms or corrects to match the bank. A higher bank amount can be logged as card charges, a lower one as a card credit. Due on the user's due day after the bill date.
+A bill generated on the card's bill generation day from the card's own entries, as a draft. It takes in new entries until the user generates (confirms) it, correcting it to match the bank if needed; until then an earlier bill stays the one owed. A higher bank amount can be logged as card charges, a lower one as a card credit. Due on the user's due day after the bill date.
 _Avoid_: Auto bill, invoice, card EMI.
 
 **Card Bill Payment**:

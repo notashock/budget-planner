@@ -28,11 +28,15 @@ export function clockContext(req, res, next) {
  * never to store a timestamp.
  */
 export function localNow() {
-  const now = new Date();
+  return localTime(new Date());
+}
+
+/** A stored instant, shifted the same way: for the user's calendar date of it. */
+export function localTime(instant) {
   const offset = store.getStore()?.offset;
-  if (offset == null) return now;
-  const serverOffset = -now.getTimezoneOffset();
-  return new Date(now.getTime() + (offset - serverOffset) * 60_000);
+  if (offset == null) return instant;
+  const serverOffset = -instant.getTimezoneOffset();
+  return new Date(instant.getTime() + (offset - serverOffset) * 60_000);
 }
 
 export function pad(n) {

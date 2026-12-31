@@ -189,6 +189,12 @@ export function scoreCardPayability({
   };
 }
 
+/** The bill owed on a card: the one the user generated. A draft waiting to be generated is unbilled (ADR 0104). */
+export function owedBill(card) {
+  if (card.generatedBill !== undefined) return card.generatedBill;
+  return card.openBill?.isDraft ? null : card.openBill || null;
+}
+
 /**
  * Splits what is owed on a card into the part already billed (a bill to set aside
  * for) and the part that will only be on the next bill (ADR 0083). A payment

@@ -336,7 +336,7 @@ class _ConfirmBillModalState extends State<ConfirmBillModal> {
   late final TextEditingController _amount;
   final _minimum = TextEditingController();
   late DateTime _dueDate = DateTime.tryParse(widget.statement.dueDate) ?? DateTime.now();
-  bool _logDiff = true;
+  bool? _logChoice;
   bool _saving = false;
   String? _error;
 
@@ -357,6 +357,9 @@ class _ConfirmBillModalState extends State<ConfirmBillModal> {
   }
 
   int get _diff => toMinorUnits(num.tryParse(_amount.text) ?? 0) - widget.statement.computedAmount;
+
+  /// Less than the app's figure is usually spending the bank has not billed yet: it stays unbilled.
+  bool get _logDiff => _logChoice ?? _diff > 0;
 
   /// [payNext] is "Confirm & pay": the sheet closes with 'pay' so the card list opens the pay sheet.
   Future<void> _save({bool payNext = false}) async {
@@ -394,7 +397,7 @@ class _ConfirmBillModalState extends State<ConfirmBillModal> {
       return InkWell(
         key: ValueKey('bill-diff-${value ? 'log' : 'keep'}'),
         borderRadius: BorderRadius.circular(8),
-        onTap: () => setState(() => _logDiff = value),
+        onTap: () => setState(() => _logChoice = value),
         child: Container(
           width: double.infinity,
           margin: const EdgeInsets.only(top: 8),

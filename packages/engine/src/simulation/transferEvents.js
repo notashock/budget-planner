@@ -1,4 +1,5 @@
 import { clampDayToMonth } from '../calendar.js';
+import { owedBill } from '../cardPayability.js';
 import { normalizeId } from './shared.js';
 
 /**
@@ -104,7 +105,7 @@ export function addCardBillEvents({
   // 5b. Confirmed card bills not yet paid: a projected cash outflow on the due date
   // (skip if a planned card-bill transaction already represents this statement)
   creditCards.forEach((card, cardIndex) => {
-    const bill = card.openBill;
+    const bill = owedBill(card);
     const remaining = Math.max(0, Math.round(Number(bill?.remaining) || 0));
     if (!bill || remaining <= 0 || !bill.dueDate) return;
     const hasPlannedBill = (transactions || []).some((tx) => (
