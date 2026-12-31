@@ -113,7 +113,7 @@ describe('Wealth', () => {
     fireEvent.click(await screen.findByRole('button', { name: /Logged in Transactions.*Tax saver, Index SIP.*₹20,000/ }));
     expect(onOpenEntry).not.toHaveBeenCalled();
     expect(region('Investments').getByText('4 Sep 2020').closest('li')).toHaveTextContent('Tax saver4 Sep 2020₹15,000');
-    fireEvent.click(region('Investments').getByRole('button', { name: /Update value/ }));
+    fireEvent.click(region('Investments').getByRole('button', { name: 'Update value' }));
     expect(onOpenEntry).toHaveBeenCalledWith('invest', { invest: { action: 'own', kind: 'investment' } });
   });
 

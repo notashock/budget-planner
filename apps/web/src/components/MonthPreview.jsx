@@ -46,7 +46,7 @@ function incomeParts({ income, bills, everyday, invested }) {
   const left = income - bills - everyday - invested;
   const parts = [
     { key: 'bills', label: 'Bills', className: 'alloc-committed', amount: bills },
-    { key: 'everyday', label: 'Everyday', className: 'alloc-cards', amount: everyday },
+    { key: 'everyday', label: 'Everyday', className: 'alloc-everyday', amount: everyday },
     { key: 'invested', label: 'Invested', className: 'alloc-goals', amount: invested },
     { key: 'left', label: 'Left over', className: 'alloc-free', amount: left }
   ].filter((p) => p.amount > 0);

@@ -189,7 +189,7 @@ void main() {
     expect(find.text('Index SIP'), findsNWidgets(2));
     expect(find.text('4 Sep 2020'), findsOneWidget);
     expect(find.byType(InvestForm), findsNothing);
-    await tester.tap(find.text('Update value ›'));
+    await tester.tap(find.byTooltip('Update value'));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('invest-logged')), findsOneWidget);
     expect(tester.widget<Switch>(find.byKey(const ValueKey('invest-logged'))).value, isTrue);
@@ -280,7 +280,7 @@ void main() {
     expect(find.text('Logged in Transactions'), findsOneWidget);
     await tester.tap(find.text('Index fund'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Edit'));
+    await tester.tap(find.byTooltip('Edit'));
     await tester.pumpAndSettle();
     expect(find.text('Edit investment'), findsOneWidget);
     expect(find.text('120000'), findsOneWidget);
@@ -328,7 +328,7 @@ void main() {
     final fb = await open(tester, page: withMoves());
     await tester.tap(find.text('Index fund'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Take out'));
+    await tester.tap(find.byTooltip('Take out'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const ValueKey('invest-amount')), '6000');
     await tester.pumpAndSettle();
@@ -386,7 +386,7 @@ void main() {
     fb.onWrite = (_) async => http.Response(jsonEncode({'status': 'error', 'error': {'code': 'X', 'message': 'Not now'}}), 422);
     await tester.tap(find.text('Scooter'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Edit'));
+    await tester.tap(find.byTooltip('Edit'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('holding-delete')));
     await tester.pumpAndSettle();

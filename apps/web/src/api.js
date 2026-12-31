@@ -277,11 +277,29 @@ export const api = {
     return data;
   },
   // Signs out every other device; the server gives this one a new cookie
-  changePassword: (currentPassword, newPassword) =>
-    request('/api/auth/password/change', { method: 'POST', body: JSON.stringify({ currentPassword, newPassword }) }),
+  // `code` instead of the current password, for an account that has none
+  changePassword: (currentPassword, newPassword, code) =>
+    request('/api/auth/password/change', { method: 'POST', body: JSON.stringify({ currentPassword, newPassword, code }) }),
   requestEmailChange: (newEmail, password) =>
     request('/api/auth/email/change', { method: 'POST', body: JSON.stringify({ newEmail, password }) }),
   confirmEmailChange: (code) => request('/api/auth/email/confirm', { method: 'POST', body: JSON.stringify({ code }) }),
+  // Continue with Google (ADR 0107). The next two answer { url } of Google's page.
+  startGoogle: () => request('/api/auth/google/start', { method: 'POST', body: '{}' }),
+  connectGoogle: () => request('/api/auth/google/connect', { method: 'POST', body: '{}' }),
+  // Both can sign in. finishGoogle may instead answer { needsPassword, email, ticket } for linkGoogle.
+  finishGoogle: async (body) => {
+    const data = await request('/api/auth/google/finish', { method: 'POST', body: JSON.stringify(body) });
+    authEpoch += 1;
+    clearApiCache();
+    return data;
+  },
+  linkGoogle: async (ticket, password) => {
+    const data = await request('/api/auth/google/link', { method: 'POST', body: JSON.stringify({ ticket, password }) });
+    authEpoch += 1;
+    clearApiCache();
+    return data;
+  },
+  disconnectGoogle: () => request('/api/auth/google', { method: 'DELETE' }),
   login: async (email, password) => {
     const data = await request('/api/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) });
     authEpoch += 1;

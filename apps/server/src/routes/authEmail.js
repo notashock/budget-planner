@@ -23,7 +23,7 @@ export const authEmailRouter = express.Router();
 const WRONG_CODE = 'That code is wrong or has expired';
 const MINUTE = 60 * 1000;
 
-const limiter = (name, windowMs, max, message, options = {}) => rateLimit({
+export const limiter = (name, windowMs, max, message, options = {}) => rateLimit({
   windowMs,
   max,
   standardHeaders: true,
@@ -36,7 +36,7 @@ const limiter = (name, windowMs, max, message, options = {}) => rateLimit({
 });
 
 const TOO_MANY_CODES = 'Too many codes were asked for. Please try again later.';
-const TOO_MANY_TRIES = 'Too many tries. Please try again later.';
+export const TOO_MANY_TRIES = 'Too many tries. Please try again later.';
 const askedEmail = (req) => normalizeEmail(req.body?.newEmail ?? req.body?.email) || 'no-email';
 
 /** Before anything that sends a code. */
@@ -46,7 +46,7 @@ export const codeSendLimits = [
 ];
 const codeTryLimit = limiter('code-try-ip', 15 * MINUTE, 20, TOO_MANY_TRIES);
 // A login left open must not become a way to guess the password. After requireAuth.
-const passwordTryLimit = limiter('password-try', 15 * MINUTE, 10, TOO_MANY_TRIES, {
+export const passwordTryLimit = limiter('password-try', 15 * MINUTE, 10, TOO_MANY_TRIES, {
   keyGenerator: (req) => req.userId,
   skipSuccessfulRequests: true
 });
@@ -55,14 +55,14 @@ const signupKey = (email) => `signup:${email}`;
 const resetKey = (email) => `reset:${email}`;
 const changeKey = (userId) => `email:${userId}`;
 
-const findByEmail = (email) => db.query.users.findFirst({ where: eq(s.users.email, email) });
-const findById = (id) => db.query.users.findFirst({ where: eq(s.users.id, id) });
+export const findByEmail = (email) => db.query.users.findFirst({ where: eq(s.users.email, email) });
+export const findById = (id) => db.query.users.findFirst({ where: eq(s.users.id, id) });
 
 const codeText = (code, why) =>
   `${code} is your Budget Planner code. ${why}\n\nIt works for ${CODE_MINUTES} minutes. If you didn't ask for it, ignore this email and don't share the code.`;
 
 /** Runs a handler; anything unexpected is logged without its values and answered as `failed`. */
-const handle = (failed, run) => async (req, res) => {
+export const handle = (failed, run) => async (req, res) => {
   try {
     return await run(req, res);
   } catch (err) {
@@ -135,20 +135,28 @@ authEmailRouter.post('/password/reset', codeTryLimit, handle('Could not reset th
   // The code proves the inbox is theirs; every earlier login ends
   const account = await findByEmail(email);
   if (!account) return res.status(400).json({ error: WRONG_CODE });
-  const user = await endLogins(account.id, { passwordHash: await hashPassword(req.body.password), emailVerifiedAt: new Date() });
+  // A Google account under another address may be from whoever is being locked out
+  const google = account.googleEmail === email ? {} : { googleSub: null, googleEmail: null };
+  const user = await endLogins(account.id, { passwordHash: await hashPassword(req.body.password), emailVerifiedAt: new Date(), ...google });
   return res.json(startLogin(req, res, user));
 }));
 
 // A wrong password here answers 400: both apps sign the user out on a 401
 const wrongPassword = (res) => res.status(400).json({ error: 'Your current password is wrong' });
 
-const passwordMatches = (password, user) =>
-  Boolean(user) && typeof password === 'string' && bcrypt.compare(password, user.passwordHash);
+export const passwordMatches = (password, user) =>
+  Boolean(user?.passwordHash) && typeof password === 'string' && bcrypt.compare(password, user.passwordHash);
 
 authEmailRouter.post('/password/change', requireAuth, passwordTryLimit, handle('Could not change the password', async (req, res) => {
   const problem = passwordProblem(req.body?.newPassword);
   if (problem) return res.status(400).json({ error: problem });
-  if (!(await passwordMatches(req.body?.currentPassword, await findById(req.userId)))) return wrongPassword(res);
+  const account = await findById(req.userId);
+  if (account?.passwordHash) {
+    if (!(await passwordMatches(req.body?.currentPassword, account))) return wrongPassword(res);
+  } else if (!(await takeCode(resetKey(account.email), req.body?.code))) {
+    // Signed up with Google: a code from /password/forgot stands in for the current password
+    return res.status(400).json({ error: WRONG_CODE });
+  }
   // A phone names its own SMS capture, which goes on; other phones stop with their logins
   const keep = isValidUuid(req.body.captureTokenId) ? req.body.captureTokenId : null;
   const user = await endLogins(req.userId, { passwordHash: await hashPassword(req.body.newPassword) }, keep);
@@ -161,6 +169,7 @@ authEmailRouter.post('/email/change', requireAuth, needsMail, codeSendLimits, pa
   const newEmail = normalizeEmail(req.body?.newEmail);
   if (!isValidEmail(newEmail)) return res.status(400).json({ error: 'Enter a valid email address' });
   const user = await findById(req.userId);
+  if (!user.passwordHash) return res.status(400).json({ error: 'Set a password first' });
   if (!(await passwordMatches(req.body?.password, user))) return wrongPassword(res);
   const [holder, code] = await Promise.all([findByEmail(newEmail), createCode(changeKey(user.id), newEmail)]);
   return sendAndAnswer(res, holder && holder.id !== user.id

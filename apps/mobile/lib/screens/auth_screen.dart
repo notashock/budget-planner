@@ -9,6 +9,7 @@ import '../widgets/switcher.dart';
 import '../widgets/server_settings_dialog.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/auth_field.dart';
+import '../widgets/google_mark.dart';
 import 'legal_screen.dart';
 import 'onboarding_screen.dart' show SetupGroup, SetupPage, SetupRow;
 
@@ -25,7 +26,7 @@ class AuthScreen extends StatefulWidget {
   State<AuthScreen> createState() => _AuthScreenState();
 }
 
-class _AuthScreenState extends State<AuthScreen> {
+class _AuthScreenState extends State<AuthScreen> with WidgetsBindingObserver {
   _Mode _mode = _Mode.login;
   bool _codeSent = false;
   bool _showAdvanced = false;
@@ -34,7 +35,24 @@ class _AuthScreenState extends State<AuthScreen> {
   final _codeCtrl = TextEditingController();
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final auth = context.read<AuthProvider>();
+      auth.loadGoogle();
+      auth.finishGoogle(); // Android may have closed the app while Google's page was open
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) context.read<AuthProvider>().finishGoogle();
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _emailCtrl.dispose();
     _passwordCtrl.dispose();
     _codeCtrl.dispose();
@@ -42,7 +60,13 @@ class _AuthScreenState extends State<AuthScreen> {
   }
 
   void _goTo(_Mode next) {
-    context.read<AuthProvider>().clearError();
+    final auth = context.read<AuthProvider>();
+    auth.clearError();
+    if (auth.googleAsk != null) {
+      _emailCtrl.text = auth.googleAsk!.email;
+      _passwordCtrl.clear();
+      auth.forgetGoogleAsk();
+    }
     if (next == _Mode.forgot || _mode == _Mode.forgot) _passwordCtrl.clear();
     _codeCtrl.clear();
     setState(() {
@@ -62,7 +86,9 @@ class _AuthScreenState extends State<AuthScreen> {
 
   Future<void> _submit(AuthProvider auth) async {
     final (email, pass, code) = (_emailCtrl.text, _passwordCtrl.text, _codeCtrl.text);
-    if (_mode == _Mode.login) {
+    if (auth.googleAsk != null) {
+      await auth.signInLinkingGoogle(pass);
+    } else if (_mode == _Mode.login) {
       await auth.login(email, pass);
     } else if (!_codeSent) {
       await _sendCode(auth);
@@ -77,8 +103,12 @@ class _AuthScreenState extends State<AuthScreen> {
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
     final p = context.palette;
-    final askPassword = _mode == _Mode.forgot ? _codeSent : !_codeSent;
-    final submitLabel = switch (_mode) {
+    // Google came back, and this account's password is needed to connect it
+    final ask = auth.googleAsk;
+    final choosing = ask == null && _mode != _Mode.forgot && !_codeSent;
+    final google = choosing && auth.googleAvailable;
+    final askPassword = ask != null || (_mode == _Mode.forgot ? _codeSent : !_codeSent);
+    final submitLabel = ask != null ? 'Connect and sign in' : switch (_mode) {
       _Mode.login => 'Sign in',
       _Mode.register => _codeSent ? 'Confirm' : 'Create account',
       _Mode.forgot => _codeSent ? 'Set password' : 'Send code',
@@ -106,12 +136,12 @@ class _AuthScreenState extends State<AuthScreen> {
                   child: AutofillGroup(
                     child: SetupPage(
                       mark: const AppIcon(),
-                      title: switch (_mode) {
+                      title: ask != null ? 'Connect Google' : switch (_mode) {
                         _Mode.login => 'Budget Planner',
                         _Mode.register => 'Create your account',
                         _Mode.forgot => 'Reset password',
                       },
-                      subtitle: _codeSent ? 'Code sent to ${_emailCtrl.text.trim()}' : 'See where your money goes.',
+                      subtitle: ask != null ? ask.email : _codeSent ? 'Code sent to ${_emailCtrl.text.trim()}' : 'See where your money goes.',
                       error: auth.error,
                       button: (
                         auth.isLoading ? 'Please wait…' : submitLabel,
@@ -119,17 +149,35 @@ class _AuthScreenState extends State<AuthScreen> {
                       ),
                       buttonKey: 'auth-submit',
                       footer: [
-                        if (_mode == _Mode.login) link('auth-forgot', 'Forgot password?', () => _goTo(_Mode.forgot)),
+                        if (google) ...[
+                          const SizedBox(height: 8),
+                          SizedBox(
+                            height: 50,
+                            child: OutlinedButton.icon(
+                              key: const ValueKey('auth-google'),
+                              onPressed: auth.isLoading ? null : auth.startGoogle,
+                              style: OutlinedButton.styleFrom(
+                                backgroundColor: p.surface,
+                                foregroundColor: p.text,
+                                side: BorderSide(color: p.border),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                              ),
+                              icon: const GoogleMark(),
+                              label: const Text('Continue with Google', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
+                            ),
+                          ),
+                        ],
+                        if (_mode == _Mode.login || ask != null) link('auth-forgot', 'Forgot password?', () => _goTo(_Mode.forgot)),
                         if (_codeSent) link('auth-resend', 'Send a new code', () => _sendCode(auth)),
-                        if (_codeSent || _mode == _Mode.forgot)
+                        if (ask != null || _codeSent || _mode == _Mode.forgot)
                           link('auth-back', 'Back', () => _goTo(_mode == _Mode.register ? _Mode.register : _Mode.login)),
-                        _mode == _Mode.register
+                        _mode == _Mode.register || google
                             ? const LegalLinks(prefix: 'Signing up accepts the', joiner: 'and')
                             : const LegalLinks(),
                         const LegalNotice(),
                       ],
                       children: [
-                        if (_mode != _Mode.forgot && !_codeSent) ...[
+                        if (choosing) ...[
                           Switcher.of(
                             keyPrefix: 'ob-seg',
                             value: _mode.name,
@@ -139,7 +187,9 @@ class _AuthScreenState extends State<AuthScreen> {
                           const SizedBox(height: 16),
                         ],
                         SetupGroup(children: [
-                          if (!_codeSent)
+                          if (ask != null)
+                            ...const <Widget>[]
+                          else if (!_codeSent)
                             SetupRow(
                               label: 'Email',
                               labelWidth: 88,

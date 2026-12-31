@@ -12,6 +12,8 @@ import '../theme/app_typography.dart';
 import 'acct_inset.dart';
 import 'app_dock.dart' show tabRequest;
 import 'breakdown_charts.dart' show EntryRow, monthNameOf;
+import 'icon_action.dart';
+import 'min_tap.dart';
 import 'springs.dart';
 import 'web_icons.dart';
 
@@ -733,8 +735,8 @@ class _HoldingDetailsState extends State<_HoldingDetails> {
     final p = context.palette, h = widget.holding;
     final moves = _all ? h.moves : h.moves.take(5).toList();
     final gain = h.gain ?? 0;
-    Widget action(String key, String label, VoidCallback onTap) =>
-        TextButton(key: ValueKey('holding-$key-${h.id}'), onPressed: onTap, child: Text(label));
+    Widget action(String key, String label, WebIconData icon, VoidCallback onTap) =>
+        IconAction(key: ValueKey('holding-$key-${h.id}'), label: label, icon: icon, ink: p.text, fill: p.surface, onPressed: onTap);
     return _Inside(children: [
       if (h.putIn != null) _lineRow(context, _plain('Put in', h.putIn!)),
       if (h.gotBack > 0) _lineRow(context, _plain('Taken out', h.gotBack)),
@@ -751,18 +753,29 @@ class _HoldingDetailsState extends State<_HoldingDetails> {
           onTap: () => widget.onOpenMove(m, h),
           child: _lineRow(context, (label: _actionLabels[m.action] ?? m.action, amount: m.amount, text: null, note: m.note.isEmpty ? null : m.note, date: null, on: m.date)),
         ),
-      Wrap(children: [
-        if (h.moves.length > moves.length) action('all', 'All ${h.moves.length}', () => setState(() => _all = true)),
-        if (!h.isClosed) ...[
-          action('buy', 'Add money', () => widget.onMove('buy', h)),
-          action('sell', 'Take out', () => widget.onMove('sell', h)),
-          action('payout', 'Paid me', () => widget.onMove('payout', h)),
+      _actionsRow(
+        leading: h.moves.length > moves.length
+            ? TextButton(key: ValueKey('holding-all-${h.id}'), onPressed: () => setState(() => _all = true), child: Text('All ${h.moves.length}'))
+            : null,
+        actions: [
+          if (!h.isClosed) ...[
+            action('buy', 'Add money', WebIcons.plus, () => widget.onMove('buy', h)),
+            action('sell', 'Take out', WebIcons.minus, () => widget.onMove('sell', h)),
+            action('payout', 'Paid me', WebIcons.banknote, () => widget.onMove('payout', h)),
+          ],
+          action('edit', 'Edit', WebIcons.edit, () => widget.onEdit(h)),
         ],
-        action('edit', 'Edit', () => widget.onEdit(h)),
-      ]),
+      ),
     ]);
   }
 }
+
+/// What can be done to an open row, at its end; the tap areas reach past the circles.
+Widget _actionsRow({Widget? leading, required List<Widget> actions}) => Row(children: [
+      ?leading,
+      const Spacer(),
+      Transform.translate(offset: const Offset((MinTap.size - 36) / 2, 0), child: Row(children: actions)),
+    ]);
 
 /// Like an [AcctRow], but the caption and the tap are optional. With [lines] it opens to what it is
 /// made of, ending in a way to the [link] tab.
@@ -779,7 +792,7 @@ class _Row extends StatefulWidget {
   final Widget? inside;
   final String? link;
 
-  /// What the link does instead of opening a tab.
+  /// What [link] does instead of opening a tab. Drawn as an icon.
   final VoidCallback? onLink;
 
   @override
@@ -830,11 +843,13 @@ class _RowState extends State<_Row> {
         onTap: () => setState(() => _open = !_open),
         inside: inside ?? _Inside(children: [
           for (final l in lines) _lineRow(context, l),
-          if (link != null)
+          if (onLink != null)
+            _actionsRow(actions: [IconAction(key: ValueKey('see-$title'), label: link!, icon: WebIcons.edit, ink: p.text, fill: p.surface, onPressed: onLink)])
+          else if (link != null)
             TextButton(
               key: ValueKey('see-$title'),
-              onPressed: onLink ?? () => tabRequest.value = link,
-              child: Text(onLink != null ? '$link ›' : 'See ${link == 'Plan' ? link : link.toLowerCase()} ›'),
+              onPressed: () => tabRequest.value = link,
+              child: Text('See ${link == 'Plan' ? link : link.toLowerCase()} ›'),
             ),
         ]),
         child: row,

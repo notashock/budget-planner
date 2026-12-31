@@ -27,7 +27,7 @@ async function call(what, url, init = {}) {
 const postForm = (what, url, fields) => call(what, url, { method: 'POST', body: new URLSearchParams(fields) });
 const client = () => ({ client_id: config.google.clientId, client_secret: config.google.clientSecret });
 
-export function consentUrl({ state, redirectUri }) {
+export function consentUrl({ state, redirectUri, loginHint }) {
   return `https://accounts.google.com/o/oauth2/v2/auth?${new URLSearchParams({
     client_id: config.google.clientId,
     redirect_uri: redirectUri,
@@ -35,6 +35,8 @@ export function consentUrl({ state, redirectUri }) {
     scope: GMAIL_SCOPE,
     access_type: 'offline',
     prompt: 'consent', // Google only hands out a refresh token when it asks
+    // Someone who signs in with Google isn't asked which account; Google's page can still switch it
+    ...(loginHint ? { login_hint: loginHint } : {}),
     state
   })}`;
 }

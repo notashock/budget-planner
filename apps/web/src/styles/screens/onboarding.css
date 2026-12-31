@@ -179,6 +179,22 @@
   font-weight: 600;
 }
 .ob-primary:disabled { opacity: 0.5; }
+/* Google's button rules: its mark in colour on a plain light or dark face */
+.ob-google {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 50px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--fs-input);
+  font-weight: 500;
+}
+.ob-google:disabled { opacity: 0.5; }
 .ob-link { min-height: 44px; border: none; background: none; color: var(--brand); font-size: var(--fs-body); font-weight: 500; }
 
 .ob-legal, .ob-notice { margin: 0; font-size: var(--fs-caption); line-height: 1.4; text-align: center; color: var(--text-muted); }

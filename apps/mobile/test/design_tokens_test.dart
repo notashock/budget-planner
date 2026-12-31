@@ -46,6 +46,7 @@ void main() {
         'warn-ink': p.warnInk,
         'indigo': p.indigo,
         'goal': p.goal,
+        'cat-cyan': p.cyan,
       };
 
   for (final (name, palette) in [('light', AppPalette.light), ('dark', AppPalette.dark)]) {

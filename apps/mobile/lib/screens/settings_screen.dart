@@ -45,6 +45,7 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
   /// The server's Gmail status; null until it answers (and on servers without it).
   Map<String, dynamic>? _gmail;
   bool _gmailBusy = false;
+  bool _googleBusy = false;
   Social? _social;
 
   @override
@@ -149,6 +150,35 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
   }
 
   // Pages above the shell go first, so the sign-in screen isn't left under them.
+  /// Connects a Google account in the browser (the app shell finishes it), or disconnects it.
+  Future<void> _onGoogle() async {
+    final auth = context.read<AuthProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+    final email = auth.googleEmail;
+    if (email != null) {
+      final off = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Google sign-in'),
+          content: Text(email),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+            TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Disconnect')),
+          ],
+        ),
+      );
+      if (off != true || !mounted) return;
+    }
+    setState(() => _googleBusy = true);
+    try {
+      await (email != null ? auth.disconnectGoogle() : auth.startConnectingGoogle());
+    } on ApiException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    } finally {
+      if (mounted) setState(() => _googleBusy = false);
+    }
+  }
+
   void _signOut() {
     final auth = context.read<AuthProvider>();
     Navigator.of(context).popUntil((r) => r.isFirst);
@@ -164,7 +194,7 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
       builder: (ctx) => AlertDialog(
         title: const Text('Sign out everywhere?'),
         content: const Text('Every phone and browser signed in to your account is signed out, including this one. '
-            "You'll need your email and password to sign back in."),
+            "You'll need to sign in again."),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
           FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Sign out everywhere')),
@@ -182,6 +212,8 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
 
   @override
   Widget build(BuildContext context) {
+    final (hasPassword, canConnectGoogle, googleEmail) =
+        context.select<AuthProvider, (bool, bool, String?)>((a) => (a.hasPassword, a.canConnectGoogle, a.googleEmail));
     final p = context.palette;
     final theme = context.watch<ThemeProvider>();
     final lock = context.watch<AppLockProvider>();
@@ -378,18 +410,27 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
                   label: 'Confirm email',
                   onTap: () => _push(const AccountSecurityScreen(AccountChange.confirmEmail)),
                 ),
-              _Row(
-                key: const ValueKey('settings-changeEmail'),
-                icon: Icons.mail_outline,
-                label: 'Change email',
-                onTap: () => _push(const AccountSecurityScreen(AccountChange.email)),
-              ),
+              if (hasPassword)
+                _Row(
+                  key: const ValueKey('settings-changeEmail'),
+                  icon: Icons.mail_outline,
+                  label: 'Change email',
+                  onTap: () => _push(const AccountSecurityScreen(AccountChange.email)),
+                ),
               _Row(
                 key: const ValueKey('settings-changePassword'),
                 icon: Icons.password_outlined,
-                label: 'Change password',
+                label: hasPassword ? 'Change password' : 'Set password',
                 onTap: () => _push(const AccountSecurityScreen(AccountChange.password)),
               ),
+              if (canConnectGoogle || googleEmail != null)
+                _Row(
+                  key: const ValueKey('settings-google'),
+                  icon: Icons.account_circle_outlined,
+                  label: 'Google sign-in',
+                  value: googleEmail != null ? 'On' : 'Off',
+                  onTap: _googleBusy ? null : _onGoogle,
+                ),
               _Row(
                 key: const ValueKey('settings-signOutEverywhere'),
                 icon: Icons.phonelink_erase_outlined,

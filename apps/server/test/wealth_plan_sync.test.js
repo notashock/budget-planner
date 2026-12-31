@@ -233,7 +233,11 @@ describe('Wealth agrees with Plan, Accounts and Goals', () => {
     const card = await p.call('post', '/accounts', {
       name: 'Card', type: 'credit_card', creditLimit: rupees(100000), statementDay: 16, dueDay: 28, payFromAccountId: p.bank.id, currentOutstanding: 0, openingBalanceDate: '2026-10-01'
     });
-    await p.spend('Flight', 9000, { accountId: card.id, date: '2026-11-05' }); // billed on the 16th
+    await p.spend('Flight', 9000, { accountId: card.id, date: '2026-11-05' });
+    // The bill dated the 16th counts once it is generated (ADR 0104)
+    const { openBill } = await p.call('get', `/cards/${card.id}`);
+    expect((await check(p)).sheet.cardsOwed).toBe(0);
+    await p.call('post', `/cards/statements/${openBill.statementId}/confirm`, {});
     await p.spend('Dinner', 700, { accountId: card.id }); // not billed yet: only a notice (ADR 0083)
     const { sheet } = await check(p);
     expect(sheet).toMatchObject({ overdrawn: rupees(700), held: rupees(4000), lent: rupees(3000), cardsOwed: rupees(9000) });

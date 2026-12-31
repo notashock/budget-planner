@@ -1,4 +1,5 @@
 import React from 'react';
+import { IconActions } from './IconActions.jsx';
 
 /**
  * What a transaction's card opens to: the details its row has no room for, and
@@ -7,8 +8,7 @@ import React from 'react';
  * children go between the two (a spend's refunds).
  *
  * rows: [label, value, tone?] (empty values are left out);
- * actions: { label, icon, onClick, tone? } with tone 'good' | 'bad'. Only the icon is
- * drawn; the label is its name for screen readers and on hover.
+ * actions: see IconActions.
  */
 export function TransactionDetails({ rows, actions = [], children = null }) {
   return (
@@ -22,15 +22,7 @@ export function TransactionDetails({ rows, actions = [], children = null }) {
         ))}
       </dl>
       {children}
-      {actions.length > 0 && (
-        <div className="tx-details-actions">
-          {actions.map(({ label, icon: Icon, onClick, tone }) => (
-            <button key={label} type="button" className={`tx-details-action${tone ? ` tone-${tone}` : ''}`} onClick={onClick} aria-label={label} title={label}>
-              <Icon size={17} />
-            </button>
-          ))}
-        </div>
-      )}
+      {actions.length > 0 && <IconActions actions={actions} />}
     </div>
   );
 }

@@ -17,7 +17,10 @@ import { relations } from 'drizzle-orm';
 export const users = pgTable('users', {
   id: uuid('id').primaryKey().defaultRandom(),
   email: text('email').notNull().unique(),
-  passwordHash: text('password_hash').notNull(),
+  passwordHash: text('password_hash'), // null: signs in with Google only (ADR 0107)
+  // The connected Google account: its permanent id, and its address, only to show (ADR 0107)
+  googleSub: text('google_sub').unique('users_google_sub_unique'),
+  googleEmail: text('google_email'),
   // Logins carry this number; raising it cancels every login made before (ADR 0081)
   sessionVersion: integer('session_version').default(0).notNull(),
   // When a code sent to this email was last typed back (ADR 0092). Null: never confirmed.

@@ -13,6 +13,7 @@ import {
   BuildingLibraryIcon,
   ShieldAlertIcon
 } from './Icons.jsx';
+import { GoogleIcon } from './GoogleIcon.jsx';
 import { MenuDivider, MenuItem, MenuPanel, MenuSwatches, openWithArrows } from './ui/Menu.jsx';
 import { ACCENTS } from '../utils/accents.js';
 
@@ -120,8 +121,17 @@ export function YouMenu({
             {user.emailVerified === false && (
               <MenuItem icon={<MailIcon size={14} />} onClick={pick(() => onOpenAccount('confirm'))}>Confirm email</MenuItem>
             )}
-            <MenuItem icon={<MailIcon size={14} />} onClick={pick(() => onOpenAccount('email'))}>Change email</MenuItem>
-            <MenuItem icon={<LockIcon size={14} />} onClick={pick(() => onOpenAccount('password'))}>Change password</MenuItem>
+            {user.hasPassword !== false && (
+              <MenuItem icon={<MailIcon size={14} />} onClick={pick(() => onOpenAccount('email'))}>Change email</MenuItem>
+            )}
+            <MenuItem icon={<LockIcon size={14} />} onClick={pick(() => onOpenAccount('password'))}>
+              {user.hasPassword === false ? 'Set password' : 'Change password'}
+            </MenuItem>
+            {(user.google?.available || user.google?.email) && (
+              <MenuItem icon={<GoogleIcon size={14} />} onClick={pick(() => onOpenAccount('google'))}>
+                {user.google.email ? 'Google connected' : 'Connect Google'}
+              </MenuItem>
+            )}
           </>
         )}
         {onLogoutEverywhere && (
