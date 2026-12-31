@@ -76,7 +76,10 @@
 .wealth-moves button { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; width: 100%; padding: 9px 0; border: none; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .wealth-moves button:focus-visible { outline: none; box-shadow: inset var(--focus-ring); }
 .wealth-moves button > span { min-width: 0; overflow-wrap: anywhere; color: var(--text-secondary); }
-.wealth-links { display: flex; flex-wrap: wrap; gap: 0 20px; }
+.wealth-links { display: flex; align-items: center; gap: 20px; padding: 6px 0; }
+.wealth-links .tx-details-actions { margin-left: auto; }
+/* The card's own fill is the subtle one */
+.wealth-links .tx-details-action { background: var(--surface); }
 .wealth-lines + .wealth-links { border-top: 1px solid var(--border); }
 .wealth-links .wealth-link { width: auto; border: none; }
 .wealth-none { margin: 0; padding: 9px 0; font-size: var(--fs-sm); color: var(--text-muted); }

@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { formatCurrency } from '@budget/engine';
-import { BanknoteIcon, BuildingLibraryIcon, CreditCardIcon, TrendingUpIcon, UserIcon, WalletIcon } from './Icons.jsx';
+import { BanknoteIcon, BuildingLibraryIcon, CreditCardIcon, EditIcon, MinusIcon, PlusIcon, TrendingUpIcon, UserIcon, WalletIcon } from './Icons.jsx';
 import { RollingAmount } from './motion/RollingAmount.jsx';
 import { Fold } from './motion/Fold.jsx';
+import { IconActions } from './IconActions.jsx';
 import { holdingTypeLabel } from './HoldingForm.jsx';
 import { WealthMonths } from './WealthMonths.jsx';
 import { Lines, Row, Section, dayOf } from './WealthRows.jsx';
@@ -98,14 +99,14 @@ function HoldingDetails({ holding: h, money, onMove, onOpenMove, onEdit }) {
       )}
       <div className="wealth-links">
         {h.moves.length > moves.length && <button type="button" className="wealth-link" onClick={() => setAll(true)}>All {h.moves.length}</button>}
-        {!h.isClosed && (
-          <>
-            <button type="button" className="wealth-link" onClick={() => onMove('buy', h)}>Add money</button>
-            <button type="button" className="wealth-link" onClick={() => onMove('sell', h)}>Take out</button>
-            <button type="button" className="wealth-link" onClick={() => onMove('payout', h)}>Paid me</button>
-          </>
-        )}
-        <button type="button" className="wealth-link" onClick={() => onEdit(h)}>Edit</button>
+        <IconActions actions={[
+          ...(h.isClosed ? [] : [
+            { label: 'Add money', icon: PlusIcon, onClick: () => onMove('buy', h) },
+            { label: 'Take out', icon: MinusIcon, onClick: () => onMove('sell', h) },
+            { label: 'Paid me', icon: BanknoteIcon, onClick: () => onMove('payout', h) }
+          ]),
+          { label: 'Edit', icon: EditIcon, onClick: () => onEdit(h) }
+        ]} />
       </div>
     </>
   );
@@ -201,7 +202,8 @@ export function WealthPanel({ wealth, currencySymbol = '₹', onAdd, onOpen, onM
               {investments.map((h) => holdingRow(h, TrendingUpIcon))}
               {sheet.loggedInvestments > 0 && (
                 <Row Icon={TrendingUpIcon} title="Logged in Transactions" caption={namesOf(details.logged)} amount={money(sheet.loggedInvestments)}>
-                  <Lines lines={details.logged} money={money} link="Update value" onLink={() => onAdd('investment')} />
+                  <Lines lines={details.logged} money={money} />
+                  <div className="wealth-links"><IconActions actions={[{ label: 'Update value', icon: EditIcon, onClick: () => onAdd('investment') }]} /></div>
                 </Row>
               )}
             </ul>

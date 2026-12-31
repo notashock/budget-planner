@@ -78,6 +78,7 @@ abstract final class WebIcons {
   static const messageRupee = WebIconData('MessageRupee', '<path d="M20 2H4a2 2 0 0 0-2 2v18l4-4h14a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2z" /> <path d="M8 6h8M8 9.2h8M8 6h1.8a3.2 3.2 0 0 1 0 6.4H8l4.4 2.8" stroke-width="1.6" />');
   static const send = WebIconData('Send', '<line x1="22" y1="2" x2="11" y2="13" /> <polygon points="22 2 15 22 11 13 2 9 22 2" />');
   static const eye = WebIconData('Eye', '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" /> <circle cx="12" cy="12" r="3" />');
+  static const minus = WebIconData('Minus', '<line x1="5" y1="12" x2="19" y2="12" />');
 
-  static const all = [plus, zap, layoutDashboard, sortFilter, listOrdered, target, sparkles, refresh, alertTriangle, checkCircle, mapPin, sun, moon, trash, calendar, arrowRight, fuel, tag, logOut, buildingLibrary, wallet, creditCard, arrowRightLeft, edit, shieldAlert, trendingUp, lock, mail, user, monitor, x, chevronDown, chevronUp, check, chevronLeft, chevronRight, trendingDown, banknote, search, clock, messageRupee, send, eye];
+  static const all = [plus, zap, layoutDashboard, sortFilter, listOrdered, target, sparkles, refresh, alertTriangle, checkCircle, mapPin, sun, moon, trash, calendar, arrowRight, fuel, tag, logOut, buildingLibrary, wallet, creditCard, arrowRightLeft, edit, shieldAlert, trendingUp, lock, mail, user, monitor, x, chevronDown, chevronUp, check, chevronLeft, chevronRight, trendingDown, banknote, search, clock, messageRupee, send, eye, minus];
 }

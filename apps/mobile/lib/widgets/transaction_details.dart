@@ -16,6 +16,7 @@ import '../theme/app_palette.dart';
 import '../theme/app_typography.dart';
 import 'confirm_dialog.dart';
 import 'haptics.dart';
+import 'icon_action.dart';
 import 'min_tap.dart';
 import 'springs.dart';
 import 'web_icons.dart';
@@ -106,7 +107,7 @@ class TransactionDetails extends StatelessWidget {
     final moved = v.flow == MoneyFlow.moved;
     final actions = [
       if (v.editable != null)
-        _action(
+        IconAction(
           key: const ValueKey('edit-transaction'),
           label: 'Edit',
           icon: WebIcons.edit,
@@ -115,7 +116,7 @@ class TransactionDetails extends StatelessWidget {
           onPressed: () => openEditTransaction(context, v.editable!),
         ),
       if (v.payable != null)
-        _action(
+        IconAction(
           key: const ValueKey('detail-mark-paid'),
           label: 'Mark as paid',
           icon: WebIcons.check,
@@ -129,7 +130,7 @@ class TransactionDetails extends StatelessWidget {
           ),
         ),
       if (onMove != null && tx != null && canMoveToHeldLent(tx))
-        _action(
+        IconAction(
           key: const ValueKey('detail-move'),
           label: 'Move to Held & Lent',
           icon: WebIcons.arrowRightLeft,
@@ -138,7 +139,7 @@ class TransactionDetails extends StatelessWidget {
           onPressed: () => onMove!(tx),
         ),
       if (v.remove != null)
-        _action(
+        IconAction(
           key: const ValueKey('detail-remove'),
           label: v.isPlanned ? 'Cancel payment' : 'Delete',
           icon: v.isPlanned ? WebIcons.x : WebIcons.trash,
@@ -204,38 +205,6 @@ class TransactionDetails extends StatelessWidget {
       messenger.showSnackBar(SnackBar(content: Text('Failed: $e')));
     }
   }
-
-  /// Only the icon is drawn, small to look at and full size to tap; [label] is
-  /// its name for screen readers and on a long press.
-  Widget _action({
-    required Key key,
-    required String label,
-    required WebIconData icon,
-    required Color ink,
-    required Color fill,
-    required VoidCallback? onPressed,
-  }) =>
-      Tooltip(
-        message: label,
-        child: Semantics(
-          button: true,
-          enabled: onPressed != null,
-          child: InkWell(
-            key: key,
-            customBorder: const CircleBorder(),
-            onTap: onPressed,
-            child: MinTap(
-              child: Container(
-                width: 36,
-                height: 36,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(shape: BoxShape.circle, color: fill),
-                child: WebIcon(icon, size: 17, color: ink),
-              ),
-            ),
-          ),
-        ),
-      );
 
   Widget _row(AppPalette p, String label, String value, {Color? ink, Key? key}) => _rowOf(
         p,

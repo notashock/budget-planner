@@ -399,3 +399,11 @@ export function EyeIcon({ size = 16, color = 'currentColor', strokeWidth = 2, cl
     </svg>
   );
 }
+
+export function MinusIcon({ size = 16, color = 'currentColor', strokeWidth = 2, className = '', style = {} }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} style={{ display: 'inline-block', verticalAlign: 'middle', ...style }}>
+      <line x1="5" y1="12" x2="19" y2="12" />
+    </svg>
+  );
+}
