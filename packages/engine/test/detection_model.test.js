@@ -51,6 +51,12 @@ describe('detection model', () => {
     expect(model.answers).toBe(1);
   });
 
+  it('one transfer does not make every payee a transfer', () => {
+    const model = trainDetectionModel([{ detection: alert({ counterparty: 'LANDLORD R' }), answer: { kind: 'transfer', accountId: 'axis', otherAccountId: 'sbi', at: at(3) } }], { now });
+    expect(predictDetection(model, alert({ counterparty: 'LANDLORD R' })).kind.label).toBe('transfer');
+    expect(predictDetection(model, alert())).toMatchObject({ kind: null, other: null });
+  });
+
   it('never preselects an account that can no longer be picked', () => {
     const model = trainDetectionModel([{ detection: alert(), answer: { kind: 'spend', accountId: 'closed', at: at(3) } }], { now });
     expect(predictDetection(model, alert(), { accounts: ['axis', 'hdfc'] }).account).toBeNull();

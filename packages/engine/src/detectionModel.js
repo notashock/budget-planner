@@ -126,6 +126,8 @@ function guess(head, name, d, features, allowed) {
   const key = REMEMBER[name](d);
   const last = key ? head.remembered.get(key) : undefined;
   if (last !== undefined && (!allowed || allowed.includes(last))) return { label: last, confidence: 1, from: 'remembered' };
+  // With one kind of answer seen, every payee would look like it: wait for a second
+  if (name === 'kind' && [...head.labels.keys()].filter((l) => allowed.includes(l)).length < 2) return null;
   const best = classify(head, features, allowed);
   if (!best || best.confidence < head.needed) return null;
   return { ...best, from: 'learned' };
