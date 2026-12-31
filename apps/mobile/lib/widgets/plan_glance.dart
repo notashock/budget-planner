@@ -245,14 +245,13 @@ class SplitBar extends StatelessWidget {
         _ => p.bad,
       };
 
-  /// web hatches the floor (muted 45° lines), bands cards and dots held money,
+  /// web hatches the floor (muted 45° lines) and dots held money,
   /// so the bar never relies on colour alone.
   Widget _swatch(AppPalette p, String key, BoxConstraints c) => Container(
         constraints: c,
         color: _colour(p, key),
         child: switch (key) {
           'floor' => CustomPaint(painter: _Pattern(p.textMuted, dots: false)),
-          'cards' || 'everyday' => Center(child: FractionallySizedBox(widthFactor: 1, heightFactor: 0.3, child: ColoredBox(color: p.surface))),
           'held' => CustomPaint(painter: _Pattern(p.surface.withValues(alpha: 0.6), dots: true)),
           _ => null,
         },
