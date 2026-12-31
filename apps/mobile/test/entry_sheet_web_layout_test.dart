@@ -147,7 +147,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('Carries into next month'), findsOneWidget);
     final day = tester.widget<Text>(find.byKey(const ValueKey('entry-day'))).data!;
-    await tapKey(tester, 'entry-day-plus');
+    // Day 31 is the last one, so on a 31st step back
+    await tapKey(tester, day == 'Day 31' ? 'entry-day-minus' : 'entry-day-plus');
     expect(tester.widget<Text>(find.byKey(const ValueKey('entry-day'))).data, isNot(day));
 
     await tapKey(tester, 'entry-already-paid');

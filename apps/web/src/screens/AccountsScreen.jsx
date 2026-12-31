@@ -422,6 +422,12 @@ export function AccountsScreen({
             <span>Minimum balance</span>
             <span className="tabular-nums">{formatCurrency(r.minBal, currencySymbol)}</span>
           </li>
+          {!isReviewMode && r.minBal > 0 && typeof r.simAcc?.savings === 'number' && (
+            <li className="acct-kv">
+              <span>Saved here</span>
+              <span className="tabular-nums">{formatCurrency(r.simAcc.savings, currencySymbol)}</span>
+            </li>
+          )}
         </ul>
 
         <section className="acct-section" aria-label="Recent activity">

@@ -246,6 +246,9 @@ class SimulationResult {
   /// The minimum balance the engine used, when it sent one: the month's, or the accounts' own.
   final int? safetyFloor;
 
+  /// For one account: the part of the month's savings it keeps, up to its own minimum balance (ADR 0104).
+  final int? savings;
+
   SimulationResult({
     required this.openingBalance,
     required this.closingBalance,
@@ -271,6 +274,7 @@ class SimulationResult {
     this.daysInMonth,
     this.lowestDate,
     this.safetyFloor,
+    this.savings,
   });
 
   factory SimulationResult.fromJson(Map<String, dynamic> json) {
@@ -327,6 +331,7 @@ class SimulationResult {
       daysInMonth: json['daysInMonth'] is num ? (json['daysInMonth'] as num).toInt() : null,
       lowestDate: json['lowestDate'] is String && (json['lowestDate'] as String).isNotEmpty ? json['lowestDate'] as String : null,
       safetyFloor: json['safetyFloor'] is num ? (json['safetyFloor'] as num).round() : null,
+      savings: json['savings'] is num ? (json['savings'] as num).round() : null,
     );
   }
 }

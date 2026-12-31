@@ -76,8 +76,8 @@ describe('Cycle carryover, safetyFloor, held/goals, and cross-year regression sc
 
     const dec = credit.body.data.advancedMonth;
     expect(dec.startDate).toBe('2030-11-30');
-    // November's 500000, raised by the 300000 left above it (the 30000 held is not the user's to save)
-    expect(dec.safetyFloor).toBe(800000);
+    // November's 500000, raised by the 300000 left above it less the 50000 gap (the 30000 held is not the user's to save)
+    expect(dec.safetyFloor).toBe(750000);
     // Salary: 100000 + 500000 + 30000 (held) = 630000; Personal: 250000 - 50000 = 200000; Total = 830000
     expect(dec.openingBalance).toBe(830000);
 
@@ -117,8 +117,8 @@ describe('Cycle carryover, safetyFloor, held/goals, and cross-year regression sc
       month: 1,
       startDate: '2030-12-30',
       incomeAmount: 550000,
-      // 500000 raised to 800000 for December, then by December's 500000 left over
-      safetyFloor: 1300000
+      // 500000 raised to 800000 for December, then by December's 550000 left over less a tenth
+      safetyFloor: 1295000
     });
     expect(janRes.body.data.advancedMonth.openingBalance).toBeGreaterThan(0);
   });

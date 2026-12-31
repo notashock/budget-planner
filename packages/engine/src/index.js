@@ -2,7 +2,7 @@ export { simulate, deriveTransactionState, summarizeLowPoints, isDiscretionarySp
 export { PASS_THROUGH_ORIGINS, isPassThrough, passThroughCashSign, passThroughDeltas } from './simulatorParts.js';
 export { scoreCardPayability, projectCycleSpend, splitCardDebt, unbilledPayoff, coverageScore, bandFor, daysBetween, PAYABILITY_BANDS } from './cardPayability.js';
 export { calculateFuelEfficiency } from './fuelLog.js';
-export { growMinimumBalance, MINIMUM_BALANCE_STEP } from './minimumBalance.js';
+export { growMinimumBalance, splitSavings, FREE_GAP } from './minimumBalance.js';
 export { buildBreakdown, getChange, listEntries } from './breakdown.js';
 export { DEFAULT_SPEND_CATEGORIES, trainCategoryModel, learnCategory, predictCategory } from './categoryModel.js';
 export { predictPayday, getSalaryReminder, SALARY_REMINDER_DAYS } from './payday.js';

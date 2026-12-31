@@ -1,5 +1,5 @@
 import { and, asc, eq, inArray } from 'drizzle-orm';
-import { HOLDING_KINDS, HOLDING_TYPES, buildBalanceSheet, buildCashAllocation, describeSheet, getEmergencyFund, getGoalMonthlyReserve, getMoneyMonth, getMoneyMonths, getMoneyPattern, getShownMonth, listLoggedInvestments, planMoney } from '@budget/engine';
+import { HOLDING_KINDS, HOLDING_TYPES, buildBalanceSheet, buildCashAllocation, describeSheet, getEmergencyFund, getGoalMonthlyReserve, getMoneyMonth, getMoneyMonths, getMoneyPattern, getShownMonth, listLoggedInvestments, planMoney, splitSavings } from '@budget/engine';
 import { db } from '../db/index.js';
 import * as s from '../db/schema.js';
 import { isValidUuid } from '../middleware/auth.js';
@@ -98,7 +98,11 @@ async function heldBackOnPlan(userId, periods, goals, accounts) {
     ]);
     const minimumBalance = settings?.defaultSafetyFloor || minimums;
     const committed = planned.reduce((total, t) => total + (t.plannedAmount ?? t.amount), 0);
-    return { minimumBalance, committed, setAside: { minimum: minimumBalance }, goalReserve: { total: 0, items: [] } };
+    const savingsSplit = splitSavings({
+      savings: minimumBalance,
+      accounts: accounts.filter((a) => a.type !== 'credit_card').map((a) => ({ ...a, balance: a.currentBalance }))
+    });
+    return { minimumBalance, savingsSplit, committed, setAside: { minimum: minimumBalance }, goalReserve: { total: 0, items: [] } };
   }
   const { simulation } = await MonthLifecycle.getMonthDetails(userId, month.year, month.month);
   const { committedUpcomingItems: committed, goalReserve, heldReserve, cardReserve } = simulation.safeVelocity;
@@ -110,6 +114,7 @@ async function heldBackOnPlan(userId, periods, goals, accounts) {
   const balance = accounts.filter((a) => a.type !== 'credit_card').reduce((total, a) => total + a.currentBalance, 0);
   return {
     minimumBalance: simulation.safetyFloor,
+    savingsSplit: simulation.savingsSplit,
     committed: committed + Math.max(0, balance - simulation.todayBalance),
     setAside: { minimum: kept.floorReserve, goals: kept.goalSavings },
     goalReserve: getGoalMonthlyReserve(goals, month)
@@ -154,7 +159,7 @@ export const WealthService = {
     ]);
 
     const cards = debtOn(today);
-    const { setAside, ...heldBack } = await heldBackOnPlan(userId, periods, goals, allAccounts);
+    const { setAside, savingsSplit, ...heldBack } = await heldBackOnPlan(userId, periods, goals, allAccounts);
     const sheet = buildBalanceSheet({ accounts: allAccounts, cards, personFunds: funds.totals, holdings, entries, setAside });
     const pattern = getMoneyPattern({ entries, periods, today, cardIds: everyCard.map((c) => c.id) });
     const plan = planMoney({ pattern, sheet, holdings, goals, ...heldBack });
@@ -168,7 +173,7 @@ export const WealthService = {
       shownMonth: getShownMonth(months),
       plan,
       emergencyFund: getEmergencyFund({ pattern, plan, sheet, holdings, ...heldBack, expectedIncome: currentMonth(periods)?.incomeAmount ?? 0 }),
-      details: describeSheet({ sheet, committed: heldBack.committed, goalReserve: heldBack.goalReserve, funds: funds.funds, logged }),
+      details: describeSheet({ sheet, committed: heldBack.committed, goalReserve: heldBack.goalReserve, savingsSplit, funds: funds.funds, logged }),
       accounts: allAccounts
         .filter((a) => a.type !== 'credit_card')
         .map((a) => ({ id: a.id, name: a.name, type: a.type, balance: a.currentBalance })),

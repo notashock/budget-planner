@@ -170,6 +170,20 @@ void main() {
       expect(find.textContaining('+₹1,000.00'), findsOneWidget, reason: 'and arrives in UPI');
     });
 
+    testWidgets('the account page shows the part of the savings kept there', (tester) async {
+      final fb = FixtureBudget();
+      final budget = (await tester.runAsync(() => fb.load(edit: (f) {
+            for (final a in f['accounts_bank'] as List) {
+              (a as Map)['minimumBalance'] = 500000;
+            }
+            (((f['month_detail'] as Map)['accountSimulations'] as Map)[bankId] as Map)['savings'] = 320000;
+          })))!;
+      await pump(tester, budget, const AccountsScreen());
+      await openAccount(tester, bankId);
+      expect(find.text('Saved here'), findsOneWidget);
+      expect(find.text('₹3,200.00'), findsOneWidget);
+    });
+
     testWidgets('shows the saved last 4 digits (server field accountNumberMasked)', (tester) async {
       final fb = FixtureBudget();
       final budget = (await tester.runAsync(

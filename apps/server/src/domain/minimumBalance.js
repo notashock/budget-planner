@@ -69,7 +69,7 @@ async function promisedMoney(userId, month) {
 
 /**
  * The minimum balance for the cycle a salary is about to fund (ADR 0084): the month's own,
- * raised in whole thousands by what is left over at that moment. Call it before the salary
+ * raised by what is left over at that moment, less the gap that stays free. Call it before the salary
  * and the next month are saved.
  * @param {object} month - the open month: ending if its own salary is in, else the one waiting for it
  */

@@ -151,6 +151,6 @@ describe('Salary credited in next month window', () => {
     const credit = await request(app).post('/api/months/2030/11/credit-salary').set('Authorization', auth)
       .send({ amount: 520000, date: '2030-11-30' });
     expect(credit.status).toBe(200);
-    expect(credit.body.data.advancedMonth.safetyFloor).toBe(600000);
+    expect(credit.body.data.advancedMonth.safetyFloor).toBe(550000);
   });
 });

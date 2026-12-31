@@ -206,6 +206,7 @@ export function indexAccountSummaries(accountSummaries, accountDailyBalances) {
       openingBalance: s.openingBalance,
       minimumBalance: s.minimumBalance,
       safetyFloor: s.minimumBalance,
+      savings: s.savings,
       incomeAmount: s.incomeAmount,
       totalExpenses: s.totalExpenses,
       safeVelocity: s.safeVelocity

@@ -1,4 +1,5 @@
-import { getGoalMonthlyReserve, isSpendRefundEvent } from './planInsights.js';
+import { buildCashAllocation, getGoalMonthlyReserve, isSpendRefundEvent } from './planInsights.js';
+import { splitSavings } from './minimumBalance.js';
 import {
   deriveTransactionState, isDiscretionarySpend, summarizeLowPoints, isSameTransaction, dailyLimit,
   classifyPace, buildDayRows, indexAccountSummaries
@@ -287,6 +288,16 @@ export function simulate(
     cal
   });
 
+  // The part of the minimum balance that today's money covers, by the account that keeps it
+  const savingsSplit = splitSavings({
+    savings: buildCashAllocation({
+      todayBalance, committedUpcomingItems, safetyFloor, goalReserve: activeGoalsCost, heldReserve, cardReserve
+    }).floorReserve,
+    accounts: accountSummaries.map((a) => ({ id: a.id, name: a.name, minimumBalance: a.minimumBalance, balance: a.todayBalance }))
+  });
+  const savingsOf = new Map(savingsSplit.accounts.map((a) => [a.id, a.amount]));
+  accountSummaries.forEach((a) => { a.savings = savingsOf.get(a.id) ?? 0; });
+
   const { accountsMap, accountSimulations } = indexAccountSummaries(accountSummaries, accountDailyBalances);
 
   normalizedAccounts.forEach((acc) => {
@@ -355,6 +366,7 @@ export function simulate(
       return match ? match.day : 1;
     })(),
     safetyFloor,
+    savingsSplit,
     floorBreached: aggFloorBreached,
     totalIncome: totalSimIncome,
     incomeAmount: totalSimIncome,

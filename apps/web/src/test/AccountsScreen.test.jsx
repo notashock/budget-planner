@@ -68,6 +68,7 @@ describe('AccountsScreen component', () => {
       },
       'bank-2': {
         todayBalance: 750000,
+        savings: 750000,
         lowestBalance: 700000,
         floorBreached: true
       },
@@ -129,6 +130,7 @@ describe('AccountsScreen component', () => {
     expect(page.getByRole('heading', { level: 1, name: 'ICICI Savings' })).toBeInTheDocument();
     expect(page.getByText(/Projected to dip below the minimum balance \(₹10,000\.00\)/)).toBeInTheDocument();
     expect(page.getByText('Minimum balance').nextSibling).toHaveTextContent('₹10,000.00');
+    expect(page.getByText('Saved here').nextSibling).toHaveTextContent('₹7,500.00');
     expect(page.getByText('Groceries')).toBeInTheDocument();
     expect(page.getByText('+₹50.00')).toBeInTheDocument();
     expect(page.queryByText('Rent')).not.toBeInTheDocument(); // planned, not paid yet
