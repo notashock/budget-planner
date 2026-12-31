@@ -113,7 +113,7 @@ object CaptureNotifier {
         val p = item.payload
         val amount = money(p.optLong("amount"), p.optString("currency", "INR"))
         val dir = if (p.optString("direction") == "debit") "debit" else "credit"
-        val who = p.optString("counterparty", "")
+        val who = p.optString("suggestedNote", "").ifEmpty { p.optString("counterparty", "") }
         val title = if (who.isNotEmpty()) "$amount $dir · $who" else "$amount $dir"
         val bankName = item.bankCode?.let { CaptureConfig.get(context).directory().byCode(it)?.name } ?: item.sender
         val last4 = p.optString("last4", "")
@@ -147,7 +147,9 @@ object CaptureNotifier {
         val debit = item.payload.optString("direction") == "debit"
         val reversal = item.payload.optBoolean("isReversal", false)
         val buttons = when {
-            debit -> config.quickCategories
+            // The category the server learned for this payment comes first, once it has answered
+            debit -> (listOf(item.payload.optString("suggestedCategory", "")) + config.quickCategories)
+                .filter { it.isNotEmpty() }.distinctBy { it.lowercase() }
             reversal -> listOf("Refund", "Income")
             else -> listOf("Income", "Refund")
         }
@@ -215,7 +217,7 @@ object CaptureNotifier {
         val last4 = item.payload.optString("last4", "")
         val rc = (item.id * 8).toInt()
         val b = base(context, item.id)
-            .setContentTitle("New bank found: ${item.sender}")
+            .setContentTitle("New bank found: ${CaptureConfig.get(context).directory().byCode(item.payload.optString("namedBank", ""))?.name ?: item.sender}")
             .setContentText(if (last4.isNotEmpty()) "A/c ··$last4 · track its transactions?" else "Track its transactions?")
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .addAction(

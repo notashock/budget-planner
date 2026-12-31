@@ -136,19 +136,20 @@ class CaptureConfig private constructor(private val context: Context) {
         prefs.edit().remove("token").remove("owner").putBoolean("enabled", false).putBoolean("tokenRejected", false).apply()
     }
 
-    /** Bank list: the server's latest copy if saved, otherwise the one built into the APK. */
+    /** Bank list: the newer of the server's saved copy and the one built into the APK. */
     fun directory(): BankDirectory {
         directory?.let { return it }
         val saved = File(context.filesDir, TEMPLATES_FILE)
-        val base = try {
-            if (saved.exists()) BankDirectory.parse(saved.readText()) else null
-        } catch (_: Exception) {
-            null
-        } ?: try {
-            BankDirectory.parse(context.assets.open(BUNDLED_TEMPLATES).bufferedReader().use { it.readText() })
-        } catch (_: Exception) {
-            BankDirectory(emptyList())
-        }
+        val base = listOf(
+            { context.assets.open(BUNDLED_TEMPLATES).bufferedReader().use { it.readText() } },
+            { saved.readText() },
+        ).mapNotNull { read ->
+            try {
+                BankDirectory.parse(read())
+            } catch (_: Exception) {
+                null // not saved yet, or unreadable
+            }
+        }.maxByOrNull { it.version } ?: BankDirectory(emptyList())
         return base.withExtra(customBanks).also { directory = it }
     }
 

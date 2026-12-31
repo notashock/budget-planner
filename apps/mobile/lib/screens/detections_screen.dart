@@ -223,9 +223,8 @@ class _DetectionsScreenState extends State<DetectionsScreen> {
     _notes.remove(id);
   });
 
-  /// The note as it stands on the card: typed there, else who the SMS names.
-  String _noteFor(Map<String, dynamic> d) =>
-      (_notes['${d['id']}'] ?? '${d['counterparty'] ?? ''}').trim();
+  /// The note as it stands on the card: typed there, else the suggested one.
+  String _noteFor(Map<String, dynamic> d) => (_notes['${d['id']}'] ?? _suggestedNote(d)).trim();
 
   /// What the note adds to a confirm: nothing when left alone, since the
   /// server already names the entry after the SMS.
@@ -433,7 +432,7 @@ class _DetectionsScreenState extends State<DetectionsScreen> {
               onAccount: (id) => setState(() => _accountPicks['${d['id']}'] = id),
               busy: _busy.contains('${d['id']}'),
               place: _places['${d['id']}'],
-              note: _notes['${d['id']}'] ?? '${d['counterparty'] ?? ''}'.trim(),
+              note: _notes['${d['id']}'] ?? _suggestedNote(d),
               onNote: (text) => _notes['${d['id']}'] = text,
               accountName: (id) => _accountLabel(accounts, id),
               onCategory: (c, as) => _category(d, c, as),
@@ -497,6 +496,9 @@ class _Empty extends StatelessWidget {
 }
 
 bool _hasSmsLocation(Map<String, dynamic> d) => d['locationLat'] is num && d['locationLng'] is num;
+
+/// What to call it: the name the user gave this payee before, or the bank's wording made readable.
+String _suggestedNote(Map<String, dynamic> d) => '${d['suggestedNote'] ?? d['counterparty'] ?? ''}'.trim();
 
 /// How the user's own answers say to log it (ADR 0103): spend, income, refund or transfer.
 String? _learnedKind(Map<String, dynamic> d) => d['suggestedKind'] == null ? null : '${d['suggestedKind']}';
@@ -576,7 +578,7 @@ String _money(Map<String, dynamic> d) {
 }
 
 String _title(Map<String, dynamic> d) {
-  final who = '${d['counterparty'] ?? ''}'.trim();
+  final who = _suggestedNote(d);
   final dir = d['direction'] == 'debit' ? 'debit' : 'credit';
   return who.isEmpty ? '${_money(d)} $dir' : '${_money(d)} $dir · $who';
 }
