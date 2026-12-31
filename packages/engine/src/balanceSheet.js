@@ -53,10 +53,11 @@ export function listLoggedInvestments(entries = [], holdings = []) {
  * @param {object} params.sheet - buildBalanceSheet's answer
  * @param {number} params.committed - bills still to be paid this month
  * @param {{ items: Array }} params.goalReserve - getGoalMonthlyReserve's answer
+ * @param {{ accounts: Array }|null} params.savingsSplit - splitSavings' answer for the minimum balance
  * @param {Array} params.logged - the entries behind sheet.loggedInvestments, with name and date
  * @param {Array} params.funds - open Held & Lent records with personName, direction, outstanding
  */
-export function describeSheet({ sheet, committed = 0, goalReserve = { items: [] }, funds = [], logged = [] }) {
+export function describeSheet({ sheet, committed = 0, goalReserve = { items: [] }, savingsSplit = null, funds = [], logged = [] }) {
   // Takes its amount out of what is left, in the order Plan pays: bills, held, cards
   const share = (total, parts) => {
     let left = total;
@@ -68,6 +69,11 @@ export function describeSheet({ sheet, committed = 0, goalReserve = { items: [] 
     return { lines, left };
   };
   const goals = share(sheet.goalSavings, goalReserve.items.map(({ goal, reserve }) => ({ label: goal.name || 'Goal', date: goal.targetDate, amount: reserve })));
+  // By account, each up to its own minimum balance; what no account keeps can be in any of them
+  const kept = share(sheet.minimumBalance, (savingsSplit?.accounts || []).map(({ name, amount }) => ({ label: name, amount })));
+  const minimum = kept.lines.length === 0
+    ? [{ label: 'Minimum balance', amount: sheet.minimumBalance }]
+    : [...kept.lines, ...(kept.left > 0 ? [{ label: 'Any account', amount: kept.left }] : [])];
   const spending = share(sheet.everyday, [
     { label: 'Bills to pay', amount: committed },
     { label: 'Held for people', amount: sheet.held },
@@ -79,7 +85,7 @@ export function describeSheet({ sheet, committed = 0, goalReserve = { items: [] 
     .sort((a, b) => b.outstanding - a.outstanding)
     .map((f) => ({ label: f.personName, amount: f.outstanding, ...(f.note && { note: f.note }), ...(f.expectedSettleDate && { date: f.expectedSettleDate }) }));
   return {
-    savings: [{ label: 'Minimum balance', amount: sheet.minimumBalance }, ...goals.lines],
+    savings: [...minimum, ...goals.lines],
     everyday: [...spending.lines, { label: 'Free to spend', amount: spending.left }],
     held: people('held'),
     lent: people('lent'),

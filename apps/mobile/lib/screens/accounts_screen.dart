@@ -358,6 +358,8 @@ class AccountPage extends StatelessWidget {
               padding: const EdgeInsets.only(bottom: 20),
               child: AcctInset(children: [
                 _kv(p, const Text('Minimum balance'), Text(formatCurrency(acc.minimumBalance))),
+                if (acc.minimumBalance > 0 && budget.monthInfo?.isClosed != true && sim?.savings != null)
+                  _kv(p, const Text('Saved here'), Text(formatCurrency(sim!.savings!))),
               ]),
             ),
             AcctSection(

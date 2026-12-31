@@ -8,7 +8,7 @@ import { SalaryCycleJob } from '../src/services/salaryCycleJob.js';
 
 const RUPEE = 100;
 
-// ADR 0084: what a month leaves above its minimum balance raises the next month's, in thousands.
+// ADR 0084: what a month leaves above its minimum balance raises the next month's, less a gap (ADR 0104).
 describe('Minimum balance grows with month-end leftovers', () => {
   let app;
   let auth;
@@ -68,16 +68,31 @@ describe('Minimum balance grows with month-end leftovers', () => {
       return post('/api/v1/periods/2026/11/credit-salary', { amount: 50000 * RUPEE, date: '2026-11-30', bankAccountId: bankId, ...extra });
     };
 
-    it('raises it by whole thousands and leaves the change free', async () => {
+    it('raises it by the leftover and leaves a gap free', async () => {
       await spend('2026/11', '2026-11-05', 45300 * RUPEE);
       // 60000 less 45300 is 14700: 4700 above the 10000
       const res = await payday();
-      expect(res.advancedMonth.safetyFloor).toBe(14000 * RUPEE);
+      expect(res.advancedMonth.safetyFloor).toBe(14200 * RUPEE);
       expect((await monthOf(2026, 11)).safetyFloor).toBe(10000 * RUPEE);
       const dec = await get('/api/v1/periods/2026/12');
-      expect(dec.simulation.safetyFloor).toBe(14000 * RUPEE);
-      // The new salary and the 700 left
-      expect(dec.simulation.safeVelocity.freeSurplus).toBe(50700 * RUPEE);
+      expect(dec.simulation.safetyFloor).toBe(14200 * RUPEE);
+      // The new salary and the 500 gap
+      expect(dec.simulation.safeVelocity.freeSurplus).toBe(50500 * RUPEE);
+    });
+
+    it('is split by account, each up to its own minimum balance, on Plan and on Wealth', async () => {
+      await request(app).patch(`/api/v1/accounts/${bankId}`).set(auth).send({ minimumBalance: 4000 * RUPEE });
+      const wallet = await post('/api/v1/accounts', { name: 'Cash', type: 'wallet', openingBalance: 1000 * RUPEE, openingBalanceDate: '2026-10-30', minimumBalance: 3000 * RUPEE });
+      const { simulation, accountSimulations } = await get('/api/v1/periods/2026/11');
+      expect(simulation.safetyFloor).toBe(10000 * RUPEE);
+      // Cash has only 1000 of its 3000
+      expect(accountSimulations[bankId].savings).toBe(4000 * RUPEE);
+      expect(accountSimulations[wallet.id].savings).toBe(1000 * RUPEE);
+      expect(simulation.savingsSplit.rest).toBe(5000 * RUPEE);
+      const { details, sheet } = await get('/api/v1/wealth');
+      expect(sheet.minimumBalance).toBe(10000 * RUPEE);
+      expect(details.savings.map((l) => l.amount)).toEqual([4000 * RUPEE, 1000 * RUPEE, 5000 * RUPEE]);
+      expect(details.savings.map((l) => l.label).slice(1)).toEqual(['Cash', 'Any account']);
     });
 
     it('never lowers it when the month ended below it', async () => {
@@ -93,8 +108,8 @@ describe('Minimum balance grows with month-end leftovers', () => {
         { userId, monthId: nov.id, name: 'Rent', origin: 'planned', status: 'planned', category: 'Rent', amount: 6000 * RUPEE, date: '2026-11-20', isIncome: false, accountId: bankId }
       ]);
       await db.insert(s.goals).values({ userId, monthId: nov.id, name: 'Phone', targetAmount: 8000 * RUPEE, targetDate: '2026-12-20', status: 'active' });
-      // 60000 - 30000 = 30000; 6000 rent, 4000 goal and the 10000 minimum leave 10000
-      expect((await payday()).advancedMonth.safetyFloor).toBe(20000 * RUPEE);
+      // 60000 - 30000 = 30000; 6000 rent, 4000 goal and the 10000 minimum leave 10000, less a tenth
+      expect((await payday()).advancedMonth.safetyFloor).toBe(19000 * RUPEE);
     });
 
     it('leaves out an unpaid one-time plan saved as Variable, but not a monthly one', async () => {
@@ -103,7 +118,7 @@ describe('Minimum balance grows with month-end leftovers', () => {
       const plan = { userId, monthId: nov.id, origin: 'planned', status: 'planned', category: 'Other', amount: 2000 * RUPEE, date: '2026-11-20', isIncome: false, isFixed: false, accountId: bankId };
       await db.insert(s.transactions).values([{ ...plan, name: 'Dentist' }, { ...plan, name: 'Gym', recurrence: 'monthly' }]);
       // 14700 left; the dentist moves into the next cycle, the gym's old turn does not
-      expect((await payday()).advancedMonth.safetyFloor).toBe(12000 * RUPEE);
+      expect((await payday()).advancedMonth.safetyFloor).toBe(12200 * RUPEE);
     });
 
     it('can be edited after the raise, and the edit is what grows next', async () => {
@@ -116,14 +131,14 @@ describe('Minimum balance grows with month-end leftovers', () => {
       await spend('2026/12', '2026-11-30', 50000 * RUPEE);
       await login('2026-12-30T06:00:00Z');
       const jan = await post('/api/v1/periods/2026/12/credit-salary', { amount: 50000 * RUPEE, date: '2026-12-30', bankAccountId: bankId });
-      expect(jan.advancedMonth.safetyFloor).toBe(14000 * RUPEE);
+      expect(jan.advancedMonth.safetyFloor).toBe(13730 * RUPEE);
     });
 
     it('the salary form gets the new figure first, and can send its own', async () => {
       await spend('2026/11', '2026-11-05', 45300 * RUPEE);
       expect((await get('/api/v1/periods/salary-window')).minimumBalance).toBeNull();
       await login('2026-11-30T06:00:00Z');
-      expect((await get('/api/v1/periods/salary-window')).minimumBalance).toBe(14000 * RUPEE);
+      expect((await get('/api/v1/periods/salary-window')).minimumBalance).toBe(14200 * RUPEE);
       expect((await monthOf(2026, 11)).safetyFloor).toBe(10000 * RUPEE);
       expect((await payday({ safetyFloor: 12000 * RUPEE })).advancedMonth.safetyFloor).toBe(12000 * RUPEE);
     });
@@ -171,7 +186,7 @@ describe('Minimum balance grows with month-end leftovers', () => {
     it('so does saving the salary schedule as paid', async () => {
       const res = await request(app).patch('/api/v1/periods/2026/12').set(auth)
         .send({ salaryCreditedDate: '2026-12-01', isSalaryCredited: true, incomeAmount: 50000 * RUPEE, safetyFloor: 10000 * RUPEE });
-      expect(res.body.data.month.safetyFloor).toBe(14000 * RUPEE);
+      expect(res.body.data.month.safetyFloor).toBe(14200 * RUPEE);
     });
 
     it('unless the user chose to keep it as it was', async () => {
