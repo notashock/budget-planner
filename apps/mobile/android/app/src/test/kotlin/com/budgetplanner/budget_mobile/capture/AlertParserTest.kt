@@ -91,6 +91,15 @@ class AlertParserTest {
     }
 
     @Test
+    fun findsTheBankFromTheMessageWhenTheHeaderIsNew() {
+        val dir = BankDirectory.parse(repoFile("apps/server/src/capture/senders.json").readText())
+        assertEquals("HDFC", dir.bankForSms("VM-HDFCLT-S", "Rs.10 debited from HDFC Bank A/c XX1234")?.code)
+        assertNull("a shop that names a bank", dir.bankForSms("VM-FLPKRT-S", "Paid by HDFC Bank card XX1234"))
+        assertEquals("SBICARD", dir.bankInText("your SBI Credit Card ending 4321")?.code)
+        assertNull("two banks", dir.bankInText("from HDFC Bank to Axis Bank"))
+    }
+
+    @Test
     fun convertsAmountsWithIntegerMath() {
         assertEquals(12000050L, AlertParser.toMinor("1,20,000.5"))
         assertEquals(10L, AlertParser.toMinor("0.1"))

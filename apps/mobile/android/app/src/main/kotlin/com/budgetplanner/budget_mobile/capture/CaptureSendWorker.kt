@@ -72,20 +72,17 @@ class CaptureSendWorker(context: Context, params: WorkerParameters) : Worker(con
                     val saved = res.body?.optJSONObject("data")?.optJSONArray("detections")
                         ?: res.body?.optJSONArray("detections")
                         ?: throw IOException("Unreadable reply")
-                    batch.forEachIndexed { i, item ->
-                        val id = saved.optJSONObject(i)?.optString("id").orEmpty()
-                        if (id.isNotEmpty()) store.markSent(item.id, id) else store.markRejected(item.id)
-                    }
+                    batch.forEachIndexed { i, item -> saveReply(store, item, saved.optJSONObject(i)) }
                     onSent?.invoke()
                 }
                 res.code == 400 || res.code == 422 -> {
                     // One bad item fails the whole batch on the server: find it by sending one at a time.
                     for (item in batch) {
                         val one = post(config, token, "/api/v1/detections", item.payload, keyFor("one", listOf(item.id)))
-                        val id = one.body?.optJSONObject("data")?.optJSONArray("detections")?.optJSONObject(0)?.optString("id").orEmpty()
+                        val saved = one.body?.optJSONObject("data")?.optJSONArray("detections")?.optJSONObject(0)
                         when {
-                            one.code in 200..299 && id.isNotEmpty() -> {
-                                store.markSent(item.id, id)
+                            one.code in 200..299 && saved != null -> {
+                                saveReply(store, item, saved)
                                 onSent?.invoke()
                             }
                             one.code in 400..499 -> store.markRejected(item.id)
@@ -96,6 +93,20 @@ class CaptureSendWorker(context: Context, params: WorkerParameters) : Worker(con
                 else -> throw IOException("Server error ${res.code}")
             }
         }
+    }
+
+    /**
+     * The server stored [item]: keeps its id and what it learned about payments like this one, so a
+     * prompt still showing offers that category first.
+     */
+    private fun saveReply(store: CaptureStore, item: CapturedItem, saved: JSONObject?) {
+        val id = saved?.optString("id").orEmpty()
+        if (saved == null || id.isEmpty()) return store.markRejected(item.id)
+        val category = saved.optString("suggestedCategory", "")
+        val note = saved.optString("suggestedNote", "")
+        store.markSent(item.id, id, category, note)
+        if (item.answerState != null) return
+        if (category.isNotEmpty()) store.get(item.id)?.let { CaptureNotifier.refreshDetection(applicationContext, it) }
     }
 
     private fun sendAnswers(store: CaptureStore, config: CaptureConfig, owner: String, token: String) {

@@ -143,9 +143,17 @@ class CaptureStore private constructor(context: Context) :
         )
     }
 
-    fun markSent(id: Long, serverId: String) = update(id) {
-        put("state", STATE_SENT)
-        put("server_id", serverId)
+    fun markSent(id: Long, serverId: String, suggestedCategory: String = "", suggestedNote: String = "") {
+        val payload = get(id)?.payload
+        update(id) {
+            put("state", STATE_SENT)
+            put("server_id", serverId)
+            if (payload != null && (suggestedCategory.isNotEmpty() || suggestedNote.isNotEmpty())) {
+                if (suggestedCategory.isNotEmpty()) payload.put("suggestedCategory", suggestedCategory)
+                if (suggestedNote.isNotEmpty()) payload.put("suggestedNote", suggestedNote)
+                put("payload", payload.toString())
+            }
+        }
     }
 
     fun markRejected(id: Long) = update(id) { put("state", STATE_REJECTED) }

@@ -231,6 +231,22 @@ void main() {
     expect(jsonDecode(confirm.body), {'as': 'spend', 'category': 'Food', 'name': 'Lunch with Ravi'});
   });
 
+  testWidgets('a learned note fills the card and goes with the entry', (tester) async {
+    extra = [
+      {...swiggy, 'id': 'd9', 'counterparty': 'RAVI TEA STALL 99', 'suggestedNote': 'Evening tea'},
+    ];
+    await open(tester);
+    final card = find.byKey(const ValueKey('detection-d9'));
+    await tester.scrollUntilVisible(card, 300, scrollable: list);
+    expect(find.descendant(of: card, matching: find.textContaining('· Evening tea')), findsOneWidget);
+    await reveal(tester, find.descendant(of: card, matching: find.text('Food')));
+    await tester.tap(find.descendant(of: card, matching: find.text('Food')));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pumpAndSettle();
+    final confirm = sent.singleWhere((r) => r.url.path == '/api/v1/detections/d9/confirm');
+    expect(jsonDecode(confirm.body), {'as': 'spend', 'category': 'Food', 'name': 'Evening tea'});
+  });
+
   testWidgets("a transfer carries the card's note", (tester) async {
     await open(tester);
     final card = find.byKey(const ValueKey('detection-d4'));

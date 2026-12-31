@@ -121,7 +121,7 @@ class CaptureChannel(
                 val text = call.argument<String>("text").orEmpty()
                 val sender = call.argument<String>("sender")
                 val parsed = AlertParser.parse(text, System.currentTimeMillis())
-                val bank = sender?.let { config.directory().bankFor(it) }
+                val bank = config.directory().run { sender?.let { bankForSms(it, text) } ?: bankInText(text) }
                 val out = JSONObject().put("bank", bank?.name ?: JSONObject.NULL)
                 if (parsed != null) {
                     out.put("parsed", CapturePipeline.payloadOf(parsed, bank?.code, text, System.currentTimeMillis()))

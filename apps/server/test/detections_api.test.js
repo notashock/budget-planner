@@ -313,6 +313,31 @@ describe('Detected Transactions API', () => {
     expect(row.suggestedOtherAccountId).toBeUndefined();
   });
 
+  it('tells a payee\'s payments apart by amount, and takes the note from what the user called them', async () => {
+    const log = async (over, body) => {
+      const { id } = (await post({ detections: [sms(over)] })).body.data.detections[0];
+      const res = await request(app).post(`/api/v1/detections/${id}/confirm`).set(auth).send({ as: 'spend', accountId: hdfcId, ...body });
+      expect(res.status).toBe(200);
+    };
+    const kumar = { counterparty: 'kumar.r@okaxis' };
+    for (let i = 0; i < 3; i += 1) await log({ ...kumar, amount: 2000 + i * 500 }, { category: 'Food', name: 'Tea' });
+    await log({ ...kumar, amount: 800000 }, { category: 'Utilities', name: 'Room rent' });
+
+    const [tea, rent, fresh] = (await post({ detections: [
+      sms({ ...kumar, amount: 2200 }), sms({ ...kumar, amount: 820000 }), sms({ counterparty: 'PYU*BLUE TOKAI PVT LTD', amount: 31000 })
+    ] })).body.data.detections;
+    expect(tea).toMatchObject({ suggestedCategory: 'Food', suggestedNote: 'Tea' });
+    expect(rent).toMatchObject({ suggestedCategory: 'Utilities', suggestedNote: 'Room rent' });
+    expect(fresh).toMatchObject({ suggestedNote: 'Blue Tokai' });
+  });
+
+  it('remembers a payment whose bank names nobody by its account and amount', async () => {
+    const first = (await post({ detections: [sms({ counterparty: '', amount: 64900 })] })).body.data.detections[0];
+    await request(app).post(`/api/v1/detections/${first.id}/confirm`).set(auth).send({ as: 'spend', accountId: hdfcId, category: 'Entertainment', name: 'Streaming' });
+    const next = (await post({ detections: [sms({ counterparty: '', amount: 64900 })] })).body.data.detections[0];
+    expect(next).toMatchObject({ suggestedCategory: 'Entertainment', suggestedNote: 'Streaming' });
+  });
+
   it('pairs a self transfer between banks by its UPI reference, even with no saved digits', async () => {
     const out = (await post(sms({ bankCode: 'KOTAK', last4: '3333', direction: 'debit', amount: 777700, counterparty: 'ASHOK', reference: '436577770001' }))).body.data.detections[0];
     const into = (await post(sms({ bankCode: 'IDFC', last4: '4444', direction: 'credit', amount: 777700, counterparty: '', reference: '436577770001' }))).body.data.detections[0];
