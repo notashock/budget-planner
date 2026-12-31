@@ -189,11 +189,13 @@ export function ConfirmBillForm({ card, statement, currencySymbol, onSaved }) {
   const [minimum, setMinimum] = useState(toMajorInput(statement.minimumDue));
   const [dueDate, setDueDate] = useState(statement.dueDate);
   const [plannedDate, setPlannedDate] = useState(card.openBill?.recommendedPayDate || statement.dueDate);
-  const [logDiff, setLogDiff] = useState(true);
+  const [logChoice, setLogDiff] = useState(null);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const minor = toMinorUnits(amount || 0, 100);
   const diff = minor - (statement.computedAmount || 0);
+  // Less than the app's figure is usually spending the bank has not billed yet: it stays unbilled
+  const logDiff = logChoice ?? diff > 0;
 
   const payNextRef = React.useRef(false);
 

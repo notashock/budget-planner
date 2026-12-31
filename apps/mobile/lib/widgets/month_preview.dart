@@ -80,7 +80,7 @@ class _LoadedState<T> extends State<_Loaded<T>> {
 List<({String key, String label, int amount})> incomeParts(BreakdownPeriod m) => [
       for (final part in [
         (key: 'committed', label: 'Bills', amount: m['bills']),
-        (key: 'cards', label: 'Everyday', amount: m['everyday']),
+        (key: 'everyday', label: 'Everyday', amount: m['everyday']),
         (key: 'goals', label: 'Invested', amount: m['invested']),
         (key: 'free', label: 'Left over', amount: m['income'] - m['bills'] - m['everyday'] - m['invested']),
       ])

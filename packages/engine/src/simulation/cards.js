@@ -1,4 +1,4 @@
-import { projectCycleSpend, scoreCardPayability, daysBetween, splitCardDebt } from '../cardPayability.js';
+import { projectCycleSpend, scoreCardPayability, daysBetween, splitCardDebt, owedBill } from '../cardPayability.js';
 
 /**
  * What is owed on cards today. Only what is already billed is ring-fenced out of
@@ -36,7 +36,7 @@ export function splitCardDebts({ creditCards, currentDay, events, cardOpeningBal
     ...splitCardDebt({
       owed: isCardCycleSuperseded ? 0 : (cardBalancesToday || {})[c.id],
       // A period that has not started yet is the one these swipes are billed in
-      billed: currentDay === 0 ? Infinity : (Number(c.openBill?.remaining) || 0) - (expectedByToday[c.id] || 0),
+      billed: currentDay === 0 ? Infinity : (Number(owedBill(c)?.remaining) || 0) - (expectedByToday[c.id] || 0),
       plannedPayments: plannedBillsAhead[c.id]
     })
   }));
@@ -85,7 +85,7 @@ export function outlookCards({
     const outstanding = Math.max(0, Math.round(Number((cardBalancesToday || {})[card.id]) || 0));
     const limit = Math.max(0, Math.round(Number(card.creditLimit) || 0));
     const unbilledSoFar = Math.max(0, Math.round(Number(card.unbilledSoFar) || 0));
-    const billedUnpaid = Math.max(0, Math.round(Number(card.openBill?.remaining) || 0));
+    const billedUnpaid = Math.max(0, Math.round(Number(owedBill(card)?.remaining) || 0));
     const history = Array.isArray(card.history) ? card.history : [];
     let projection = null;
     if (todayIso && card.cycleStart && card.cycleEnd) {

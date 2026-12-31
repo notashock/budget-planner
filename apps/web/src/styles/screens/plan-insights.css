@@ -249,12 +249,9 @@
 .alloc-committed { background: var(--indigo); }
 .alloc-free { background: var(--good); }
 .alloc-goals { background: var(--goal); }
-/* Owed on cards: billed and unpaid; the accent with a band along the middle, like a
-   card's stripe, so a grey accent never reads as the hatched floor */
-.alloc-cards {
-  background-color: var(--brand);
-  background-image: linear-gradient(transparent 35%, var(--surface) 35% 65%, transparent 65%);
-}
+/* Owed on cards: billed and unpaid; its own cyan, whatever the accent */
+.alloc-cards { background: var(--cat-cyan); }
+.alloc-everyday { background: var(--brand); }
 /* Held for others: not yours to spend; indigo with a dotted pattern so it never reads as free cash */
 .alloc-held {
   background-color: var(--indigo);

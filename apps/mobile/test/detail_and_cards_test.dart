@@ -190,6 +190,25 @@ void main() {
       expect(body['logChargesDifference'], isFalse);
     });
 
+    testWidgets('a bill below the app\'s figure leaves the rest unbilled by default', (tester) async {
+      final fb = FixtureBudget();
+      final budget = (await tester.runAsync(fb.load))!;
+      await pump(tester, budget, const CardsSection());
+      await settle(tester);
+      await tester.tap(find.text('Amex'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(ValueKey('card-bill-action-${cardId(fb, 'Amex')}')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const ValueKey('cb-amount')), '9000');
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Confirm bill'));
+      await tester.tap(find.text('Confirm bill'));
+      await settle(tester);
+      final body = jsonDecode(fb.requests.lastWhere((r) => r.method == 'POST').body) as Map;
+      expect(body['statementAmount'], 900000);
+      expect(body['logChargesDifference'], isFalse);
+    });
+
     testWidgets('a confirmed bill offers Pay bill with the remaining amount', (tester) async {
       final fb = FixtureBudget();
       final budget = (await tester.runAsync(() => fb.load(edit: (f) {

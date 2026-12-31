@@ -61,7 +61,7 @@ async function promisedMoney(userId, month) {
   const unpaid = plans.filter((t) => (t.isFixed || !isMonthly(t)) && (month.isSalaryCredited || t.date <= today));
   const held = sum(flows.map((t) => passThroughDeltas(t.origin, t.amount).held));
   return Math.max(0, held)
-    + sum(cards.map((c) => c.openBill?.remaining))
+    + sum(cards.map((c) => c.generatedBill?.remaining))
     // A card bill's planned payment is in the card's open bill already
     + sum(unpaid.filter((t) => !t.destinationAccountId).map((t) => t.amount))
     + getGoalMonthlyReserve(goals, month).total;
