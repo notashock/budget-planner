@@ -416,9 +416,13 @@ export async function syncSessionVersionSchema() {
   await pool.query(`ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "session_version" integer DEFAULT 0 NOT NULL;`);
 }
 
-/** Email codes and when an email was confirmed (ADR 0092). Only adds a table and a nullable column. Idempotent. */
+/**
+ * Gmail connections for bank emails (ADR 0105). Only adds a table. Idempotent. The lock is held for
+ * the whole query: two servers starting together would otherwise both create it, and one would fail.
+ */
 export async function syncGmailSchema() {
   await pool.query(`
+    SELECT pg_advisory_xact_lock(hashtextextended('schema:gmail_connections', 0));
     CREATE TABLE IF NOT EXISTS "gmail_connections" (
       "user_id" uuid PRIMARY KEY REFERENCES "users"("id") ON DELETE CASCADE,
       "email" text NOT NULL,
@@ -433,6 +437,7 @@ export async function syncGmailSchema() {
   `);
 }
 
+/** Email codes and when an email was confirmed (ADR 0092). Only adds a table and a nullable column. Idempotent. */
 export async function syncEmailCodesSchema() {
   await pool.query(`
     CREATE TABLE IF NOT EXISTS "email_codes" (
