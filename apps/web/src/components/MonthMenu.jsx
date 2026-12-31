@@ -2,6 +2,7 @@ import React, { useState, useMemo, useRef } from 'react';
 import { isFuturePeriod, formatPeriodLabel } from '@budget/engine';
 import { PlusIcon } from './Icons.jsx';
 import { MenuChevron, MenuDivider, MenuHeading, MenuItem, MenuPanel, openWithArrows } from './ui/Menu.jsx';
+import { localTodayIso } from '../utils/localDate.js';
 
 const MONTH_NAMES = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -26,7 +27,7 @@ export function MonthMenu({
 
   const activePlanningMonths = useMemo(() => {
     const now = new Date();
-    const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const todayIso = localTodayIso(now);
     const currentYear = now.getFullYear();
     const currentMonthNum = now.getMonth() + 1;
 
@@ -42,7 +43,7 @@ export function MonthMenu({
 
   const previousPreviewMonths = useMemo(() => {
     const now = new Date();
-    const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const todayIso = localTodayIso(now);
     const currentYear = now.getFullYear();
     const currentMonthNum = now.getMonth() + 1;
 

@@ -611,22 +611,32 @@ class EntryRow extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 9),
         decoration: divider ? BoxDecoration(border: Border(top: BorderSide(color: p.borderSubtle))) : null,
-        child: Row(children: [
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(e.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: _text(13, p.text)),
-              if (note != null) MetaText(note!),
-            ]),
-          ),
-          const SizedBox(width: 12),
-          Text(
-            '${isIn ? '+' : ''}${formatCurrency(e.amount.abs(), symbol: symbol)}',
-            style: _text(13, isIn ? p.goodInk : p.text, FontWeight.w600),
-          ),
+        child: Column(children: [
+          _line(p, e.name, note, e.refunds.fold(e.amount, (left, r) => left - r.amount), isIn: isIn),
+          // What was paid, then its refunds set in under it
+          for (final r in e.refunds)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(start: 16, top: 9),
+              child: _line(p, r.name, formatDisplayDate(r.date), r.amount, isIn: true, ink: p.textSecondary),
+            ),
         ]),
       ),
     );
   }
+
+  Widget _line(AppPalette p, String name, String? note, int amount, {required bool isIn, Color? ink}) => Row(children: [
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: _text(13, ink ?? p.text)),
+            if (note != null) MetaText(note),
+          ]),
+        ),
+        const SizedBox(width: 12),
+        Text(
+          '${isIn ? '+' : ''}${formatCurrency(amount.abs(), symbol: symbol)}',
+          style: _text(13, isIn ? p.goodInk : p.text, FontWeight.w600),
+        ),
+      ]);
 }
 
 /// How big a category is, with a mark where it stood before.
@@ -809,7 +819,7 @@ class MonthTable extends StatelessWidget {
         ? [('Paid in', 'moneyIn'), ('Spent', 'spent'), ('Owed', 'endBalance')]
         : isAccount
         ? [('Money in', 'moneyIn'), ('Money out', 'moneyOut'), ('Balance', 'endBalance')]
-        : [('Income', 'income'), ('Spent', 'spent'), ('Saved', 'saved'), ('Net worth', 'endBalance')];
+        : [('Income', 'income'), ('Spent', 'spent'), ('Saved', 'saved'), ('Net cash', 'endBalance')];
     Widget cell(String text, TextStyle style, {bool first = false}) => Padding(
           padding: EdgeInsets.fromLTRB(first ? 0 : 6, 9, 0, 9),
           child: FittedBox(

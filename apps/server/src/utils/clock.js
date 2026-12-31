@@ -34,3 +34,17 @@ export function localNow() {
   const serverOffset = -now.getTimezoneOffset();
   return new Date(now.getTime() + (offset - serverOffset) * 60_000);
 }
+
+export function pad(n) {
+  return String(n).padStart(2, '0');
+}
+
+/** A Date's own calendar day as YYYY-MM-DD. */
+export function dateIso(d) {
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+/** The user's today as YYYY-MM-DD. */
+export function todayIso() {
+  return dateIso(localNow());
+}

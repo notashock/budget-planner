@@ -39,33 +39,7 @@
   align-items: center;
   gap: var(--space-2) var(--space-4);
 }
-.bd-tabs {
-  display: inline-flex;
-  gap: 2px;
-  padding: 3px;
-  border-radius: var(--radius-md);
-  background: var(--surface-hover);
-}
-.bd-tabs button {
-  min-width: 68px;
-  height: 32px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: var(--text-secondary);
-  font: inherit;
-  font-size: var(--fs-sm);
-  font-weight: 500;
-  cursor: pointer;
-}
-.bd-tabs button[aria-selected='true'] {
-  background: color-mix(in srgb, var(--surface) 86%, white);
-  color: var(--text);
-  font-weight: 600;
-  box-shadow: var(--shadow-sm);
-}
-.bd-tabs button:focus-visible,
+.bd-tabs { width: 260px; }
 .bd-col:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 1px; }
 .bd-stepper { display: inline-flex; align-items: center; }
 .bd-stepper > span {
@@ -277,7 +251,9 @@ button.bd-date { cursor: pointer; }
 .bd-day-note { display: flex; align-items: center; justify-content: space-between; padding-top: 12px; color: var(--text-muted); }
 .bd-entries { list-style: none; margin: 0; padding: 0; max-height: 264px; overflow-y: auto; }
 .bd-entries li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: 9px 0; border-bottom: 1px solid var(--border-subtle); }
-.bd-entries li:last-child { border-bottom: 0; }
+.bd-entries li:last-child, .bd-entries li:has(+ .is-refund) { border-bottom: 0; }
+.bd-entries .is-refund { padding: 0 0 9px 16px; }
+.bd-entries .is-refund .bd-entry-name { color: var(--text-secondary); }
 .bd-entry-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
 .bd-entry-name small { display: block; font-size: var(--fs-xs); color: var(--text-muted); }
 .bd-entry-amount { font-weight: 600; color: var(--text); }
@@ -314,7 +290,7 @@ button.bd-row { cursor: pointer; }
 .bd-row[aria-expanded='true'] .bd-row-chevron { transform: rotate(180deg); }
 /* The open category's entries, set into its row */
 .bd-row-entries { margin-bottom: 14px; padding: 2px 12px; border-radius: var(--radius-control); background: var(--surface-subtle); font-size: var(--fs-sm); }
-.bd-row-entries > .ui-btn, .bd-row-entries > button { margin: 4px 0 10px; }
+.bd-row-entries > button { margin: 4px 0 10px; }
 .bd-more-entries .bd-entries { border-top: 1px solid var(--border-subtle); }
 .bd-row-entries .bd-entries { max-height: none; }
 .bd-rows .bd-day-note { padding: 8px 0; font-size: var(--fs-sm); }
@@ -367,8 +343,7 @@ button.bd-row { cursor: pointer; }
   .bd-grid-2,
   .bd-grid-wide { grid-template-columns: minmax(0, 1fr); }
   .bd-stat { padding: var(--space-3); }
-  .bd-tabs { flex: 1; }
-  .bd-tabs button { flex: 1; min-width: 0; height: 38px; padding: 0 8px; }
+  .bd-tabs { flex: 1; width: auto; }
   .bd-against { margin: 0; width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) {

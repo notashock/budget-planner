@@ -4,7 +4,8 @@ import { db } from '../db/index.js';
 import * as s from '../db/schema.js';
 import { CardService } from './cardService.js';
 import { loadGoalsForUser } from './simulationService.js';
-import { getTodayIso, openingsAfter } from './monthHelpers.js';
+import { openingsAfter } from './monthHelpers.js';
+import { todayIso } from '../utils/clock.js';
 
 const sum = (list) => list.reduce((total, n) => total + (Number(n) || 0), 0);
 
@@ -51,7 +52,7 @@ async function promisedMoney(userId, month) {
       columns: { id: true }
     })
   ]);
-  const today = getTodayIso();
+  const today = todayIso();
   // At the end of a cycle its unpaid plans move into the next one, all but the monthly Variable
   // ones (ADR 0085). In a cycle still waiting
   // for its salary, only what is overdue was the old money's to pay.

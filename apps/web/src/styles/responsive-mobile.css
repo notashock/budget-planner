@@ -23,7 +23,6 @@
     font-weight: 600;
   }
 
-
   
 
   /* Compact Container & Screen Paddings */
@@ -82,12 +81,10 @@
 
   
 
-  /* Compact Action Bar Buttons */
   
 
   
 
-  /* Compact Floor Banner */
   
 
   
@@ -102,11 +99,6 @@
   .timeline-event-row {
     padding: 7px 10px;
     gap: 8px;
-  }
-
-  .timeline-event-date {
-    font-size: var(--fs-2xs);
-    min-width: 64px;
   }
 
   .timeline-event-label {
@@ -150,10 +142,6 @@
     gap: var(--field-gap);
   }
 
-  .form-row {
-    gap: 8px;
-  }
-
   /* Compact Bottom-Sheet Modal */
   .modal-content {
     padding: var(--space-3) var(--sheet-pad-x) calc(var(--space-4) + env(safe-area-inset-bottom, 0px));
@@ -165,17 +153,6 @@
   }
 
   /* Compact Items Grid on Mobile */
-  
-
-  
-
-  
-
-  /* Compact Goals Grid on Mobile */
-  .goals-grid {
-    grid-template-columns: 1fr;
-    gap: 8px;
-  }
 
   .goal-card {
     padding: 10px 12px;
@@ -195,8 +172,6 @@
     width: 100%;
   }
 
-
-
   .app-container,
 .screen-content,
 .dashboard-layout,
@@ -211,7 +186,6 @@ main,
     box-sizing: border-box;
   }
 
-
   .salary-scheduled-banner {
     flex-direction: column !important;
     align-items: stretch !important;
@@ -224,16 +198,6 @@ main,
   }
 
   
-
-  .tx-search-box.compact {
-    flex: 1 1 0;
-    min-width: 160px;
-    max-width: 100%;
-    box-sizing: border-box;
-  }
-
-  
-
 
   .summary-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));

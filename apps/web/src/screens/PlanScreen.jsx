@@ -16,12 +16,15 @@ import { BreakdownSheet } from '../components/breakdown/BreakdownSheet.jsx';
 import { TimelineList } from '../components/TimelineList.jsx';
 import { CardBills } from '../components/CardPlan.jsx';
 import { PlanCardSummary, cardHeadroom, isCardEvent } from '../components/PlanCards.jsx';
-import { PlusIcon, BuildingLibraryIcon, CreditCardIcon, WalletIcon, ArrowRightLeftIcon, EyeIcon } from '../components/Icons.jsx';
+import { BuildingLibraryIcon, CreditCardIcon, WalletIcon, ArrowRightLeftIcon, EyeIcon } from '../components/Icons.jsx';
 import { AccountPills } from '../components/AccountPills.jsx';
+import { PlanPreview } from '../components/MonthPreview.jsx';
+import { SalaryReminder } from '../components/SalaryReminder.jsx';
 import { ScreenHeader } from '../components/ScreenHeader.jsx';
 import { ErrorBoundary } from '../components/ErrorBoundary.jsx';
 import { liveBalance } from '../utils/liveBalance.js';
 import { CashAllocationBar } from '../components/CashAllocationBar.jsx';
+import { localTodayIso, pad2 } from '../utils/localDate.js';
 
 gsap.registerPlugin(useGSAP);
 
@@ -39,9 +42,13 @@ export function PlanScreen({
   settings = null,
   migrationEligible = false,
   isReviewMode = false,
+  // The month is over: it shows what happened instead of what is safe to spend
+  isPreview = isReviewMode,
+  onOpenWealth = null,
   onOpenMigration = null,
   onOpenUnifiedEntry,
   onOpenSalarySafeline,
+  onLogSalary,
   onTogglePaid = null,
   onPayTransaction = null,
   onEditTransaction = null,
@@ -118,9 +125,6 @@ export function PlanScreen({
     todayBalance,
     lowestBalance = 0,
     lowestDate = '',
-    floorBreached = false,
-    unplannedAllowance = 0,
-    allowanceLeft = 0,
     daysLeft = 1,
     safeToSpendPerDay = 0
   } = activeSim || {};
@@ -149,7 +153,7 @@ export function PlanScreen({
     return Array.from({ length: totalDays }, (_, i) => {
       const d = i + 1;
       const ref = dailyBalances?.[i];
-      const dateStr = ref?.date || `${month?.year || now.getFullYear()}-${String(month?.month || (now.getMonth() + 1)).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      const dateStr = ref?.date || `${month?.year || now.getFullYear()}-${pad2(month?.month || (now.getMonth() + 1))}-${pad2(d)}`;
       return {
         day: d,
         date: dateStr,
@@ -333,7 +337,7 @@ export function PlanScreen({
   const activeLowestDate = activeLow.date;
 
   // One verdict for the scope being viewed; the header shows the same one.
-  const scopeVerdict = month && !isIrregularDashboard
+  const scopeVerdict = month && !isIrregularDashboard && !isPreview
     ? getMonthVerdict({
       lowestBalance: activeLowestBalance,
       safetyFloor: activeSafetyFloor,
@@ -355,8 +359,7 @@ export function PlanScreen({
 
   // "Today" for the upcoming-payments card: the real date in the current month,
   // the month's first day when planning ahead, and nothing for past months.
-  const pad2 = (n) => String(n).padStart(2, '0');
-  const realTodayStr = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
+  const realTodayStr = localTodayIso(now);
   const monthStartStr = month ? (month.startDate || `${month.year}-${pad2(month.month)}-01`) : null;
   const upcomingTodayStr = isReviewMode || !month
     ? null
@@ -692,6 +695,8 @@ export function PlanScreen({
 
       <ScreenHeader title="Plan" actions={monthMenu} />
 
+      {!isPreview && onLogSalary && <SalaryReminder month={month} onLogSalary={onLogSalary} />}
+
       {/* Account Filter & Action Toolbar */}
       <div className="account-filter-wrapper plan-stack-2">
         <div className="account-filter-bar">
@@ -735,10 +740,20 @@ export function PlanScreen({
 
       {/* At a glance: one number, then what's due. Everything else is one tap deeper. */}
       <div className="plan-glance">
-        {selectedCard ? <PlanCardSummary card={selectedCard} currencySymbol={month.currencySymbol} detailsOpen={detailsOpen} onOpenDetails={openDetails} /> : (
+        {selectedCard ? <PlanCardSummary card={selectedCard} currencySymbol={month.currencySymbol} detailsOpen={detailsOpen} onOpenDetails={openDetails} /> : isPreview ? (
+          <PlanPreview
+            monthKey={`${month.year}-${pad2(month.month)}`}
+            accountId={isFilteringAccount ? selectedAccountId : null}
+            currencySymbol={month.currencySymbol}
+            version={simulation}
+            detailsOpen={detailsOpen}
+            onOpenDetails={openDetails}
+          />
+        ) : (
         <MonthHealthHero
           safeVelocity={activeSafeVelocity}
           daysLeft={daysLeft}
+          month={month}
           safeToSpendPerDay={activeSafeToSpend}
           lowestBalance={activeLowestBalance}
           safetyFloor={activeSafetyFloor}
@@ -758,6 +773,7 @@ export function PlanScreen({
             cardReserve={activeSafeVelocity?.cardReserve ?? 0}
             freeSurplus={activeSafeVelocity?.freeSurplus}
             currencySymbol={month.currencySymbol}
+            onOpenWealth={isReviewMode ? null : onOpenWealth}
           />
         </MonthHealthHero>
         )}
@@ -778,7 +794,7 @@ export function PlanScreen({
         </ErrorBoundary>
       )}
 
-      {(!selectedCard || cardHasDue) && (
+      {(selectedCard ? cardHasDue : !isPreview) && (
       <ErrorBoundary title="Upcoming payments unavailable">
         <UpcomingOutflows
           events={selectedCard ? cardDueEvents : activeEvents}
@@ -807,7 +823,9 @@ export function PlanScreen({
           lowestBalance: activeLowestBalance,
           lowestDate: activeLowestDate,
           safetyFloor: activeSafetyFloor,
-          endBalance: activeDailyBalances[activeDailyBalances.length - 1]?.balance ?? activeTodayBalance
+          endBalance: activeDailyBalances[activeDailyBalances.length - 1]?.balance ?? activeTodayBalance,
+          isCycle: Boolean(month?.spendUntil || month?.isWaiting),
+          isWaiting: Boolean(month?.isWaiting)
         }}
         canExplain={!selectedCard && settings?.aiAssistantEnabled === true}
         allowance={!selectedCard && (
@@ -816,7 +834,9 @@ export function PlanScreen({
               unplannedAllowance={activeSim?.unplannedAllowance ?? 0}
               totalUnplannedSpent={activeSim?.totalUnplannedSpent ?? 0}
               daysElapsed={activeSim?.daysElapsed ?? simulation?.daysElapsed ?? 1}
-              daysInMonth={activeSim?.daysInMonth ?? simulation?.daysInMonth ?? (activeDailyBalances.length || 30)}
+              daysInMonth={month?.spendUntil || month?.isWaiting
+                ? (simulation?.daysElapsed ?? 1) + (simulation?.daysLeft ?? 1) - 1
+                : activeSim?.daysInMonth ?? simulation?.daysInMonth ?? (activeDailyBalances.length || 30)}
               currencySymbol={month.currencySymbol}
             />
           </ErrorBoundary>

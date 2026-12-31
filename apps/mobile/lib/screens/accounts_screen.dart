@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import '../widgets/still_scroll_view.dart';
 import '../widgets/motion.dart';
 import 'package:provider/provider.dart';
 import '../providers/budget_provider.dart';
 import '../providers/budget_view.dart';
 import '../engine/engine.dart';
 import '../models/account.dart';
+import '../models/salary_window.dart' show isAwaitingSalary, spendUntil;
 import '../models/transaction.dart' show TxOrigin;
 import '../theme/app_menu.dart';
 import '../theme/app_palette.dart';
@@ -170,15 +172,14 @@ class _AccountsScreenState extends State<AccountsScreen> {
         );
 
     return Scaffold(
-      body: ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
+      body: StillScrollView.sections(
         padding: EdgeInsets.fromLTRB(14, 4, 14, MediaQuery.paddingOf(context).bottom + 16), // clears the dock
-        children: [...staggerIn([
-          // Net worth hero (`.acct-hero`)
+        sections: staggerIn([
+          // Net cash hero (`.acct-hero`)
           Padding(
             padding: const EdgeInsets.only(bottom: 20),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              AcctLabel(nw != null ? 'Net worth' : 'Bank & wallets'),
+              AcctLabel(nw != null ? 'Net cash' : 'Bank & wallets'),
               const SizedBox(height: 4),
               RollingAmount(
                   key: ValueKey(nw != null ? 'net-worth' : 'cash-total'), // the server's figure replaces the sum, it isn't a change
@@ -196,7 +197,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
           list('Wallets', wallets, 'Add a wallet', () => showAccountForm(context, isBank: false)),
           CardsSection(reload: accountPanelsReload),
           HeldLentSection(reload: accountPanelsReload),
-        ])],
+        ]),
       ),
     );
   }
@@ -224,6 +225,9 @@ class AccountPage extends StatelessWidget {
         .where((t) => t.isSuccessful && (t.accountId == acc.id || t.destinationAccountId == acc.id))
         .toList()
       ..sort((a, b) => b.date.compareTo(a.date));
+    // A refund counts with its spend, not as one of the eight
+    final links = budget.transactionLists.refunds;
+    final recentRows = links.nest(recent.where((t) => !recent.contains(links.spendOf(t))).take(8).toList());
 
     void openTransfer({int? amount}) => showModalBottomSheet(
           context: context,
@@ -271,6 +275,7 @@ class AccountPage extends StatelessWidget {
       }
     }
 
+    final raw = budget.monthInfo?.raw ?? const <String, dynamic>{};
     return Scaffold(
       body: SafeArea(
         child: ListView(
@@ -321,14 +326,14 @@ class AccountPage extends StatelessWidget {
                 Text(r.balance == null ? '—' : formatCurrencyWhole(r.balance!),
                     style: AppTypography.inter(fontSize: 32, fontWeight: FontWeight.w700, letterSpacing: -0.64, height: 1.1, color: p.text)),
                 const SizedBox(height: 4),
-                Text('Projected end of month ${formatCurrencyWhole(ending)}', style: AppTypography.inter(fontSize: 12, color: p.textMuted)),
+                if (!isAwaitingSalary(raw)) Text('${spendUntil(raw) != null ? 'Projected before salary' : 'Projected end of month'} ${formatCurrencyWhole(ending)}', style: AppTypography.inter(fontSize: 12, color: p.textMuted)),
                 if (daily.length > 1) ...[
                   const SizedBox(height: 10),
                   SizedBox(
                     height: 48,
                     width: double.infinity,
                     child: CustomPaint(
-                      painter: BalanceSparkline(daily, isThisMonth ? DateTime.now().day : null, p.borderStrong, p.text),
+                      painter: BalanceSparkline(daily, isThisMonth ? budget.simulation?.currentDay ?? DateTime.now().day : null, p.borderStrong, p.text),
                     ),
                   ),
                   Text('This month', style: AppTypography.inter(fontSize: 12, color: p.textMuted)),
@@ -361,14 +366,18 @@ class AccountPage extends StatelessWidget {
               title: 'Recent activity',
               child: recent.isEmpty
                   ? const AcctEmpty(label: 'Nothing paid in or out this month yet.')
-                  : AcctInset(children: [
-                      for (final t in recent.take(8))
+                  : AcctInset(joined: {
+                      for (final (i, row) in recentRows.indexed)
+                        if (row.of != null) i,
+                    }, children: [
+                      for (final (tx: t, :of) in recentRows)
                         () {
                           final incoming = t.destinationAccountId == acc.id ||
                               (t.accountId == acc.id &&
-                                  (t.isIncome || t.origin == TxOrigin.heldIn || t.origin == TxOrigin.lentRepaid));
+                                  (t.isIncome || t.amount < 0 || t.origin == TxOrigin.heldIn || t.origin == TxOrigin.lentRepaid));
                           return _kv(
                             p,
+                            indent: of == null ? 0 : 16,
                             Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                               Text([t.name, t.category].firstWhere((s) => s.isNotEmpty, orElse: () => 'Transaction'),
                                   maxLines: 1,
@@ -390,8 +399,8 @@ class AccountPage extends StatelessWidget {
   }
 
   /// `.acct-kv`: label left, value right.
-  Widget _kv(AppPalette p, Widget left, Widget right) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+  Widget _kv(AppPalette p, Widget left, Widget right, {double indent = 0}) => Padding(
+        padding: EdgeInsets.fromLTRB(14 + indent, 12, 14, 12),
         child: DefaultTextStyle.merge(
           style: AppTypography.inter(fontSize: 15, color: p.text),
           child: Row(children: [Expanded(child: left), const SizedBox(width: 12), right]),

@@ -1,3 +1,4 @@
+import 'refund_links.dart';
 import 'transaction.dart';
 
 /// Filters on the "recorded" (successful) tab.
@@ -19,6 +20,9 @@ class TransactionLists {
 
   /// Planned transactions, earliest due first.
   final List<Transaction> planned;
+
+  /// Which refund belongs to which spend.
+  late final RefundLinks refunds = RefundLinks(recorded);
 
   TransactionLists._(this.recorded, this.planned);
 

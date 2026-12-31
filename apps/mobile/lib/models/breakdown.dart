@@ -168,7 +168,7 @@ class Breakdown {
 
 /// One settled entry on the day the breakdown counts it (engine listMonthEntries).
 class BreakdownEntry {
-  const BreakdownEntry({required this.date, required this.name, required this.category, required this.amount, this.isMove = false, this.isSpend = false});
+  const BreakdownEntry({required this.date, required this.name, required this.category, required this.amount, this.isMove = false, this.isSpend = false, this.part, this.refunds = const []});
 
   factory BreakdownEntry.fromJson(Object? source) {
     final r = JsonReader('BreakdownEntry', source);
@@ -179,12 +179,17 @@ class BreakdownEntry {
       amount: r.money('amount'),
       isMove: r.flag('isMove'),
       isSpend: r.flag('isSpend'),
+      part: r.optString('part'),
+      refunds: r.list('refunds', (v) {
+        final back = JsonReader('BreakdownRefund', v);
+        return (date: back.date('date'), name: back.string('name'), amount: back.money('amount'));
+      }),
     );
   }
 
   final String date, name, category;
 
-  /// Above zero came in, below zero went out; only its size when [isMove].
+  /// Above zero came in, below zero went out, net of [refunds]; only its size when [isMove].
   final int amount;
 
   /// Money that only changed places.
@@ -192,4 +197,10 @@ class BreakdownEntry {
 
   /// Counted by the categories.
   final bool isSpend;
+
+  /// 'income' | 'need' | 'want' | 'invested', for the Wealth tab; null for money that only moved.
+  final String? part;
+
+  /// What came back of a spend, oldest first.
+  final List<({String date, String name, int amount})> refunds;
 }

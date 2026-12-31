@@ -54,6 +54,17 @@ describe('Detected transactions on the web', () => {
     expect(h.onLogged).toHaveBeenCalledTimes(1);
   });
 
+  it('starts from what was learned about the payee', async () => {
+    inbox = [swiggy, { ...swiggy, id: 'd3', counterparty: 'RAVI TEA STALL 99', suggestedNote: 'Evening tea', suggestedKind: 'spend', suggestedCategory: 'Coffee', accountId: null, suggestedAccountId: 'sbi' }];
+    await open();
+    fireEvent.click(screen.getByText('Evening tea'));
+    place('Home');
+    log();
+    await waitFor(() => expect(api.confirmDetection).toHaveBeenCalledWith('d3', expect.objectContaining({
+      as: 'spend', accountId: 'sbi', category: 'Coffee', name: 'Evening tea'
+    })));
+  });
+
   it('ignores one without touching the budget', async () => {
     const h = await open();
     fireEvent.click(screen.getByText('SWIGGY'));

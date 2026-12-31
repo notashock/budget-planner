@@ -252,7 +252,7 @@ describe('Today Transactions Card Redesign (TimelineList)', () => {
     });
 
     it('applies 3-tier status health classes correctly based on 15% safety floor buffer', () => {
-      const { container } = render(
+      render(
         <TimelineList
           events={tieredEvents}
           month={mockMonth}

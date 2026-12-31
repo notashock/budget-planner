@@ -4,6 +4,7 @@ import '../engine/currency.dart';
 import '../engine/places.dart';
 import '../modals/cancel_with_undo.dart';
 import '../modals/mark_paid_modal.dart';
+import '../modals/reclassify_held_lent_sheet.dart';
 import '../modals/unified_entry_modal.dart';
 import '../models/account.dart';
 import '../models/simulation.dart';
@@ -16,13 +17,14 @@ import '../theme/app_typography.dart';
 import 'confirm_dialog.dart';
 import 'haptics.dart';
 import 'min_tap.dart';
+import 'springs.dart';
 import 'web_icons.dart';
 
 /// What a transaction's card opens to: the details its row has no room for,
 /// and what can be done to it.
 ///
-/// Given a [transaction] (Transactions tab) or a [timelineEvent] (Plan
-/// timeline). A timeline event is resolved to its transaction through
+/// Given a [transaction] (Transactions tab), a [timelineEvent] (Plan
+/// timeline) or both. A timeline event is resolved to its transaction through
 /// `transactionId`, so it gets the same labels and actions; only events with no
 /// transaction behind them (the planned salary) are shown from the event
 /// alone, read-only.
@@ -37,12 +39,15 @@ class TransactionDetails extends StatelessWidget {
   /// Cancels a plan in place of the plain cancel, for a list that hides the row at once.
   final VoidCallback? onCancelPlan;
 
-  /// Moves the entry to Held & Lent; null where it can't be.
-  final VoidCallback? onMove;
+  /// Moves an entry (this one or one of its refunds) to Held & Lent, if it can be.
+  final void Function(Transaction)? onMove;
 
   /// What the balance after a [timelineEvent] is of, and whether it is too low.
   final String balanceLabel;
   final bool belowMinimum;
+
+  /// Space at its sides.
+  final double inset;
 
   const TransactionDetails({
     super.key,
@@ -54,6 +59,7 @@ class TransactionDetails extends StatelessWidget {
     this.onMove,
     this.balanceLabel = 'Balance after',
     this.belowMinimum = false,
+    this.inset = 14,
   });
 
   static String _accountLabel(Account? a) {
@@ -92,10 +98,10 @@ class TransactionDetails extends StatelessWidget {
     final view = tx != null
         ? _DetailView.ofTransaction(tx, budget)
         : _DetailView.ofEvent(event!);
-    return _build(context, budget, view, runningBalance: event?.runningBalance);
+    return _build(context, budget, view, tx, runningBalance: event?.runningBalance);
   }
 
-  Widget _build(BuildContext context, BudgetProvider budget, _DetailView v, {int? runningBalance}) {
+  Widget _build(BuildContext context, BudgetProvider budget, _DetailView v, Transaction? tx, {int? runningBalance}) {
     final p = context.palette;
     final moved = v.flow == MoneyFlow.moved;
     final actions = [
@@ -122,14 +128,14 @@ class TransactionDetails extends StatelessWidget {
             builder: (_) => MarkPaidModal(transaction: v.payable!),
           ),
         ),
-      if (onMove != null)
+      if (onMove != null && tx != null && canMoveToHeldLent(tx))
         _action(
           key: const ValueKey('detail-move'),
           label: 'Move to Held & Lent',
           icon: WebIcons.arrowRightLeft,
           ink: p.text,
           fill: p.surfaceSubtle,
-          onPressed: onMove,
+          onPressed: () => onMove!(tx),
         ),
       if (v.remove != null)
         _action(
@@ -144,7 +150,7 @@ class TransactionDetails extends StatelessWidget {
 
     return Padding(
       // The buttons' tap areas reach past their circles, into the padding
-      padding: EdgeInsets.fromLTRB(14, 0, 14, actions.isNotEmpty && !viewOnly ? 6 : 14),
+      padding: EdgeInsets.fromLTRB(inset, 0, inset, actions.isNotEmpty && !viewOnly ? 6 : 14),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         const SizedBox(height: 12),
         _row(p, 'Type', v.kindLabel, key: const ValueKey('detail-kind')),
@@ -163,6 +169,10 @@ class TransactionDetails extends StatelessWidget {
         if (runningBalance != null && runningBalance != 0)
           _row(p, balanceLabel, '${formatCurrency(runningBalance, symbol: currencySymbol)}${belowMinimum ? ' · below minimum' : ''}',
               ink: belowMinimum ? p.badInk : null),
+        if (v.refunds.isNotEmpty) ...[
+          _row(p, 'Amount paid', formatCurrency(tx!.amount, symbol: currencySymbol)),
+          _RefundRows(v.refunds, currencySymbol: currencySymbol, viewOnly: viewOnly, onMove: onMove),
+        ],
         if (actions.isNotEmpty && !viewOnly) ...[
           Transform.translate(
             offset: const Offset((MinTap.size - 36) / 2, 0),
@@ -244,6 +254,72 @@ class TransactionDetails extends StatelessWidget {
           Expanded(child: value),
         ]),
       );
+}
+
+/// A spend's refunds, under the amount paid in its open card. Each opens to its
+/// own details, one at a time (web components/RefundRows.jsx).
+class _RefundRows extends StatefulWidget {
+  const _RefundRows(this.refunds, {required this.currencySymbol, required this.viewOnly, this.onMove});
+  final List<Transaction> refunds;
+  final String currencySymbol;
+  final bool viewOnly;
+  final void Function(Transaction)? onMove;
+
+  @override
+  State<_RefundRows> createState() => _RefundRowsState();
+}
+
+class _RefundRowsState extends State<_RefundRows> {
+  String? _open;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final budget = context.read<BudgetProvider>();
+    return Padding(
+      padding: const EdgeInsets.only(left: 16, bottom: 4),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        for (final r in widget.refunds) ...[
+          Divider(height: 1, thickness: 1, color: p.border),
+          Semantics(
+            expanded: _open == r.id,
+            child: InkWell(
+              key: ValueKey('refund-${r.id}'),
+              onTap: () => setState(() => _open = _open == r.id ? null : r.id),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                child: Row(children: [
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(r.name.isEmpty ? 'Refund' : r.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.inter(fontSize: 14, fontWeight: FontWeight.w500, color: p.textSecondary)),
+                      const SizedBox(height: 2),
+                      Text([formatDisplayDate(r.date), ?budget.accountForEntry(r.accountId)?.name].join(' · '),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.inter(fontSize: 12, color: p.textMuted)),
+                    ]),
+                  ),
+                  const SizedBox(width: 12),
+                  Text('+${formatCurrency(r.amount.abs(), symbol: widget.currencySymbol)}',
+                      style: AppTypography.inter(fontSize: 14, fontWeight: FontWeight.w600, color: p.goodInk)),
+                ]),
+              ),
+            ),
+          ),
+          FoldOpen(
+            reveal: true,
+            child: _open == r.id
+                ? TransactionDetails(
+                    transaction: r, currencySymbol: widget.currencySymbol, viewOnly: widget.viewOnly, onMove: widget.onMove, inset: 0)
+                : null,
+          ),
+        ],
+      ]),
+    );
+  }
 }
 
 /// A place whose coordinates were saved, linked to Google Maps. An entry saved
@@ -336,6 +412,9 @@ class _DetailView {
   final String sourceLabel;
   final String destinationLabel;
   final String statusLabel;
+
+  /// What came back of a spend, listed under the amount paid.
+  final List<Transaction> refunds;
   final bool isPlanned;
 
   /// Set when the transaction can be edited in the entry sheet.
@@ -358,6 +437,7 @@ class _DetailView {
     this.sourceLabel = 'Source Account',
     this.destinationLabel = 'Destination Account',
     required this.statusLabel,
+    this.refunds = const [],
     this.isPlanned = false,
     this.editable,
     this.payable,
@@ -365,7 +445,7 @@ class _DetailView {
   });
 
   factory _DetailView.ofTransaction(Transaction t, BudgetProvider budget) {
-    final kindLabel = switch (t.kind) {
+    final kindLabel = t.holdingLabel ?? switch (t.kind) {
       TxKind.expense => 'Spend',
       TxKind.refund => 'Refund',
       TxKind.income => 'Income',
@@ -398,6 +478,7 @@ class _DetailView {
       sourceLabel: TransactionDetails._accountLabel(budget.accountForEntry(t.accountId)),
       destinationLabel: TransactionDetails._accountLabel(budget.accountForEntry(t.destinationAccountId)),
       statusLabel: status,
+      refunds: budget.transactionLists.refunds.refundsOf(t),
       isPlanned: t.isPlanned,
       editable: canEdit ? t : null,
       payable: t.isPlanned ? t : null,
@@ -431,6 +512,8 @@ Future<void> openEditTransaction(BuildContext context, Transaction t) => showMod
       builder: (_) => UnifiedEntryModal(
         initialType: t.isPlanned
             ? EntryType.item
+            : t.isHoldingMove
+            ? EntryType.invest
             : (t.kind == TxKind.income ? EntryType.income : EntryType.transaction),
         initialTransaction: t,
       ),

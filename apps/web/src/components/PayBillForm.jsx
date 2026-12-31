@@ -7,11 +7,11 @@ import { Button } from './ui/Button.jsx';
 import { FloorBreachNotice, anywayLabel } from './FloorBreachNotice.jsx';
 import { checkFloor, findCashAccount, getAccountLiveBalance } from '../utils/floorCheck.js';
 import { CreditCardIcon } from './Icons.jsx';
+import { localTodayIso } from '../utils/localDate.js';
 
-const pad = (n) => String(n).padStart(2, '0');
 const localToday = () => {
   const d = new Date();
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  return localTodayIso(d);
 };
 
 /**

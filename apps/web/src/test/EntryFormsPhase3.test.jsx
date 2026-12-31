@@ -74,9 +74,9 @@ describe('Phase 3: category suggestion', () => {
     expect(screen.getByText(/suggested/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByTestId('category-row'));
-    fireEvent.click(screen.getByRole('option', { name: 'Health' }));
+    fireEvent.click(screen.getByRole('option', { name: 'Shopping' }));
     fireEvent.change(descriptionInput(), { target: { value: 'Uber to office and lunch' } });
-    expect(screen.getByTestId('category-row')).toHaveTextContent(/Health/);
+    expect(screen.getByTestId('category-row')).toHaveTextContent(/Shopping/);
   });
 });
 

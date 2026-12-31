@@ -252,7 +252,8 @@ export function formatPeriodLabel(period, options = {}) {
   };
 
   const s = parseYm(period.startDate);
-  const e = parseYm(period.endDate);
+  // A cycle still waiting for its salary keeps its name (ADR 0099)
+  const e = parseYm(period.plannedEndDate || period.endDate);
   if (s && e) {
     if (s.y === e.y && s.m === e.m) {
       return `${LONG_MONTHS[s.m - 1]} ${s.y}`;

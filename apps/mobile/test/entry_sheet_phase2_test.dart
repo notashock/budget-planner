@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'package:budget_mobile/widgets/switcher.dart';
 import 'package:budget_mobile/providers/budget_provider.dart';
 import 'package:budget_mobile/modals/unified_entry_modal.dart';
 import 'package:budget_mobile/modals/held_lent_modal.dart';
@@ -41,10 +42,10 @@ Future<void> pumpSheet(WidgetTester tester, FakeBudget budget, {EntryType type =
 }
 
 void main() {
-  testWidgets('four tabs: Spend, Income, Plan, Move (no Goal, no separate Held/Lent)', (tester) async {
+  testWidgets('five tabs: Spend, Income, Plan, Move, Invest (no Goal, no separate Held/Lent)', (tester) async {
     await pumpSheet(tester, FakeBudget());
-    for (final label in ['Spending', 'Income', 'Plan', 'Move']) {
-      expect(find.text(label), findsOneWidget, reason: label);
+    for (final label in ['Spend', 'Income', 'Plan', 'Move', 'Invest']) {
+      expect(find.widgetWithText(Switcher, label), findsOneWidget, reason: label);
     }
     expect(find.text('Purchase Goal'), findsNothing);
     expect(find.text('Held / Lent'), findsNothing);

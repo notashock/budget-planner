@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:budget_mobile/modals/card_modals.dart' show AppSheet;
 import 'package:budget_mobile/theme/app_theme.dart';
 import 'package:budget_mobile/widgets/glass.dart';
-import 'package:budget_mobile/widgets/segmented_pill.dart';
+import 'package:budget_mobile/widgets/switcher.dart';
 
 Widget _app(Widget child, {Brightness b = Brightness.light}) => MaterialApp(
   theme: AppTheme.build(b),
@@ -21,12 +21,12 @@ class _HostState extends State<_Host> {
   @override
   Widget build(BuildContext context) => SizedBox(
     width: 300,
-    child: SegmentedPill<bool>(
-      value: planned,
-      onChanged: (v) => setState(() => planned = v),
-      segments: const [
-        PillSegment(value: false, label: 'Paid', key: ValueKey('seg-paid')),
-        PillSegment(value: true, label: 'Planned', key: ValueKey('seg-planned')),
+    child: Switcher(
+      index: planned ? 1 : 0,
+      onTap: (i) => setState(() => planned = i == 1),
+      tabs: const [
+        SwitcherTab(label: 'Paid', key: ValueKey('seg-paid')),
+        SwitcherTab(label: 'Planned', key: ValueKey('seg-planned')),
       ],
     ),
   );
@@ -36,7 +36,7 @@ void main() {
   testWidgets('the segmented thumb slides to the tapped segment, mid-way part of the way', (tester) async {
     await tester.pumpWidget(_app(const _Host()));
     await tester.pumpAndSettle();
-    final thumb = find.byKey(const ValueKey('segmented-thumb'));
+    final thumb = find.byKey(const ValueKey('switcher-mark'));
     final start = tester.getRect(thumb).left;
     await tester.tap(find.byKey(const ValueKey('seg-planned')));
     await tester.pump();
@@ -47,14 +47,14 @@ void main() {
     expect(end, greaterThan(start));
     expect(mid, greaterThan(start), reason: 'moving, not jumping');
     expect(mid, lessThan(end + 10));
-    expect(find.byKey(const ValueKey('segmented-thumb')), findsOneWidget, reason: 'one thumb, no per-tab boxes');
+    expect(find.byKey(const ValueKey('switcher-mark')), findsOneWidget, reason: 'one thumb, no per-tab boxes');
   });
 
   testWidgets('dark mode: the thumb is lighter than its track (no blackout)', (tester) async {
     await tester.pumpWidget(_app(const _Host(), b: Brightness.dark));
     await tester.pumpAndSettle();
     final box = tester.widget<DecoratedBox>(
-      find.descendant(of: find.byKey(const ValueKey('segmented-thumb')), matching: find.byType(DecoratedBox)),
+      find.descendant(of: find.byKey(const ValueKey('switcher-mark')), matching: find.byType(DecoratedBox)),
     );
     final d = box.decoration as BoxDecoration;
     expect(d.boxShadow, isNull);

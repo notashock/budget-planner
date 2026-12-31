@@ -316,29 +316,23 @@ export const api = {
 
   // Budget periods (months)
   getMonths: () => request(`${V1}/periods`),
-  createMonth: (data) => request(`${V1}/periods`, { method: 'POST', body: JSON.stringify(data) }),
   getMonthDetail: (year, month) => request(`${V1}/periods/${year}/${month}`),
   getMonthSummary: (year, month) => request(`${V1}/periods/${year}/${month}/summary`, { bypassCache: true }),
   updateMonth: (year, month, updates) => request(`${V1}/periods/${year}/${month}`, { method: 'PATCH', body: JSON.stringify(updates) }),
+  // advance: false keeps a cycle open when the salary logged is its own
+  creditSalary: (year, month, salary) => request(`${V1}/periods/${year}/${month}/credit-salary`, { method: 'POST', body: JSON.stringify({ ...salary, advance: false }) }),
   getSalaryWindow: () => request(`${V1}/periods/salary-window`),
-  creditSalary: (year, month, data = {}) => request(`${V1}/periods/${year}/${month}/credit-salary`, { method: 'POST', body: JSON.stringify(data) }),
   rolloverMonth: (year, month, carryBalance = true, rolloverUnpaidOneTimeItems = false) => request(`${V1}/periods/${year}/${month}/rollover`, { method: 'POST', body: JSON.stringify({ carryBalance, rolloverUnpaidOneTimeItems }) }),
-  deleteMonth: (year, month, force = false) => request(`${V1}/periods/${year}/${month}${force ? '?force=true' : ''}`, { method: 'DELETE' }),
 
   // Items (planned transactions)
   createItem: (year, month, item) => request(`${V1}/periods/${year}/${month}/transactions`, { method: 'POST', body: JSON.stringify({ ...item, origin: 'planned', status: 'planned' }) }),
   updateItem: (id, updates) => request(`${V1}/transactions/${id}`, { method: 'PATCH', body: JSON.stringify(updates) }),
   deleteItem: (id) => request(`${V1}/transactions/${id}`, { method: 'DELETE' }),
 
+  // What the user's category model learns from (utils/categoryLearner.js)
+  getCategoryEntries: () => request(`${V1}/categories/entries`),
+
   // Transactions (Unified Financial Entity & Lifecycle)
-  getTransactions: (year, month, query = {}) => {
-    const params = new URLSearchParams();
-    if (query.status) params.set('status', query.status);
-    if (query.origin) params.set('origin', query.origin);
-    if (query.today) params.set('today', query.today);
-    const qs = params.toString() ? `?${params.toString()}` : '';
-    return request(`${V1}/periods/${year}/${month}/transactions${qs}`);
-  },
   getGlobalTransactions: (query = {}) => {
     const params = new URLSearchParams();
     if (query.status) params.set('status', query.status);
@@ -368,9 +362,7 @@ export const api = {
   getBreakdownEntries: (year, month, accountId) => request(`${V1}/reports/breakdown/${year}${month ? `/${month}` : ''}/entries${accountId && accountId !== 'all' ? `?accountId=${encodeURIComponent(accountId)}` : ''}`),
   getBreakdown: (accountId) => request(`${V1}/reports/breakdown${accountId && accountId !== 'all' ? `?accountId=${encodeURIComponent(accountId)}` : ''}`),
   // Salary templates have no v1 counterpart yet (docs/api-v1-migration.md)
-  getSalaryTemplate: () => request('/api/salary-templates'),
   saveSalaryTemplate: (data) => request('/api/salary-templates', { method: 'POST', body: JSON.stringify(data) }),
-  deactivateSalaryTemplate: () => request('/api/salary-templates/deactivate', { method: 'POST' }),
   recommendPurchaseDate: (year, month, amount, currentDay = new Date().getDate()) => request(`${V1}/periods/${year}/${month}/recommend-purchase-date`, { method: 'POST', body: JSON.stringify({ amount, currentDay }) }),
 
   // Goals (Purchase Goals & Safe Date Recommendation)
@@ -378,7 +370,6 @@ export const api = {
   getGoals: (year, month) => request(goalsPath(year, month)),
   createGoal: (year, month, goal) => request(goalsPath(year, month), { method: 'POST', body: JSON.stringify(goal) }),
   scheduleGoal: (id, payload = {}) => request(`${V1}/goals/${id}/schedule`, { method: 'POST', body: JSON.stringify(payload) }),
-  convertGoalToItem: (id, payload = {}) => request(`${V1}/goals/${id}/schedule`, { method: 'POST', body: JSON.stringify(payload) }),
   updateGoal: (id, updates) => request(`${V1}/goals/${id}`, { method: 'PATCH', body: JSON.stringify(updates) }),
   deferGoal: (id) => request(`${V1}/goals/${id}/defer`, { method: 'POST' }),
   reactivateGoal: (id) => request(`${V1}/goals/${id}/reactivate`, { method: 'POST' }),
@@ -401,7 +392,6 @@ export const api = {
   deleteWallet: (id) => request(`${V1}/accounts/${id}`, { method: 'DELETE' }),
 
   // Transfers
-  getTransfers: (monthId) => request(`${V1}/transfers${monthId ? `?monthId=${encodeURIComponent(monthId)}` : ''}`),
   createTransfer: (data) => request(`${V1}/transfers`, { method: 'POST', body: JSON.stringify(data) }),
   updateTransfer: (id, data) => request(`${V1}/transfers/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
   deleteTransfer: (id) => request(`${V1}/transfers/${id}`, { method: 'DELETE' }),
@@ -409,7 +399,7 @@ export const api = {
   // "Use current location" on the entry sheet: a short place name for these coordinates
   reversePlace: (lat, lng) => request(`${V1}/places/reverse?lat=${encodeURIComponent(lat)}&lng=${encodeURIComponent(lng)}`, { cacheTtlMs: 10 * 60 * 1000 }),
 
-  // Payments read from bank SMS and emails, waiting for an answer (ADR 0078, 0095)
+  // Payments read from bank SMS and emails, waiting for an answer (ADR 0078, 0105)
   getDetections: () => request(`${V1}/detections?status=pending`, { bypassCache: true }),
   confirmDetection: (id, data) => request(`${V1}/detections/${id}/confirm`, { method: 'POST', body: JSON.stringify(data) }),
   ignoreDetection: (id) => request(`${V1}/detections/${id}/ignore`, { method: 'POST', body: '{}' }),
@@ -434,6 +424,26 @@ export const api = {
   deletePersonFund: (id, { withEntries = false } = {}) => request(`${V1}/person-funds/${id}${withEntries ? '?withEntries=true' : ''}`, { method: 'DELETE' }),
   addPersonFundEntry: (id, data) => request(`${V1}/person-funds/${id}/entries`, { method: 'POST', body: JSON.stringify(data) }),
   reclassifyTransaction: (id, data) => request(`${V1}/transactions/${id}/reclassify`, { method: 'POST', body: JSON.stringify(data) }),
+
+  // Profiles and following (ADR 0094). Each call answers the whole page: { profile, following, followers }
+  getProfile: () => request(`${V1}/profile`, { bypassCache: true }),
+  saveProfile: (data) => request(`${V1}/profile`, { method: 'PUT', body: JSON.stringify(data) }),
+  deleteProfile: () => request(`${V1}/profile`, { method: 'DELETE' }),
+  follow: (handle) => request(`${V1}/follows`, { method: 'POST', body: JSON.stringify({ handle }) }),
+  acceptFollow: (id) => request(`${V1}/follows/${id}/accept`, { method: 'POST' }),
+  endFollow: (id) => request(`${V1}/follows/${id}`, { method: 'DELETE' }),
+  setFollowRecords: (id, personFundIds) => request(`${V1}/follows/${id}/records`, { method: 'PUT', body: JSON.stringify({ personFundIds }) }),
+
+  // The balance sheet and money plan (ADR 0098). Each call answers the whole page.
+  getWealth: () => request(`${V1}/wealth`, { bypassCache: true }),
+  // One past month: what it began and ended with, and its needs, wants and savings
+  getWealthMonth: (year, month) => request(`${V1}/wealth/${year}/${month}`),
+  addHolding: (data) => request(`${V1}/wealth/holdings`, { method: 'POST', body: JSON.stringify(data) }),
+  updateHolding: (id, data) => request(`${V1}/wealth/holdings/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  // Money put into, taken out of or paid by a holding (ADR 0101); `entryId` is any entry of the move
+  addHoldingMove: (data) => request(`${V1}/wealth/moves`, { method: 'POST', body: JSON.stringify(data) }),
+  updateHoldingMove: (entryId, data) => request(`${V1}/wealth/moves/${entryId}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  deleteHolding: (id) => request(`${V1}/wealth/holdings/${id}`, { method: 'DELETE' }),
 
   // Credit cards (ADR 0070): created and edited as accounts with type 'credit_card'
   getCards: ({ year, month } = {}) => {

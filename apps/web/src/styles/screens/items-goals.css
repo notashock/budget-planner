@@ -1,13 +1,4 @@
-/* What-If Bar */
-
 /* Items Bento Grid */
-
-/* Purchase Goals Grid */
-.goals-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 12px;
-}
 
 .goal-card {
   display: flex;

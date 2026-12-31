@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { Switcher } from './ui/Switcher.jsx';
 import { api } from '../api.js';
 import legal from '../legal.json';
 import { AppIcon } from './AppIcon.jsx';
@@ -12,11 +13,7 @@ import {
   ChevronLeftIcon,
   CheckCircleIcon
 } from './Icons.jsx';
-
-function getTodayIso() {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-}
+import { localTodayIso } from '../utils/localDate.js';
 
 const FEATURES = [
   { icon: WalletIcon, title: 'What’s safe to spend', desc: 'One number for today, after bills' },
@@ -44,7 +41,7 @@ const ACCOUNT_KINDS = [
  * Same pages and API calls as the mobile app's OnboardingScreen.
  */
 export function OnboardingModal({ currencySymbol = '₹', onCompleted }) {
-  const todayIso = useMemo(() => getTodayIso(), []);
+  const todayIso = useMemo(() => localTodayIso(), []);
   const [step, setStep] = useState('welcome');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -219,15 +216,8 @@ export function OnboardingModal({ currencySymbol = '₹', onCompleted }) {
             <h1 id="ob-title" className="ob-title">Your main account</h1>
             <p className="ob-subtitle">You can add more later.</p>
 
-            <div className="ob-segmented" role="radiogroup" aria-label="Account type">
-              {[{ id: 'bank', label: 'Bank account', icon: BuildingLibraryIcon }, { id: 'wallet', label: 'Wallet', icon: WalletIcon }].map(({ id, label, icon: Icon }) => (
-                <button key={id} type="button" role="radio" aria-checked={accountType === id}
-                  disabled={Boolean(createdAccount)}
-                  className={`ob-segment ${accountType === id ? 'on' : ''}`} onClick={() => setAccountType(id)}>
-                  <Icon size={14} /> {label}
-                </button>
-              ))}
-            </div>
+            <Switcher className="ob-switcher" label="Account type" value={accountType} onChange={setAccountType} disabled={Boolean(createdAccount)}
+              options={[{ value: 'bank', label: 'Bank account', icon: BuildingLibraryIcon }, { value: 'wallet', label: 'Wallet', icon: WalletIcon }]} />
 
             <div className="ob-group">
               <label className="ob-row" htmlFor="ob-account-name">
@@ -294,14 +284,7 @@ export function OnboardingModal({ currencySymbol = '₹', onCompleted }) {
             {accountType === 'bank' && (
               <>
                 <p className="ob-group-title">Account kind</p>
-                <div className="ob-segmented" role="radiogroup" aria-label="Account kind">
-                  {ACCOUNT_KINDS.map((k) => (
-                    <button key={k.value} type="button" role="radio" aria-checked={accountSubtype === k.value}
-                      className={`ob-segment ${accountSubtype === k.value ? 'on' : ''}`} onClick={() => setAccountSubtype(k.value)}>
-                      {k.label}
-                    </button>
-                  ))}
-                </div>
+                <Switcher className="ob-switcher" label="Account kind" value={accountSubtype} onChange={setAccountSubtype} options={ACCOUNT_KINDS} />
               </>
             )}
 

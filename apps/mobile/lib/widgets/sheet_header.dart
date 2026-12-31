@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_palette.dart';
 import '../theme/app_typography.dart';
+import 'motion.dart';
 
 /// The top row of every form sheet, as on web: Cancel on the left, the title
 /// centred. Sheets that only show something pass [closeLabel] 'Done'.
@@ -32,13 +33,15 @@ class SheetHeader extends StatelessWidget {
       Expanded(
         child: Semantics(
           header: true,
-          child: Text(
+          child: SwapLabel(
+            child: Text(
             title,
+            key: ValueKey(title),
             textAlign: TextAlign.center,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: AppTypography.inter(fontSize: 16, fontWeight: FontWeight.w600, color: context.palette.text),
-          ),
+          )),
         ),
       ),
       const SizedBox(width: _sideWidth), // keeps the title centred

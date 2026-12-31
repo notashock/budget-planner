@@ -62,5 +62,5 @@ npm run mobile:reverse
 ## Testing over Local Wi-Fi (Alternative to USB)
 If you prefer testing over Wi-Fi without a cable:
 1. Ensure both your computer and phone are connected to the same Wi-Fi network.
-2. In the mobile app's login screen or top header, tap the **Ethernet / Server Settings** icon.
+2. In a test build (any debug build), tap **Advanced > Change server** on the sign-in screen, or **Server settings** in Settings. Production builds don't have it.
 3. Enter your computer's local LAN IP: `http://192.168.x.x:4000`.

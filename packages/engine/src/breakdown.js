@@ -1,6 +1,7 @@
 import { isInvestment } from './planInsights.js';
 import { getDaysInMonth, formatDate } from './calendar.js';
 import { isPassThrough, passThroughCashSign } from './simulatorParts.js';
+import { isLinkedRefund, linkRefunds } from './refunds.js';
 
 /**
  * The Details window: what really happened, month by month, year by year and day by day,
@@ -27,10 +28,24 @@ export function getChange(current, previous) {
   return { previous, diff, pct: previous > 0 ? Math.round((diff / previous) * 100) : null };
 }
 
+/**
+ * A refund linked to a spend is two things: money back on its own day, and less spent where its spend
+ * is counted (the same day, category and account). `refundOf` holds what places the spend.
+ */
+function splitRefund(t) {
+  if (!t.refundOf) return [t];
+  return [{ ...t, part: 'money' }, { ...t, ...t.refundOf, count: 0, part: 'spending' }];
+}
+
 /** What one settled entry did, for the whole user or for one account. */
 function readEntry(t, accountId) {
   const amount = Number(t.amount) || 0;
   const none = { income: 0, spent: 0, invested: 0, bill: 0, moneyIn: 0, moneyOut: 0, transferIn: 0, transferOut: 0, effect: 0 };
+  if (t.part) {
+    if (accountId && t.accountId !== accountId) return none;
+    const { moneyOut, effect, spent, invested, bill } = readEntry({ ...t, part: null }, accountId);
+    return t.part === 'money' ? { ...none, moneyOut, effect } : { ...none, spent, invested, bill };
+  }
   if (isPassThrough(t)) {
     const effect = accountId ? passThroughCashSign(t.origin) * Math.abs(amount) : 0;
     return { ...none, effect, moneyIn: Math.max(0, effect), moneyOut: Math.max(0, -effect) };
@@ -80,7 +95,9 @@ function layOutPeriods(periods, entries, today) {
     const cal = calendarPeriod(p.year, p.month);
     const start = p.startDate || cal.start;
     if (start > today) return;
-    const row = add({ ...cal, id: p.id, start, end: p.endDate || cal.end });
+    // Up to the next payday; waiting for a late salary, it ends today as far as anyone knows
+    const end = p.isWaiting ? today : p.spendUntil || p.endDate || cal.end;
+    const row = add({ ...cal, id: p.id, start, end, isWaiting: Boolean(p.isWaiting) });
     if (p.id) byId.set(p.id, row);
   });
   const own = [...byKey.values()];
@@ -219,8 +236,10 @@ function addTotals(list) {
 /**
  * @param {object} params
  * @param {Array} params.entries - settled entries (rows may be pre-added by day): date, monthId, amount,
- *   isIncome, origin, category, goalId, isBill, accountId, destinationAccountId, count (entries in the row)
- * @param {Array} params.periods - the user's months: id, year, month, startDate, endDate
+ *   isIncome, origin, category, goalId, isBill, accountId, destinationAccountId, count (entries in the row),
+ *   and for a refund linked to a spend, refundOf: the spend's date, monthId, category, origin, goalId, isBill, accountId
+ * @param {Array} params.periods - the user's months: id, year, month, startDate, endDate, and for the one in
+ *   force spendUntil (the day before the next payday) or isWaiting (that day passed with no salary logged)
  * @param {string} params.today - 'YYYY-MM-DD'
  * @param {number} params.balanceNow - net worth now, or the account's balance when accountId is set
  * @param {(date: string) => number} [params.unbilledOn] - card spending not billed yet on a date; net worth
@@ -234,11 +253,11 @@ function addTotals(list) {
  * A period still running is compared with the same number of days of the one before.
  * `endBalance` walks back from balanceNow, so it always ends on today's real figure.
  * `saved` is endBalance less the close before it (`savedFrom`), so far for a period still running.
- * `projectedSaved` takes a running month to its end: what is planned, and everyday spending at its usual pace.
+ * `projectedSaved` (null while the salary is awaited: the end is not known) takes a running month to its end: what is planned, and everyday spending at its usual pace.
  * A year's averageSaved and bestMonth are always what months left over: income less spending.
  */
 export function buildBreakdown({ entries = [], periods = [], today, balanceNow = 0, unbilledOn = () => 0, planned = [], toBeBilledBy = () => 0, repeating = [], accountId = null }) {
-  const settled = entries.filter(isSettled);
+  const settled = entries.filter(isSettled).flatMap(splitRefund);
   const laidOut = layOutPeriods(periods, settled, today);
   const firstDate = settled.reduce((min, t) => (!min || t.date < min ? t.date : min), null);
   if (!firstDate) return { scope: accountId ? 'account' : 'all', today, trackedSince: null, months: [], years: [], recent: null };
@@ -297,12 +316,13 @@ export function buildBreakdown({ entries = [], periods = [], today, balanceNow =
       start: p.start,
       end: p.end,
       isRunning: p.isRunning,
+      isWaiting: Boolean(p.isWaiting),
       isPartial: isPartial(p),
       lengthDays: p.lengthDays,
       elapsedDays: p.elapsedDays,
       ...figures(p.totals),
       ...asSavings(p, p.totals.income),
-      projectedSaved: p.isRunning ? projectSaved(p) : null,
+      projectedSaved: p.isRunning && !p.isWaiting ? projectSaved(p) : null,
       perDay: p.totals.perDay,
       noSpendDays: p.totals.noSpendDays,
       suggestedEveryday: p.isRunning || isPartial(p) ? null : suggestEveryday(p.totals.everyday),
@@ -390,25 +410,36 @@ export function buildBreakdown({ entries = [], periods = [], today, balanceNow =
  * counts it, oldest first. `amount` is what it did to your money: above zero came in, below zero went out.
  * `isMove` marks money that only changed places (then `amount` is just its size).
  * `isSpend` marks what the categories add up.
+ * A spend's amount is net of its refunds, which it carries as `refunds`. A refund is listed by itself
+ * only where its spend is not, and is then no spending: it is taken off its spend.
  */
 export function listEntries({ entries = [], periods = [], today, year, month = null, accountId = null }) {
-  return layOutPeriods(periods, entries.filter(isSettled), today)
+  const settled = entries.filter(isSettled);
+  const { refundsOf } = linkRefunds(settled);
+  const listed = layOutPeriods(periods, settled, today)
     .filter((p) => p.year === year && (month === null || p.month === month))
     .flatMap((period) => {
       measure(period, today);
-      return period.entries.map((t) => {
-        const r = readEntry(t, accountId);
-        const amount = r.moneyIn - r.moneyOut;
-        return {
-          id: t.id,
-          date: addDays(period.start, dayIn(period, t.date)),
-          name: t.name || t.note || t.category || 'Entry',
-          category: t.category || 'Other',
-          amount: amount || Math.abs(Number(t.amount) || 0),
-          isMove: amount === 0,
-          isSpend: r.spent !== 0
-        };
-      });
+      return period.entries.map((t) => ({ t, date: addDays(period.start, dayIn(period, t.date)) }));
+    });
+  const ids = new Set(listed.map(({ t }) => t.id));
+  const nameOf = (t) => t.name || t.note || t.category || 'Entry';
+  return listed
+    .filter(({ t }) => !(isLinkedRefund(t) && ids.has(t.refundTargetTransactionId)))
+    .map(({ t, date }) => {
+      const r = readEntry(t, accountId);
+      const amount = r.moneyIn - r.moneyOut;
+      const refunds = refundsOf(t).map((back) => ({ id: back.id, date: back.date, name: nameOf(back), amount: Math.abs(back.amount) }));
+      return {
+        id: t.id,
+        date,
+        name: nameOf(t),
+        category: t.category || 'Other',
+        amount: (amount || Math.abs(Number(t.amount) || 0)) + sum(refunds.map((back) => back.amount)),
+        isMove: amount === 0,
+        isSpend: r.spent !== 0 && !isLinkedRefund(t),
+        ...(refunds.length > 0 && { refunds })
+      };
     })
     .sort((a, b) => a.date.localeCompare(b.date));
 }

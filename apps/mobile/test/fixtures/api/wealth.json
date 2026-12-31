@@ -1,0 +1,325 @@
+{
+  "sheet": {
+    "inAccounts": 12037000,
+    "savings": 500000,
+    "minimumBalance": 500000,
+    "goalSavings": 0,
+    "everyday": 11537000,
+    "investments": 12000000,
+    "loggedInvestments": 0,
+    "assets": 6000000,
+    "lent": 50000,
+    "owned": 30087000,
+    "overdrawn": 0,
+    "cardsOwed": 1200000,
+    "loans": 4000000,
+    "held": 200000,
+    "owed": 5400000,
+    "netWorth": 24687000,
+    "monthlyIncome": 50000
+  },
+  "pattern": {
+    "months": 2,
+    "income": 8000000,
+    "isUneven": false,
+    "needs": 3600000,
+    "wants": 3200000,
+    "saved": 1200000,
+    "invested": 0,
+    "needsShare": 45,
+    "wantsShare": 40,
+    "savedShare": 15,
+    "largestWant": {
+      "name": "Shopping",
+      "amount": 3200000
+    },
+    "cards": {
+      "spent": 1200000,
+      "wants": 0,
+      "otherWant": {
+        "name": "Shopping",
+        "amount": 3200000
+      }
+    },
+    "recent": {
+      "income": 8000000,
+      "spent": 6800000
+    },
+    "incomeTrend": null,
+    "spentTrend": null
+  },
+  "months": [
+    {
+      "key": "2026-09",
+      "year": 2026,
+      "month": 9,
+      "start": "2026-09-01",
+      "end": "2026-09-30",
+      "isRunning": false,
+      "income": 8000000,
+      "needs": 3000000,
+      "wants": 3200000,
+      "saved": 1800000,
+      "invested": 0,
+      "needsShare": 38,
+      "wantsShare": 40,
+      "savedShare": 23,
+      "before": null
+    },
+    {
+      "key": "2026-10",
+      "year": 2026,
+      "month": 10,
+      "start": "2026-10-01",
+      "end": "2026-10-31",
+      "isRunning": false,
+      "income": 8000000,
+      "needs": 4200000,
+      "wants": 3200000,
+      "saved": 600000,
+      "invested": 0,
+      "needsShare": 53,
+      "wantsShare": 40,
+      "savedShare": 8,
+      "before": {
+        "key": "2026-09",
+        "end": "2026-09-30",
+        "isSameDays": false,
+        "income": 8000000,
+        "needs": 3000000,
+        "wants": 3200000,
+        "saved": 1800000
+      }
+    },
+    {
+      "key": "2026-11",
+      "year": 2026,
+      "month": 11,
+      "start": "2026-11-01",
+      "end": "2026-11-30",
+      "isRunning": true,
+      "income": 1500000,
+      "needs": 245000,
+      "wants": 368000,
+      "saved": 887000,
+      "invested": 0,
+      "needsShare": 16,
+      "wantsShare": 25,
+      "savedShare": 59,
+      "before": {
+        "key": "2026-10",
+        "end": "2026-10-21",
+        "isSameDays": true,
+        "income": 8000000,
+        "needs": 4200000,
+        "wants": 3200000,
+        "saved": 600000
+      }
+    }
+  ],
+  "shownMonth": "2026-11",
+  "plan": {
+    "reserve": 3837000,
+    "reserveTarget": 20400000,
+    "reserveMonths": 3,
+    "monthly": 1600000,
+    "steps": [
+      {
+        "kind": "trim",
+        "name": "Shopping",
+        "spends": 3200000,
+        "isOffCard": false,
+        "monthly": 400000,
+        "now": 0,
+        "title": "Spend less on Shopping",
+        "why": "You keep 15% of your income, aim for 20%",
+        "lines": [
+          {
+            "label": "Shopping in a usual month",
+            "amount": 3200000
+          },
+          {
+            "label": "Bring it down to",
+            "amount": 2800000
+          },
+          {
+            "label": "More to save each month",
+            "amount": 400000
+          }
+        ]
+      },
+      {
+        "kind": "reserve",
+        "have": 3837000,
+        "target": 20400000,
+        "month": 6800000,
+        "monthsHeld": 0.5,
+        "monthsWanted": 3,
+        "monthly": 1600000,
+        "now": 0,
+        "title": "Build an emergency fund",
+        "why": "Covers 0.5 of 3 months",
+        "lines": [
+          {
+            "label": "A month to cover",
+            "amount": 6800000
+          },
+          {
+            "label": "Total, 3 months",
+            "amount": 20400000
+          },
+          {
+            "label": "You have",
+            "amount": 3837000
+          },
+          {
+            "label": "Still to save",
+            "amount": 16563000
+          },
+          {
+            "label": "Done in",
+            "text": "11 months"
+          }
+        ]
+      }
+    ]
+  },
+  "emergencyFund": {
+    "have": 3837000,
+    "target": 20400000,
+    "left": 16563000,
+    "months": 3,
+    "monthly": 1600000,
+    "needed": 800000,
+    "monthsHeld": 0.5,
+    "lines": [
+      {
+        "label": "Recent monthly income",
+        "amount": 8000000
+      },
+      {
+        "label": "Recent monthly spending",
+        "amount": 6800000
+      },
+      {
+        "label": "A month to cover",
+        "amount": 6800000
+      },
+      {
+        "label": "Months to keep",
+        "text": "3 months"
+      },
+      {
+        "label": "Total",
+        "amount": 20400000
+      },
+      {
+        "label": "You have",
+        "amount": 3837000
+      },
+      {
+        "label": "Still to save",
+        "amount": 16563000
+      },
+      {
+        "label": "Done in",
+        "text": "11 months"
+      }
+    ]
+  },
+  "details": {
+    "savings": [
+      {
+        "label": "Minimum balance",
+        "amount": 500000
+      }
+    ],
+    "everyday": [
+      {
+        "label": "Bills to pay",
+        "amount": 2500000
+      },
+      {
+        "label": "Held for people",
+        "amount": 200000
+      },
+      {
+        "label": "Card bills",
+        "amount": 1200000
+      },
+      {
+        "label": "Free to spend",
+        "amount": 7637000
+      }
+    ],
+    "held": [
+      {
+        "label": "Ravi",
+        "amount": 200000
+      }
+    ],
+    "lent": [
+      {
+        "label": "Asha",
+        "amount": 50000
+      }
+    ],
+    "logged": []
+  },
+  "accounts": [
+    {
+      "id": "00000000-0000-4000-8000-000000000002",
+      "name": "Main",
+      "type": "bank",
+      "balance": 11755000
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000003",
+      "name": "UPI",
+      "type": "wallet",
+      "balance": 282000
+    }
+  ],
+  "cards": [
+    {
+      "id": "00000000-0000-4000-8000-000000000006",
+      "name": "Amex",
+      "owed": 1200000
+    }
+  ],
+  "holdings": [
+    {
+      "id": "00000000-0000-4000-8000-000000000021",
+      "kind": "investment",
+      "type": "mutual_fund",
+      "name": "Index fund",
+      "value": 12000000,
+      "valuedOn": "2026-11-21",
+      "monthlyIncome": 50000,
+      "rate": null,
+      "includesLogged": false
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000022",
+      "kind": "asset",
+      "type": "vehicle",
+      "name": "Scooter",
+      "value": 6000000,
+      "valuedOn": "2026-11-21",
+      "monthlyIncome": 0,
+      "rate": null,
+      "includesLogged": false
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000023",
+      "kind": "loan",
+      "type": "personal",
+      "name": "Laptop loan",
+      "value": 4000000,
+      "valuedOn": "2026-11-21",
+      "monthlyIncome": 0,
+      "rate": 14.5,
+      "includesLogged": false
+    }
+  ]
+}

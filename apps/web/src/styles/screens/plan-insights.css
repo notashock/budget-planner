@@ -5,6 +5,24 @@
    (every state also has an icon/label, every bar part a legend entry).
    ========================================================================= */
 
+/* ---- Salary reminder: payday is close, or over and not logged ---- */
+.salary-reminder {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  color: var(--text);
+}
+.salary-reminder > svg { flex-shrink: 0; }
+.salary-reminder.is-late > svg { color: var(--warn-ink); }
+.salary-reminder > .btn { flex-shrink: 0; }
+.salary-reminder-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-sm); }
+.salary-reminder-text strong { font-weight: 600; }
+.salary-reminder-text span { font-size: var(--fs-xs); color: var(--text-muted); }
+
 /* ---- Month Health hero: one number, one caption, a sparkline ---- */
 .month-health-hero {
   gap: 0;
@@ -17,6 +35,16 @@
   padding: 14px 0;
   border-top: 1px solid var(--border);
 }
+
+/* The split leads to Wealth: one target over all of it */
+.alloc-hit {
+  position: absolute;
+  inset: 0 -18px;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.alloc-hit:focus-visible { outline: 2px solid var(--brand); outline-offset: -4px; border-radius: var(--radius-md); }
 
 .mh-more { position: absolute; top: 16px; right: 16px; color: var(--text-muted); }
 
@@ -175,6 +203,7 @@
 
 /* ---- Cash allocation: thin segmented bar + legend ---- */
 .alloc {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -194,10 +223,15 @@
 }
 
 .alloc-total {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   font-size: var(--fs-sm);
   font-weight: 600;
   color: var(--text);
 }
+
+.alloc-total svg { color: var(--text-muted); }
 
 .alloc-bar {
   display: flex;
@@ -313,14 +347,6 @@
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   border: 0;
-}
-
-/* ---- Insight cards row ---- */
-.plan-insights-row {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: 12px;
-  align-items: start;
 }
 
 .plan-insight-card {
@@ -525,10 +551,6 @@
   font-weight: 500;
 }
 
-@media (max-width: 1023px) {
-  .plan-insights-row { display: contents; }
-}
-
 /* ---- Spending by category ---- */
 .cat-legend {
   list-style: none;
@@ -661,19 +683,12 @@
 .tdh-net.net-in { color: var(--good-ink); }
 .tdh-net.net-out { color: var(--text); }
 
-/* The header now carries the date, so rows drop their repeated date badge */
-.apple-tx-group.timeline-grouped .tx-card-center,
-.apple-tx-group.timeline-grouped .tx-date-inline {
-  display: none;
-}
-
 /* A row directly above a day header shouldn't draw its hairline into it */
 .apple-tx-group .apple-tx-row.tx-card:has(+ .timeline-day-header)::after,
 .apple-tx-group .apple-tx-row.tx-card:has(+ .timeline-today-divider)::after {
   display: none;
 }
 
-/* ---- Account pill headroom bar ---- */
 /* Pills keep their content width and scroll instead of being squashed. */
 .account-filter-track > .account-filter-pill {
   flex-shrink: 0;

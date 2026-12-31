@@ -19,18 +19,27 @@ export function ChartCard({ title, meta = null, className = '', children }) {
   );
 }
 
-/** Entries by name, each with a small note and what it did to your money. */
+/** Entries by name, each with a small note and what it did to your money. A refunded spend: what was paid, then its refunds. */
 export function EntryRows({ entries, noteOf, currencySymbol }) {
   return (
     <ul className="bd-entries">
       {entries.map((t) => {
         const note = noteOf(t);
         const isIn = t.amount > 0 && !t.isMove;
+        const amount = (t.refunds || []).reduce((left, r) => left - r.amount, t.amount);
         return (
-          <li key={t.id}>
-            <span className="bd-entry-name">{t.name}{note && <small>{note}</small>}</span>
-            <span className={`bd-entry-amount tabular-nums ${isIn ? 'is-in' : ''}`}>{isIn ? '+' : ''}{formatCurrency(Math.abs(t.amount), currencySymbol)}</span>
-          </li>
+          <React.Fragment key={t.id}>
+            <li>
+              <span className="bd-entry-name">{t.name}{note && <small>{note}</small>}</span>
+              <span className={`bd-entry-amount tabular-nums ${isIn ? 'is-in' : ''}`}>{isIn ? '+' : ''}{formatCurrency(Math.abs(amount), currencySymbol)}</span>
+            </li>
+            {t.refunds?.map((r) => (
+              <li key={r.id} className="is-refund">
+                <span className="bd-entry-name">{r.name}<small>{formatDisplayDate(r.date, true)}</small></span>
+                <span className="bd-entry-amount tabular-nums is-in">+{formatCurrency(r.amount, currencySymbol)}</span>
+              </li>
+            ))}
+          </React.Fragment>
         );
       })}
     </ul>

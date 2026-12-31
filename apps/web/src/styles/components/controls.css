@@ -1,18 +1,3 @@
-.beta-badge {
-  display: inline-block;
-  font-size: var(--fs-2xs);
-  font-weight: 700;
-  letter-spacing: 0.5px;
-  text-transform: uppercase;
-  padding: 1px 5px;
-  border-radius: var(--radius-pill);
-  background: var(--surface-subtle);
-  color: var(--text-secondary);
-  border: 1px solid var(--border);
-  margin-left: 6px;
-  line-height: 1.3;
-}
-
 .month-picker-btn {
   font-size: var(--fs-input);
   font-weight: 600;
@@ -165,56 +150,6 @@ select.input-field {
   color: var(--good-ink);
 }
 
-/* On/off pill (e.g. Spend <-> Refund) */
-.entry-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  min-height: var(--control-h-sm);
-  padding: 0 var(--space-3);
-  border: 1px solid var(--border);
-  border-radius: var(--field-radius);
-  background: var(--surface);
-  color: var(--text-secondary);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  cursor: pointer;
-  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
-}
-
-.entry-toggle.is-on {
-  background: var(--text);
-  border-color: var(--text);
-  color: var(--bg);
-}
-
-/* Two or three mutually exclusive short options */
-.entry-segment {
-  display: inline-flex;
-  gap: 2px;
-  padding: 2px;
-  border: 1px solid var(--border);
-  border-radius: var(--field-radius);
-  background: var(--surface-subtle);
-}
-
-.entry-segment-btn {
-  min-height: calc(var(--control-h-sm) - 6px);
-  padding: 0 var(--space-3);
-  border: none;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text-secondary);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.entry-segment-btn.active {
-  background: var(--text);
-  color: var(--bg);
-}
-
 /* Option with a title and a sub-line (scope, settlement choices) */
 .choice-card {
   display: flex;
@@ -257,13 +192,6 @@ select.input-field {
   display: flex;
   flex-direction: column;
   gap: var(--form-gap);
-}
-
-.form-footer {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--space-2);
-  margin-top: var(--space-2);
 }
 
 .settle-amount-input {
@@ -338,35 +266,10 @@ select.input-field {
   margin-bottom: var(--space-1);
 }
 
-/* Move tab: who the money goes to */
-.move-target {
-  display: flex;
-  gap: var(--space-2);
-  flex-wrap: wrap;
-}
-
-.move-card-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.move-card-list .choice-card {
-  width: 100%;
-}
-
 .move-bill-chips {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
-}
-
-.tx-action-error {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  margin-bottom: var(--space-3);
 }
 
 /* Live "After this: …" line above an entry form's footer */
@@ -618,17 +521,6 @@ select.input-field {
   display: flex;
   gap: var(--space-2);
   flex-shrink: 0;
-}
-
-.hl-person-expected {
-  display: block;
-  font-size: var(--fs-2xs);
-  color: var(--text-secondary);
-}
-
-.hl-person-expected.late {
-  color: var(--bad-ink);
-  font-weight: 600;
 }
 
 /* Apple-style switch (ui/Switch.jsx): accent track when on, white thumb

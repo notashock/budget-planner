@@ -33,7 +33,8 @@ class ExpandingCard extends StatelessWidget {
     return Material(
       color: p.glassFill,
       borderRadius: BorderRadius.vertical(top: first ? r : Radius.zero, bottom: last ? r : Radius.zero),
-      clipBehavior: Clip.antiAlias,
+      // A middle row has no corners to smooth: a plain edge is far cheaper to clip to
+      clipBehavior: first || last ? Clip.antiAlias : Clip.hardEdge,
       child: DecoratedBox(
         decoration: BoxDecoration(border: last ? null : Border(bottom: BorderSide(color: p.border))),
         child: UpdateGlow(

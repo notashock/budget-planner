@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { formatCurrency, formatDisplayDate, formatEntryTime } from '@budget/engine';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { formatCurrency, formatDisplayDate, formatEntryTime, linkRefunds, nestRefunds } from '@budget/engine';
 import { AnimatedModal } from '../components/AnimatedModal.jsx';
 import { formatAmount } from '../components/ui/Amount.jsx';
 import { CycleButton } from '../components/ui/CycleButton.jsx';
@@ -21,6 +21,7 @@ import { CardsPanel } from '../components/CardsPanel.jsx';
 import { liveBalance } from '../utils/liveBalance.js';
 import { useBackLayer } from '../hooks/useBackLayer.js';
 import { RollingAmount } from '../components/motion/RollingAmount.jsx';
+import { localTodayIso } from '../utils/localDate.js';
 
 
 const walletLabel = (type) => ({ digital: 'Digital wallet', other: 'Wallet' })[type] || 'Cash wallet';
@@ -37,15 +38,11 @@ export function AccountsScreen({
   onSaveWallet,
   onArchiveBankAccount,
   onArchiveWallet,
-  onCreateTransfer,
   // Opens the entry sheet: ('transfer', { sourceAccountId }) for the Move tab
   onOpenUnifiedEntry,
   isMigrationEligible = false,
-  migrationStats = null,
-  onMigrateLegacyData,
   month = null,
   isReviewMode = false,
-  onSaveMonthSettings,
   initialOpenBankModal = false,
   onResetBankModalTrigger,
   onHeldLentChanged,
@@ -60,7 +57,6 @@ export function AccountsScreen({
   const [editingBank, setEditingBank] = useState(null);
   const [walletModalOpen, setWalletModalOpen] = useState(false);
   const [editingWallet, setEditingWallet] = useState(null);
-  const [preselectedSource, setPreselectedSource] = useState(null);
 
   // Net worth is computed by the server per selected cycle (bank + wallets + lent − cards − held)
   const balancesKey = [...bankAccounts, ...wallets].map((a) => a.currentBalance).join(',');
@@ -84,7 +80,6 @@ export function AccountsScreen({
       setBankOpeningBalance('');
       setBankMinimumBalance('');
       setBankIsPrimary(bankAccounts.length === 0);
-      setLinkLegacyData(false);
       setBankModalOpen(true);
       onResetBankModalTrigger?.();
     }
@@ -98,7 +93,6 @@ export function AccountsScreen({
   const [bankOpeningBalance, setBankOpeningBalance] = useState('');
   const [bankMinimumBalance, setBankMinimumBalance] = useState('');
   const [bankIsPrimary, setBankIsPrimary] = useState(false);
-  const [linkLegacyData, setLinkLegacyData] = useState(false);
 
   // Form states for Wallet Modal
   const [walletName, setWalletName] = useState('');
@@ -293,11 +287,16 @@ export function AccountsScreen({
   const openRow = openId ? [...bankRows, ...walletRows].find((r) => String(r.id) === String(openId)) : null;
   useBackLayer(Boolean(openRow), () => setOpenId(null));
 
-  const recentFor = (id) => transactions
-    .filter((t) => t && t.status === 'successful'
-      && (String(t.accountId) === String(id) || String(t.destinationAccountId) === String(id)))
-    .sort((a, b) => String(b.date).localeCompare(String(a.date)))
-    .slice(0, 8);
+  const refundLinks = useMemo(() => linkRefunds(transactions), [transactions]);
+  const recentFor = (id) => {
+    const own = transactions
+      .filter((t) => t && t.status === 'successful'
+        && (String(t.accountId) === String(id) || String(t.destinationAccountId) === String(id)))
+      .sort((a, b) => String(b.date).localeCompare(String(a.date)));
+    const ids = new Set(own.map((t) => String(t.id || t._id)));
+    // A refund counts with its spend, not as one of the eight
+    return nestRefunds(own.filter((t) => !ids.has(String(refundLinks.spendOf(t)?.id))).slice(0, 8), refundLinks);
+  };
 
   const whole = (v) => formatCurrency(v, currencySymbol, 100, { decimals: 0 });
   const signed = (v) => `${v < 0 ? '−' : ''}${whole(Math.abs(v))}`;
@@ -347,7 +346,7 @@ export function AccountsScreen({
     const isBank = r.kind === 'bank';
     const daily = accountSimulations?.[r.id]?.dailyBalances || simulation?.accountDailyBalances?.[r.id] || [];
     const now = new Date();
-    const todayLocal = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const todayLocal = localTodayIso(now);
     const todayIdx = daily.findIndex((p) => p.date === todayLocal);
     const endingBal = r.simAcc ? r.simAcc.endingBalance : (r.acc.openingBalance || 0);
     const recent = recentFor(r.id);
@@ -386,7 +385,9 @@ export function AccountsScreen({
         <section className="acct-hero" aria-label="Balance">
           {r.snap && <div className="acct-hero-label">Closing Balance (Snapshotted)</div>}
           <div className="acct-hero-value tabular-nums">{whole(r.balance)}</div>
-          {!isReviewMode && <p className="acct-hero-caption tabular-nums">Projected end of month {whole(endingBal)}</p>}
+          {!isReviewMode && !month?.isWaiting && (
+            <p className="acct-hero-caption tabular-nums">{month?.spendUntil ? 'Projected before salary' : 'Projected end of month'} {whole(endingBal)}</p>
+          )}
           {daily.length > 1 && (
             <div className="acct-spark">
               <Sparkline dailyBalances={daily} currentDay={todayIdx >= 0 ? todayIdx + 1 : null} />
@@ -433,15 +434,15 @@ export function AccountsScreen({
             <ul className="acct-inset">
               {recent.map((t) => {
                 const incoming = String(t.destinationAccountId) === String(r.id)
-                  || (String(t.accountId) === String(r.id) && (t.isIncome || t.origin === 'held_in' || t.origin === 'lent_repaid'));
+                  || (String(t.accountId) === String(r.id) && (t.isIncome || t.amount < 0 || t.origin === 'held_in' || t.origin === 'lent_repaid'));
                 return (
-                  <li key={t._id || t.id} className="acct-kv">
+                  <li key={t._id || t.id} className={`acct-kv${t.refundOf ? ' is-refund' : ''}`}>
                     <span className="acct-row-main">
                       <span className="acct-row-title">{t.name || t.category || 'Transaction'}</span>
                       <span className="acct-row-caption tabular-nums">{[formatDisplayDate(t.date, true), formatEntryTime(t)].filter(Boolean).join(', ')}</span>
                     </span>
                     <span className={`tabular-nums acct-amount${incoming ? ' positive' : ''}`}>
-                      {incoming ? '+' : '−'}{formatCurrency(Math.abs(Number(t.amount) || 0), currencySymbol)}
+                      {incoming ? '+' : '−'}{formatCurrency(Math.abs(t.amount), currencySymbol)}
                     </span>
                   </li>
                 );
@@ -480,8 +481,8 @@ export function AccountsScreen({
             )}
           />
 
-          <section className="acct-hero" aria-label="Net worth">
-            <div className="acct-hero-label">{netWorth ? 'Net worth' : (isReviewMode ? 'Total across accounts' : 'Bank & wallets')}</div>
+          <section className="acct-hero" aria-label="Net cash">
+            <div className="acct-hero-label">{netWorth ? 'Net cash' : (isReviewMode ? 'Total across accounts' : 'Bank & wallets')}</div>
             <div className="acct-hero-value tabular-nums" data-testid="net-worth">
               <RollingAmount
                 key={netWorth ? 'net-worth' : 'cash'} // the server's figure replaces the sum, it isn't a change

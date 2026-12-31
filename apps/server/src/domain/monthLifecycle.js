@@ -9,11 +9,14 @@ import { PersonFundService } from './personFundService.js';
 import { CardService } from './cardService.js';
 import { NotFoundError, ConflictError, ValidationError } from '../utils/errors.js';
 import { serialize } from '../utils/serializer.js';
+import { attachRefunds, loadLinkedRefunds } from './refundLinks.js';
 import { loadAccountTypeMap, attachAccountTypes } from '../utils/accountTypes.js';
-import { pad, getTodayIso, isHistoricalPastMonth, attachAccountOpeningsToMonth, salaryTxCondition, isNextCycleCredit, resolveCurrentDay, openingsAfter, adoptEntriesWithoutMonth } from './monthHelpers.js';
+import { isHistoricalPastMonth, attachAccountOpeningsToMonth, salaryTxCondition, isNextCycleCredit, resolveCurrentDay, openingsAfter, adoptEntriesWithoutMonth } from './monthHelpers.js';
 import { MonthTransitions } from './monthTransitions.js';
 import { grownMinimumBalance, inheritedMinimumBalance } from './minimumBalance.js';
-import { localNow } from '../utils/clock.js';
+import { localNow, pad, dateIso, todayIso } from '../utils/clock.js';
+import { findMonth } from './monthLookup.js';
+import { listOpenCycles, withOpenCycle } from './openCycle.js';
 
 // Re-exported for existing importers
 export { isHistoricalPastMonth, attachAccountOpeningsToMonth } from './monthHelpers.js';
@@ -26,7 +29,7 @@ export const MonthLifecycle = {
    * Reconciles prematurely closed current months and prunes unpopulated ghost future months.
    */
   async reconcileAndPruneMonths(userId) {
-    const todayIso = getTodayIso();
+    const todayStr = todayIso();
     const now = localNow();
     const currentYear = now.getFullYear();
     const currentMonthNum = now.getMonth() + 1;
@@ -45,8 +48,8 @@ export const MonthLifecycle = {
         // A salary cycle named after this month can end before today while the next
         // cycle (named after next month) already covers today: leave that one alone.
         const coveredByAnother = allMonths.some((o) => o.id !== m.id && o.startDate && o.endDate
-          && o.startDate <= todayIso && o.endDate >= todayIso);
-        if (!m.endDate || (m.endDate < todayIso && !coveredByAnother) || (m.startDate && m.endDate < m.startDate)) {
+          && o.startDate <= todayStr && o.endDate >= todayStr);
+        if (!m.endDate || (m.endDate < todayStr && !coveredByAnother) || (m.startDate && m.endDate < m.startDate)) {
           await db.update(s.months)
             .set({ endDate: expectedEndDate, isClosed: false, closedAt: null, closingBalances: null, updatedAt: new Date() })
             .where(eq(s.months.id, m.id));
@@ -63,7 +66,7 @@ export const MonthLifecycle = {
           m.closingBalances = null;
         }
       } else {
-        const isPast = m.endDate ? m.endDate < todayIso : isHistoricalPastMonth(m);
+        const isPast = m.endDate ? m.endDate < todayStr : isHistoricalPastMonth(m);
         if (!isPast && m.isClosed && (!m.closedAt || !m.closingBalances)) {
           await db.update(s.months)
             .set({ isClosed: false, closedAt: null, closingBalances: null, updatedAt: new Date() })
@@ -75,7 +78,7 @@ export const MonthLifecycle = {
       }
 
       // 2. Prune ghost future months (e.g. December 2026 when in November 2026)
-      const isFuture = isFuturePeriod(m, todayIso);
+      const isFuture = isFuturePeriod(m, todayStr);
 
       if (isFuture) {
         const txsList = await db.query.transactions.findMany({
@@ -85,7 +88,7 @@ export const MonthLifecycle = {
         if (realTxs.length === 0) {
           const currentMonthRecord = allMonths.find(cur =>
             (cur.year === currentYear && cur.month === currentMonthNum) ||
-            (!cur.isClosed && cur.startDate && cur.endDate && cur.startDate <= todayIso && cur.endDate >= todayIso)
+            (!cur.isClosed && cur.startDate && cur.endDate && cur.startDate <= todayStr && cur.endDate >= todayStr)
           );
           if (currentMonthRecord && currentMonthRecord.id !== m.id) {
             await db.update(s.goals)
@@ -107,12 +110,7 @@ export const MonthLifecycle = {
    * Lists all months for a user with account opening balances attached (Idempotent read)
    */
   async listMonths(userId) {
-    const monthsList = await db.query.months.findMany({
-      where: eq(s.months.userId, userId),
-      orderBy: [desc(s.months.year), desc(s.months.month)]
-    });
-
-    return Promise.all(monthsList.map(attachAccountOpeningsToMonth));
+    return Promise.all((await listOpenCycles(userId)).map(attachAccountOpeningsToMonth));
   },
 
   /**
@@ -120,19 +118,14 @@ export const MonthLifecycle = {
    */
   async getMonthDetails(userId, year, monthNum) {
     // Parallelize month header lookup and user account discovery
-    const [rawMonth, everyAccount] = await Promise.all([
-      db.query.months.findFirst({
-        where: and(
-          eq(s.months.userId, userId),
-          eq(s.months.year, year),
-          eq(s.months.month, monthNum)
-        )
-      }),
+    const [cycles, everyAccount] = await Promise.all([
+      listOpenCycles(userId),
       db.query.accounts.findMany({
         where: eq(s.accounts.userId, userId),
         orderBy: [desc(s.accounts.isPrimary), asc(s.accounts.createdAt)]
       })
     ]);
+    const rawMonth = cycles.find((m) => m.year === Number(year) && m.month === Number(monthNum));
     const allAccounts = everyAccount.filter((a) => !a.isArchived);
 
     if (!rawMonth) {
@@ -141,7 +134,7 @@ export const MonthLifecycle = {
 
     const month = await attachAccountOpeningsToMonth(rawMonth);
 
-    const [rawItems, untypedTransactions, rawTransfers, userSettings, accountTypes] = await Promise.all([
+    const [rawItems, untypedTransactions, rawTransfers, userSettings, accountTypes, linkedRefunds] = await Promise.all([
       db.query.items.findMany({
         where: and(eq(s.items.userId, userId), eq(s.items.monthId, month.id)),
         orderBy: [asc(s.items.priority), asc(s.items.createdAt)]
@@ -157,7 +150,8 @@ export const MonthLifecycle = {
       db.query.settings.findFirst({
         where: eq(s.settings.userId, userId)
       }),
-      loadAccountTypeMap(userId)
+      loadAccountTypeMap(userId),
+      loadLinkedRefunds(userId)
     ]);
 
     const lastDayOfMonth = new Date(Date.UTC(Number(year), Number(monthNum), 0)).getUTCDate();
@@ -173,7 +167,7 @@ export const MonthLifecycle = {
       if (a.openingBalanceDate) return a.openingBalanceDate <= monthEnd;
       if (!a.createdAt) return true;
       const d = new Date(a.createdAt);
-      const createdIso = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+      const createdIso = dateIso(d);
       return createdIso <= monthEnd;
     };
     const scopedAccounts = allAccounts.filter(accountExistedInCycle);
@@ -192,7 +186,7 @@ export const MonthLifecycle = {
 
     const now = localNow();
     const dueWindowDays = userSettings?.dueWindowDays || 3;
-    const todayStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+    const todayStr = dateIso(now);
 
     // Bridge any items from s.items not yet represented in s.transactions
     const existingTxItemIds = new Set(
@@ -262,7 +256,7 @@ export const MonthLifecycle = {
       creditCards: cardContext.creditCards,
       month: serialize(month),
       items: serialize(items),
-      transactions: serialize(transactions),
+      transactions: serialize(attachRefunds(transactions, attachAccountTypes(linkedRefunds, accountTypes))),
       transfers: serialize(transfers),
       bankAccounts: serialize(bankAccounts),
       wallets: serialize(wallets),
@@ -301,13 +295,7 @@ export const MonthLifecycle = {
       throw new ValidationError('Valid year and month (1-12) required');
     }
 
-    const existing = await db.query.months.findFirst({
-      where: and(
-        eq(s.months.userId, userId),
-        eq(s.months.year, Number(year)),
-        eq(s.months.month, Number(month))
-      )
-    });
+    const existing = await findMonth(userId, Number(year), Number(month));
     if (existing) {
       const fullExisting = await attachAccountOpeningsToMonth(existing);
       throw new ConflictError('Month already exists', { existingMonth: serialize(fullExisting) });
@@ -439,13 +427,7 @@ export const MonthLifecycle = {
    * Updates month configuration and re-simulates.
    */
   async updateMonth(userId, year, monthNum, updates) {
-    const existingMonth = await db.query.months.findFirst({
-      where: and(
-        eq(s.months.userId, userId),
-        eq(s.months.year, year),
-        eq(s.months.month, monthNum)
-      )
-    });
+    const existingMonth = await findMonth(userId, year, monthNum);
 
     if (!existingMonth) {
       throw new NotFoundError(`Month ${year}-${monthNum} not found`);
@@ -511,7 +493,7 @@ export const MonthLifecycle = {
       update.isSalaryCredited = updates.isSalaryCredited;
       if (updates.isSalaryCredited && !update.salaryCreditedDate) {
         const now = localNow();
-        update.salaryCreditedDate = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+        update.salaryCreditedDate = dateIso(now);
       } else if (!updates.isSalaryCredited) {
         update.salaryCreditedDate = null;
       }
@@ -575,7 +557,7 @@ export const MonthLifecycle = {
       .where(eq(s.months.id, existingMonth.id))
       .returning();
 
-    const month = await attachAccountOpeningsToMonth(updatedMonth);
+    const month = await attachAccountOpeningsToMonth(await withOpenCycle(userId, updatedMonth));
 
     const [items, transactions, transfers, allAccounts] = await Promise.all([
       db.query.items.findMany({ where: and(eq(s.items.userId, userId), eq(s.items.monthId, month.id)) }),
@@ -621,7 +603,7 @@ export const MonthLifecycle = {
       advancedMonth = await this.bookNextCycleSalary(userId, existingMonth, nextCycleCredit);
     }
     if (update.isSalaryCredited) {
-      const creditDate = update.salaryCreditedDate || `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+      const creditDate = update.salaryCreditedDate || dateIso(now);
       let salaryTx = await db.query.transactions.findFirst({
         where: and(
           eq(s.transactions.userId, userId),
@@ -675,13 +657,7 @@ export const MonthLifecycle = {
       throw new ValidationError('Deleting the current active month requires explicit confirmation (?force=true)');
     }
 
-    const month = await db.query.months.findFirst({
-      where: and(
-        eq(s.months.userId, userId),
-        eq(s.months.year, year),
-        eq(s.months.month, monthNum)
-      )
-    });
+    const month = await findMonth(userId, year, monthNum);
     if (!month) {
       throw new NotFoundError(`Month ${year}-${monthNum} not found`);
     }
@@ -724,13 +700,7 @@ export const MonthLifecycle = {
       throw new ValidationError('Valid positive amount is required');
     }
 
-    const rawMonth = await db.query.months.findFirst({
-      where: and(
-        eq(s.months.userId, userId),
-        eq(s.months.year, year),
-        eq(s.months.month, monthNum)
-      )
-    });
+    const rawMonth = await withOpenCycle(userId, await findMonth(userId, year, monthNum));
     if (!rawMonth) throw new NotFoundError(`Month ${year}-${monthNum} not found`);
 
     // The period's own dates decide whether it is past, current or future (a salary cycle

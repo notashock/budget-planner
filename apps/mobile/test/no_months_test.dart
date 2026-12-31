@@ -71,7 +71,7 @@ void main() {
       child: const MaterialApp(home: Scaffold(body: Column(children: [GoalsHeaderActions(), Expanded(child: GoalsScreen())]))),
     ));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('goals-add')), findsOneWidget);
+    expect(find.byKey(const ValueKey('wealth-add')), findsOneWidget);
     expect(find.text('Fits what you have now'), findsOneWidget);
     expect(find.textContaining('short right now'), findsOneWidget);
 

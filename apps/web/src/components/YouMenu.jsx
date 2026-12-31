@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef } from 'react';
+import React, { useEffect, useState, useMemo, useRef } from 'react';
 import { getSalaryWindowStatus } from '@budget/engine';
 import {
   SunIcon,
@@ -26,6 +26,8 @@ export function YouMenu({
   onLogoutEverywhere,
   onOpenAccount,
   onOpenDetected,
+  onOpenProfile,
+  loadProfile,
   themeMode = 'system',
   onCycleTheme,
   accentMode = 'mono',
@@ -35,6 +37,18 @@ export function YouMenu({
 }) {
   const triggerRef = useRef(null);
   const [open, setOpen] = useState(false);
+  // { profile, followers } as of the last time the menu opened
+  const [social, setSocial] = useState(null);
+
+  useEffect(() => {
+    if (!open || !loadProfile) return undefined;
+    let current = true;
+    loadProfile().then((data) => current && setSocial(data)).catch(() => {});
+    return () => { current = false; };
+  }, [open, loadProfile]);
+  // Someone else may have signed in
+  useEffect(() => setSocial(null), [user?.id]);
+  const requests = (social?.followers || []).filter((f) => f.status === 'pending').length;
 
   const salaryLockStatus = useMemo(() => {
     return getSalaryWindowStatus(currentMonth);
@@ -68,11 +82,16 @@ export function YouMenu({
 
       <MenuPanel open={open} onClose={() => setOpen(false)} anchorRef={triggerRef} maxHeight={640} role="menu" aria-label="Account Settings">
         <div className="app-dropdown-profile">
-          <div className="app-dropdown-profile-name">{user.name || 'User'}</div>
+          <div className="app-dropdown-profile-name">{social?.profile?.name || user.name || 'User'}</div>
           {user.email && <div className="app-dropdown-profile-mail">{user.email}</div>}
         </div>
         <MenuDivider />
 
+        {onOpenProfile && (
+          <MenuItem icon={<UserIcon size={14} />} tag={requests ? `${requests} new` : null} onClick={pick(onOpenProfile)}>
+            Profile
+          </MenuItem>
+        )}
         {(currentMonth || canSetUpSalary) && (
           <MenuItem data-testid="link-salary-safeline-btn" icon={<SalaryIcon size={14} />} onClick={pick(onOpenSalarySafeline)}>
             Salary schedule

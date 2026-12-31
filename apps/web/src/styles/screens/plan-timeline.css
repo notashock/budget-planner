@@ -65,7 +65,6 @@
   overflow: hidden;
 }
 
-.apple-tx-group .timeline-event-date,
 .apple-tx-group .timeline-event-numbers {
   min-width: 0;
 }
@@ -73,13 +72,6 @@
 .apple-tx-group .timeline-event-balance {
   margin: 1px 0 0;
   font-size: var(--fs-2xs);
-}
-
-/* Tag tone for credited salary (replaces the old inline style) */
-.tx-tag.tag-credited {
-  background: rgba(16, 185, 129, 0.12);
-  color: var(--good-ink);
-  border-color: rgba(16, 185, 129, 0.25);
 }
 
 /* Floor breach: faint rose wash so it reads at a glance without a heavy border */
@@ -128,15 +120,6 @@
 
   .apple-timeline-meta-muted {
     display: none;
-  }
-
-  /* Keep row actions compact: the global mobile `button { min-height: 34px }`
-     otherwise inflates Mark as Paid / edit inside the inset list (both pages). */
-  .apple-tx-group .tx-btn-settle {
-    min-height: 0;
-    height: 26px;
-    padding: 0 9px;
-    font-size: var(--fs-2xs);
   }
 
   .apple-tx-group .apple-tx-btn-action {

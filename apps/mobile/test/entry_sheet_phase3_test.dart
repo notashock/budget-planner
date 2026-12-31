@@ -82,7 +82,7 @@ void main() {
       expect(suggestCategory('Apollo pharmacy'), 'Health');
       expect(suggestCategory('Gift for Priya'), isNull);
       expect(suggestCategory('Gift for Priya', remembered: (_) => 'Other'), 'Other');
-      expect(suggestCategory('Uber', allowed: const ['Food']), isNull);
+      expect(suggestCategory('Movie tickets'), 'Entertainment');
     });
   });
 

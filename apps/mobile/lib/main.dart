@@ -1,4 +1,6 @@
 import 'package:dynamic_color/dynamic_color.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -31,6 +33,14 @@ import 'widgets/tab_states.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Touches arrive at another rate than the screen draws, which makes a list
+  // jitter under the finger: read the finger's place at each frame instead. 20 ms
+  // back is enough for phones that report touches 120 times a second.
+  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+    GestureBinding.instance
+      ..resamplingEnabled = true
+      ..samplingOffset = const Duration(milliseconds: -20);
+  }
   // Draw behind the status and navigation bars (upgrade plan 3.2); SafeArea
   // and the bottom bar keep content clear of them.
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
@@ -182,7 +192,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     // Bank SMS the user hasn't answered yet
     const ScreenHeader(title: 'Detected transactions', child: DetectionsScreen(embedded: true)),
     const ScreenHeader(
-      title: 'Goals',
+      title: 'Wealth',
       actions: [GoalsHeaderActions()],
       child: TabStates(child: GoalsScreen()),
     ),
@@ -204,10 +214,25 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       onShellOpened(context, firstOpen: true);
     });
     WidgetsBinding.instance.addObserver(this);
+    tabRequest.addListener(_showRequestedTab);
+  }
+
+  void _showRequestedTab() {
+    final i = AppDock.tabs.indexWhere((t) => t.$2 == tabRequest.value);
+    tabRequest.value = null;
+    if (i >= 0) _showTab(i);
+  }
+
+  void _showTab(int i) {
+    // Tabs stay alive: the Detected list reloads each time it is opened
+    if (i == _detectedTab) DetectionsScreen.reopened.value++;
+    _addVisible.value = true;
+    setState(() => _currentIndex = i);
   }
 
   @override
   void dispose() {
+    tabRequest.removeListener(_showRequestedTab);
     WidgetsBinding.instance.removeObserver(this);
     _addVisible.dispose();
     super.dispose();
@@ -241,7 +266,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
 
     // The dock floats over the content (extendBody), so lists scroll under
     // its blur; Scaffold passes its height to them as bottom padding.
-    return Scaffold(
+    // One blur of the page for the header and the dock, not one each.
+    return BackdropGroup(child: Scaffold(
       extendBody: true,
       body: Column(
         children: [
@@ -276,14 +302,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       floatingActionButton: AddButton(visible: _addVisible),
       bottomNavigationBar: AppDock(
         index: _currentIndex,
-        onTab: (i) {
-          // Tabs stay alive: the Detected list reloads each time it is opened
-          if (i == _detectedTab) DetectionsScreen.reopened.value++;
-          _addVisible.value = true;
-          setState(() => _currentIndex = i);
-        },
+        onTab: _showTab,
       ),
-    );
+    ));
   }
 }
 

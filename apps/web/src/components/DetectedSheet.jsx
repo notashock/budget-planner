@@ -9,13 +9,14 @@ import { Amount } from './ui/Amount.jsx';
 import { Button } from './ui/Button.jsx';
 import { ListGroup, ListRow } from './ui/ListRow.jsx';
 import { Sheet } from './ui/Sheet.jsx';
+import { Switcher } from './ui/Switcher.jsx';
 import { PLACE_REQUIRED, SPEND_CATEGORIES, placePayload } from './UnifiedEntryModal.jsx';
 import { localCategoryUses, rankCategories, rememberCategoryUse, tidyCategory, usesFromTransactions } from '../utils/categoryBook.js';
 import { recentPlaces } from '../utils/places.js';
 
 const KINDS = {
-  debit: [['spend', 'Spend'], ['transfer', 'Transfer']],
-  credit: [['income', 'Income'], ['refund', 'Refund'], ['transfer', 'Transfer']]
+  debit: [{ value: 'spend', label: 'Spend' }, { value: 'transfer', label: 'Transfer' }],
+  credit: [{ value: 'income', label: 'Income' }, { value: 'refund', label: 'Refund' }, { value: 'transfer', label: 'Transfer' }]
 };
 const INCOME_CATEGORY = 'Income';
 const OTHER = 'Other';
@@ -51,11 +52,11 @@ function Row({ label, stack = false, children }) {
 /** One detected payment, filled in from the bank's message, to check before it is logged. */
 function Preview({ detection: d, accounts, transactions, onDone, onBack }) {
   const debit = d.direction === 'debit';
-  const [kind, setKind] = useState(d.isTransfer && d.otherAccountId ? 'transfer' : KINDS[d.direction][0][0]);
-  const [name, setName] = useState(d.counterparty || '');
+  const [kind, setKind] = useState(d.isTransfer && d.otherAccountId ? 'transfer' : d.suggestedKind || KINDS[d.direction][0].value);
+  const [name, setName] = useState(d.suggestedNote || d.counterparty || '');
   const [amount, setAmount] = useState(isForeign(d) ? '' : String(d.amount / 100));
-  const [accountId, setAccountId] = useState(accounts.some((a) => idOf(a) === d.accountId) ? d.accountId : '');
-  const [otherAccountId, setOtherAccountId] = useState(d.otherAccountId || '');
+  const [accountId, setAccountId] = useState([d.accountId, d.suggestedAccountId].find((id) => accounts.some((a) => idOf(a) === id)) || '');
+  const [otherAccountId, setOtherAccountId] = useState(d.otherAccountId || d.suggestedOtherAccountId || '');
   const [date, setDate] = useState(d.txnDate);
   const [category, setCategory] = useState(d.suggestedCategory || '');
   const [customCategory, setCustomCategory] = useState('');
@@ -115,7 +116,7 @@ function Preview({ detection: d, accounts, transactions, onDone, onBack }) {
   return (
     <form className="form-stack detected-preview" autoComplete="off" onSubmit={submit} data-testid="detected-preview">
       {d.snippet && <blockquote className="detected-message">{d.snippet}</blockquote>}
-      <Pills label="Type" options={KINDS[d.direction]} value={kind} onChange={setKind} />
+      <Switcher label="Type" options={KINDS[d.direction]} value={kind} onChange={setKind} />
       <div className="sheet-group">
         <div className="sheet-row">
           <label className="sheet-row-label" htmlFor="detected-amount">{isForeign(d) ? `${moneyOf(d)} in ₹` : 'Amount'}</label>
@@ -271,7 +272,7 @@ function Inbox({ accounts, transactions, onLogged, onNotice }) {
               key={d.id}
               role="listitem"
               leading={d.isTransfer ? <ArrowRightLeftIcon size={16} /> : d.instrument === 'card' ? <CreditCardIcon size={16} /> : d.source === 'gmail' ? <MailIcon size={16} /> : <SmartphoneIcon size={16} />}
-              title={d.counterparty || (d.direction === 'debit' ? 'Debit' : 'Credit')}
+              title={d.suggestedNote || d.counterparty || (d.direction === 'debit' ? 'Debit' : 'Credit')}
               caption={[sourceOf(d), formatDisplayDate(d.txnDate, false)].filter(Boolean).join(' · ')}
               value={isForeign(d) ? moneyOf(d) : <Amount mode="detail" value={d.direction === 'debit' ? -d.amount : d.amount} signed={d.direction === 'credit'} />}
               onClick={() => setOpenId(d.id)}
@@ -285,7 +286,7 @@ function Inbox({ accounts, transactions, onLogged, onNotice }) {
 
 /**
  * Payments read from bank SMS and bank emails, waiting to be checked. Nothing here is
- * in the budget until it is logged (ADR 0078, 0095).
+ * in the budget until it is logged (ADR 0078, 0105).
  */
 export function DetectedSheet({ isOpen, onClose, bankAccounts = [], wallets = [], creditCards = [], ...props }) {
   const accounts = [...bankAccounts, ...wallets, ...creditCards];

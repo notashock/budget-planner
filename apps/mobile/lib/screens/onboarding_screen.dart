@@ -5,6 +5,7 @@ import '../engine/engine.dart' show formatDisplayDate, moneySymbol;
 import '../providers/budget_provider.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_typography.dart';
+import '../widgets/switcher.dart';
 import '../widgets/web_icons.dart';
 import '../widgets/glass.dart';
 import '../widgets/app_icon.dart';
@@ -248,7 +249,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             button: (_loading ? 'Saving…' : 'Continue', _loading ? null : _submitAccount),
             buttonKey: 'ob-continue',
             children: [
-              SetupSegmented(
+              Switcher.of(
+                keyPrefix: 'ob-seg',
                 value: _accountType,
                 enabled: _account == null,
                 options: const [('bank', 'Bank account', WebIcons.buildingLibrary), ('wallet', 'Wallet', WebIcons.wallet)],
@@ -342,7 +344,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   child: Text('ACCOUNT KIND',
                       style: AppTypography.inter(fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: 0.6, color: p.textMuted)),
                 ),
-                SetupSegmented(
+                Switcher.of(
+                  keyPrefix: 'ob-seg',
                   value: _accountKind,
                   options: const [('salary', 'Salary', null), ('savings', 'Savings', null), ('checking', 'Checking', null), ('other', 'Other', null)],
                   onChanged: (v) => setState(() => _accountKind = v),
@@ -548,58 +551,6 @@ class _DateChip extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-class SetupSegmented extends StatelessWidget {
-  const SetupSegmented({super.key, required this.value, required this.options, required this.onChanged, this.enabled = true});
-  final String value;
-  final List<(String, String, WebIconData?)> options;
-  final ValueChanged<String> onChanged;
-  final bool enabled;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    return Container(
-      padding: const EdgeInsets.all(2),
-      decoration: BoxDecoration(color: p.borderSubtle, borderRadius: BorderRadius.circular(9)),
-      child: Row(children: [
-        for (final (id, label, icon) in options)
-          Expanded(
-            child: Semantics(
-              selected: value == id,
-              button: true,
-              child: GestureDetector(
-                key: ValueKey('ob-seg-$id'),
-                behavior: HitTestBehavior.opaque,
-                onTap: enabled ? () => onChanged(id) : null,
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
-                  constraints: const BoxConstraints(minHeight: 44),
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: value == id ? p.surface : Colors.transparent,
-                    borderRadius: BorderRadius.circular(7),
-                    boxShadow: value == id ? [BoxShadow(color: Colors.black.withValues(alpha: 0.12), blurRadius: 3, offset: const Offset(0, 1))] : null,
-                  ),
-                  child: Opacity(
-                    opacity: enabled || value == id ? 1 : 0.55,
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      if (icon != null) ...[WebIcon(icon, size: 14, color: p.text), const SizedBox(width: 6)],
-                      Flexible(
-                        child: Text(label,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTypography.inter(fontSize: 13, fontWeight: value == id ? FontWeight.w600 : FontWeight.w500, color: p.text)),
-                      ),
-                    ]),
-                  ),
-                ),
-              ),
-            ),
-          ),
-      ]),
     );
   }
 }

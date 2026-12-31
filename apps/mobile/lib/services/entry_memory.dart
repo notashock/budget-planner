@@ -86,8 +86,13 @@ class EntryMemory {
   }
 
   /// Category uses kept on this device (a new category shows at once).
-  List<(String, DateTime)> categoryUses() {
-    final list = _data['categoryUses'];
+  List<(String, DateTime)> categoryUses() => _uses('categoryUses');
+
+  /// The same for income sources.
+  List<(String, DateTime)> sourceUses() => _uses('sourceUses');
+
+  List<(String, DateTime)> _uses(String field) {
+    final list = _data[field];
     if (list is! List) return const [];
     return [
       for (final e in list)
@@ -96,12 +101,14 @@ class EntryMemory {
     ];
   }
 
-  Future<void> rememberCategoryUse(String name, {DateTime? at}) async {
+  Future<void> rememberSourceUse(String name) => rememberCategoryUse(name, field: 'sourceUses');
+
+  Future<void> rememberCategoryUse(String name, {DateTime? at, String field = 'categoryUses'}) async {
     final key = name.trim().toLowerCase();
     if (key.isEmpty || key == 'other') return;
-    final list = List<dynamic>.from((_data['categoryUses'] as List?) ?? const []);
+    final list = List<dynamic>.from((_data[field] as List?) ?? const []);
     list.add({'name': name.trim(), 'at': (at ?? DateTime.now()).toIso8601String()});
-    _data['categoryUses'] = list.length > 300 ? list.sublist(list.length - 300) : list;
+    _data[field] = list.length > 300 ? list.sublist(list.length - 300) : list;
     await _save();
   }
 

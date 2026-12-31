@@ -17,7 +17,7 @@ class StorageService {
   static const String keyMonthCache = 'budget_month_cache_v1';
   static const String keyUser = 'budget_user';
 
-  /// Server used until the user picks one in server settings. Set per build:
+  /// The build's server. Only a test build can pick another in the app. Set per build:
   /// `flutter build apk --dart-define=API_BASE_URL=https://api.example.com`.
   /// Release builds block plain HTTP, so give them an https:// URL.
   static const String defaultBaseUrl = String.fromEnvironment(
@@ -153,9 +153,10 @@ class StorageService {
     await prefs.setString(keyAccent, accent);
   }
 
-  /// The picked server, or the build's own when none was picked or an older
-  /// version saved one that a released app may no longer use.
-  static Future<String> getBaseUrl({bool release = kReleaseMode}) async {
+  /// The build's own server. A test build uses the picked one instead, when there
+  /// is one it may use; other builds ignore what an older version saved.
+  static Future<String> getBaseUrl({bool testBuild = isTestBuild, bool release = kReleaseMode}) async {
+    if (!testBuild) return defaultBaseUrl;
     final prefs = await SharedPreferences.getInstance();
     final saved = prefs.getString(keyBaseUrl);
     return saved != null && isAllowedServer(saved, release: release) ? saved : defaultBaseUrl;

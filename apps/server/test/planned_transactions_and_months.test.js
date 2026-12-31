@@ -3,7 +3,6 @@ import { eq } from 'drizzle-orm';
 import { db, ensureDatabaseInitialized, pool } from '../src/db/index.js';
 import * as s from '../src/db/schema.js';
 import { MonthLifecycle } from '../src/domain/monthLifecycle.js';
-import { SimulationService } from '../src/domain/simulationService.js';
 import { LedgerService } from '../src/domain/ledgerService.js';
 import { BudgetExecution } from '../src/domain/budgetExecution.js';
 import { pruneEmptyFutureMonths } from '../src/db/index.js';

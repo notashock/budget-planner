@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { CycleButton } from './ui/CycleButton.jsx';
 import { AccountChips } from './AccountChips.jsx';
+import { DatePicker } from './DatePicker.jsx';
+import { localTodayIso } from '../utils/localDate.js';
 
 const PRIORITIES = [
   { value: 0, label: 'High' },
@@ -16,7 +18,7 @@ function fundingOf(goal) {
 }
 
 /**
- * Edit a purchase goal: name, price, priority and the account it is paid from.
+ * Edit a purchase goal: name, price, priority, the date it is wanted by and the account it is paid from.
  * onSubmit(updates) where updates only holds the fields that changed.
  */
 export function GoalEditForm({ goal, bankAccounts = [], wallets = [], currencySymbol = '₹', onSubmit, onCancel }) {
@@ -24,6 +26,7 @@ export function GoalEditForm({ goal, bankAccounts = [], wallets = [], currencySy
   const [name, setName] = useState(goal?.name || '');
   const [price, setPrice] = useState(goal?.targetAmount ? String(goal.targetAmount / 100) : '');
   const [priority, setPriority] = useState(Number(goal?.priority) || 0);
+  const [wantedBy, setWantedBy] = useState(goal?.targetDate || '');
   const [accountType, setAccountType] = useState(start.accountType);
   const [accountId, setAccountId] = useState(start.accountId);
   const [error, setError] = useState('');
@@ -40,6 +43,7 @@ export function GoalEditForm({ goal, bankAccounts = [], wallets = [], currencySy
     if (name.trim() !== (goal?.name || '')) updates.name = name.trim();
     if (minor !== Number(goal?.targetAmount || 0)) updates.targetAmount = minor;
     if (priority !== (Number(goal?.priority) || 0)) updates.priority = priority;
+    if (wantedBy !== (goal?.targetDate || '')) updates.targetDate = wantedBy || null;
     if (String(accountId || '') !== String(start.accountId || '')) updates.fundingAccountId = accountId || null;
     if (Object.keys(updates).length === 0) {
       onCancel?.();
@@ -80,6 +84,12 @@ export function GoalEditForm({ goal, bankAccounts = [], wallets = [], currencySy
           <span className="sheet-row-label">Priority</span>
           <div className="sheet-row-value">
             <CycleButton label="Priority" options={PRIORITIES} value={priority} onChange={setPriority} />
+          </div>
+        </div>
+        <div className="sheet-row">
+          <span className="sheet-row-label">Wanted by</span>
+          <div className="sheet-row-value">
+            <DatePicker compact label="Wanted by" value={wantedBy} onChange={setWantedBy} minDate={localTodayIso()} placeholder="No date" />
           </div>
         </div>
         <div className="sheet-row sheet-row-stack">

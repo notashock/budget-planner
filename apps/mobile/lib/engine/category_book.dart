@@ -77,10 +77,24 @@ abstract final class CategoryBook {
     return (top: display.take(top).toList(), rest: display.skip(top).toList());
   }
 
-  /// Spends in the loaded transactions, as uses.
-  static Iterable<(String, DateTime)> usesFrom(Iterable<Transaction> txs) sync* {
+  /// Income sources to start with. Once any has been used, only the used ones are offered.
+  static const startingSources = ['Freelance', 'Bonus', 'Gift'];
+
+  static bool isSalary(String name) => key(name) == 'salary';
+
+  /// Not a source of income of its own: salary has its schedule, the rest is money moved.
+  static const _notSources = {'salary', 'income', 'refund', 'transfer', 'held & lent'};
+
+  /// Ranks income sources by [uses], without any that was never used.
+  static ({List<String> top, List<String> rest}) rankSources(Iterable<(String, DateTime)> uses, {DateTime? now}) {
+    final own = [for (final u in uses) if (!_notSources.contains(key(u.$1))) u];
+    return rank(uses: own, defaults: own.isEmpty ? startingSources : const [], now: now);
+  }
+
+  /// Spends in the loaded transactions, as uses; [isIncome] for where money came from.
+  static Iterable<(String, DateTime)> usesFrom(Iterable<Transaction> txs, {bool isIncome = false}) sync* {
     for (final t in txs) {
-      if (t.isIncome || t.transferId != null || t.category.isEmpty) continue;
+      if (t.isIncome != isIncome || t.holdingId != null || t.transferId != null || t.category.isEmpty) continue;
       final when = DateTime.tryParse(t.date);
       if (when != null) yield (t.category, when);
     }

@@ -91,7 +91,7 @@ describe('design tokens', () => {
     expect(motion).toMatch(/@media \(prefers-reduced-motion: reduce\)/);
     const body = motion.replace(/\/\*[\s\S]*?\*\//g, '').split('@media (prefers-reduced-motion')[0];
     const raw = [...body.matchAll(/(?:animation|transition):([^;]+);/g)].filter((m) => /\d+m?s\b/.test(m[1]));
-    expect(raw.map((r) => r.trim()).filter((r) => !allowed.includes(r))).toEqual([]);
+    expect(raw.map((m) => m[0])).toEqual([]);
     const tokens = readFileSync(resolve(__dirname, '../styles/tokens.css'), 'utf8');
     for (const k of ['instant', 'fast', 'base', 'slow']) expect(tokens).toMatch(new RegExp(`--dur-${k}: \\d+ms;`));
   });

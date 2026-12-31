@@ -28,7 +28,8 @@
     "mobile:run": "cd apps/mobile && \"C:\\Other_Files\\flutter\\bin\\flutter.bat\" run",
     "mobile:build-apk": "cd apps/mobile && \"C:\\Other_Files\\flutter\\bin\\flutter.bat\" build apk --debug --target-platform android-arm64",
     "tokens": "node packages/tokens/build.mjs",
-    "tokens:check": "node packages/tokens/build.mjs --check"
+    "tokens:check": "node packages/tokens/build.mjs --check",
+    "lint": "eslint ."
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
@@ -41,9 +42,14 @@
     "pg": "^8.23.1"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
     "concurrently": "^9.1.2",
     "drizzle-kit": "^0.31.11",
-    "drizzle-orm": "^0.45.4"
+    "drizzle-orm": "^0.45.4",
+    "eslint": "^9.39.5",
+    "eslint-plugin-react": "^7.37.5",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.1"
   },
   "overrides": {
     "@esbuild-kit/core-utils": {

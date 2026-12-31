@@ -44,7 +44,7 @@ void main() {
           accountId: accountId,
           accountName: accountId == null ? null : 'HDFC',
           allowance: const Text('allowance'),
-          plan: (billsLeft: 300000, lowestBalance: 100000, lowestDate: '2026-12-27', safetyFloor: 500000, endBalance: 900000),
+          plan: (billsLeft: 300000, lowestBalance: 100000, lowestDate: '2026-12-27', safetyFloor: 500000, endBalance: 900000, isCycle: false, isWaiting: false),
         ),
       ),
     ));
@@ -258,7 +258,7 @@ void main() {
     expect(find.text('HDFC · vs 1 Nov – 10 Nov'), findsOneWidget);
     expect(stat('Money in'), findsOneWidget);
     expect(stat('Balance'), findsOneWidget);
-    expect(find.text('Net worth'), findsNothing);
+    expect(find.text('Net cash'), findsNothing);
     expect(find.text('Cashflow'), findsOneWidget);
     expect(find.text('In minus out'), findsOneWidget);
   });

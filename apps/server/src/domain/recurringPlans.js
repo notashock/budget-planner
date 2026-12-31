@@ -2,8 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { eq, and, ne, isNotNull, inArray } from 'drizzle-orm';
 import { db } from '../db/index.js';
 import * as s from '../db/schema.js';
-
-const pad = (n) => String(n).padStart(2, '0');
+import { pad } from '../utils/clock.js';
 
 /** The given day in that month, pulled back to the month's last day (31 -> 30 Nov, 28 Feb). */
 export function dayInMonth(year, month, day) {

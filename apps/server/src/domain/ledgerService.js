@@ -19,17 +19,10 @@ export function settledEffect(tx, accountId) {
 
 /**
  * LedgerService: Core Domain Service for Account Balances and Immutable Ledger Operations.
- * Manages atomic balance materialization across transactions and transfers.
+ * The trg_transactions_sync_balance trigger (migrate_ledger_and_materialized_balances.js) recomputes
+ * current_balance on every transaction insert, update and delete, so writers don't adjust it.
  */
 export const LedgerService = {
-  /**
-   * Kept for the callers that run after a transaction write. The trg_transactions_sync_balance
-   * trigger (migrate_ledger_and_materialized_balances.js) recomputes current_balance from the ledger
-   * on every insert, update and delete, so adding a delta here as well would count it twice.
-   */
-  async applyTransactionBalance() {},
-  async handleTransactionUpdateBalance() {},
-
   /**
    * Recalculates and updates the materialized current_balance for a single account from ledger truth.
    */

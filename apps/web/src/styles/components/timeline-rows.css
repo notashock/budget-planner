@@ -2,14 +2,6 @@
    MINIMALIST TIMELINE ROWS (What, How, When, Amount)
    ========================================================================== */
 
-.timeline-event-row.minimal {
-  display: grid;
-  grid-template-columns: minmax(180px, 1fr) auto auto;
-  align-items: center;
-  gap: 14px;
-  padding: 10px 14px;
-}
-
 .timeline-event-amount {
   font-size: var(--fs-base);
   font-weight: 700;
@@ -79,10 +71,6 @@
     margin-top: 1px;
   }
 
-  .tx-card-center {
-    display: none;
-  }
-
   .tx-card-right {
     display: contents;
   }
@@ -116,29 +104,6 @@
     gap: 8px;
   }
 
-  .tx-meta-dot {
-    display: inline;
-    color: var(--text-muted);
-    font-size: var(--fs-2xs);
-    margin: 0 1px;
-  }
-
-  .tx-date-inline {
-    display: inline;
-    font-size: var(--fs-2xs);
-    color: var(--text-muted);
-    white-space: nowrap;
-  }
-
-  .tx-btn-settle {
-    padding: 0 7px;
-    font-size: var(--fs-2xs);
-    height: 24px;
-    border-radius: var(--radius-sm);
-    gap: 3px;
-    white-space: nowrap;
-  }
-
   .tx-btn-action {
     width: 30px;
     height: 30px;
@@ -156,11 +121,6 @@
   /* Form inputs font-size on mobile to prevent iOS Safari auto-zoom */
   input, select, textarea {
     font-size: var(--fs-input) !important;
-  }
-
-  .timeline-event-row.minimal {
-    grid-template-columns: 1fr;
-    gap: 8px;
   }
   
   

@@ -7,18 +7,18 @@ import { BottomNav } from '../components/BottomNav.jsx';
 import { ScreenHeader } from '../components/ScreenHeader.jsx';
 
 describe("Consistent navigation and page titles", () => {
-  it("uses the same tab order on phone and desktop: Plan, Transactions, Goals, Accounts", () => {
+  it("uses the same tab order on phone and desktop: Plan, Transactions, Wealth, Accounts", () => {
     const { container: desktop } = render(<AppSidebar activeTab="plan" onSelectTab={vi.fn()} />);
     const desktopOrder = Array.from(desktop.querySelectorAll('nav button'))
       .map((b) => b.textContent.trim())
-      .filter((t) => ['Plan', 'Transactions', 'Goals', 'Accounts'].includes(t));
+      .filter((t) => ['Plan', 'Transactions', 'Wealth', 'Accounts'].includes(t));
 
     const { container: phone } = render(<BottomNav activeTab="plan" onSelectTab={vi.fn()} />);
     const phoneOrder = Array.from(phone.querySelectorAll('.nav-tab'))
       .map((b) => b.textContent.trim())
-      .filter((t) => ['Plan', 'Transactions', 'Goals', 'Accounts'].includes(t));
+      .filter((t) => ['Plan', 'Transactions', 'Wealth', 'Accounts'].includes(t));
 
-    expect(desktopOrder).toEqual(['Plan', 'Transactions', 'Goals', 'Accounts']);
+    expect(desktopOrder).toEqual(['Plan', 'Transactions', 'Wealth', 'Accounts']);
     expect(phoneOrder).toEqual(desktopOrder);
   });
 
@@ -27,14 +27,14 @@ describe("Consistent navigation and page titles", () => {
     const props = { onSelectTab: vi.fn(), onOpenUnifiedEntry: onOpen, youMenu: <button type="button">You</button> };
     const { container, rerender } = render(<BottomNav activeTab="plan" {...props} />);
     const names = within(screen.getByRole('navigation')).getAllByRole('button').map((b) => b.getAttribute('aria-label') || b.textContent);
-    expect(names).toEqual(['Plan', 'Transactions', 'Goals', 'Accounts']);
+    expect(names).toEqual(['Plan', 'Transactions', 'Wealth', 'Accounts']);
     fireEvent.click(screen.getByRole('button', { name: 'Quick Add Entry' }));
     expect(onOpen).toHaveBeenCalledWith('log');
     expect(screen.getByRole('button', { name: 'You' })).toBeInTheDocument();
 
     rerender(<BottomNav activeTab="goals" {...props} />);
     expect(screen.queryByRole('button', { name: 'You' })).not.toBeInTheDocument();
-    expect(container.querySelector('.nav-tab.active').textContent).toBe('Goals');
+    expect(container.querySelector('.nav-tab.active').textContent).toBe('Wealth');
   });
 
   it("tucks add away while scrolling down, and brings it back on scrolling up or changing tab", () => {

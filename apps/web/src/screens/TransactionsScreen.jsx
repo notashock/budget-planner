@@ -1,21 +1,24 @@
 import React, { useState, useMemo, useEffect, useRef, useDeferredValue } from 'react';
 import { matchesSearch } from '../utils/searchText.js';
-import { formatCurrency, formatDisplayDate, formatEntryTime } from '@budget/engine';
+import { formatCurrency, formatDisplayDate, formatEntryTime, isLinkedRefund, linkRefunds } from '@budget/engine';
 import { XIcon, SearchIcon, EyeIcon, CheckIcon, EditIcon, TrashIcon, ArrowRightLeftIcon } from '../components/Icons.jsx';
 import { SortFilterMenu } from '../components/SortFilterMenu.jsx';
 import { ScreenHeader } from '../components/ScreenHeader.jsx';
 import { AnimatedModal } from '../components/AnimatedModal.jsx';
 import { ReclassifyHeldLentModal } from '../components/ReclassifyHeldLentModal.jsx';
 import { SettleSheet, needsPayDetails } from '../components/SettleSheet.jsx';
-import { useGrowingList } from '../hooks/useGrowingList.jsx';
+import { GrowingList } from '../hooks/useGrowingList.jsx';
 import { SpendingCard } from '../components/SpendingCard.jsx';
+import { RefundRows, RefundTag } from '../components/RefundRows.jsx';
 import { TransactionDetails } from '../components/TransactionDetails.jsx';
 import { placeRow } from '../components/PlaceLink.jsx';
 import { Fold } from '../components/motion/Fold.jsx';
 import { MotionList } from '../components/motion/MotionList.jsx';
-import { SlidingThumb } from '../components/motion/SlidingThumb.jsx';
+import { Switcher } from '../components/ui/Switcher.jsx';
 import { isStill } from '../components/motion/springs.js';
 import { holdView, releaseView } from '../utils/viewing.js';
+import { holdingEntryType } from '../utils/holdingLabels.js';
+import { localTodayIso } from '../utils/localDate.js';
 
 // Held & Lent money (ADR 0069): moves cash, never income or spending
 const PASS_THROUGH_IN = ['held_in', 'lent_repaid'];
@@ -25,11 +28,7 @@ const PASS_THROUGH_TAG = { held_in: 'Held', held_return: 'Returned', lent_out: '
 const STATUS_TEXT = { due: 'Planned · Due soon', overdue: 'Planned · Overdue' };
 const idOf = (tx) => String(tx.id || tx._id);
 /** What a row shows: when it changes, the entry was edited. */
-const rowValue = (tx) => [tx.name, tx.amount, tx.plannedAmount, tx.category, tx.accountId, tx.note, tx.location].join('~');
-
-function pad(n) {
-  return String(n).padStart(2, '0');
-}
+const rowValue = (tx, amount = tx.amount) => [tx.name, amount, tx.plannedAmount, tx.category, tx.accountId, tx.note, tx.location].join('~');
 
 const SORT_OPTIONS = [
   { value: 'recent', label: 'Most recent' },
@@ -82,7 +81,6 @@ export function TransactionsScreen({
   bankAccounts = [],
   wallets = [],
   isReviewMode = false,
-  onOpenUnifiedEntry,
   onEditTransaction,
   onPayTransaction,
   onQuickPay,
@@ -112,7 +110,6 @@ export function TransactionsScreen({
   const blurTimer = useRef(null);
   useEffect(() => () => clearTimeout(blurTimer.current), []);
   const [loadingEarlier, setLoadingEarlier] = useState(false);
-  const [originFilter, setOriginFilter] = useState('all'); // 'all' | 'spot' | 'planned' | 'goal'
   const [reclassifyTx, setReclassifyTx] = useState(null);
   const [relogTx, setRelogTx] = useState(null);
   const [relogging, setRelogging] = useState(false);
@@ -127,7 +124,7 @@ export function TransactionsScreen({
   const [payingTx, setPayingTx] = useState(null);
 
   const now = new Date();
-  const todayStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  const todayStr = localTodayIso(now);
 
   // Close modals on Escape
   useEffect(() => {
@@ -175,6 +172,9 @@ export function TransactionsScreen({
   const plannedTransactions = useMemo(() => {
     return transactions.filter((t) => t.status === 'planned');
   }, [transactions]);
+
+  // A spend shows what it came to after its refunds, which sit under it
+  const links = useMemo(() => linkRefunds(successfulTransactions), [successfulTransactions]);
 
   const dueCount = useMemo(() => {
     return plannedTransactions.filter((t) => t.derivedStatus === 'due').length;
@@ -232,13 +232,13 @@ export function TransactionsScreen({
   // High-performance transaction comparator avoiding localeCompare overhead
   const compareTransactions = (a, b, sortType, isPlanned = false) => {
     if (sortType === 'amount-desc') {
-      const amtA = isPlanned ? Math.abs(a.plannedAmount ?? a.amount ?? 0) : Math.abs(a.amount ?? 0);
-      const amtB = isPlanned ? Math.abs(b.plannedAmount ?? b.amount ?? 0) : Math.abs(b.amount ?? 0);
+      const amtA = isPlanned ? Math.abs(a.plannedAmount ?? a.amount ?? 0) : Math.abs(links.netAmount(a));
+      const amtB = isPlanned ? Math.abs(b.plannedAmount ?? b.amount ?? 0) : Math.abs(links.netAmount(b));
       return amtB - amtA;
     }
     if (sortType === 'amount-asc') {
-      const amtA = isPlanned ? Math.abs(a.plannedAmount ?? a.amount ?? 0) : Math.abs(a.amount ?? 0);
-      const amtB = isPlanned ? Math.abs(b.plannedAmount ?? b.amount ?? 0) : Math.abs(b.amount ?? 0);
+      const amtA = isPlanned ? Math.abs(a.plannedAmount ?? a.amount ?? 0) : Math.abs(links.netAmount(a));
+      const amtB = isPlanned ? Math.abs(b.plannedAmount ?? b.amount ?? 0) : Math.abs(links.netAmount(b));
       return amtA - amtB;
     }
     if (sortType === 'oldest') {
@@ -265,27 +265,26 @@ export function TransactionsScreen({
   // Fast single-pass filtered and sorted successful transactions
   const displayedSuccessful = useMemo(() => {
     if (!successfulTransactions.length) return [];
+    const inAccount = (tx) => selectedAccountFilter === 'all' || tx.accountId === selectedAccountFilter
+      || (tx.origin === 'transfer' && tx.destinationAccountId === selectedAccountFilter);
+    const isFound = (tx) => {
+      const acc = accountLookupMap.get(String(tx.accountId));
+      const destAcc = accountLookupMap.get(String(tx.destinationAccountId));
+      const haystack = `${tx.name || ''} ${tx.note || ''} ${tx.location || ''} ${tx.category || ''} ${acc?.nameLower || ''} ${destAcc?.nameLower || ''}`.toLowerCase();
+      return matchesSearch(searchTokens, haystack, tx.amount) || matchesSearch(searchTokens, haystack, links.netAmount(tx));
+    };
     const list = [];
     for (let i = 0; i < successfulTransactions.length; i++) {
       const tx = successfulTransactions[i];
-      if (originFilter !== 'all' && tx.origin !== originFilter) continue;
-      if (selectedAccountFilter !== 'all') {
-        if (tx.origin === 'transfer') {
-          if (tx.accountId !== selectedAccountFilter && tx.destinationAccountId !== selectedAccountFilter) continue;
-        } else if (tx.accountId !== selectedAccountFilter) {
-          continue;
-        }
-      }
-      if (searchTokens) {
-        const acc = accountLookupMap.get(String(tx.accountId));
-        const destAcc = accountLookupMap.get(String(tx.destinationAccountId));
-        const haystack = `${tx.name || ''} ${tx.note || ''} ${tx.location || ''} ${tx.category || ''} ${acc?.nameLower || ''} ${destAcc?.nameLower || ''}`.toLowerCase();
-        if (!matchesSearch(searchTokens, haystack, tx.amount)) continue;
-      }
+      if (!inAccount(tx)) continue;
+      // A refund comes with its spend, and finds it
+      const spend = links.spendOf(tx);
+      if (spend && inAccount(spend)) continue;
+      if (searchTokens && !isFound(tx) && !links.refundsOf(tx).some(isFound)) continue;
       list.push(tx);
     }
     return list.sort((a, b) => compareTransactions(a, b, sortBy, false));
-  }, [successfulTransactions, originFilter, selectedAccountFilter, searchTokens, accountLookupMap, sortBy]);
+  }, [successfulTransactions, links, selectedAccountFilter, searchTokens, accountLookupMap, sortBy]);
 
   // Fast single-pass filtered and sorted planned transactions
   const displayedPlanned = useMemo(() => {
@@ -293,7 +292,6 @@ export function TransactionsScreen({
     const list = [];
     for (let i = 0; i < plannedTransactions.length; i++) {
       const tx = plannedTransactions[i];
-      if (originFilter !== 'all' && tx.origin !== originFilter) continue;
       if (selectedAccountFilter !== 'all') {
         if (tx.origin === 'transfer') {
           if (tx.accountId !== selectedAccountFilter && tx.destinationAccountId !== selectedAccountFilter) continue;
@@ -315,13 +313,12 @@ export function TransactionsScreen({
       list.push(tx);
     }
     return list.sort((a, b) => compareTransactions(a, b, sortBy, true));
-  }, [plannedTransactions, originFilter, selectedAccountFilter, plannedFilter, searchTokens, accountLookupMap, sortBy]);
+  }, [plannedTransactions, selectedAccountFilter, plannedFilter, searchTokens, accountLookupMap, sortBy]);
 
   const hasUrgentCommitments = overdueCount > 0 || dueCount > 0;
 
   // Only the open tab is drawn, and a long one in steps
-  const listKey = [activeSegment, originFilter, selectedAccountFilter, plannedFilter, sortBy, deferredSearch].join('|');
-  const [shownRows, listEnd] = useGrowingList(activeSegment === 'planned' ? displayedPlanned : displayedSuccessful, listKey);
+  const listKey = [activeSegment, selectedAccountFilter, plannedFilter, sortBy, deferredSearch].join('|');
 
   // Without a month the list is the whole history, loaded a part at a time
   const earlierEntries = onLoadEarlier && (
@@ -342,11 +339,11 @@ export function TransactionsScreen({
     ? groupByDay(list, getDate, todayStr, { pinOverdue })
     : [{ key: 'all', label: null, items: list }]);
 
-  // "Spending in November": gross paid spend this month, by category
+  // "Spending in November": paid spend this month less its refunds, by category
   const spendEvents = useMemo(() => successfulTransactions
     .filter((t) => !t.isIncome && t.origin !== 'transfer'
       && !PASS_THROUGH_IN.includes(t.origin) && !PASS_THROUGH_OUT.includes(t.origin) && t.amount > 0)
-    .map((t) => ({ amount: -Math.abs(t.amount), category: t.category, origin: t.origin, isActual: true })), [successfulTransactions]);
+    .map((t) => ({ amount: -links.netAmount(t), category: t.category, origin: t.origin, isActual: true })), [successfulTransactions, links]);
   const monthName = month?.month
     ? new Date(month.year, month.month - 1, 1).toLocaleDateString('en-US', { month: 'long' })
     : 'this month';
@@ -391,34 +388,12 @@ export function TransactionsScreen({
       {title}
     </button>
   );
-  const rowProps = (tx) => ({ 'data-row': idOf(tx), 'data-value': rowValue(tx) });
+  const rowProps = (tx) => ({ 'data-row': idOf(tx), 'data-value': rowValue(tx, links.netAmount(tx)) });
 
-  const renderPaidRow = (tx) => {
-    const isTransfer = tx.origin === 'transfer';
+  const paidActions = (tx) => {
     const isPassThrough = PASS_THROUGH_IN.includes(tx.origin) || PASS_THROUGH_OUT.includes(tx.origin);
-    const isIncome = Boolean(tx.isIncome);
-    const isRefund = tx.amount < 0 && !isIncome && !isPassThrough;
-    const isCredit = isIncome || isRefund || PASS_THROUGH_IN.includes(tx.origin);
-    const canReclassify = !isPassThrough && !isTransfer && tx.origin !== 'goal' && tx.origin !== 'salary' && !tx.goalId;
-
-    const amount = formatCurrency(Math.abs(tx.amount), currencySymbol);
-    const formattedAmount = isTransfer ? amount : `${isCredit ? '+' : '−'}${amount}`;
-    const amountClass = isTransfer ? 'amount-neutral' : (isCredit ? 'amount-credit' : 'amount-debit');
-    // A transfer nobody named goes by its note, such as 'Visa bill'
-    const name = isTransfer && tx.note && (!tx.name || tx.name === 'Inter-Account Transfer') ? tx.note : tx.name;
-    const title = name || (isTransfer ? 'Inter-Account Transfer' : tx.note || tx.category || 'Transaction');
-    const accountText = isTransfer
-      ? `${accountName(tx.accountId) || 'Source'} → ${accountName(tx.destinationAccountId) || 'Destination'}`
-      : (accountName(tx.accountId) || 'Default Account');
-    const refundOriginal = isRefund && tx.refundTargetTransactionId
-      ? transactions.find((o) => String(o.id || o._id) === String(tx.refundTargetTransactionId))
-      : undefined;
-    const time = formatEntryTime(tx);
-    // Time, category and place are inside the card
-    const caption = [!isGrouped && formatDisplayDate(tx.date, true), accountText, tx.note && tx.note !== title && tx.note]
-      .filter(Boolean).join(' · ');
-
-    const actions = isReviewMode ? [] : [
+    const canReclassify = !isPassThrough && tx.origin !== 'transfer' && tx.origin !== 'goal' && tx.origin !== 'salary' && !tx.goalId && !tx.holdingId;
+    return isReviewMode ? [] : [
       !isPassThrough && { label: 'Edit', icon: EditIcon, onClick: () => onEditTransaction?.(tx) },
       isPassThrough && onRelogHeldLent && {
         label: 'Change',
@@ -428,6 +403,31 @@ export function TransactionsScreen({
       canReclassify && { label: 'Move to Held & Lent', icon: ArrowRightLeftIcon, onClick: () => setReclassifyTx(tx) },
       { label: 'Delete', icon: TrashIcon, tone: 'bad', onClick: () => onDeleteTransaction?.(tx.id || tx._id) },
     ].filter(Boolean);
+  };
+
+  const renderPaidRow = (tx) => {
+    const isTransfer = tx.origin === 'transfer';
+    const isPassThrough = PASS_THROUGH_IN.includes(tx.origin) || PASS_THROUGH_OUT.includes(tx.origin);
+    const isIncome = Boolean(tx.isIncome);
+    const isRefund = tx.amount < 0 && !isIncome && !isPassThrough;
+    const isCredit = isIncome || isRefund || PASS_THROUGH_IN.includes(tx.origin);
+
+    const refunds = links.refundsOf(tx);
+
+    const amount = formatCurrency(Math.abs(links.netAmount(tx)), currencySymbol);
+    const formattedAmount = isTransfer ? amount : `${isCredit ? '+' : '−'}${amount}`;
+    const amountClass = isTransfer ? 'amount-neutral' : (isCredit ? 'amount-credit' : 'amount-debit');
+    // A transfer nobody named goes by its note, such as 'Visa bill'
+    const name = isTransfer && tx.note && (!tx.name || tx.name === 'Inter-Account Transfer') ? tx.note : tx.name;
+    const title = name || (isTransfer ? 'Inter-Account Transfer' : tx.note || tx.category || 'Transaction');
+    const accountText = isTransfer
+      ? `${accountName(tx.accountId) || 'Source'} → ${accountName(tx.destinationAccountId) || 'Destination'}`
+      : (accountName(tx.accountId) || 'Default Account');
+    const refundOriginal = links.spendOf(tx);
+    const time = formatEntryTime(tx);
+    // Time, category and place are inside the card
+    const caption = [!isGrouped && formatDisplayDate(tx.date, true), accountText, tx.note && tx.note !== title && tx.note]
+      .filter(Boolean).join(' · ');
 
     return (
       <div key={idOf(tx)} {...rowProps(tx)} className={`tx-row${openId === idOf(tx) ? ' is-open' : ''}`}>
@@ -438,7 +438,8 @@ export function TransactionsScreen({
             {isPassThrough && (
               <span className="apple-tx-tag tag-held tx-tag" title="Not income or spending">{PASS_THROUGH_TAG[tx.origin]}</span>
             )}
-            {isRefund && tx.refundTargetTransactionId && (
+            <RefundTag refunds={refunds} />
+            {isLinkedRefund(tx) && (
               <span className="apple-tx-tag tx-tag" data-testid="refund-for-tag">
                 Refund for {refundOriginal ? (refundOriginal.title || refundOriginal.name || 'a spend') : 'an earlier spend'}
               </span>
@@ -452,16 +453,24 @@ export function TransactionsScreen({
         <Fold open={openId === idOf(tx)} reveal className="tx-row-fold">
           <TransactionDetails
             rows={[
-              ['Type', isTransfer ? 'Transfer' : isPassThrough ? `Held or lent, money ${isCredit ? 'in' : 'out'}` : isRefund ? 'Refund' : isIncome ? 'Income' : 'Spend'],
+              ['Type', isTransfer ? 'Transfer' : isPassThrough ? `Held or lent, money ${isCredit ? 'in' : 'out'}` : holdingEntryType(tx) || (isRefund ? 'Refund' : isIncome ? 'Income' : 'Spend')],
               ['Date', [formatDisplayDate(tx.date, true), time].filter(Boolean).join(', ')],
               isTransfer ? ['From', accountName(tx.accountId) || 'Source'] : ['Category', tx.category || 'Uncategorised'],
               isTransfer ? ['To', accountName(tx.destinationAccountId) || 'Destination'] : ['Account', accountText],
               placeRow(tx),
               ['Note', tx.note !== tx.name && tx.note],
-              ['Status', 'Paid', 'good']
+              ['Status', 'Paid', 'good'],
+              refunds.length > 0 && ['Amount paid', formatCurrency(tx.amount, currencySymbol)]
             ]}
-            actions={actions}
-          />
+            actions={paidActions(tx)}
+          >
+            <RefundRows
+              refunds={refunds}
+              accountName={(refund) => accountName(refund.accountId) || 'Default Account'}
+              currencySymbol={currencySymbol}
+              actionsFor={paidActions}
+            />
+          </TransactionDetails>
         </Fold>
       </div>
     );
@@ -534,10 +543,12 @@ export function TransactionsScreen({
     );
   };
 
-  const renderList = (list, getDate, renderRow, planned) => (
+  const renderList = (all, getDate, renderRow, planned, after) => (
+    <GrowingList list={all} resetKey={listKey} renderRow={renderRow} after={after}>
+    {(list, draw, grownTo) => (
     <MotionList
-      version={list.map((tx) => `${idOf(tx)}:${getDate(tx)}:${rowValue(tx)}`).join('|')}
-      still={`${listKey}|${month?.year}-${month?.month}`}
+      version={list.map((tx) => `${idOf(tx)}:${getDate(tx)}:${rowValue(tx, links.netAmount(tx))}`).join('|')}
+      still={`${listKey}|${month?.year}-${month?.month}|${grownTo}`}
     >
     <div className={`tx-list${planned ? ' planned' : ''}`}>
       <div className="tx-col-head" aria-hidden="true">
@@ -548,11 +559,13 @@ export function TransactionsScreen({
       {groupsFor(list, getDate, planned).map((group) => (
         <section key={group.key} className="tx-day" aria-label={group.label || 'Transactions'}>
           {group.label && <h3 data-row={`day-${group.key}`} className={`tx-day-header${group.overdue ? ' overdue' : ''}`}>{group.label}</h3>}
-          {group.items.map(renderRow)}
+          {group.items.map(draw)}
         </section>
       ))}
     </div>
     </MotionList>
+    )}
+    </GrowingList>
   );
 
   return (
@@ -597,40 +610,34 @@ export function TransactionsScreen({
           )}
         </label>
 
-        <div className="tx-panel-tabs" role="tablist" aria-label="Transaction Sections">
-          <SlidingThumb />
-          <button
-            type="button"
-            role="tab"
-            id="tab-transactions"
-            data-testid="tab-transactions"
-            aria-selected={activeSegment === 'transactions'}
-            aria-controls="panel-transactions"
-            className={`tx-panel-tab${activeSegment === 'transactions' ? ' active' : ''}`}
-            onClick={() => setActiveSegment('transactions')}
-          >
-            <span>Paid</span>
-            <span className="tx-panel-count">{displayedSuccessful.length}</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            id="tab-planned"
-            data-testid="tab-planned"
-            aria-selected={activeSegment === 'planned'}
-            aria-controls="panel-planned"
-            className={`tx-panel-tab${activeSegment === 'planned' ? ' active' : ''}`}
-            onClick={() => setActiveSegment('planned')}
-          >
-            <span>Planned</span>
-            {hasUrgentCommitments ? (
-              <span className="tx-tab-urgent-pill">
-                {overdueCount > 0 ? `${overdueCount} Overdue` : `${dueCount} Due`}
-              </span>
-            ) : (
-              <span className="tx-panel-count">{displayedPlanned.length}</span>
-            )}
-          </button>
+        <div className="tx-panel-tabs">
+          <Switcher
+            flush
+            role="tablist"
+            label="Transaction Sections"
+            value={activeSegment}
+            onChange={setActiveSegment}
+            options={[
+              {
+                value: 'transactions',
+                label: 'Paid',
+                trailing: <span className="tx-panel-count">{displayedSuccessful.length}</span>,
+                props: { id: 'tab-transactions', 'data-testid': 'tab-transactions', 'aria-controls': 'panel-transactions' }
+              },
+              {
+                value: 'planned',
+                label: 'Planned',
+                trailing: hasUrgentCommitments ? (
+                  <span className="tx-tab-urgent-pill">
+                    {overdueCount > 0 ? `${overdueCount} Overdue` : `${dueCount} Due`}
+                  </span>
+                ) : (
+                  <span className="tx-panel-count">{displayedPlanned.length}</span>
+                ),
+                props: { id: 'tab-planned', 'data-testid': 'tab-planned', 'aria-controls': 'panel-planned' }
+              }
+            ]}
+          />
         </div>
 
         <SpendingCard
@@ -661,9 +668,8 @@ export function TransactionsScreen({
               <div className="apple-tx-empty-title tx-empty-text">Nothing here yet</div>
               <p className="apple-tx-empty-sub">No paid transactions match this filter.</p>
             </div>
-          ) : renderList(shownRows, (tx) => tx.date, renderPaidRow, false)}
-          {listEnd}
-          {!listEnd && earlierEntries}
+          ) : renderList(displayedSuccessful, (tx) => tx.date, renderPaidRow, false, earlierEntries)}
+          {displayedSuccessful.length === 0 && earlierEntries}
         </div>
       ) : (
         <div id="panel-planned" role="tabpanel" aria-labelledby="tab-planned">
@@ -672,8 +678,7 @@ export function TransactionsScreen({
               <div className="apple-tx-empty-title tx-empty-text">All settled</div>
               <p className="apple-tx-empty-sub">No planned payments match this filter.</p>
             </div>
-          ) : renderList(shownRows, (tx) => tx.plannedDate || tx.date, renderPlannedRow, true)}
-          {listEnd}
+          ) : renderList(displayedPlanned, (tx) => tx.plannedDate || tx.date, renderPlannedRow, true)}
         </div>
       )}
 

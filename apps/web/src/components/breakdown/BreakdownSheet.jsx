@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { Switcher } from '../ui/Switcher.jsx';
 import { formatCurrencyWhole, formatDisplayDate, getChange } from '@budget/engine';
 import { api } from '../../api.js';
 import { Sheet } from '../ui/Sheet.jsx';
@@ -79,11 +80,8 @@ function Breakdown({ accountId = null, isCard = false, accountName = null, month
   return (
     <div className="bd">
       <div className="bd-toolbar">
-        <div className="bd-tabs" role="tablist" aria-label="Period">
-          {VIEWS.map((v) => (
-            <button key={v.id} type="button" role="tab" aria-selected={view === v.id} onClick={() => setView(v.id)}>{v.label}</button>
-          ))}
-        </div>
+        <Switcher className="bd-tabs" role="tablist" label="Period" value={view} onChange={setView}
+          options={VIEWS.map((v) => ({ value: v.id, label: v.label }))} />
         {index >= 0 && (
           <div className="bd-stepper">
             <IconButton label={isYear ? 'Year before' : 'Month before'} disabled={index === 0} onClick={() => pick(list[index - 1].key)}><ChevronLeftIcon size={16} /></IconButton>
@@ -176,12 +174,12 @@ function Headline({ period, history, against, currencySymbol, isAccount, isCard 
           />
         </>
       )}
-      <StatCard label={isAccount ? 'Balance' : 'Net worth'} value={money(period.endBalance)} change={c?.endBalance} trend={trend('endBalance')} {...shared} />
+      <StatCard label={isAccount ? 'Balance' : 'Net cash'} value={money(period.endBalance)} change={c?.endBalance} trend={trend('endBalance')} {...shared} />
     </div>
   );
 }
 
-const balanceName = (isAccount, isCard) => (isCard ? 'Owed' : isAccount ? 'Balance' : 'Net worth');
+const balanceName = (isAccount, isCard) => (isCard ? 'Owed' : isAccount ? 'Balance' : 'Net cash');
 
 const barsFor = (isAccount, isCard) => (isCard ? { inKey: 'moneyIn', outKey: 'spent', inLabel: 'Paid in', outLabel: 'Spent' } : isAccount
   ? { inKey: 'moneyIn', outKey: 'moneyOut', inLabel: 'Money in', outLabel: 'Money out' }
@@ -218,11 +216,12 @@ function MonthView({ month, months, onSelect, plan, accountId, currencySymbol, i
           <FactList title="Suggested for next month" facts={[month.suggestedEveryday && { label: 'Everyday spending', value: money(month.suggestedEveryday) }]} />
           {plan && (
             <FactList
-              title="Rest of this month"
+              title={plan.isCycle ? 'Until the next salary' : 'Rest of this month'}
               facts={[
                 { label: 'Still to pay', value: money(plan.billsLeft) },
-                { label: 'Lowest balance', value: money(plan.lowestBalance), note: plan.lowestDate ? formatDisplayDate(plan.lowestDate, false) : null, isBad: plan.lowestBalance < plan.safetyFloor },
-                { label: 'Month-end balance', value: money(plan.endBalance) }
+                // How far these go is not known while the salary is awaited
+                !plan.isWaiting && { label: 'Lowest balance', value: money(plan.lowestBalance), note: plan.lowestDate ? formatDisplayDate(plan.lowestDate, false) : null, isBad: plan.lowestBalance < plan.safetyFloor },
+                !plan.isWaiting && { label: plan.isCycle ? 'Balance before salary' : 'Month-end balance', value: money(plan.endBalance) }
               ]}
             />
           )}

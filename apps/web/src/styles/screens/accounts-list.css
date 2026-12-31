@@ -30,6 +30,7 @@
 .acct-inset > li:only-child > .acct-row:only-child { border-radius: var(--radius-lg); }
 .acct-section .acct-inset { margin-bottom: 0; }
 .acct-inset > li + li { border-top: 1px solid var(--border); }
+.acct-inset > li.is-refund { border-top: none; }
 .acct-empty { padding: 14px; color: var(--text-muted); font-size: var(--fs-body); }
 .acct-empty-add { padding: 0; border: none; background: none; color: var(--brand); font: inherit; font-weight: 600; cursor: pointer; }
 
@@ -107,6 +108,7 @@
 .acct-page .accounts-row-7 { margin-bottom: 16px; }
 .acct-page .accounts-grid { margin-bottom: 16px; }
 .acct-kv { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; font-size: var(--fs-body); }
+.acct-kv.is-refund { padding: 0 14px 12px 30px; }
 .acct-amount { font-weight: 600; white-space: nowrap; }
 .acct-amount.positive { color: var(--good-ink); }
 
@@ -143,7 +145,6 @@
 .acct-inset .hl-entry-loading { grid-template-columns: 1fr; }
 .hl-entry-main { display: flex; flex-wrap: wrap; gap: 0 8px; min-width: 0; }
 .hl-entry .action-menu-trigger { width: 28px; height: 28px; font-size: var(--fs-input); }
-.hl-form-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
 .hl-confirm-body { margin: 0 0 8px; color: var(--text-secondary, var(--text-muted)); }
 
 @media (max-width: 480px) {

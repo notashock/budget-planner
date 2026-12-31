@@ -970,6 +970,11 @@ class BudgetProvider with ChangeNotifier {
       await _api.addPersonFundEntry(id, body);
   });
 
+  /// Investments and assets (ADR 0101): what is owned already, and money going in or coming out.
+  Future<void> addHolding(Map<String, dynamic> body) => _write(() => _api.addHolding(body));
+  Future<void> addHoldingMove(Map<String, dynamic> body) => _write(() => _api.addHoldingMove(body));
+  Future<void> updateHoldingMove(String entryId, Map<String, dynamic> body) => _write(() => _api.updateHoldingMove(entryId, body));
+
   Future<void> reclassifyTransaction(String id, Map<String, dynamic> body) => _write(() async {
       await _api.reclassifyTransaction(id, body);
   });

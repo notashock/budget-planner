@@ -5,11 +5,12 @@ import * as s from '../db/schema.js';
 import { serialize } from '../utils/serializer.js';
 import { NotFoundError, ValidationError } from '../utils/errors.js';
 import { isValidUuid } from '../middleware/auth.js';
-import { LedgerService } from './ledgerService.js';
 import { TransferService } from './transferService.js';
 import { resolveCoveringMonth } from './personFundService.js';
-import { localNow } from '../utils/clock.js';
 import { safeError } from '../utils/safeError.js';
+import { pad, dateIso, todayIso } from '../utils/clock.js';
+import { findMonth } from './monthLookup.js';
+import { withOpenCycle } from './openCycle.js';
 
 /**
  * Credit cards (ADR 0070).
@@ -24,15 +25,6 @@ import { safeError } from '../utils/safeError.js';
  */
 
 const MAX_CYCLES_PER_RUN = 24;
-
-function pad(n) {
-  return String(n).padStart(2, '0');
-}
-
-export function todayIso() {
-  const d = localNow();
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
 
 function daysInMonth(y, m) {
   return new Date(Date.UTC(y, m, 0)).getUTCDate();
@@ -105,7 +97,7 @@ const isSpend = (tx, cardId) => tx.origin !== 'transfer' && tx.accountId === car
 function cardStartDate(card) {
   if (card.openingBalanceDate) return card.openingBalanceDate;
   const c = new Date(card.createdAt || Date.now());
-  return `${c.getFullYear()}-${pad(c.getMonth() + 1)}-${pad(c.getDate())}`;
+  return dateIso(c);
 }
 
 /** What is owed on the card at the end of `iso` (positive). */
@@ -318,9 +310,7 @@ export const CardService = {
     if (year && month) {
       const y = Number(year);
       const m = Number(month);
-      targetMonth = await db.query.months.findFirst({
-        where: and(eq(s.months.userId, userId), eq(s.months.year, y), eq(s.months.month, m))
-      });
+      targetMonth = await withOpenCycle(userId, await findMonth(userId, y, m));
       const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
       monthEnd = targetMonth?.endDate || dateOn(y, m, lastDay);
     }
@@ -444,7 +434,6 @@ export const CardService = {
         isIncome: false,
         accountId: card.id
       }).returning();
-      await LedgerService.applyTransactionBalance(tx, 1);
       adjustment = serialize(tx);
     }
 
@@ -605,7 +594,8 @@ export const CardService = {
         ]);
 
         const monthIdx = Number(month.year) * 12 + Number(month.month);
-        const isSuperseded = userMonths.some((m) => {
+        // The cycle in force holds the debt, also when the next one was made ahead of its salary
+        const isSuperseded = month.nextSalary === undefined && userMonths.some((m) => {
           if (m.id === month.id) return false;
           const mIdx = Number(m.year) * 12 + Number(m.month);
           const started = Boolean(
@@ -658,17 +648,21 @@ export const CardService = {
 
   /** Expected income in the month after `month`: the salary template, else this month's income. */
   async nextIncomeAfter(userId, month) {
+    const onPayday = (date) => {
+      const expected = month.nextSalary?.expectedDate;
+      return month.isSalaryCredited && expected > month.endDate ? expected : date;
+    };
     const [ny, nm] = shiftMonth(Number(month.year), Number(month.month), 1);
     const template = await db.query.salaryTemplates.findFirst({
       where: and(eq(s.salaryTemplates.userId, userId), eq(s.salaryTemplates.isActive, true)),
       orderBy: [desc(s.salaryTemplates.version)]
     });
     if (template && Number(template.amount) > 0) {
-      return { amount: Number(template.amount), date: dateOn(ny, nm, template.expectedCreditDay || 1) };
+      return { amount: Number(template.amount), date: onPayday(dateOn(ny, nm, template.expectedCreditDay || 1)) };
     }
     if (Number(month.incomeAmount) > 0) {
       const day = month.incomeCreditDate ? Number(month.incomeCreditDate.split('-')[2]) || 1 : 1;
-      return { amount: Number(month.incomeAmount), date: dateOn(ny, nm, day) };
+      return { amount: Number(month.incomeAmount), date: onPayday(dateOn(ny, nm, day)) };
     }
     return null;
   }

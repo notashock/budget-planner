@@ -50,6 +50,8 @@ export function toSummary(detail, today, { cards = [], personFunds = {} } = {}) 
     currencySymbol: month.currencySymbol,
     safeToSpendToday: sim.safeToSpendPerDay ?? 0,
     daysLeft: sim.daysLeft ?? 0,
+    // The salary is awaited: safeToSpendToday is then all that is left, not one day's part
+    isWaiting: Boolean(month.isWaiting),
     verdict: verdict && { key: verdict.key, label: verdict.label },
     afterTodaysBills: sim.todayBalance ?? 0,
     lowest: { balance: sim.lowestUpcomingBalance ?? sim.lowestBalance ?? 0, date: sim.lowestUpcomingDate ?? sim.lowestDate ?? null },

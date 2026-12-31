@@ -87,12 +87,6 @@
   justify-content: space-between;
 }
 
-.days-remaining-pill {
-  font-size: var(--fs-2xs);
-  color: var(--text-muted);
-  font-variant-numeric: tabular-nums;
-}
-
 .safe-velocity-card {
   position: relative;
   background: var(--surface);
@@ -132,11 +126,6 @@
   0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.7); }
   70% { transform: scale(1.15); box-shadow: 0 0 0 6px rgba(244, 63, 94, 0); }
   100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(244, 63, 94, 0); }
-}
-
-@keyframes fadeInVelocityPop {
-  from { opacity: 0; transform: translateY(-4px); }
-  to { opacity: 1; transform: translateY(0); }
 }
 
 .kpi-card {
@@ -258,5 +247,3 @@
   animation: skeletonPulse 2.2s linear infinite;
   pointer-events: none;
 }
-
-/* Floor Alert Banner */

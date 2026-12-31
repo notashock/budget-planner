@@ -17,6 +17,8 @@ import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:budget_mobile/widgets/choice_rail.dart';
+
 import 'helpers/fake_font_http.dart';
 
 /// The Detected transactions inbox: bank SMS that weren't answered from the notification.
@@ -84,9 +86,12 @@ void main() {
 
   // Whose SMS the phone holds
   late String phoneOwner;
+  // More detections for one test
+  late List<Map<String, dynamic>> extra;
 
   setUp(() {
     phoneOwner = 'u1';
+    extra = [];
     SharedPreferences.setMockInitialValues({StorageService.keyToken: 't'});
     CaptureService.debugSupported = true;
     sent = [];
@@ -96,7 +101,7 @@ void main() {
       sent.add(request);
       final data = request.url.path == '/api/v1/detections'
           ? {
-              'detections': [swiggy, salary, cafe, imps],
+              'detections': [swiggy, salary, cafe, imps, ...extra],
             }
           : <String, dynamic>{};
       return http.Response(jsonEncode({'status': 'success', 'data': data}), 200);
@@ -329,6 +334,58 @@ void main() {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     await tester.pumpAndSettle();
     final confirm = sent.singleWhere((r) => r.url.path == '/api/v1/detections/d1/confirm');
+    expect(jsonDecode(confirm.body), {'as': 'spend', 'category': 'Food', 'accountId': 'axis'});
+  });
+
+  testWidgets('what the user picked for this payee before is preselected, and can be changed', (tester) async {
+    extra = [
+      {
+        'id': 'd5',
+        'direction': 'debit',
+        'amount': 1500000,
+        'currency': 'INR',
+        'bankCode': 'YES',
+        'last4': '5151',
+        'counterparty': 'LANDLORD R',
+        'txnDate': '2026-12-20',
+        'suggestedKind': 'transfer',
+        'suggestedAccountId': 'axis',
+        'suggestedOtherAccountId': 'hdfc',
+        'locationLat': 12.97,
+        'locationLng': 77.64,
+      },
+      {
+        'id': 'd6',
+        'direction': 'credit',
+        'amount': 99900,
+        'currency': 'INR',
+        'bankCode': 'HDFC',
+        'last4': '1234',
+        'counterparty': 'MYNTRA',
+        'txnDate': '2026-12-21',
+        'suggestedKind': 'refund',
+      },
+    ];
+    await open(tester, budget: _TwoBanks.new);
+    final rent = find.byKey(const ValueKey('detection-d5'));
+    await tester.scrollUntilVisible(rent, 300, scrollable: list);
+    final chip = find.descendant(of: rent, matching: find.byKey(const ValueKey('detection-transfer-suggested')));
+    expect(find.descendant(of: chip, matching: find.text('Transfer to HDFC Savings')), findsOneWidget);
+    final accounts = tester.widget<ChoiceRail<String>>(find.descendant(of: rent, matching: find.byKey(const ValueKey('detection-account'))));
+    expect(accounts.value, 'axis');
+
+    final refund = find.byKey(const ValueKey('detection-d6'));
+    await tester.scrollUntilVisible(refund, 300, scrollable: list);
+    final logAs = tester.widget<ChoiceRail<String>>(find.descendant(of: refund, matching: find.byKey(const ValueKey('detection-category'))));
+    expect(logAs.value, 'Refund');
+
+    // Still editable: a category logs it as a spend instead
+    final food = find.descendant(of: rent, matching: find.text('Food'));
+    await reveal(tester, food);
+    await tester.tap(food);
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pumpAndSettle();
+    final confirm = sent.singleWhere((r) => r.url.path == '/api/v1/detections/d5/confirm');
     expect(jsonDecode(confirm.body), {'as': 'spend', 'category': 'Food', 'accountId': 'axis'});
   });
 

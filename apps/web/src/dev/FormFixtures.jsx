@@ -101,7 +101,7 @@ function Fixture() {
 
       {form.kind === 'held' && (
         <AnimatedModal isOpen={open} onClose={() => setOpen(false)}>
-          <HeldLentForm bankAccounts={bankAccounts} wallets={wallets} month={month} initialAction="lend" onCancel={() => setOpen(false)} />
+          <HeldLentForm bankAccounts={bankAccounts} wallets={wallets} month={month} initialAction="lend" />
         </AnimatedModal>
       )}
 
@@ -112,7 +112,7 @@ function Fixture() {
             <p>Screen content</p>
             {!form.entry && (
               <AnimatedModal isOpen={open} onClose={() => setOpen(false)} dataTestId="screen-modal">
-                <HeldLentForm bankAccounts={bankAccounts} wallets={wallets} month={month} initialAction="lend" onCancel={() => setOpen(false)} />
+                <HeldLentForm bankAccounts={bankAccounts} wallets={wallets} month={month} initialAction="lend" />
               </AnimatedModal>
             )}
           </main>

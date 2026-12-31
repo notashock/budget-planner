@@ -104,12 +104,26 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        useFastestDisplayMode()
         readLaunchTarget(intent)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         readLaunchTarget(intent)
+    }
+
+    /** Some phones keep an app at 60 Hz until it asks for more. Same resolution, highest rate. */
+    private fun useFastestDisplayMode() {
+        @Suppress("DEPRECATION")
+        val display = windowManager.defaultDisplay ?: return
+        val now = display.mode
+        val fastest = display.supportedModes
+            .filter { it.physicalWidth == now.physicalWidth && it.physicalHeight == now.physicalHeight }
+            .maxByOrNull { it.refreshRate } ?: return
+        if (fastest.refreshRate > now.refreshRate) {
+            window.attributes = window.attributes.apply { preferredDisplayModeId = fastest.modeId }
+        }
     }
 
     private fun readLaunchTarget(intent: Intent?) {
@@ -151,6 +165,8 @@ class MainActivity : FlutterFragmentActivity() {
                     call.arguments == "reject" && Build.VERSION.SDK_INT >= 30 -> HapticFeedbackConstants.REJECT
                     call.arguments == "threshold" && Build.VERSION.SDK_INT >= 34 ->
                         HapticFeedbackConstants.GESTURE_THRESHOLD_ACTIVATE
+                    call.arguments == "select" && Build.VERSION.SDK_INT >= 34 -> HapticFeedbackConstants.SEGMENT_TICK
+                    call.arguments == "select" -> HapticFeedbackConstants.KEYBOARD_TAP
                     else -> null
                 }
                 if (feel != null) window.decorView.performHapticFeedback(feel)

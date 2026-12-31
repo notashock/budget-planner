@@ -228,6 +228,12 @@ export const transactions = pgTable(
     personFundId: uuid('person_fund_id').references(() => personFunds.id, {
       onDelete: 'set null'
     }),
+    // Money put into or taken out of a holding (ADR 0101). No foreign key: once the holding is deleted
+    // these entries still aren't investments waiting to be added to one.
+    holdingId: uuid('holding_id'),
+    holdingRole: text('holding_role'), // 'buy' | 'back' | 'gain' | 'payout'
+    holdingMoveId: uuid('holding_move_id'), // shared by the rows of one sale
+    holdingAt: timestamp('holding_at', { withTimezone: true }), // when it changed the value; null: the typed value had it
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull()
   },
@@ -435,7 +441,7 @@ export const captureTokens = pgTable('capture_tokens', {
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull()
 });
 
-// Read-only Gmail access a user gave for bank emails (ADR 0095)
+// Read-only Gmail access a user gave for bank emails (ADR 0105)
 export const gmailConnections = pgTable('gmail_connections', {
   userId: uuid('user_id').primaryKey().references(() => users.id, { onDelete: 'cascade' }),
   email: text('email').notNull(),
@@ -454,6 +460,66 @@ export const emailCodes = pgTable('email_codes', {
   attempts: integer('attempts').default(0).notNull(),
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull()
 });
+
+// 12. Profiles and following (ADR 0094): only a person who made a profile can follow or be followed.
+export const profiles = pgTable('profiles', {
+  userId: uuid('user_id').primaryKey().references(() => users.id, { onDelete: 'cascade' }),
+  handle: text('handle').notNull().unique(), // lower case, without the @
+  name: text('name').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull()
+});
+
+export const follows = pgTable(
+  'follows',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    followerId: uuid('follower_id').references(() => profiles.userId, { onDelete: 'cascade' }).notNull(),
+    followedId: uuid('followed_id').references(() => profiles.userId, { onDelete: 'cascade' }).notNull(),
+    status: text('status').default('pending').notNull(), // 'pending' | 'accepted' (by the followed person)
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull()
+  },
+  (table) => [
+    uniqueIndex('uq_follows_pair').on(table.followerId, table.followedId),
+    index('idx_follows_followed').on(table.followedId)
+  ]
+);
+
+// Which of the followed person's Held & Lent records are about this follower. The follower sees
+// what is outstanding on them and nothing else. Goes away with the follow.
+export const followRecords = pgTable(
+  'follow_records',
+  {
+    personFundId: uuid('person_fund_id').primaryKey().references(() => personFunds.id, { onDelete: 'cascade' }),
+    followId: uuid('follow_id').references(() => follows.id, { onDelete: 'cascade' }).notNull()
+  },
+  (table) => [index('idx_follow_records_follow').on(table.followId)]
+);
+
+// 13. Holdings (ADR 0098): investments, other assets and loans that no account shows, at the
+// value the user last typed. The balance sheet adds them to what the ledger knows.
+export const holdings = pgTable(
+  'holdings',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }).notNull(),
+    kind: text('kind').notNull(), // 'investment' | 'asset' | 'loan'
+    type: text('type').notNull(), // HOLDING_TYPES in the engine
+    name: text('name').notNull(),
+    value: bigint('value', { mode: 'number' }).notNull(), // worth now, or still owed on a loan
+    valuedOn: text('valued_on').notNull(), // 'YYYY-MM-DD', the day the value was typed
+    monthlyIncome: bigint('monthly_income', { mode: 'number' }).default(0).notNull(), // rent, interest, dividends
+    rate: doublePrecision('rate'), // a loan's yearly interest in percent
+    // Investment entries up to this day are part of the value (null: none are)
+    coversEntriesTo: text('covers_entries_to'),
+    cost: bigint('cost', { mode: 'number' }), // paid outside the linked entries (null: not known)
+    valueSetAt: timestamp('value_set_at', { withTimezone: true }), // entries linked after this move the value
+    closedMoveId: uuid('closed_move_id'), // the sale that ended it
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull()
+  },
+  (table) => [index('idx_holdings_user').on(table.userId)]
+);
 
 // Relations Definitions
 export const usersRelations = relations(users, ({ many, one }) => ({

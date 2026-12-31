@@ -3,6 +3,7 @@ import 'package:flutter/physics.dart';
 
 import '../theme/app_palette.dart';
 import 'add_button_scroll.dart';
+import 'fade.dart';
 import 'motion.dart';
 
 /// The app's springs, as on web (components/motion/springs.js): damped just
@@ -97,7 +98,7 @@ class _Fold extends StatelessWidget {
             child: Align(
               alignment: Alignment.topCenter,
               heightFactor: factor < 0 ? 0 : factor,
-              child: Opacity(opacity: factor.clamp(0.0, 1.0), child: SizedBox(width: double.infinity, child: child)),
+              child: Fade(opacity: factor.clamp(0.0, 1.0), child: SizedBox(width: double.infinity, child: child)),
             ),
           ),
         ),
@@ -326,7 +327,9 @@ class _UpdateGlowState extends State<UpdateGlow> with SingleTickerProviderStateM
       animation: _c,
       builder: (context, child) => DecoratedBox(
         position: DecorationPosition.foreground,
-        decoration: BoxDecoration(color: accent.withValues(alpha: 0.16 * (1 - Curves.easeInOut.transform(_c.value)))),
+        decoration: _c.value == 1
+            ? const BoxDecoration() // nothing to paint over a row at rest
+            : BoxDecoration(color: accent.withValues(alpha: 0.16 * (1 - Curves.easeInOut.transform(_c.value)))),
         child: child,
       ),
       child: widget.child,

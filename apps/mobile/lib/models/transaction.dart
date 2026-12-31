@@ -77,6 +77,14 @@ class Transaction {
   final String? transferId;
   final String? personFundId;
   final String? refundTargetTransactionId;
+
+  /// The investment or asset it belongs to (ADR 0101), and what it did there:
+  /// 'buy' | 'back' | 'gain' | 'payout'.
+  final String? holdingId, holdingRole;
+
+  /// A spend's refunds as the server sent them, also those from another month.
+  /// To show them, ask [RefundLinks].
+  final List<Transaction> refunds;
   final String? recurrence;
 
   /// A monthly plan's day of the month.
@@ -112,6 +120,9 @@ class Transaction {
     this.transferId,
     this.personFundId,
     this.refundTargetTransactionId,
+    this.holdingId,
+    this.holdingRole,
+    this.refunds = const [],
     this.recurrence,
     this.recurrenceDay,
     this.isFixed = true,
@@ -184,6 +195,9 @@ class Transaction {
       transferId: r.optString('transferId'),
       personFundId: r.optString('personFundId'),
       refundTargetTransactionId: r.optString('refundTargetTransactionId'),
+      holdingId: r.optString('holdingId'),
+      holdingRole: r.optString('holdingRole'),
+      refunds: r.list('refunds', Transaction.fromJson),
       recurrence: r.optString('recurrence'),
       recurrenceDay: r.optInt('recurrenceDay'),
       isFixed: r.json['isFixed'] is bool ? r.json['isFixed'] as bool : true,
@@ -227,6 +241,14 @@ class Transaction {
 
   bool get isFromGoal => origin == TxOrigin.goal || goalId != null;
 
+  /// What it did for an investment or asset, in words; null for any other entry.
+  String? get holdingLabel => holdingId == null
+      ? null
+      : const {'buy': 'Investment', 'back': 'Money back', 'gain': 'Gain', 'payout': 'Paid by investment'}[holdingRole];
+
+  /// Edited as an investment. A refund of a spend put into one stays a refund.
+  bool get isHoldingMove => holdingLabel != null && refundTargetTransactionId == null;
+
   /// What a planned transaction is due on.
   String get dueDate => plannedDate ?? date;
 
@@ -242,6 +264,6 @@ class Transaction {
     TxOrigin.transfer => 'Transfer',
     TxOrigin.heldIn || TxOrigin.heldReturn => 'Held',
     TxOrigin.lentOut || TxOrigin.lentRepaid => 'Lent',
-    TxOrigin.spot || TxOrigin.other => kind == TxKind.refund ? 'Refund' : null,
+    TxOrigin.spot || TxOrigin.other => holdingLabel ?? (kind == TxKind.refund ? 'Refund' : null),
   };
 }

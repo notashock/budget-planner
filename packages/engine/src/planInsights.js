@@ -103,7 +103,7 @@ export function buildCashAllocation({
   };
 }
 
-const INVESTMENT_PATTERN = /invest|saving|\bsip\b|mutual fund|\bmf\b|fixed deposit|\bfd\b|recurring deposit|\brd\b|\bppf\b|\bnps\b|\belss\b|stock|equit|\bgold\b|retirement|pension/i;
+const INVESTMENT_PATTERN = /invest|saving|\bsip\b|mutual fund|\bmf\b|fixed deposit|\bfd\b|recurring deposit|\brd\b|\bppf\b|\bnps\b|\belss\b|stock|equit|\bgold\b|retirement|pension|\bassets?\b/i;
 
 /**
  * Whether an outflow is money set aside (saved or invested) rather than spent:
@@ -366,7 +366,7 @@ const goalFundingIds = (g) => [g?.fundingAccountId, g?.fundingBankAccountId, g?.
  * This month's share of each open goal: the money to set aside now so the
  * goal is fully funded by its target date.
  *
- *   reserve = ceil(targetAmount / monthsRemaining)   (this month counts as 1)
+ *   reserve = targetAmount / monthsRemaining, up to a whole rupee   (this month counts as 1)
  *
  * Only goals still being saved for reserve money:
  * - 'active' / 'logged' / 'evaluating' with a target date this month or later
@@ -392,7 +392,8 @@ export function getGoalMonthlyReserve(goals = [], { year, month } = {}) {
     const targetIndex = ty * 12 + (tm - 1);
     if (targetIndex < periodIndex) return; // target date already passed
     const monthsRemaining = targetIndex - periodIndex + 1;
-    const reserve = Math.ceil(target / monthsRemaining);
+    // Whole rupees, so every screen shows the same amount and the parts add up
+    const reserve = Math.min(target, Math.ceil(target / monthsRemaining / 100) * 100);
     items.push({ goal: g, reserve, monthsRemaining, fundingIds: goalFundingIds(g) });
   });
 

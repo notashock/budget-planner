@@ -5,6 +5,9 @@ import { LegalPage, legalDocFor } from './components/LegalPage.jsx';
 import { ConfirmProvider } from './components/ui/ConfirmDialog.jsx';
 import '@fontsource-variable/inter/wght.css';
 import './styles/index.css';
+import { listenForChips } from './utils/chipTouch.js';
+
+listenForChips();
 
 const legalDoc = legalDocFor(window.location.pathname);
 

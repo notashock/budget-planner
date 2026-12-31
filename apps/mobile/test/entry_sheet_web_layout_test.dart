@@ -10,6 +10,7 @@ import 'package:budget_mobile/providers/budget_provider.dart';
 import 'package:budget_mobile/modals/unified_entry_modal.dart';
 import 'package:budget_mobile/services/entry_memory.dart';
 import 'package:budget_mobile/services/outbox.dart';
+import 'package:budget_mobile/widgets/entry_amount.dart';
 import 'package:budget_mobile/widgets/choice_rail.dart';
 import 'package:budget_mobile/widgets/glass.dart';
 import 'helpers/fill_place.dart';
@@ -106,12 +107,12 @@ void main() {
     expect(chip().selected, isFalse);
   });
 
-  testWidgets('a new entry: Cancel, title and Add in the top bar; Spending tab first', (tester) async {
+  testWidgets('a new entry: Cancel, title and Add in the top bar; Spend tab first', (tester) async {
     await pumpSheet(tester, const UnifiedEntryModal());
     expect(find.text('Cancel'), findsOneWidget);
     expect(find.text('New spend'), findsOneWidget);
     expect(find.text('Add'), findsOneWidget);
-    expect(find.text('Spend'), findsOneWidget);
+    expect(find.descendant(of: find.byKey(const ValueKey('entry-refund-toggle')), matching: find.text('Spend')), findsOneWidget);
     expect(find.text('Add another'), findsOneWidget);
 
     await tapKey(tester, 'entry-refund-toggle');
@@ -119,11 +120,11 @@ void main() {
     expect(find.text('Refund'), findsOneWidget);
   });
 
-  testWidgets('income: its own quick amounts and the salary note, no salary card', (tester) async {
+  testWidgets('income: its own quick amounts, no note and no salary card', (tester) async {
     await pumpSheet(tester, const UnifiedEntryModal(initialType: EntryType.income));
     expect(find.text('New income'), findsOneWidget);
     expect(find.text('${moneySymbol}10k'), findsOneWidget);
-    expect(find.byKey(const ValueKey('entry-income-note')), findsOneWidget);
+    expect(find.byKey(const ValueKey('entry-income-note')), findsNothing);
     expect(find.text('SCHEDULED MONTHLY SALARY'), findsNothing);
     expect(find.text('INTO'), findsOneWidget);
   });
@@ -146,7 +147,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('Carries into next month'), findsOneWidget);
     final day = tester.widget<Text>(find.byKey(const ValueKey('entry-day'))).data!;
-    await tapKey(tester, 'entry-day-plus');
+    // It starts on today's day and stops at 31
+    await tapKey(tester, day == 'Day 31' ? 'entry-day-minus' : 'entry-day-plus');
     expect(tester.widget<Text>(find.byKey(const ValueKey('entry-day'))).data, isNot(day));
 
     await tapKey(tester, 'entry-already-paid');
@@ -157,7 +159,7 @@ void main() {
     await pumpSheet(tester, const UnifiedEntryModal(), noAccounts: true);
     expect(find.text('Bank Account Required'), findsOneWidget);
     expect(find.text('+ Add bank account'), findsOneWidget);
-    expect(tester.widget<FilledButton>(find.byKey(const ValueKey('entry-primary'))).onPressed, isNull);
+    expect(tester.widget<EntrySubmit>(find.byKey(const ValueKey('entry-primary'))).onPressed, isNull);
   });
 
   testWidgets('editing lists what changes, then saves', (tester) async {

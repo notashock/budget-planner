@@ -48,7 +48,7 @@ class MonthHealthHero extends StatelessWidget {
   const MonthHealthHero({
     super.key,
     required this.rate,
-    required this.daysLeft,
+    required this.caption,
     required this.verdict,
     required this.balances,
     required this.currentDay,
@@ -59,7 +59,9 @@ class MonthHealthHero extends StatelessWidget {
   });
 
   final int rate;
-  final int daysLeft;
+
+  /// What [rate] is (spendCaption).
+  final ({String label, String? note}) caption;
   final MonthVerdict verdict;
   final List<int> balances;
   final int? currentDay;
@@ -75,11 +77,11 @@ class MonthHealthHero extends StatelessWidget {
     final p = context.palette;
     String whole(int v) => formatCurrencyWhole((v < 0 ? 0 : v) ~/ 100 * 100, symbol: currencySymbol);
     final amount = whole(rate);
-    final days = '$daysLeft ${daysLeft == 1 ? 'day' : 'days'} left';
+    final (:label, :note) = caption;
     final hero = Semantics(
       button: true,
       expanded: detailsOpen,
-      label: '$amount safe to spend today, ${verdict.label}, $days. ${detailsOpen ? 'Hide' : 'Show'} details',
+      label: '${['$amount $label', verdict.label, ?note].join(', ')}. ${detailsOpen ? 'Hide' : 'Show'} details',
       excludeSemantics: true,
       onTap: onToggleDetails,
       child: InkWell(
@@ -109,7 +111,7 @@ class MonthHealthHero extends StatelessWidget {
                       ),
                       const SizedBox(width: 6),
                       Flexible(
-                        child: Text('safe to spend today · $days',
+                        child: Text([label, ?note].join(' · '),
                             style: AppTypography.inter(fontSize: 13, color: p.textSecondary)),
                       ),
                     ],
@@ -188,10 +190,50 @@ const _segmentLabels = {
 
 /// The lower part of [MonthHealthHero]'s card, with the line above it.
 class CashAllocationBar extends StatelessWidget {
-  const CashAllocationBar({super.key, required this.todayBalance, required this.allocation, required this.currencySymbol});
+  const CashAllocationBar({super.key, required this.todayBalance, required this.allocation, required this.currencySymbol, this.onOpenWealth});
+  final VoidCallback? onOpenWealth;
   final int todayBalance;
   final CashAllocation allocation;
   final String currencySymbol;
+
+  @override
+  Widget build(BuildContext context) {
+    if (allocation.total <= 0) return const SizedBox.shrink();
+    return SplitBar(
+      title: "After today's bills",
+      name: "Today's balance split",
+      total: todayBalance < 0 ? 0 : todayBalance,
+      parts: [for (final s in allocation.segments) (key: s.key, label: _segmentLabels[s.key]!, amount: s.amount)],
+      currencySymbol: currencySymbol,
+      onOpen: onOpenWealth,
+      openHint: 'Open Wealth',
+      openKey: const ValueKey('open-wealth'),
+    );
+  }
+}
+
+/// An amount as a bar of its parts, each named with its amount below (web's SplitBar), under a line.
+class SplitBar extends StatelessWidget {
+  const SplitBar({
+    super.key,
+    required this.title,
+    String? name,
+    required this.total,
+    required this.parts,
+    required this.currencySymbol,
+    this.onOpen,
+    this.openHint,
+    this.openKey,
+  }) : name = name ?? title;
+  final String title, name;
+  final int total;
+
+  /// `key` picks the colour and pattern.
+  final List<({String key, String label, int amount})> parts;
+  final String currencySymbol;
+  final VoidCallback? onOpen;
+  final String? openHint;
+  final Key? openKey;
 
   Color _colour(AppPalette p, String key) => switch (key) {
         'committed' || 'held' => p.indigo,
@@ -218,13 +260,13 @@ class CashAllocationBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    if (allocation.total <= 0) return const SizedBox.shrink();
+    final sum = parts.fold(0, (all, s) => all + s.amount);
     // Rounded down, as on web: never show more than there is
     String money(int v) => formatCurrencyWhole((v / 100).floor() * 100, symbol: currencySymbol);
-    final summary = allocation.segments
-        .map((s) => '${_segmentLabels[s.key]} ${money(s.amount)} (${(s.amount / allocation.total * 100).round()}%)')
+    final summary = parts
+        .map((s) => '${s.label} ${money(s.amount)} (${(s.amount / sum * 100).round()}%)')
         .join(', ');
-    return Container(
+    final split = Container(
       margin: const EdgeInsets.symmetric(horizontal: 14),
       padding: const EdgeInsets.symmetric(vertical: 14),
       decoration: BoxDecoration(border: Border(top: BorderSide(color: p.border))),
@@ -232,17 +274,18 @@ class CashAllocationBar extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(children: [
-            Expanded(child: Text("After today's bills", style: _inter(12, FontWeight.w600, p.textSecondary))),
-            RollingAmount(value: todayBalance < 0 ? 0 : todayBalance, format: money, style: _inter(13, FontWeight.w600, p.text)),
+            Expanded(child: Text(title, style: _inter(12, FontWeight.w600, p.textSecondary))),
+            RollingAmount(value: total, format: money, style: _inter(13, FontWeight.w600, p.text)),
+            if (onOpen != null) ...[const SizedBox(width: 4), WebIcon(WebIcons.chevronRight, size: 16, color: p.textMuted)],
           ]),
           const SizedBox(height: 8),
           Semantics(
             image: true,
-            label: "Today's balance split: $summary",
+            label: '$name: $summary',
             child: SizedBox(
               height: 8,
               child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                for (final (i, s) in allocation.segments.indexed) ...[
+                for (final (i, s) in parts.indexed) ...[
                   if (i > 0) const SizedBox(width: 2),
                   Expanded(
                     flex: s.amount,
@@ -256,7 +299,7 @@ class CashAllocationBar extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 8),
-          for (final (i, s) in allocation.segments.indexed)
+          for (final (i, s) in parts.indexed)
             Padding(
               padding: EdgeInsets.only(top: i == 0 ? 0 : 4),
               child: ExcludeSemantics(
@@ -265,13 +308,19 @@ class CashAllocationBar extends StatelessWidget {
                       borderRadius: BorderRadius.circular(3),
                       child: _swatch(p, s.key, const BoxConstraints.tightFor(width: 10, height: 10))),
                   const SizedBox(width: 6),
-                  Expanded(child: Text(_segmentLabels[s.key]!, style: _inter(12, FontWeight.w400, p.textSecondary))),
+                  Expanded(child: Text(s.label, style: _inter(12, FontWeight.w400, p.textSecondary))),
                   Text(money(s.amount), style: _inter(12, FontWeight.w600, p.text)),
                 ]),
               ),
             ),
         ],
       ),
+    );
+    if (onOpen == null) return split;
+    return Semantics(
+      button: true,
+      hint: openHint,
+      child: InkWell(key: openKey, onTap: onOpen, child: split),
     );
   }
 }

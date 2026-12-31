@@ -1,17 +1,25 @@
 import 'package:flutter/material.dart';
+import '../widgets/still_scroll_view.dart';
 import '../widgets/motion.dart';
 import 'package:provider/provider.dart';
 import '../providers/budget_provider.dart';
 import '../engine/engine.dart';
 import '../models/goal.dart';
+import '../models/transaction.dart';
+import '../models/wealth.dart';
+import '../services/api_service.dart';
 import '../theme/app_menu.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_typography.dart';
+import '../modals/holding_sheet.dart';
 import '../modals/unified_entry_modal.dart';
 import '../widgets/acct_inset.dart';
 import '../widgets/confirm_dialog.dart';
 import '../widgets/min_tap.dart';
+import '../widgets/month_menu.dart' show isPreviewMonth;
+import '../widgets/month_preview.dart';
 import '../widgets/web_icons.dart';
+import '../widgets/wealth_sections.dart';
 import '../widgets/glass.dart';
 
 /// Web's GoalsScreen groups, in its order.
@@ -67,7 +75,39 @@ Future<void> _run(BuildContext context, Future<void> Function() action) async {
   }
 }
 
-/// The Goals header: ＋ (new goal) and, once there are past goals, ⋯ to show them.
+/// Bumped when an investment, asset or loan changed, so the balance sheet reloads.
+final wealthReload = ValueNotifier<int>(0);
+
+Future<void> _holding(BuildContext context, HoldingKind kind, [Holding? holding]) async {
+  if (await showHoldingSheet(context, kind, holding: holding)) wealthReload.value++;
+}
+
+/// The entry sheet on its Invest form: what happened to a holding, or to a new one of [kind].
+void _invest(BuildContext context, String action, {String? holdingId, HoldingKind? kind}) =>
+    _sheet(context, UnifiedEntryModal(initialType: EntryType.invest, invest: InvestPreset(action: action, holdingId: holdingId, kind: kind)));
+
+void _editMove(BuildContext context, HoldingMove m, Holding h) => _sheet(
+      context,
+      UnifiedEntryModal(
+        initialType: EntryType.invest,
+        initialTransaction: Transaction(
+          id: m.ids.first,
+          name: h.name,
+          status: TxStatus.successful,
+          schedule: TxSchedule.done,
+          origin: TxOrigin.spot,
+          amount: m.amount,
+          date: m.date,
+          note: m.note,
+          accountId: m.accountId,
+          isIncome: m.action == 'payout',
+          holdingId: h.id,
+          holdingRole: const {'sell': 'back'}[m.action] ?? m.action,
+        ),
+      ),
+    );
+
+/// The Wealth header: ＋ (a goal, investment, asset or loan) and, once there are past goals, ⋯ to show them.
 class GoalsHeaderActions extends StatelessWidget {
   const GoalsHeaderActions({super.key});
 
@@ -75,21 +115,24 @@ class GoalsHeaderActions extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final hasPast = context.select<BudgetProvider, bool>((b) => b.goalModels.any((g) => g.isClosed));
+    final isPreview = context.select<BudgetProvider, bool>((b) => isPreviewMonth(b.monthInfo));
     return Row(mainAxisSize: MainAxisSize.min, children: [
-      MinTap(
-        child: Tooltip(
-          message: 'New goal',
-          child: InkWell(
-            key: const ValueKey('goals-add'),
-            borderRadius: BorderRadius.circular(17),
-            onTap: () => _newGoal(context),
-            child: Container(
-              width: 32,
-              height: 34,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(color: p.accent.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(17)),
-              child: WebIcon(WebIcons.plus, size: 16, color: p.accent, semanticLabel: 'New goal'),
-            ),
+      if (!isPreview) AppMenuButton(
+        key: const ValueKey('wealth-add'),
+        tooltip: 'Add',
+        entries: () => [
+          AppMenuItem('Goal', onTap: () => _newGoal(context)),
+          AppMenuItem('Investment', onTap: () => _invest(context, 'buy', kind: HoldingKind.investment)),
+          AppMenuItem('Asset', onTap: () => _invest(context, 'buy', kind: HoldingKind.asset)),
+          AppMenuItem('Loan', onTap: () => _holding(context, HoldingKind.loan)),
+        ],
+        child: MinTap(
+          child: Container(
+            width: 32,
+            height: 34,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: p.accent.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(17)),
+            child: WebIcon(WebIcons.plus, size: 16, color: p.accent),
           ),
         ),
       ),
@@ -109,17 +152,70 @@ class GoalsHeaderActions extends StatelessWidget {
   }
 }
 
-/// Web's GoalsScreen: a "Ready to buy" shelf (fits this month without dropping
+/// The Wealth tab (web's GoalsScreen, ADR 0098): the balance sheet as it is today, what to do
+/// next, and the goals. A month that is over shows its own part and its goals.
+///
+/// Goals: a "Ready to buy" shelf (fits this month without dropping
 /// below the minimum), then Saving, Scheduled and Later lists. A goal opens its
 /// own page with its one action.
-class GoalsScreen extends StatelessWidget {
+class GoalsScreen extends StatefulWidget {
   const GoalsScreen({super.key});
+
+  @override
+  State<GoalsScreen> createState() => _GoalsScreenState();
+}
+
+class _GoalsScreenState extends State<GoalsScreen> {
+  Wealth? _wealth;
+  bool _failed = false;
+
+  /// What the last request was for: the data's version and the reload count.
+  (int, int)? _asked;
+
+  @override
+  void initState() {
+    super.initState();
+    wealthReload.addListener(_redraw);
+  }
+
+  @override
+  void dispose() {
+    wealthReload.removeListener(_redraw);
+    super.dispose();
+  }
+
+  void _redraw() => setState(() {});
+
+  /// Asked again whenever entries, goals or holdings changed.
+  Future<void> _refresh(int dataVersion) async {
+    final key = (dataVersion, wealthReload.value);
+    if (key == _asked) return;
+    _asked = key;
+    Wealth? page;
+    try {
+      page = await ApiService().getWealth();
+    } catch (_) {
+      // Keeps the page there is; without one, says so
+    }
+    if (!mounted || key != _asked) return;
+    setState(() {
+      _wealth = page ?? _wealth;
+      _failed = page == null;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     // Only the goals: other provider changes do not rebuild this screen.
     final goals = context.select<BudgetProvider, List<Goal>>((b) => b.goalModels);
     final noMonth = context.select<BudgetProvider, bool>((b) => b.hasNoMonths);
+    // The month is over: it shows what the month added instead of today's balance sheet
+    final isPreview = context.select<BudgetProvider, bool>((b) => isPreviewMonth(b.monthInfo));
+    final (year, monthNumber) = context.select<BudgetProvider, (int, int)>((b) => (b.monthInfo?.year ?? 0, b.monthInfo?.month ?? 0));
+    final dataVersion = context.select<BudgetProvider, int>((b) => b.dataVersion);
+    if (!isPreview) _refresh(dataVersion);
+    final wealth = isPreview ? null : _wealth;
+    final p = context.palette;
     return ValueListenableBuilder<bool>(
       valueListenable: goalsShowPast,
       builder: (context, showPast, _) {
@@ -148,19 +244,57 @@ class GoalsScreen extends StatelessWidget {
         }
 
         return Scaffold(
-          body: ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
+          body: StillScrollView.sections(
             padding: EdgeInsets.fromLTRB(14, 4, 14, MediaQuery.paddingOf(context).bottom + 16), // clears the dock
-            children: [...staggerIn([
+            sections: staggerIn([
+              if (isPreview) WealthPreview(year: year, month: monthNumber),
+              if (wealth != null) ...[
+                WealthHero(wealth.sheet),
+                EmergencyFundCard(wealth.emergencyFund),
+                if (wealth.steps.isNotEmpty) NextSteps(wealth.steps, monthly: wealth.monthly),
+                if (wealth.pattern == null)
+                  const AcctSection(title: 'Next steps', child: AcctEmpty(label: 'Ready after your first full month')),
+                WealthMonths(shownMonth: wealth.shownMonth, page: wealth),
+              ] else if (_failed && !isPreview)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 20),
+                  child: AcctInset(children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
+                      child: Row(children: [
+                        Expanded(
+                          child: Text('Could not load your balance sheet.', style: AppTypography.inter(fontSize: 14, color: p.textMuted)),
+                        ),
+                        TextButton(onPressed: () => wealthReload.value++, child: const Text('Retry')),
+                      ]),
+                    ),
+                  ]),
+                ),
               if (groups[GoalKind.ready]!.isNotEmpty)
                 AcctSection(title: 'Ready to buy', child: _Shelf(groups[GoalKind.ready]!, noMonth: noMonth)),
-              list('Saving', GoalKind.saving),
+              list('Saving for', GoalKind.saving),
               list('Scheduled', GoalKind.scheduled),
               list('Later', GoalKind.later),
               if (showPast) list('Past goals', GoalKind.past),
               if (!hasCurrent && !(showPast && groups[GoalKind.past]!.isNotEmpty))
-                AcctEmpty(label: 'Add something you want to buy', onAdd: () => _newGoal(context)),
-            ])],
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 20),
+                  child: isPreview
+                      ? const AcctEmpty(label: 'No purchase goals this month')
+                      : AcctEmpty(label: 'Add something you want to buy', onAdd: () => _newGoal(context)),
+                ),
+              if (wealth != null)
+                WealthLists(
+                  wealth,
+                  // Already logged investments are given a value; the rest starts as money paid
+                  onAdd: (kind) => kind == HoldingKind.loan
+                      ? _holding(context, kind)
+                      : _invest(context, kind == HoldingKind.investment && wealth.sheet.loggedInvestments > 0 ? 'own' : 'buy', kind: kind),
+                  onMove: (action, h) => _invest(context, action, holdingId: h.id),
+                  onOpenMove: (m, h) => _editMove(context, m, h),
+                  onOpen: (h) => _holding(context, h.kind, h),
+                ),
+            ]),
           ),
         );
       },
@@ -325,7 +459,7 @@ class _GoalPageState extends State<GoalPage> {
                 key: const ValueKey('goal-back'),
                 onPressed: () => Navigator.of(context).pop(),
                 style: TextButton.styleFrom(foregroundColor: p.accent, padding: const EdgeInsets.symmetric(horizontal: 4), minimumSize: const Size(48, 48)),
-                child: Text('‹ Goals', style: AppTypography.inter(fontSize: 15, fontWeight: FontWeight.w500, color: p.accent)),
+                child: Text('‹ Wealth', style: AppTypography.inter(fontSize: 15, fontWeight: FontWeight.w500, color: p.accent)),
               ),
             ]),
             Row(children: [

@@ -5,6 +5,8 @@ import 'dart:math';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:http/http.dart' as http;
 import '../models/breakdown.dart';
+import '../models/social.dart';
+import '../models/wealth.dart';
 import 'storage_service.dart';
 
 /// What went wrong with a request, so callers can react without parsing text.
@@ -381,6 +383,13 @@ class ApiService {
     return name is String && name.trim().isNotEmpty ? name.trim() : null;
   }
 
+  /// The user's own labelled spends, which their category model learns from.
+  /// { entries, incomes }: the labelled spends, and incomes with their source, oldest first.
+  Future<Map<String, dynamic>> getCategoryEntries() async {
+    final data = await _request('GET', '$_v1/categories/entries');
+    return data is Map ? Map<String, dynamic>.from(data) : const {};
+  }
+
   // Budget periods (months)
   Future<List<dynamic>> getMonths() async {
     final data = await _request('GET', '$_v1/periods');
@@ -680,6 +689,34 @@ class ApiService {
     return Map<String, dynamic>.from(data);
   }
 
+  // The balance sheet and next steps (ADR 0098). Each call answers the whole page.
+  Future<Wealth> getWealth() async => Wealth.fromJson(await _request('GET', '$_v1/wealth'));
+  Future<WealthMonth> getWealthMonth(int year, int month) async => WealthMonth.fromJson(await _request('GET', '$_v1/wealth/$year/$month'));
+  Future<void> addHolding(Map<String, dynamic> body) => _request('POST', '$_v1/wealth/holdings', body: body);
+  Future<void> updateHolding(String id, Map<String, dynamic> body) => _request('PATCH', '$_v1/wealth/holdings/$id', body: body);
+  /// Money put into, taken out of or paid by a holding (ADR 0101); [entryId] is any entry of the move.
+  Future<void> addHoldingMove(Map<String, dynamic> body) => _request('POST', '$_v1/wealth/moves', body: body);
+  Future<void> updateHoldingMove(String entryId, Map<String, dynamic> body) => _request('PATCH', '$_v1/wealth/moves/$entryId', body: body);
+  Future<void> deleteHolding(String id) => _request('DELETE', '$_v1/wealth/holdings/$id');
+
+  // Profiles and following (ADR 0094). Each call answers the whole page.
+  Future<Social> _social(String method, String path, {Map<String, dynamic>? body}) async =>
+      Social.fromJson(await _request(method, '$_v1/$path', body: body));
+
+  Future<Social> getProfile() => _social('GET', 'profile');
+  Future<Social> saveProfile(String name, String handle) =>
+      _social('PUT', 'profile', body: {'name': name, 'handle': handle});
+  Future<Social> deleteProfile() => _social('DELETE', 'profile');
+  Future<Social> follow(String handle) => _social('POST', 'follows', body: {'handle': handle});
+  Future<Social> acceptFollow(String id) => _social('POST', 'follows/$id/accept');
+
+  /// Cancels or declines a request, unfollows, or removes a follower.
+  Future<Social> endFollow(String id) => _social('DELETE', 'follows/$id');
+
+  /// Which Held & Lent records are about this follower: they see what is outstanding on those.
+  Future<Social> setFollowRecords(String id, List<String> personFundIds) =>
+      _social('PUT', 'follows/$id/records', body: {'personFundIds': personFundIds});
+
   // Held & Lent money (ADR 0069): never income or expense
   Future<Map<String, dynamic>> getPersonFunds({int? year, int? month}) async {
     final qs = (year != null && month != null) ? '?year=$year&month=$month' : '';
@@ -749,7 +786,7 @@ class ApiService {
     await _request('POST', '$_v1/detections/$id/ignore');
   }
 
-  // Bank emails (ADR 0095)
+  // Bank emails (ADR 0105)
 
   /// { available, connected, email, needsReconnect, lastCheckedAt }
   Future<Map<String, dynamic>> getGmail() async {

@@ -5,7 +5,6 @@
 @import './tokens.css' layer(app);
 @import './base.css' layer(app);
 @import './layout.css' layer(app);
-@import './screens/accounts.css' layer(app);
 @import './components/controls.css' layer(app);
 @import './components/bottom-nav.css' layer(app);
 @import './components/cards.css' layer(app);
@@ -17,7 +16,6 @@
 @import './components/datepicker-misc.css' layer(app);
 @import './screens/onboarding.css' layer(app);
 @import './screens/transactions.css' layer(app);
-@import './screens/statement-ledger.css' layer(app);
 @import './screens/transactions-tabs.css' layer(app);
 @import './screens/transactions-inset-list.css' layer(app);
 @import './screens/transactions-header.css' layer(app);
@@ -30,15 +28,16 @@
 @import './screens/transactions-list.css' layer(app);
 @import './screens/accounts-list.css' layer(app);
 @import './screens/goals-list.css' layer(app);
+@import './screens/wealth.css' layer(app);
 @import './components/ui.css' layer(app);
 @import './components/held-lent.css' layer(app);
 @import './components/ui-kit.css' layer(app);
 @import './components/menu.css' layer(app);
+@import './components/profile.css' layer(app);
 @import './components/pay-bill.css' layer(app);
 @import './components/detected.css' layer(app);
 @import './motion.css' layer(app);
 @import './moved/unified-entry-modal.css';
 @import './moved/accounts-screen.css';
-@import './moved/goals-screen.css';
 @import './moved/plan-screen.css';
 @import './moved/app-shell.css';

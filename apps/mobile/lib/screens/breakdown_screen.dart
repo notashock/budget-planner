@@ -8,15 +8,16 @@ import '../models/breakdown.dart';
 import '../providers/budget_provider.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_typography.dart';
+import '../widgets/still_scroll_view.dart';
 import '../widgets/breakdown_charts.dart';
 import '../widgets/category_rows.dart';
-import '../widgets/segmented_pill.dart';
+import '../widgets/switcher.dart';
 import '../widgets/spending_calendar.dart';
 import '../widgets/tab_states.dart';
 import '../widgets/web_icons.dart';
 
 /// What is still to come in the month open on Plan, from its simulation.
-typedef PlanAhead = ({int billsLeft, int lowestBalance, String? lowestDate, int safetyFloor, int endBalance});
+typedef PlanAhead = ({int billsLeft, int lowestBalance, String? lowestDate, int safetyFloor, int endBalance, bool isCycle, bool isWaiting});
 
 enum _View { day, month, year }
 
@@ -120,9 +121,9 @@ class _BreakdownScreenState extends State<BreakdownScreen> {
 
     return Scaffold(
       body: SafeArea(
-        child: ListView(
+        child: StillScrollView.sections(
           padding: const EdgeInsets.fromLTRB(14, 4, 14, 24),
-          children: [
+          sections: [
             Align(
               alignment: AlignmentDirectional.centerStart,
               child: TextButton(
@@ -134,15 +135,11 @@ class _BreakdownScreenState extends State<BreakdownScreen> {
             ),
             Semantics(header: true, child: Text('Details', style: AppTypography.inter(fontSize: 28, fontWeight: FontWeight.w700, color: p.text))),
             const SizedBox(height: 12),
-            SegmentedPill<_View>(
+            Switcher(
               semanticsLabel: 'Period',
-              segments: const [
-                PillSegment(value: _View.day, label: 'Day'),
-                PillSegment(value: _View.month, label: 'Month'),
-                PillSegment(value: _View.year, label: 'Year'),
-              ],
-              value: _view,
-              onChanged: (v) => setState(() => _view = v),
+              tabs: const [SwitcherTab(label: 'Day'), SwitcherTab(label: 'Month'), SwitcherTab(label: 'Year')],
+              index: _view.index,
+              onTap: (i) => setState(() => _view = _View.values[i]),
             ),
             if (month != null)
               isYear
@@ -230,7 +227,7 @@ class _BreakdownScreenState extends State<BreakdownScreen> {
         stat('Income', 'income', tone: Tone.moneyIn),
         stat('Spent', 'spent', tone: Tone.out, upIsGood: false),
         _saved(period, history),
-        stat('Net worth', 'endBalance'),
+        stat('Net cash', 'endBalance'),
       ],
     ]);
   }
@@ -285,15 +282,16 @@ class _BreakdownScreenState extends State<BreakdownScreen> {
       if (month.suggestedEveryday case final v?)
         FactList(title: 'Suggested for next month', facts: [(label: 'Everyday spending', value: _money(v), note: null, isBad: false)]),
       if (plan != null)
-        FactList(title: 'Rest of this month', facts: [
+        FactList(title: plan.isCycle ? 'Until the next salary' : 'Rest of this month', facts: [
           (label: 'Still to pay', value: _money(plan.billsLeft), note: null, isBad: false),
-          (
+          // How far these go is not known while the salary is awaited
+          if (!plan.isWaiting) (
             label: 'Lowest balance',
             value: _money(plan.lowestBalance),
             note: plan.lowestDate == null ? null : formatDisplayDate(plan.lowestDate, includeWeekday: false),
             isBad: plan.lowestBalance < plan.safetyFloor,
           ),
-          (label: 'Month-end balance', value: _money(plan.endBalance), note: null, isBad: false),
+          if (!plan.isWaiting) (label: plan.isCycle ? 'Balance before salary' : 'Month-end balance', value: _money(plan.endBalance), note: null, isBad: false),
         ]),
       if (!_isCard && context.read<BudgetProvider>().userSettings['aiAssistantEnabled'] == true)
         _Insight(key: ValueKey('insight-${month.key}'), month: month, accountId: widget.accountId),
@@ -351,7 +349,7 @@ class _BreakdownScreenState extends State<BreakdownScreen> {
         symbol: _symbol,
       ),
       if (year.months.length >= 2)
-        BalanceLine(key: ValueKey('balance-${year.key}'), title: _isCard ? 'Owed' : _isAccount ? 'Balance' : 'Net worth', months: year.months, symbol: _symbol),
+        BalanceLine(key: ValueKey('balance-${year.key}'), title: _isCard ? 'Owed' : _isAccount ? 'Balance' : 'Net cash', months: year.months, symbol: _symbol),
       if (_hasCategories(year)) CategoryRows(key: ValueKey('categories-${year.key}'), period: year, isYear: true, against: against, symbol: _symbol, accountId: widget.accountId),
       if (!_isCard) IncomeSplit(period: year, against: against, symbol: _symbol),
       if (year.wholeMonths > 0)

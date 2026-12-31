@@ -1,9 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
-import { db, ensureDatabaseInitialized } from '../src/db/index.js';
-import * as s from '../src/db/schema.js';
-import { eq, and } from 'drizzle-orm';
+import { ensureDatabaseInitialized } from '../src/db/index.js';
 import { migrateReviewModeAndClosedMonths } from '../src/scripts/migrate_review_mode_and_closed_months.js';
 
 describe('Continuous Tracking & Read-Only Review Mode Integration Suite', () => {
@@ -11,7 +9,6 @@ describe('Continuous Tracking & Read-Only Review Mode Integration Suite', () => 
   beforeAll(() => vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-29T06:00:00Z'), shouldAdvanceTime: true }));
   afterAll(() => vi.useRealTimers());
   let app;
-  let testUser;
   let authToken;
   let primaryAccountId;
   let cashAccountId;
@@ -30,7 +27,6 @@ describe('Continuous Tracking & Read-Only Review Mode Integration Suite', () => 
 
     expect(regRes.status).toBe(201);
     authToken = regRes.body.data.token;
-    testUser = regRes.body.data.user;
 
     // Create primary bank account
     const bankRes = await request(app)

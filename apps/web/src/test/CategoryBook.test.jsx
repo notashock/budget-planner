@@ -92,7 +92,7 @@ describe('categories in the entry sheet', () => {
 
     fireEvent.click(strip.getByRole('option', { name: 'Other' }));
     const hidden = within(screen.getByRole('listbox', { name: 'Your other categories' }));
-    expect(hidden.getAllByRole('option').map((o) => o.textContent)).toEqual(['Utilities', 'Health']);
+    expect(hidden.getAllByRole('option').map((o) => o.textContent)).toEqual(['Shopping', 'Utilities', 'Entertainment', 'Health']);
   });
 
   it('Other asks for a name, saves it tidy and matched without case, and learns it', async () => {
@@ -114,6 +114,16 @@ describe('usesFromTransactions', () => {
     const rows = [
       { category: 'Food', date: '2026-12-01' },
       { category: 'Salary', date: '2026-12-01', isIncome: true },
+    ];
+    expect(usesFromTransactions(rows).map((u) => u.name)).toEqual(['Food']);
+  });
+
+  it('leaves out own transfers, however the row marks them', () => {
+    const rows = [
+      { category: 'Food', date: '2026-12-01' },
+      { category: 'Transfer', date: '2026-12-01', origin: 'transfer' },
+      { category: 'Transfer', date: '2026-12-01', transferId: 't1' },
+      { category: 'Transfer', date: '2026-12-01', destinationAccountId: 'a2' },
     ];
     expect(usesFromTransactions(rows).map((u) => u.name)).toEqual(['Food']);
   });

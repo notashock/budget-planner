@@ -11,6 +11,7 @@ import 'package:budget_mobile/theme/app_theme.dart';
 import 'package:budget_mobile/widgets/account_pills.dart';
 import 'package:budget_mobile/widgets/breakdown_charts.dart';
 import 'package:budget_mobile/widgets/card_plan.dart';
+import 'package:budget_mobile/widgets/month_preview.dart';
 import 'package:budget_mobile/widgets/plan_cards.dart';
 import 'package:budget_mobile/widgets/plan_glance.dart';
 import 'package:flutter/material.dart';
@@ -67,7 +68,7 @@ void main() {
       expect(budget.goalModels.single.recommendation, isNull);
       await pump(tester, budget, const GoalsScreen());
 
-      expect(find.text('SAVING'), findsOneWidget);
+      expect(find.text('SAVING FOR'), findsOneWidget);
       expect(find.text('No safe purchase date checked yet'), findsOneWidget);
       expect(find.textContaining('Floor breach risk'), findsNothing);
 
@@ -384,7 +385,7 @@ void main() {
 
       await tester.tap(find.text('Reset'));
       await tester.pumpAndSettle();
-      expect(find.byType(MonthHealthHero), findsOneWidget);
+      expect(find.byType(PlanPreview), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('account-pill-card-2')));
       await tester.pumpAndSettle();
       expect(find.text('Snacks'), findsOneWidget);

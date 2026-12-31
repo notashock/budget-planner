@@ -1,6 +1,6 @@
 import { bankForEmail, parseMessage, redact } from './parser.js';
 
-// Reads one Gmail message as a bank alert (ADR 0095). An email wraps the alert in greetings,
+// Reads one Gmail message as a bank alert (ADR 0105). An email wraps the alert in greetings,
 // safety advice and adverts, so this finds the alert's own text, puts its wording in the shape
 // the shared rules (parser.js) know from SMS, and lets those rules decide.
 
@@ -101,7 +101,7 @@ function readAlert(text, receivedAt) {
   // An alert names the account or card, or the payment's reference. An advert names neither.
   if (!found || !(found.last4 || found.reference)) return null;
   // "merchant@ybl MERCHANT NAME": the name reads better than the UPI id
-  const counterparty = found.counterparty.replace(/^\S+@\S+\s+(?=\S)/, '') || PAYEE_LABEL.exec(text)?.[1].trim() || '';
+  const counterparty = PAYEE_LABEL.exec(text)?.[1].trim() || found.counterparty.replace(/^\S+@\S+\s+(?=\S)/, '');
   return { ...found, counterparty, snippet: redact(body) };
 }
 

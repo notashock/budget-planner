@@ -38,6 +38,21 @@ describe('BreakdownSheet', () => {
     expect(stat('Saved')).toHaveTextContent('Saved▲56%₹43,000Projected₹31,100');
   });
 
+  it('promises nothing past today while the salary is awaited', async () => {
+    api.getBreakdown.mockResolvedValue(breakdown({
+      entries: ENTRIES.map((t, i) => ({ id: `e${i}`, monthId: t.date.slice(0, 7), status: 'successful', ...t })),
+      periods: [{ id: '2026-12', year: 2026, month: 12, startDate: '2026-12-01', endDate: '2026-12-12', isWaiting: true }]
+    }));
+    const plan = { billsLeft: 30000, lowestBalance: 100000, lowestDate: '2026-12-12', safetyFloor: 0, endBalance: 900000, isCycle: true };
+    const { rerender } = open({ plan: { ...plan, isWaiting: true } });
+    expect(await screen.findByText('Until the next salary')).toBeInTheDocument();
+    expect(stat('Saved')).not.toHaveTextContent('Projected');
+    expect(screen.queryByText('Balance before salary')).not.toBeInTheDocument();
+    expect(screen.queryByText('Lowest balance')).not.toBeInTheDocument();
+    rerender(<BreakdownSheet isOpen onClose={vi.fn()} monthKey="2026-12" currencySymbol="₹" plan={{ ...plan, isWaiting: false }} />);
+    expect(screen.getByText('Balance before salary')).toBeInTheDocument();
+  });
+
   it('steps to an earlier month and stops at the first one', async () => {
     open();
     fireEvent.click(await screen.findByRole('button', { name: 'Month before' }));
@@ -204,7 +219,7 @@ describe('BreakdownSheet', () => {
     expect(stat('Money in')).toHaveTextContent('₹55,000');
     expect(stat('Balance')).toHaveTextContent('₹1,20,000');
     expect(screen.getByRole('region', { name: 'Cashflow' })).toHaveTextContent('In minus out₹43,000');
-    expect(screen.queryByText('Net worth')).not.toBeInTheDocument();
+    expect(screen.queryByText('Net cash')).not.toBeInTheDocument();
   });
 
   it('says so when it could not load, and tries again', async () => {

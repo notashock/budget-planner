@@ -3,7 +3,9 @@ import '../engine/engine.dart';
 import '../providers/budget_provider.dart';
 import '../providers/budget_view.dart';
 import '../models/account.dart';
+import '../models/salary_window.dart' show endsWithSalary, isAwaitingSalary, spendCaption;
 import '../models/transaction.dart';
+import '../widgets/still_scroll_view.dart';
 import '../widgets/timeline_list.dart';
 import '../modals/transfer_calculations_modal.dart';
 import 'breakdown_screen.dart';
@@ -13,6 +15,7 @@ import '../engine/net_position.dart';
 import '../engine/plan_insights.dart';
 import '../modals/pay_with_undo.dart';
 import '../modals/cancel_with_undo.dart';
+import '../widgets/app_dock.dart' show tabRequest;
 import '../widgets/plan_glance.dart';
 import '../widgets/card_plan.dart';
 import '../widgets/plan_cards.dart';
@@ -23,6 +26,9 @@ import '../widgets/account_pills.dart';
 import '../widgets/transaction_details.dart';
 import '../widgets/motion.dart';
 import '../widgets/swipe_switch.dart';
+import '../widgets/month_menu.dart' show isPreviewMonth;
+import '../widgets/month_preview.dart';
+import '../widgets/salary_reminder.dart';
 
 class PlanScreen extends StatefulWidget {
   const PlanScreen({super.key});
@@ -69,7 +75,7 @@ class _PlanScreenState extends State<PlanScreen> {
         selectedAccount == null ? null : budget.getAccountSimulation(selectedAccount.id);
     final isFilteringAccount = accountSimulation != null;
     final activeSimulation = accountSimulation ?? _unifiedSimulation(budget);
-    final activeSafetyFloor = isFilteringAccount ? selectedAccount!.minimumBalance : month.safetyFloor;
+    final activeSafetyFloor = isFilteringAccount ? selectedAccount!.minimumBalance : (activeSimulation.safetyFloor ?? month.safetyFloor);
 
     final now = DateTime.now();
     String iso(int y, int m, int d) => '$y-${m.toString().padLeft(2, '0')}-${d.toString().padLeft(2, '0')}';
@@ -78,14 +84,18 @@ class _PlanScreenState extends State<PlanScreen> {
     final monthNum = month.month;
     final periodStart = month.raw['startDate'] as String? ?? iso(monthYear, monthNum, 1);
     final periodEnd = month.raw['endDate'] as String? ?? iso(monthYear, monthNum, DateTime(monthYear, monthNum + 1, 0).day);
+    // The month is over: it shows what happened instead of what is safe to spend
+    final isPreview = isPreviewMonth(month);
     final isCurrentMonth = !month.isClosed && realToday.compareTo(periodStart) >= 0 && realToday.compareTo(periodEnd) <= 0;
     // The engine counts a salary cycle from its first day, so take today's day from it
     final engineDay = _unifiedSimulation(budget).currentDay;
     final currentDay = engineDay != null ? (engineDay >= 1 ? engineDay : null) : (isCurrentMonth ? now.day : null);
 
     final sv = activeSimulation.safeVelocity;
+    // The lowest still ahead: what is past can no longer be avoided
+    final low = upcomingLow(activeSimulation, currentDay);
     final verdict = getMonthVerdict(
-      lowestBalance: upcomingLow(activeSimulation, currentDay),
+      lowestBalance: low,
       safetyFloor: activeSafetyFloor,
       paceStatus: sv.status,
       safeRate: sv.safeDailyAmount,
@@ -130,17 +140,23 @@ class _PlanScreenState extends State<PlanScreen> {
                 ? null
                 : (
                     billsLeft: splitPaidAndPlanned(activeEvents ?? activeSimulation.allEvents).planned,
-                    lowestBalance: activeSimulation.lowestBalance,
-                    lowestDate: activeSimulation.lowestDate ??
-                        activeSimulation.days.where((d) => d.day == activeSimulation.lowestBalanceDay).firstOrNull?.date,
+                    lowestBalance: low,
+                    lowestDate: activeSimulation.days
+                        .where((d) => d.closingBalance == low && (currentDay == null || d.day >= currentDay))
+                        .firstOrNull
+                        ?.date,
                     safetyFloor: activeSafetyFloor,
                     endBalance: activeSimulation.closingBalance,
+                    isCycle: endsWithSalary(month.raw),
+                    isWaiting: isAwaitingSalary(month.raw),
                   ),
             allowance: selectedCard != null ? null : AllowancePaceMeter(
               unplannedAllowance: activeSimulation.unplannedAllowance,
               totalUnplannedSpent: activeSimulation.totalUnplannedSpent,
               daysElapsed: activeSimulation.daysElapsed ?? _unifiedSimulation(budget).daysElapsed ?? 1,
-              daysInMonth: activeSimulation.daysInMonth ??
+              daysInMonth: endsWithSalary(month.raw)
+                  ? (_unifiedSimulation(budget).daysElapsed ?? 1) + _unifiedSimulation(budget).safeVelocity.remainingDays - 1
+                  : activeSimulation.daysInMonth ??
                   _unifiedSimulation(budget).daysInMonth ??
                   (activeSimulation.days.isNotEmpty ? activeSimulation.days.length : 30),
               currencySymbol: currencySymbol,
@@ -158,8 +174,7 @@ class _PlanScreenState extends State<PlanScreen> {
       body: SwipeSwitch(
         canGo: canGo,
         go: (step) => canGo(step) ? setState(() => _selectedAccountId = pills[at + step].id) : null,
-        builder: (context, moving) => SingleChildScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
+        builder: (context, moving) => StillScrollView(
           padding: EdgeInsets.fromLTRB(10, 2, 10, MediaQuery.paddingOf(context).bottom + 16), // clears the dock
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -167,6 +182,7 @@ class _PlanScreenState extends State<PlanScreen> {
               // Web's "Move your balance into a bank account" banner: only a user with no accounts can need it
               if (budget.bankAccountModels.isEmpty && budget.walletModels.isEmpty)
                 MoveBalanceBanner(todayBalance: _unifiedSimulation(budget).todaysBalance),
+              if (!isPreview) SalaryReminder(month: month, today: realToday),
               // 1. Account Filter Pill Track (Horizontal Scroll)
               _accountFilterBar(pills),
               const SizedBox(height: 10),
@@ -195,9 +211,16 @@ class _PlanScreenState extends State<PlanScreen> {
               // money is promised, and what's due. Tapping the number opens Details.
               FadeSlideIn(key: const ValueKey('in-hero'), index: 0, child: selectedCard != null
                   ? PlanCardSummary(card: selectedCard, currencySymbol: currencySymbol, onOpenDetails: openDetails)
+                  : isPreview
+                  ? PlanPreview(
+                      monthKey: '$monthYear-${monthNum.toString().padLeft(2, '0')}',
+                      accountId: isFilteringAccount ? selectedAccount!.id : null,
+                      symbol: currencySymbol,
+                      onOpenDetails: openDetails,
+                    )
                   : MonthHealthHero(
                 rate: activeSimulation.safeVelocity.safeDailyAmount,
-                daysLeft: activeSimulation.safeVelocity.remainingDays,
+                caption: spendCaption(month.raw, realToday, activeSimulation.safeVelocity.remainingDays),
                 verdict: verdict,
                 balances: [for (final d in activeSimulation.days) d.closingBalance],
                 currentDay: currentDay,
@@ -216,6 +239,8 @@ class _PlanScreenState extends State<PlanScreen> {
                     freeSurplus: sv.freeSurplus,
                   ),
                   currencySymbol: currencySymbol,
+                  // Wealth is about today
+                  onOpenWealth: month.isClosed ? null : () => tabRequest.value = 'Wealth',
                 ),
               )),
               if (selectedCard != null) ...[
@@ -227,7 +252,7 @@ class _PlanScreenState extends State<PlanScreen> {
                   canPay: !month.isClosed,
                 )),
               ],
-              if (selectedCard == null ? upcomingToday != null || unbilled != null : cardHasDue) ...[
+              if (selectedCard == null ? !isPreview && (upcomingToday != null || unbilled != null) : cardHasDue) ...[
                 const SizedBox(height: 12),
                 FadeSlideIn(key: const ValueKey('in-due'), index: 1, child: DueSoonCard(
                   events: selectedCard == null ? activeSimulation.allEvents : cardDueEvents,
@@ -248,6 +273,7 @@ class _PlanScreenState extends State<PlanScreen> {
                 periodStart: periodStart,
                 periodEnd: periodEnd,
                 events: shownEvents,
+                refunds: budget.transactionLists.refunds,
                 accountNames: {
                   ...budget.accountNamesById,
                   for (final c in budget.simulatedCards) c.account.id: c.account.name,
@@ -304,8 +330,7 @@ class _PlanScreenState extends State<PlanScreen> {
     final now = DateTime.now();
     final today = '${now.year}-${'${now.month}'.padLeft(2, '0')}-${'${now.day}'.padLeft(2, '0')}';
     return Scaffold(
-      body: SingleChildScrollView(
-        physics: const AlwaysScrollableScrollPhysics(),
+      body: StillScrollView(
         padding: EdgeInsets.fromLTRB(10, 2, 10, MediaQuery.paddingOf(context).bottom + 16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           _accountFilterBar(_accountPills(budget, currencySymbol)),

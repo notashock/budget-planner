@@ -1,4 +1,5 @@
 import '../services/capture_service.dart';
+import '../services/category_learner.dart';
 import '../services/entry_memory.dart';
 import 'auth_provider.dart';
 import 'budget_provider.dart';
@@ -29,6 +30,7 @@ void Function() bindUserScope(AuthProvider auth, BudgetProvider budget) {
     if (previous == null) return;
     budget.clearForSignOut();
     EntryMemory.clear();
+    CategoryLearner.clear();
     // The phone's SMS capture belongs to that user (C-29). A sign-out has turned it
     // off already; a login that only ended keeps it for when they sign in again.
     if (next == null) {

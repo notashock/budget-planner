@@ -4,6 +4,7 @@ import { db } from '../db/index.js';
 import * as s from '../db/schema.js';
 import { isValidUuid } from '../middleware/auth.js';
 import { ValidationError } from '../utils/errors.js';
+import { assertNotHoldingEntry } from './holdingLinks.js';
 
 const rupees = (minor) => (Math.abs(minor) / 100).toFixed(2);
 
@@ -23,6 +24,7 @@ export async function assertRefundTargetExists(userId, { refundTargetTransaction
     ? await db.query.transactions.findFirst({ where: and(eq(s.transactions.id, targetId), eq(s.transactions.userId, userId)) })
     : null;
   if (!target) throw new ValidationError('The spend this refund is for no longer exists. Pick another one or leave it unlinked.');
+  assertNotHoldingEntry(target, 'refunded. Log it as money taken out');
 }
 
 /** What has been refunded on a spend so far. */

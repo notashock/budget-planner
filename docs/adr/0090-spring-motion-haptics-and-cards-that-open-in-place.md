@@ -17,7 +17,7 @@ and vibration was used in some places and not in others.
 - On Transactions, search, Paid / Planned and the month's spending are one card with a line between them. The spending part folds away on Planned. The mark behind the chosen section stretches as it moves: its back edge rides a slower spring (0.9 / 160).
 - While searching on Transactions, from the tap on the box until it is empty and left, that card stays at the top and its spending line folds away, so the results have the room. On a phone's web page the title scrolls away too. New words start again at the first result.
 - The floating + is away while something is viewed: scrolling down, an open entry or account, or a search. It returns on scrolling up (not during a search), on closing, and on another tab.
-- Haptics mean something: saved or removed, refused, and the point where a swipe will act. Menus, cards, tabs and loading are silent.
+- Haptics mean something: saved or removed, refused, and the point where a swipe will act. Menus, cards, tabs and loading are silent. (0096 adds a tick for a choice made in a form or a switcher.)
 - More than 12 rows changing at once is another list (a month, a filter), so it is drawn without motion. The system's reduced motion setting turns all of it off.
 
 ## Consequences

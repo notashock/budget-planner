@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_tokens.dart';
+import 'fade.dart';
 
 /// The app's motion, as on web's motion.css: quick (100–450 ms), a few
 /// pixels at most, and none at all when the system asks for less motion.
@@ -68,7 +69,8 @@ class _PressScaleState extends State<PressScale> {
 }
 
 /// Fades its child up 6 px when it first appears; [index] staggers a list by
-/// 20 ms a row (up to 100 ms).
+/// 20 ms a row (up to 100 ms). A row that a scroll brings in is simply there:
+/// fading rows in under a moving finger is work on every frame of the scroll.
 ///
 /// [staggerIn] wraps a page's sections so they settle in one after another.
 List<Widget> staggerIn(List<Widget> children) =>
@@ -96,12 +98,15 @@ class _FadeSlideInState extends State<FadeSlideIn> with SingleTickerProviderStat
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_c.status != AnimationStatus.dismissed) return;
-    if (AppMotion.of(context, AppTokens.durBase) == Duration.zero) {
+    if (AppMotion.of(context, AppTokens.durBase) == Duration.zero || _isScrolling()) {
       _c.value = 1;
     } else {
       _c.forward();
     }
   }
+
+  /// Not Scrollable.of: that would tie every row to the list's position.
+  bool _isScrolling() => context.findAncestorStateOfType<ScrollableState>()?.position.isScrollingNotifier.value ?? false;
 
   @override
   void dispose() {
@@ -112,7 +117,7 @@ class _FadeSlideInState extends State<FadeSlideIn> with SingleTickerProviderStat
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
         animation: _c,
-        builder: (context, child) => Opacity(
+        builder: (context, child) => Fade(
           opacity: _t.value,
           child: Transform.translate(offset: Offset(0, 10 * (1 - _move.value)), child: child),
         ),

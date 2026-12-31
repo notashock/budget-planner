@@ -17,6 +17,22 @@ concurrency:
 
 jobs:
   # =========================================================================
+  # 0. LINT: MISTAKES AND UNUSED CODE IN THE JAVASCRIPT
+  # =========================================================================
+  lint:
+    name: JavaScript Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: 'npm'
+      - run: npm ci
+      - name: Run ESLint
+        run: npm run lint
+
+  # =========================================================================
   # 1. ENGINE UNIT TESTS
   # =========================================================================
   test-engine:
@@ -234,7 +250,7 @@ jobs:
   # =========================================================================
   e2e-health:
     name: Server Boot & Health Check
-    needs: [test-engine, test-server, test-web, build-web]
+    needs: [lint, test-engine, test-server, test-web, build-web]
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -298,9 +314,9 @@ jobs:
   # =========================================================================
   deploy:
     name: Production Deployment Gate (Vercel)
-    needs: [test-engine, test-server, test-web, build-web, e2e-health]
+    needs: [lint, test-engine, test-server, test-web, build-web, e2e-health]
     runs-on: ubuntu-latest
-    # STRICT GATE: Only runs on push to production branches when all 5 jobs succeed
+    # STRICT GATE: Only runs on push to production branches when all 6 jobs succeed
     if: (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main') && github.event_name == 'push'
     env:
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
