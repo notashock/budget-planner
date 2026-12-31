@@ -253,7 +253,7 @@ class _ScanPaySheetState extends State<ScanPaySheet> {
 
   List<Widget> _question(PendingPayment payment) => [
         // Closing without an answer keeps the question for the next start
-        const SheetHeader(title: 'Did the payment go through?', closeLabel: 'Later'),
+        const SheetHeader(title: 'Did it go through?', closeLabel: 'Later'),
         const SizedBox(height: 12),
         _payeeLines(payment.name, formatCurrency(payment.amount)),
         const SizedBox(height: 20),

@@ -128,7 +128,7 @@ void main() {
 
   testWidgets('asked again after Android closed the app', (tester) async {
     await open(tester, resume: true);
-    expect(find.text('Did the payment go through?'), findsOneWidget);
+    expect(find.text('Did it go through?'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('scan-paid')));
     await tester.pumpAndSettle();
     expect(amountIn(tester), '42');
