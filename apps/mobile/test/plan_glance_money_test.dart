@@ -77,18 +77,15 @@ void main() {
     expect(find.bySemanticsLabel("Today's balance split: Owed on cards ₹10,000 (20%), Free to spend ₹40,000 (80%)"), findsOneWidget);
   });
 
-  testWidgets('unbilled card spending shares the Due soon card, with what could pay it', (tester) async {
+  testWidgets('unbilled card spending shares the Due soon card, as an amount and a due date', (tester) async {
     final unbilled = UnbilledCards.fromJson({'amount': 1600000, 'status': 'savings', 'dueDate': '2026-12-08', 'fromFree': 1000000, 'fromSavings': 400000, 'fromMinimum': 200000, 'shortfall': 0})!;
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(body: DueSoonCard(events: const [], today: '2026-11-23', currencySymbol: '₹', unbilled: unbilled)),
     ));
     expect(find.text('₹16,000'), findsOneWidget);
     expect(find.text('Due 8 Dec'), findsOneWidget);
-    expect(find.text('Free money'), findsOneWidget);
-    expect(find.text('₹10,000'), findsOneWidget);
-    expect(find.text('Savings'), findsOneWidget);
-    expect(find.text('₹6,000'), findsOneWidget);
-    expect(find.text('Short'), findsNothing);
+    expect(find.text('Free money'), findsNothing);
+    expect(find.text('Savings'), findsNothing);
     expect(find.byType(PlanCard), findsOneWidget);
     expect(find.byType(Divider), findsNothing);
     expect(find.text('Nothing to pay this week.'), findsOneWidget);

@@ -21,7 +21,7 @@ The score compared a bill with one cash figure. That figure left out everyday sp
 
 **Room left.** How much more can go on the card before savings are touched, and with them, never more than the limit left.
 
-**Figures only.** The apps show these figures with their names and no advice. The unbilled notice on Plan shows the same three parts for today's balance.
+**Figures only.** The apps show these figures with their names and no advice. The unbilled notice on Plan shows only the amount and the due date: its three parts were removed at the user's request.
 
 ## Consequences
 
