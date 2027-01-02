@@ -97,35 +97,34 @@ void main() {
     expect(felt, ['select']);
   });
 
-  Widget form(int page, double height) => FormHeight(
+  Widget form(int page, double height) => FormSwitch(
         page: page,
-        child: FormSwitch(page: page, child: SizedBox(key: ValueKey('form'), height: height, child: Text('page $page'))),
+        child: FormRows(children: [
+          SizedBox(height: height),
+          Text('first $page', key: const ValueKey('first')),
+          Text('second $page', key: const ValueKey('second')),
+        ]),
       );
 
-  testWidgets('forms: the old one leaves as a picture, the new one slides in, the height follows', (tester) async {
-    Widget body(int page, double h) => Column(children: [form(page, h)]);
-    await pump(tester, body(0, 100));
-    await pump(tester, body(1, 300));
+  testWidgets('forms: the old one leaves as a picture, the new rows close up as they slide in', (tester) async {
+    await pump(tester, form(0, 100));
+    await pump(tester, form(1, 300));
     await tester.pump(const Duration(milliseconds: 60));
+    double left(String key) => tester.getTopLeft(find.byKey(ValueKey(key))).dx;
     expect(find.byType(RawImage), findsOneWidget);
-    expect(tester.getTopLeft(find.byKey(const ValueKey('form'))).dx, greaterThan(0));
-    final mid = tester.getSize(find.byType(FormHeight)).height;
-    expect(mid, inExclusiveRange(100, 300));
+    expect(left('first'), greaterThan(0));
+    expect(left('second'), greaterThan(left('first')));
     await tester.pumpAndSettle();
     expect(find.byType(RawImage), findsNothing);
-    expect(tester.getTopLeft(find.byKey(const ValueKey('form'))).dx, 0);
-    expect(tester.getSize(find.byType(FormHeight)).height, 300);
-
-    // The same form growing is not a switch
-    await pump(tester, body(1, 400));
-    expect(tester.getSize(find.byType(FormHeight)).height, 400);
+    expect(left('first'), 0);
+    expect(left('second'), 0);
   });
 
   testWidgets('forms: at once when the phone asks for less motion', (tester) async {
-    await pump(tester, Column(children: [form(0, 100)]), still: true);
-    await pump(tester, Column(children: [form(1, 300)]), still: true);
+    await pump(tester, form(0, 100), still: true);
+    await pump(tester, form(1, 300), still: true);
     expect(find.byType(RawImage), findsNothing);
-    expect(tester.getSize(find.byType(FormHeight)).height, 300);
+    expect(tester.getTopLeft(find.byKey(const ValueKey('second'))).dx, 0);
   });
 
   testWidgets('a scrolled page is not painted again', (tester) async {

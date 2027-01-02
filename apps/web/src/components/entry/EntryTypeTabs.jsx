@@ -43,7 +43,8 @@ export function EntryTypeTabs({
           </div>
         </div>
       ) : (
-        <SwitcherTrack count={ENTRY_TABS.length} at={ENTRY_TABS.indexOf(mode)}>
+        // A press leaves the focus, and so a phone's keyboard, on the amount
+        <SwitcherTrack count={ENTRY_TABS.length} at={ENTRY_TABS.indexOf(mode)} onMouseDown={(e) => e.preventDefault()}>
           <button
             type="button"
             className={`switcher-tab ${mode === 'log' ? 'active' : ''}`}

@@ -120,6 +120,43 @@ void main() {
     expect(find.text('Refund'), findsOneWidget);
   });
 
+  testWidgets('switching the kind keeps the sheet, the amount field, its focus and the keyboard in place', (tester) async {
+    await pumpSheet(tester, const UnifiedEntryModal());
+    EditableTextState amount() => tester.state<EditableTextState>(
+        find.descendant(of: find.byType(EntryAmount), matching: find.byType(EditableText)));
+    final sheet = tester.getRect(find.byType(Glass).first);
+    final field = tester.getRect(find.byType(EntryAmount));
+    final first = amount();
+    expect(first.widget.focusNode.hasFocus, isTrue);
+    tester.testTextInput.updateEditingValue(const TextEditingValue(text: '250'));
+    await tester.pump();
+    // Move twice more: to a person, then back to an account
+    for (final key in ['income', 'item', 'transfer', 'transfer', 'transfer', 'invest', 'transaction']) {
+      tester.testTextInput.log.clear();
+      await tester.tap(find.byKey(ValueKey('entry-tab-$key')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 60));
+      expect(find.byType(RawImage), findsWidgets, reason: '$key: the old fields leave as a picture');
+      expect(tester.getRect(find.byType(EntryAmount)), field, reason: '$key: the amount does not move');
+      await tester.pumpAndSettle();
+      expect(tester.getRect(find.byType(Glass).first), sheet, reason: key);
+      expect(amount(), same(first), reason: key);
+      expect(amount().widget.focusNode.hasFocus, isTrue, reason: key);
+      expect(amount().widget.controller.text, '250', reason: key);
+      expect(tester.testTextInput.isVisible, isTrue, reason: key);
+      expect(tester.testTextInput.log.map((c) => c.method), isNot(contains('TextInput.hide')), reason: key);
+    }
+  });
+
+  testWidgets('a kind chosen after typing elsewhere puts the focus back on the amount', (tester) async {
+    await pumpSheet(tester, const UnifiedEntryModal());
+    await tester.tap(find.byKey(const ValueKey('entry-place')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('entry-tab-income')));
+    await tester.pumpAndSettle();
+    expect(tester.widget<EntryAmount>(find.byType(EntryAmount)).focusNode!.hasFocus, isTrue);
+  });
+
   testWidgets('income: its own quick amounts, no note and no salary card', (tester) async {
     await pumpSheet(tester, const UnifiedEntryModal(initialType: EntryType.income));
     expect(find.text('New income'), findsOneWidget);

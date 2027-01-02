@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -30,8 +31,8 @@ class _FormSwitchState extends State<FormSwitch> with SingleTickerProviderStateM
       if (s == AnimationStatus.completed) setState(_dropPicture);
     });
   late final _move = CurvedAnimation(parent: _c, curve: AppMotion.spring);
-  late final _in = CurvedAnimation(parent: _c, curve: const Interval(0.1, 0.7, curve: Curves.easeOut));
-  late final _out = CurvedAnimation(parent: _c, curve: const Interval(0, 0.4, curve: Curves.easeOut));
+  late final _in = CurvedAnimation(parent: _c, curve: const Interval(0.16, 0.66, curve: Curves.easeOut));
+  late final _out = CurvedAnimation(parent: _c, curve: const Interval(0, 0.27, curve: Curves.easeOut));
   final _boundary = GlobalKey();
   ui.Image? _picture;
   double _scale = 1;
@@ -87,7 +88,7 @@ class _FormSwitchState extends State<FormSwitch> with SingleTickerProviderStateM
   }
 
   @override
-  Widget build(BuildContext context) => AnimatedBuilder(
+  Widget build(BuildContext context) => _Coming(move: _move, dir: _dir, child: AnimatedBuilder(
         animation: _c,
         builder: (context, child) => Stack(clipBehavior: Clip.none, children: [
           if (_picture case final picture?)
@@ -108,86 +109,70 @@ class _FormSwitchState extends State<FormSwitch> with SingleTickerProviderStateM
           ),
         ]),
         child: SizedBox(width: double.infinity, child: RepaintBoundary(key: _boundary, child: widget.child)),
-      );
+      ));
 }
 
-/// Brings its height to that of the new form on a spring when [page] changes.
-/// Any other change of height (a note, a banner) is taken at once, so what was
-/// added can be reached straight away.
-class FormHeight extends StatefulWidget {
-  const FormHeight({super.key, required this.page, required this.child});
-  final int page;
+/// A form's fields, one under the other. While a [FormSwitch] brings them in,
+/// each sets off a little further out than the one above, so they close up as
+/// they arrive. They are only moved, never painted again.
+class FormRows extends StatelessWidget {
+  const FormRows({super.key, required this.children});
+  final List<Widget> children;
+
+  static const _lag = 8.0, _most = 40.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final coming = _Coming.of(context);
+    var row = 0;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final child in children)
+          if (coming == null || child is SizedBox)
+            child
+          else
+            _Row(coming: coming, lag: math.min(_lag * row++, _most), child: child),
+      ],
+    );
+  }
+}
+
+class _Row extends StatelessWidget {
+  const _Row({required this.coming, required this.lag, required this.child});
+  final _Coming coming;
+  final double lag;
   final Widget child;
 
   @override
-  State<FormHeight> createState() => _FormHeightState();
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: coming.move,
+        builder: (context, child) => Transform.translate(offset: Offset(coming.dir * lag * (1 - coming.move.value), 0), child: child),
+        child: RepaintBoundary(child: child),
+      );
 }
 
-class _FormHeightState extends State<FormHeight> with SingleTickerProviderStateMixin {
-  late final _c = AnimationController(vsync: this, duration: AppMotion.settle, value: 1);
-  late final _t = CurvedAnimation(parent: _c, curve: AppMotion.spring);
-  double _from = 0;
+class _Coming extends InheritedWidget {
+  const _Coming({required this.move, required this.dir, required super.child});
+  final Animation<double> move;
+  final double dir;
+
+  static _Coming? of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<_Coming>();
 
   @override
-  void didUpdateWidget(FormHeight old) {
-    super.didUpdateWidget(old);
-    if (old.page == widget.page || AppMotion.off(context)) return;
-    final box = context.findRenderObject();
-    if (box is! RenderBox || !box.hasSize) return;
-    _from = box.size.height;
-    _c.forward(from: 0);
-  }
-
-  @override
-  void dispose() {
-    _t.dispose();
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => _EasedHeight(t: _t, from: _from, child: widget.child);
+  bool updateShouldNotify(_Coming old) => old.dir != dir || old.move != move;
 }
 
-class _EasedHeight extends SingleChildRenderObjectWidget {
-  const _EasedHeight({required this.t, required this.from, super.child});
-  final Animation<double> t;
-  final double from;
+/// What the entry sheet lends a form with its own amount (a person's money, an
+/// investment), so that changing the kind keeps the very same amount field,
+/// with its focus and the keyboard, and only the fields under it move.
+class EntrySheetParts {
+  const EntrySheetParts({required this.amount, required this.amountKey, required this.amountFocus, required this.fields});
+  final TextEditingController amount;
+  final GlobalKey amountKey;
+  final FocusNode amountFocus;
 
-  @override
-  RenderObject createRenderObject(BuildContext context) => _RenderEasedHeight(t, from);
-
-  @override
-  void updateRenderObject(BuildContext context, _RenderEasedHeight renderObject) => renderObject.from = from;
-}
-
-class _RenderEasedHeight extends RenderProxyBox {
-  _RenderEasedHeight(this.t, this._from);
-  final Animation<double> t;
-
-  double _from;
-  set from(double v) {
-    if (v == _from) return;
-    _from = v;
-    markNeedsLayout();
-  }
-
-  @override
-  void attach(PipelineOwner owner) {
-    super.attach(owner);
-    t.addListener(markNeedsLayout);
-  }
-
-  @override
-  void detach() {
-    t.removeListener(markNeedsLayout);
-    super.detach();
-  }
-
-  @override
-  void performLayout() {
-    child!.layout(constraints, parentUsesSize: true);
-    final to = child!.size;
-    size = t.value >= 1 ? to : constraints.constrain(Size(to.width, _from + (to.height - _from) * t.value));
-  }
+  /// Puts the fields under the amount in the sheet's [FormSwitch].
+  final Widget Function(Widget fields) fields;
 }

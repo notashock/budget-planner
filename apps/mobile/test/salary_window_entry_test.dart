@@ -143,7 +143,7 @@ void main() {
     expect(find.text('Dropped (Variable, unpaid): Dinner'), findsOneWidget);
     expect(find.byKey(const ValueKey('entry-income-note')), findsNothing);
     // No autofill: the user types the amount
-    expect(tester.widget<TextField>(find.byKey(const ValueKey('entry-amount'))).controller!.text, isEmpty);
+    expect(tester.widget<TextField>(find.descendant(of: find.byKey(const ValueKey('entry-amount')), matching: find.byType(TextField))).controller!.text, isEmpty);
     await tester.enterText(find.byKey(const ValueKey('entry-amount')), '80000');
     await tester.pump();
 
@@ -171,7 +171,7 @@ void main() {
   testWidgets('Add spend inside the salary window opens with an empty amount', (tester) async {
     await open(tester, {..._window('open'), 'lastCreditedDate': _day(-29), 'opensOn': _day(-3), 'closesOn': _day(7), 'today': _day(0)},
         type: EntryType.transaction);
-    expect(tester.widget<TextField>(find.byKey(const ValueKey('entry-amount'))).controller!.text, isEmpty);
+    expect(tester.widget<TextField>(find.descendant(of: find.byKey(const ValueKey('entry-amount')), matching: find.byType(TextField))).controller!.text, isEmpty);
   });
 
   testWidgets('before the window: Salary is not offered, by its name either, and the note says when it opens', (tester) async {

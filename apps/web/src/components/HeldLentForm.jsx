@@ -78,6 +78,7 @@ export function HeldLentForm({
   const [action, setAction] = useState(() => initialAction || favouriteChoice('person', ACTION_KEYS, 'hold'));
   const [funds, setFunds] = useState([]);
   const [fundId, setFundId] = useState(initialFundId || '');
+  const pickedPerson = useRef(false); // the name takes the focus from the amount only when New person was tapped
   const [personName, setPersonName] = useState(initialPersonName || '');
   // Lend / hold: when the money should come back or be given back (optional)
   const [expectedDate, setExpectedDate] = useState('');
@@ -291,6 +292,7 @@ export function HeldLentForm({
           onChange={(e) => setAmount(e.target.value)}
           placeholder="0.00"
           required
+          autoFocus={inEntrySheet}
         />
         {!startsNew && selectedFund && (
           <button type="button" className="hl-fill" onClick={() => setAmount(String(outstanding / 100))}>
@@ -345,7 +347,7 @@ export function HeldLentForm({
                         role="radio"
                         aria-checked={on}
                         className={`entry-choice-pill ${p.value === NEW_PERSON ? 'is-quiet' : ''} ${on ? 'is-selected' : ''}`}
-                        onClick={() => setFundId(p.value)}
+                        onClick={() => { pickedPerson.current = true; setFundId(p.value); }}
                       >
                         {p.label}
                       </button>
@@ -372,7 +374,7 @@ export function HeldLentForm({
               maxLength={80}
               onChange={(e) => setPersonName(e.target.value)}
               aria-label="Person name"
-              autoFocus
+              autoFocus={!inEntrySheet || pickedPerson.current}
             />
           </div>
         )}
