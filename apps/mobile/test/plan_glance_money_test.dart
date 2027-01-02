@@ -35,7 +35,7 @@ void main() {
     expect(find.byKey(const ValueKey('open-wealth')), findsNothing);
   });
 
-  testWidgets('savings hold the goal share and say what they are for', (tester) async {
+  testWidgets('savings hold the goal share and say the one thing they are for', (tester) async {
     final simulation = SimulationResult.fromJson({
       'savings': 1500000,
       'savingsFor': [
@@ -54,8 +54,9 @@ void main() {
       ),
     ));
     expect(find.text('₹15,000'), findsOneWidget);
-    expect(find.text('Emergency fund (₹47,000 remaining)'), findsOneWidget);
-    expect(find.text('Phone'), findsOneWidget);
+    expect(find.text('Savings (Emergency fund remaining ₹47,000)'), findsOneWidget);
+    expect(find.textContaining('Phone'), findsNothing);
+    expect(savingsReason(simulation.savingsFor.sublist(1)), isNull);
     expect(SimulationResult.fromJson({}).savings, isNull);
   });
 

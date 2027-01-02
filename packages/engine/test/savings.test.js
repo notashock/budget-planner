@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { describeAccountSavings, describeSavings, getGoalMonthlyReserve, simulate, splitSavings } from '../src/index.js';
+import { describeAccountSavings, describeSavings, getGoalMonthlyReserve, getSavingsReason, simulate, splitSavings } from '../src/index.js';
 
 const rs = (n) => n * 100;
 const sum = (list) => list.reduce((total, n) => total + n, 0);
@@ -38,6 +38,16 @@ describe('describeSavings', () => {
     expect(rows(13000, 60000)).toEqual([['Emergency fund', 13000, 47000], ['Phone', 2000, 6000], ['Trip', 0, 9000]]);
     expect(rows(13000, 10000)).toEqual([['Emergency fund', 10000, 0], ['Phone', 5000, 3000], ['Trip', 0, 9000]]);
     expect(rows(30000, 10000)).toEqual([['Emergency fund', 10000, 0], ['Phone', 8000, 0], ['Trip', 9000, 0], ['Other savings', 5000, 0]]);
+  });
+
+  it('names one thing at a time: the fund, then the goal with the highest priority, then nothing', () => {
+    const ranked = [{ ...goals[1], priority: 1 }, { ...goals[0], priority: 0 }, goals[2]];
+    const reason = (floor, need) => getSavingsReason(describeSavings({ floorReserve: rs(floor), fund: { need: rs(need), left: rs(Math.max(0, need - floor)) }, goals: ranked }));
+    expect(reason(13000, 60000)).toEqual({ label: 'Emergency fund', remaining: rs(47000) });
+    expect(reason(13000, 10000)).toEqual({ label: 'Trip', remaining: rs(6000) });
+    expect(reason(20000, 10000)).toEqual({ label: 'Phone', remaining: rs(7000) });
+    expect(reason(30000, 10000)).toBeNull();
+    expect(getSavingsReason(null)).toBeNull();
   });
 
   it('says nothing until the fund can be sized', () => {

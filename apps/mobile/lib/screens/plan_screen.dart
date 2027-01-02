@@ -242,7 +242,7 @@ class _PlanScreenState extends State<PlanScreen> {
                   ),
                   currencySymbol: currencySymbol,
                   cardPlanned: sv.cardPlanned,
-                  savingsFor: activeSimulation.savingsFor,
+                  savingsFor: _unifiedSimulation(budget).savingsFor,
                   // Wealth is about today
                   onOpenWealth: month.isClosed ? null : () => tabRequest.value = 'Wealth',
                 ),
