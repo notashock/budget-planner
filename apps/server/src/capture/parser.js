@@ -24,6 +24,15 @@ const escapeRe = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const BY_NAME = SENDERS.banks.flatMap((bank) => (bank.names || []).map((name) => ({ bank, name, re: new RegExp(`\\b${escapeRe(name)}\\b`, 'i') })))
   .sort((a, b) => b.name.length - a.name.length);
 
+const DEBIT_CARD = /(?<!credit ?\/ ?)\b(?:debit|atm)[ /-]*card\b/i;
+const CREDIT_CARD = /\bcredit ?card\b/i;
+
+/** 'debit' or 'credit' when the text says which kind of card was used, else null. */
+export function cardKind(text) {
+  const debit = DEBIT_CARD.test(text || '');
+  return debit === CREDIT_CARD.test(text || '') ? null : debit ? 'debit' : 'credit';
+}
+
 /** The one bank this text names ("- Axis Bank"), or null when it names none or several. */
 export function bankInText(text) {
   let rest = String(text || '').replace(/\s+/g, ' ');
@@ -72,11 +81,17 @@ const MONEY_AFTER = new RegExp(`(?<![\\w.,*/-])${NUMBER}\\s*(?:inr|rs|rupees)\\b
 const BARE_AMOUNT = new RegExp(`\\b(?:debited|credited|withdrawn|spent|paid|received|sent|transferred)\\s+(?:by|for|with|of)\\s+(?:an?\\s+)?(?:amount\\s+(?:of\\s+)?)?(?!\\d{9})${NUMBER}(?![\\d/-])`, 'gi');
 const FOREIGN = /\b(usd|eur|gbp|aed|sgd|aud|cad|jpy|chf)\s*([\d,]+(?:\.\d{1,2})?)/i;
 const BALANCE = /(?:avl\.?\s*bal(?:ance)?|available\s+bal(?:ance)?|bal(?:ance)?)\s*(?:is|:|-)?\s*(?:rs|inr|₹)\s*[.:]?\s*(\d[\d,]*(?:\.\d{1,2})?)/i;
-const ACCOUNT = /\b(a\/c|ac|acct|account|[a-z]*card)\b(?:\s*(?:no\.?|number|ending(?:\s*(?:with|in))?))?[\s:]*[x*.]*\s*(\d{3,5})\b/i;
-// XX1234, **1234, 4XXXXXXXXXXX1234, xxxx xxxx xxxx 1234 (Amex shows 5 digits; the last 4 are kept)
-const MASKED = /\b\d{0,6}(?:[x*]{2,}[ -]?)+(\d{3,5})\b/i;
-const ACCOUNT_ALL = new RegExp(ACCOUNT.source, 'gi');
-const MASKED_ALL = new RegExp(MASKED.source, 'gi');
+// An account or card word and its number: XX1234, 4375 XXXX XXXX 1234, or a full number.
+// Amex shows 5 digits; the last 4 are kept. "card 500.00" is an amount, not a number.
+const IDENTITY = /\b(a\/c|acc?|acct|account|[a-z]*card)\b\.?(?:\s*(?:no\b\.?|number\b|(?:ending|ends)\b(?:\s*(?:with|in)\b)?))*[\s:(-]*(?:\d{1,6}[ -]?[x*]{2,}(?:[ -][x*]{2,})*[ -]?(\d{3,5})|\d{5,14}(\d{4})|[x*.]*[\s-]*(\d{3,5}))\b(?![.,]\d)/gi;
+// The same number with no account word before it. "******5769@axl" is a UPI id.
+const MASKED = /(?<![\w*])\d{0,6}[x*]{2,}(?:[ -][x*]{2,})*[ -]?(\d{3,5})\b(?!\S*@)/gi;
+const PHONE_BEFORE = /\b(?:mobile|phone)\D{0,10}$/i;
+const NOT_A_NUMBER_BEFORE = /\b(?:mob(?:ile)?|phone|vpa|upi|ref(?:erence)?)\D{0,10}$/i;
+const DEBIT_CARD_BEFORE = /(?<!credit ?\/ ?)\b(?:debit|atm)[ /-]*$/i;
+const DIRECTION_WORD = /\b(from|by|to|into|in|towards|for)\b/gi;
+const ACCOUNT_WORD = /\b(?:a\/c|acc?|acct|(?<!card )account)\b/i;
+const TO_A_CARD = /\b(?:to|towards|for)\s+(?:[a-z]+\s+){0,5}card\b|\bcard (?:bill|payment)\b/i;
 // Bank-to-bank rails and wording. Whether it was between the user's OWN accounts
 // is decided on the server, which knows their accounts (detectionService).
 const TRANSFER = /\b(neft|imps|rtgs|fund(?:s)? transfer|transferred|self[- ]?transfer|own a\/c|own account)\b/i;
@@ -138,18 +153,49 @@ function parseDate(text, fallback) {
   return istDate(fallback);
 }
 
-/** Last digits of a second account in the message ("from A/c XX1234 to A/c XX5678"). */
-function otherAccountDigits(text, own) {
-  const seen = [];
-  for (const re of [ACCOUNT_ALL, MASKED_ALL]) {
-    re.lastIndex = 0;
-    for (let m; (m = re.exec(text));) {
-      if (/\b(?:mobile|phone)\D{0,10}$/i.test(text.slice(0, m.index))) continue;
-      const digits = (re === ACCOUNT_ALL ? m[2] : m[1]).slice(-4);
-      if (!seen.includes(digits)) seen.push(digits);
-    }
+/** Every account or card number in the text, in order: { digits, kind: 'account' | 'card' | 'debit-card', at }. */
+function identities(text) {
+  const found = [];
+  for (const m of text.matchAll(IDENTITY)) {
+    const before = text.slice(0, m.index);
+    if (PHONE_BEFORE.test(before)) continue;
+    const kind = !/card$/i.test(m[1]) ? 'account' : DEBIT_CARD_BEFORE.test(before) ? 'debit-card' : 'card';
+    found.push({ digits: (m[2] || m[3] || m[4]).slice(-4), kind, at: m.index, end: m.index + m[0].length });
   }
-  return seen.find((d) => d !== own) || null;
+  for (const m of text.matchAll(MASKED)) {
+    if (found.some((f) => m.index >= f.at && m.index < f.end) || NOT_A_NUMBER_BEFORE.test(text.slice(0, m.index))) continue;
+    found.push({ digits: m[1].slice(-4), kind: CARD_WORD.test(text) ? 'card' : 'account', at: m.index, end: m.index + m[0].length });
+  }
+  return found.sort((a, b) => a.at - b.at);
+}
+
+/** The "from", "to" or similar word that leads to this number. */
+function leadWord(text, identity) {
+  return [...text.slice(Math.max(0, identity.at - 40), identity.at).matchAll(DIRECTION_WORD)].pop()?.[1].toLowerCase() || '';
+}
+
+/** Which account or card the message is about, and the second one it names, if any. */
+function ownAndOther(head, body, direction) {
+  const inHead = identities(head);
+  const all = inHead.length ? inHead : identities(body).slice(0, 1);
+  // A debit card only points at the account it draws from
+  const named = all.some((a) => a.kind !== 'debit-card') ? all.filter((a) => a.kind !== 'debit-card') : all;
+  let [own] = named;
+  if (!own) return { own: null, other: null };
+  const [away, home] = direction === 'credit' ? [['from', 'by'], ['to', 'into', 'in']] : [['to', 'into', 'towards'], ['from']];
+  // "From A/c XX1234 credited to your A/c XX9012": the money came to the second one
+  if (away.includes(leadWord(head, own))) own = named.find((a) => a.digits !== own.digits && home.includes(leadWord(head, a))) || own;
+  const other = named.find((a) => a.digits !== own.digits) || null;
+  // "Card XX1234 used at X, billed to A/c XX9012" is a purchase
+  const purchase = own.kind !== 'account' && direction === 'debit' && !TRANSFER.test(body);
+  return { own, other: purchase ? null : other };
+}
+
+/** Card or account when the message gives no number ("on your Pixel Play credit card"). */
+function instrumentInWords(text, direction) {
+  if (ACCOUNT_WORD.test(text)) return 'account';
+  if (!CARD_WORD.test(text) || (direction === 'debit' && TO_A_CARD.test(text))) return null;
+  return 'card';
 }
 
 /** The first "to/at/by/from X" that names someone, not the user's own account or card. */
@@ -223,18 +269,19 @@ export function parseMessage(text, { receivedAt = new Date() } = {}) {
 
   const found = findAmount(head);
   if (!found) return null;
-  const acct = ACCOUNT.exec(body);
-  const masked = acct ? null : MASKED.exec(body);
   let c = firstIndex(CREDIT, head);
   let d = firstIndex(DEBIT, head);
   if (d === Infinity && c === Infinity) d = firstIndex(WEAK_DEBIT, head);
-  if (d === Infinity && c === Infinity && (acct || masked)) {
+  if (d === Infinity && c === Infinity && identities(body).length) {
     d = firstIndex(SHORT_DEBIT, head);
     c = firstIndex(SHORT_CREDIT, head);
   }
   if (d === Infinity && c === Infinity) return null;
   const isReversal = REVERSAL.test(head);
-  const direction = isReversal && c !== Infinity ? 'credit' : d < c ? 'debit' : 'credit';
+  // "A transaction reversal of Rs.500 has been initiated to your card": only "transaction" reads as a debit
+  const moneyBack = isReversal && (c !== Infinity || !DEBIT.test(head));
+  const direction = !moneyBack && d < c ? 'debit' : 'credit';
+  const { own, other } = ownAndOther(head, body, direction);
 
   const ref = REFERENCE.exec(body);
   const cp = UPI_PAYEE.exec(head) || CARD_PAYEE.exec(head) || TIMED_PAYEE.exec(head)
@@ -244,15 +291,15 @@ export function parseMessage(text, { receivedAt = new Date() } = {}) {
   const raw = cp ? cp[1].trim().replace(/^\S+@\S+\s+(?=\S)/, '') : '';
   const named = (raw.includes('@') && VPA_NAME.exec(head)?.[1].trim()) || raw;
   const counterparty = named && !NOT_A_PAYEE.test(named) ? named.slice(0, 60) : purposeOf(head);
-  const last4 = acct ? acct[2].slice(-4) : masked ? masked[1].slice(-4) : null;
-  const otherLast4 = last4 ? otherAccountDigits(body, last4) : null;
+  const last4 = own?.digits || null;
+  const otherLast4 = other?.digits || null;
 
   return {
     direction,
     amount: found.amount,
     currency: found.currency,
     last4,
-    instrument: acct ? (/card/i.test(acct[1]) ? 'card' : 'account') : masked ? (CARD_WORD.test(body) ? 'card' : 'account') : null,
+    instrument: own ? (own.kind === 'account' ? 'account' : 'card') : instrumentInWords(head, direction),
     reference: ref && /\d{6,}/.test(ref[1]) ? ref[1] : null,
     counterparty,
     txnDate: parseDate(body, receivedAt),

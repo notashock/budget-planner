@@ -551,6 +551,196 @@
         "amount": 9900,
         "counterparty": "Dr. Mehta Clinic"
       }
+    },
+    {
+      "sender": "VM-HDFCBK-S",
+      "text": "Rs 500 debited from A/c XX5678 on 01-12-26 using Debit Card XX3333 at DMART. Avl Bal Rs 900",
+      "expect": {
+        "direction": "debit",
+        "amount": 50000,
+        "last4": "5678",
+        "instrument": "account",
+        "otherLast4": null,
+        "isTransfer": false
+      },
+      "why": "a debit card points at its account; it is not a second account"
+    },
+    {
+      "sender": "VM-HDFCBK-S",
+      "text": "Rs 500 spent using Debit Card XX3333 linked to A/c XX5678 at DMART on 01-12-26",
+      "expect": {
+        "direction": "debit",
+        "last4": "5678",
+        "instrument": "account",
+        "otherLast4": null,
+        "isTransfer": false
+      },
+      "why": "the account wins over its debit card"
+    },
+    {
+      "sender": "VM-HDFCBK-S",
+      "text": "Rs.500.00 spent on your HDFC Bank Debit Card ending 3333 at DMART on 01-12-26",
+      "expect": {
+        "direction": "debit",
+        "last4": "3333",
+        "instrument": "card",
+        "counterparty": "DMART"
+      },
+      "why": "only the debit card is named"
+    },
+    {
+      "sender": "VM-HDFCBK-S",
+      "text": "Rs 300 spent on Card 4375 XXXX XXXX 1234 at UBER on 01-12-26",
+      "expect": {
+        "direction": "debit",
+        "last4": "1234",
+        "instrument": "card",
+        "otherLast4": null,
+        "isTransfer": false
+      },
+      "why": "the last 4 digits, not the first"
+    },
+    {
+      "sender": "VM-HDFCBK-S",
+      "text": "INR 500 spent on credit card no. ending 1234 at UBER on 01-12-26",
+      "expect": {
+        "direction": "debit",
+        "last4": "1234",
+        "instrument": "card"
+      },
+      "why": "no. and ending together"
+    },
+    {
+      "sender": "VM-HDFCBK-S",
+      "text": "Your account number ending with 5678 has been credited with Rs 900 on 01-12-26",
+      "expect": {
+        "direction": "credit",
+        "amount": 90000,
+        "last4": "5678",
+        "instrument": "account"
+      }
+    },
+    {
+      "sender": "VM-HDFCBK-S",
+      "text": "Your SB A/c 50100123455678 is credited with Rs 100 on 01-12-26",
+      "expect": {
+        "direction": "credit",
+        "last4": "5678",
+        "instrument": "account"
+      },
+      "why": "a full account number"
+    },
+    {
+      "sender": "VM-HDFCBK-S",
+      "text": "Rs.100 from A/c XX1234 credited to your A/c XX9012 on 01-12-26 via IMPS",
+      "expect": {
+        "direction": "credit",
+        "last4": "9012",
+        "otherLast4": "1234",
+        "isTransfer": true
+      },
+      "why": "the money came to the second account"
+    },
+    {
+      "sender": "VM-HDFCBK-S",
+      "text": "Rs 100 sent to A/c XX9012 from your A/c XX1234 on 01-12-26. Ref 634511330012",
+      "expect": {
+        "direction": "debit",
+        "last4": "1234",
+        "otherLast4": "9012",
+        "isTransfer": true
+      },
+      "why": "the money left the second account"
+    },
+    {
+      "sender": "VM-HDFCBK-S",
+      "text": "Rs 5,000.00 debited from A/c XX1234 on 01-12-26 towards Credit Card XX5678 bill payment. Ref 634511330011",
+      "expect": {
+        "direction": "debit",
+        "last4": "1234",
+        "instrument": "account",
+        "otherLast4": "5678",
+        "isTransfer": true
+      },
+      "why": "a card bill paid from an account"
+    },
+    {
+      "sender": "VM-HDFCBK-S",
+      "text": "Rs 250 debited from A/c XX5678 on 01-12-26. Not you? To block card 3333 call 18001234567",
+      "expect": {
+        "direction": "debit",
+        "last4": "5678",
+        "otherLast4": null,
+        "isTransfer": false
+      },
+      "why": "the footer's card is not a second account"
+    },
+    {
+      "sender": "VM-HDFCBK-S",
+      "text": "INR 700 debited XX5678 on 01-12-26 at DMART. Never share your card details",
+      "expect": {
+        "direction": "debit",
+        "last4": "5678",
+        "instrument": "account"
+      },
+      "why": "the footer's word card does not make it a card"
+    },
+    {
+      "sender": "VM-HDFCBK-S",
+      "text": "Card XX1234 used for Rs 640 at DMART on 01-12-26 and will be billed to A/c XX9999",
+      "expect": {
+        "direction": "debit",
+        "last4": "1234",
+        "instrument": "card",
+        "otherLast4": null,
+        "isTransfer": false
+      },
+      "why": "a purchase, not a transfer"
+    },
+    {
+      "sender": "VM-HDFCBK-S",
+      "text": "Rs.75 debited from A/c XX1234 to VPA xxxxxx5769@axl on 01-12-26. UPI Ref 634511330012",
+      "expect": {
+        "direction": "debit",
+        "last4": "1234",
+        "otherLast4": null,
+        "isTransfer": false
+      },
+      "why": "a masked UPI id is not an account"
+    },
+    {
+      "sender": "VM-HDFCBK-S",
+      "text": "We have received payment of INR 7,759.30 on your Pixel Play credit card on 18/12/26 04:56.",
+      "expect": {
+        "direction": "credit",
+        "amount": 775930,
+        "last4": null,
+        "instrument": "card",
+        "txnDate": "2026-12-18"
+      },
+      "why": "a card named only in words"
+    },
+    {
+      "sender": "VM-HDFCBK-S",
+      "text": "Your a/c is debited for Rs 90 on 01-12-26 at DMART",
+      "expect": {
+        "direction": "debit",
+        "last4": null,
+        "instrument": "account"
+      },
+      "why": "an account named only in words"
+    },
+    {
+      "sender": "VM-HDFCBK-S",
+      "text": "A transaction reversal of Rs. 1260.24 has been initiated to your HDFC Bank PIXEL Credit Card ending with 4477.",
+      "expect": {
+        "direction": "credit",
+        "amount": 126024,
+        "last4": "4477",
+        "instrument": "card",
+        "isReversal": true
+      },
+      "why": "\"transaction\" alone is not a debit here"
     }
   ]
 }

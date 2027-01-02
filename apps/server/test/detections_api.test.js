@@ -294,6 +294,17 @@ describe('Detected Transactions API', () => {
     expect(row.suggestedCategory).toBe('Groceries');
   });
 
+  it('never lets the model put a credit card alert on a bank account', async () => {
+    for (let i = 0; i < 4; i++) {
+      const d = (await post(sms({ counterparty: 'BLINKIT', amount: 20000 + i, reference: `63455550000${i}` }))).body.data.detections[0];
+      await request(app).post(`/api/v1/detections/${d.id}/confirm`).set(auth).send({ as: 'spend', category: 'Groceries', accountId: hdfcId });
+    }
+    const guessFor = async (snippet, last4) => (await post(sms({ counterparty: 'BLINKIT', amount: 20009, instrument: 'card', last4, snippet, reference: `63455551${last4}` }))).body.data.detections[0];
+    // The bank and payee point at the HDFC account, and "Card" alone could be its debit card
+    expect((await guessFor('Rs.200 spent on HDFC Bank Card 4471', '4471')).suggestedAccountId).toBe(hdfcId);
+    expect((await guessFor('Rs.200 spent on HDFC Bank Credit Card 4472', '4472')).suggestedAccountId).toBeUndefined();
+  });
+
   it('preselects how a payee was logged before, and follows a changed answer', async () => {
     const pending = async (id) => (await request(app).get('/api/v1/detections').set(auth)).body.data.detections.find((x) => x.id === id);
     // Rent to a landlord, logged as a transfer to the savings account
