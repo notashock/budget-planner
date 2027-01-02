@@ -8,6 +8,16 @@
   max-height: min(92dvh, 780px);
 }
 
+/* As tall with no control at its end, so the amount stays at one height in every form */
+.entry-box .entry-row-3:has(+ .modal-amount-dock) {
+  min-height: var(--control-h-sm);
+}
+
+/* A new entry: one height for every kind, so switching never moves the sheet */
+.entry-box.is-steady {
+  height: 750px;
+}
+
 .entry-box.is-two-col:not(.has-picker) {
   max-width: 540px;
 }
@@ -414,11 +424,16 @@
 }
 
 @media (max-width: 639px) {
-  .entry-box {
-    max-height: 100dvh;
+  .entry-box,
+  .entry-box.is-expanded {
+    max-height: calc(100dvh - 12px);
     width: 100%;
     border-bottom-left-radius: 0;
     border-bottom-right-radius: 0;
+  }
+
+  .entry-box.is-steady {
+    height: 100dvh;
   }
 
   .entry-box .sheet-topbar {

@@ -212,7 +212,7 @@ export function InvestForm({
           <div className={`modal-amount-dock ${action === 'sell' || action === 'payout' ? 'is-positive' : 'is-transfer'}`}>
             <span className="modal-amount-prefix">{currencySymbol}</span>
             <input {...FIELD} id="invest-amount" className="tabular-nums modal-amount-input entry-text" type="number" inputMode="decimal" min="0" step="0.01"
-              placeholder="0.00" required value={amount} onChange={(e) => setAmount(e.target.value)} />
+              placeholder="0.00" required autoFocus value={amount} onChange={(e) => setAmount(e.target.value)} />
             {fillAll && (
               <button type="button" className="hl-fill" onClick={() => { setAmount(typed(before.value)); setIsAll(true); }}>All {money(before.value)}</button>
             )}

@@ -13,6 +13,7 @@ import '../widgets/app_date_picker.dart';
 import '../services/entry_memory.dart';
 import '../widgets/choice_rail.dart';
 import '../widgets/entry_amount.dart';
+import '../widgets/form_switch.dart';
 import '../widgets/cycle_button.dart';
 import 'card_modals.dart';
 
@@ -87,6 +88,9 @@ class HeldLentForm extends StatefulWidget {
   /// entry sheet); null: at the end of the form.
   final ValueNotifier<HeldLentSave?>? footer;
 
+  /// The entry sheet's amount and motion; null in a sheet of its own.
+  final EntrySheetParts? sheet;
+
   const HeldLentForm({
     super.key,
     this.initialAction,
@@ -98,6 +102,7 @@ class HeldLentForm extends StatefulWidget {
     this.initialPersonName = '',
     this.onSaved,
     this.footer,
+    this.sheet,
   });
 
   @override
@@ -105,7 +110,8 @@ class HeldLentForm extends StatefulWidget {
 }
 
 class _HeldLentFormState extends State<HeldLentForm> {
-  final _amountCtrl = TextEditingController();
+  late final _amountCtrl = widget.sheet?.amount ?? TextEditingController(text: widget.initialAmount);
+  final _nameFocus = FocusNode();
   final _nameCtrl = TextEditingController();
   final _noteCtrl = TextEditingController();
   late String _action;
@@ -137,7 +143,6 @@ class _HeldLentFormState extends State<HeldLentForm> {
     }
     _fundId = widget.initialFundId;
     _nameCtrl.text = widget.initialPersonName;
-    _amountCtrl.text = widget.initialAmount;
     _noteCtrl.text = widget.initialNote;
     if (widget.initialDate != null) _date = widget.initialDate!;
     final budget = Provider.of<BudgetProvider>(context, listen: false);
@@ -169,7 +174,8 @@ class _HeldLentFormState extends State<HeldLentForm> {
 
   @override
   void dispose() {
-    _amountCtrl.dispose();
+    if (widget.sheet == null) _amountCtrl.dispose();
+    _nameFocus.dispose();
     _nameCtrl.dispose();
     _noteCtrl.dispose();
     super.dispose();
@@ -299,14 +305,160 @@ class _HeldLentFormState extends State<HeldLentForm> {
 
     // Same order and look as the other entry forms: amount, one group of
     // rows, one-tap rails for who / account / when, then the optional bits.
+    final sheet = widget.sheet;
+    final fields = FormRows(children: [
+      const SizedBox(height: 14),
+      SetupGroup(children: [
+        SetupRow(
+          label: 'What happened',
+          labelWidth: 132,
+          child: CycleButton<String>(
+            key: const ValueKey('hl-action'),
+            label: 'What happened',
+            value: _action,
+            options: [for (final a in heldLentActions) (a.key, a.cycleLabel)],
+            onChanged: (v) => setState(() {
+              _action = v;
+              _syncFund();
+              _applySettleAccount();
+            }),
+          ),
+        ),
+        SetupRow(
+          label: 'Note',
+          child: _rowInput(context, _noteCtrl, 'Optional', key: const ValueKey('hl-note'), maxLength: 200),
+        ),
+      ]),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(4, 6, 4, 0),
+        child: Text("${_current.hint} It won't count as income or spending.",
+            key: const ValueKey('hl-hint'), style: TextStyle(fontSize: 12, color: p.textMuted, height: 1.45)),
+      ),
+      const SizedBox(height: 14),
+      if (_matching.isEmpty && !_current.startsNew)
+        Padding(
+          padding: const EdgeInsets.only(left: 4),
+          child: Text(_current.direction == 'held' ? 'No one has money held with you yet.' : 'No one owes you money yet.',
+              style: TextStyle(fontSize: 12, color: p.textMuted)),
+        )
+      else
+        ChoiceRail<String>(
+          key: const ValueKey('hl-person'),
+          label: _current.direction == 'held' ? 'Whose money' : 'Who',
+          value: _fundId,
+          options: [
+            for (final f in _matching) RailOption(f.id, f.personName, key: ValueKey('hl-person-${f.id}')),
+            if (_current.startsNew)
+              const RailOption(_newPerson, 'New person', icon: Icons.add, key: ValueKey('hl-person-new')),
+          ],
+          onSelected: (v) => setState(() {
+            _fundId = v;
+            _applySettleAccount();
+            if (v == _newPerson) _nameFocus.requestFocus();
+          }),
+        ),
+      if (selected != null && selected.outstanding > 0)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
+          child: Text(
+            '${formatCurrency(selected.outstanding)} ${selected.direction == FundDirection.held ? 'held for them' : 'they owe you'}',
+            style: TextStyle(fontSize: 12, color: p.textSecondary),
+          ),
+        ),
+      if (_fundId == _newPerson) ...[
+        const SizedBox(height: 8),
+        SetupGroup(children: [
+          SetupRow(
+            label: 'Name',
+            child: Semantics(
+              label: 'Person name',
+              child: _rowInput(context, _nameCtrl, 'Who is it?',
+                  key: const ValueKey('hl-person-name'), maxLength: 80, focusNode: _nameFocus, autofocus: true, words: true),
+            ),
+          ),
+        ]),
+      ],
+      const SizedBox(height: 14),
+      if (noAccounts)
+        Text('Add a bank account or wallet first.', style: TextStyle(fontSize: 12, color: p.textMuted))
+      else
+        ChoiceRail<String>(
+          key: const ValueKey('hl-account'),
+          label: _current.flow == 'in' ? 'Into account' : 'From account',
+          value: _accountId,
+          options: [
+            for (final a in accounts)
+              RailOption(a.id, a.name.isEmpty ? 'Account' : a.name,
+                  key: ValueKey('hl-account-${a.id}'),
+                  icon: budget.walletModels.contains(a) ? Icons.account_balance_wallet_outlined : Icons.account_balance_outlined),
+          ],
+          onSelected: (id) => setState(() {
+            _accountId = id;
+          }),
+        ),
+      if (mismatch && selected != null)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 6, 4, 0),
+          child: Text(
+            _current.key == 'return'
+                ? "${selected.personName}'s money went into $heldIn. Returning it from $picked lowers $picked."
+                : 'The money lent to ${selected.personName} left $heldIn. This puts it into $picked.',
+            key: const ValueKey('hl-account-mismatch'),
+            style: TextStyle(fontSize: 12, color: p.warnInk, height: 1.45),
+          ),
+        ),
+      const SizedBox(height: 14),
+      ChoiceRail<DateTime>(
+        key: const ValueKey('hl-date'),
+        label: 'When',
+        value: otherDay ? null : picked0,
+        options: [
+          RailOption(day0, 'Today', key: const ValueKey('hl-date-0')),
+          RailOption(day1, 'Yesterday', key: const ValueKey('hl-date-1')),
+        ],
+        onSelected: (d) => setState(() => _date = d),
+        trailing: [
+          RailChip(
+            key: const ValueKey('hl-date-chip'),
+            icon: Icons.event_outlined,
+            label: otherDay ? formatDisplayDate(_ymd(_date), includeWeekday: false) : 'Other…',
+            semanticsLabel: 'When: ${otherDay ? formatDisplayDate(_ymd(_date), includeWeekday: false) : 'pick another date'}',
+            selected: otherDay,
+            onTap: () async {
+              final d = await showAppDatePicker(context, _date);
+              if (d != null && mounted) setState(() => _date = d);
+            },
+          ),
+        ],
+      ),
+      if (_current.startsNew) ...[
+        const SizedBox(height: 14),
+        _expectedRail(day0),
+      ],
+      // Lending spends your own money; returning held money doesn't (it was never yours)
+      if (_current.key == 'lend') ...[
+        const SizedBox(height: 8),
+        FloorBreachNotice(amountController: _amountCtrl, accountId: _accountId),
+      ],
+      if (widget.footer == null) ...[
+        const SizedBox(height: 18),
+        HeldLentFooter(save),
+      ],
+    ]);
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Amount ($moneySymbol)', style: AppTypography.inter(fontSize: 12, fontWeight: FontWeight.w600, color: p.textSecondary)),
+        if (sheet == null)
+          Text('Amount ($moneySymbol)', style: AppTypography.inter(fontSize: 12, fontWeight: FontWeight.w600, color: p.textSecondary))
+        else
+          EntryAmountLabel('Amount ($moneySymbol)'),
         const SizedBox(height: 6),
         EntryAmount(
           fieldKey: const ValueKey('hl-amount'),
+          inputKey: sheet?.amountKey,
+          focusNode: sheet?.amountFocus,
+          autofocus: sheet != null,
           controller: _amountCtrl,
           symbolColor: _current.flow == 'in' ? p.goodInk : p.accent,
           trailing: !_current.startsNew && selected != null
@@ -316,142 +468,7 @@ class _HeldLentFormState extends State<HeldLentForm> {
                 )
               : null,
         ),
-        const SizedBox(height: 14),
-        SetupGroup(children: [
-          SetupRow(
-            label: 'What happened',
-            labelWidth: 132,
-            child: CycleButton<String>(
-              key: const ValueKey('hl-action'),
-              label: 'What happened',
-              value: _action,
-              options: [for (final a in heldLentActions) (a.key, a.cycleLabel)],
-              onChanged: (v) => setState(() {
-                _action = v;
-                _syncFund();
-                _applySettleAccount();
-              }),
-            ),
-          ),
-          SetupRow(
-            label: 'Note',
-            child: _rowInput(context, _noteCtrl, 'Optional', key: const ValueKey('hl-note'), maxLength: 200),
-          ),
-        ]),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(4, 6, 4, 0),
-          child: Text("${_current.hint} It won't count as income or spending.",
-              key: const ValueKey('hl-hint'), style: TextStyle(fontSize: 12, color: p.textMuted, height: 1.45)),
-        ),
-        const SizedBox(height: 14),
-        if (_matching.isEmpty && !_current.startsNew)
-          Padding(
-            padding: const EdgeInsets.only(left: 4),
-            child: Text(_current.direction == 'held' ? 'No one has money held with you yet.' : 'No one owes you money yet.',
-                style: TextStyle(fontSize: 12, color: p.textMuted)),
-          )
-        else
-          ChoiceRail<String>(
-            key: const ValueKey('hl-person'),
-            label: _current.direction == 'held' ? 'Whose money' : 'Who',
-            value: _fundId,
-            options: [
-              for (final f in _matching) RailOption(f.id, f.personName, key: ValueKey('hl-person-${f.id}')),
-              if (_current.startsNew)
-                const RailOption(_newPerson, 'New person', icon: Icons.add, key: ValueKey('hl-person-new')),
-            ],
-            onSelected: (v) => setState(() {
-              _fundId = v;
-              _applySettleAccount();
-            }),
-          ),
-        if (selected != null && selected.outstanding > 0)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
-            child: Text(
-              '${formatCurrency(selected.outstanding)} ${selected.direction == FundDirection.held ? 'held for them' : 'they owe you'}',
-              style: TextStyle(fontSize: 12, color: p.textSecondary),
-            ),
-          ),
-        if (_fundId == _newPerson) ...[
-          const SizedBox(height: 8),
-          SetupGroup(children: [
-            SetupRow(
-              label: 'Name',
-              child: Semantics(
-                label: 'Person name',
-                child: _rowInput(context, _nameCtrl, 'Who is it?',
-                    key: const ValueKey('hl-person-name'), maxLength: 80, autofocus: true, words: true),
-              ),
-            ),
-          ]),
-        ],
-        const SizedBox(height: 14),
-        if (noAccounts)
-          Text('Add a bank account or wallet first.', style: TextStyle(fontSize: 12, color: p.textMuted))
-        else
-          ChoiceRail<String>(
-            key: const ValueKey('hl-account'),
-            label: _current.flow == 'in' ? 'Into account' : 'From account',
-            value: _accountId,
-            options: [
-              for (final a in accounts)
-                RailOption(a.id, a.name.isEmpty ? 'Account' : a.name,
-                    key: ValueKey('hl-account-${a.id}'),
-                    icon: budget.walletModels.contains(a) ? Icons.account_balance_wallet_outlined : Icons.account_balance_outlined),
-            ],
-            onSelected: (id) => setState(() {
-              _accountId = id;
-            }),
-          ),
-        if (mismatch && selected != null)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(4, 6, 4, 0),
-            child: Text(
-              _current.key == 'return'
-                  ? "${selected.personName}'s money went into $heldIn. Returning it from $picked lowers $picked."
-                  : 'The money lent to ${selected.personName} left $heldIn. This puts it into $picked.',
-              key: const ValueKey('hl-account-mismatch'),
-              style: TextStyle(fontSize: 12, color: p.warnInk, height: 1.45),
-            ),
-          ),
-        const SizedBox(height: 14),
-        ChoiceRail<DateTime>(
-          key: const ValueKey('hl-date'),
-          label: 'When',
-          value: otherDay ? null : picked0,
-          options: [
-            RailOption(day0, 'Today', key: const ValueKey('hl-date-0')),
-            RailOption(day1, 'Yesterday', key: const ValueKey('hl-date-1')),
-          ],
-          onSelected: (d) => setState(() => _date = d),
-          trailing: [
-            RailChip(
-              key: const ValueKey('hl-date-chip'),
-              icon: Icons.event_outlined,
-              label: otherDay ? formatDisplayDate(_ymd(_date), includeWeekday: false) : 'Other…',
-              semanticsLabel: 'When: ${otherDay ? formatDisplayDate(_ymd(_date), includeWeekday: false) : 'pick another date'}',
-              selected: otherDay,
-              onTap: () async {
-                final d = await showAppDatePicker(context, _date);
-                if (d != null && mounted) setState(() => _date = d);
-              },
-            ),
-          ],
-        ),
-        if (_current.startsNew) ...[
-          const SizedBox(height: 14),
-          _expectedRail(day0),
-        ],
-        // Lending spends your own money; returning held money doesn't (it was never yours)
-        if (_current.key == 'lend') ...[
-          const SizedBox(height: 8),
-          FloorBreachNotice(amountController: _amountCtrl, accountId: _accountId),
-        ],
-        if (widget.footer == null) ...[
-          const SizedBox(height: 18),
-          HeldLentFooter(save),
-        ],
+        sheet == null ? fields : sheet.fields(fields),
       ],
     );
   }
@@ -493,11 +510,12 @@ class _HeldLentFormState extends State<HeldLentForm> {
   /// A borderless input that fills the row, like the entry sheet's rows (no
   /// boxed field, no character counter).
   Widget _rowInput(BuildContext context, TextEditingController ctrl, String hint,
-      {Key? key, int? maxLength, bool autofocus = false, bool words = false}) {
+      {Key? key, int? maxLength, FocusNode? focusNode, bool autofocus = false, bool words = false}) {
     final p = context.palette;
     return TextField(
       key: key,
       controller: ctrl,
+      focusNode: focusNode,
       autofocus: autofocus,
       autofillHints: const <String>[],
       textAlign: TextAlign.end,

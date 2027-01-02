@@ -1188,7 +1188,7 @@ export function UnifiedEntryModal({
       >
         <div
           ref={contentRef}
-          className={`modal-content ui-sheet-glass ${isExpanded ? 'is-expanded' : ''} entry-box`}
+          className={`modal-content ui-sheet-glass ${isExpanded ? 'is-expanded' : ''} entry-box ${initialItem ? '' : 'is-steady'}`}
           onClick={(e) => e.stopPropagation()}
           onScroll={handleScroll}
           onTouchStart={handleTouchStart}

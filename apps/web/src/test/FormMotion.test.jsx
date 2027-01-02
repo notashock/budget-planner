@@ -53,7 +53,7 @@ describe('moving from one form to another', () => {
         <button onClick={() => { remember(); setPage(1); }}>Next</button>
         <div className="modal-form-scroll-body">
           <div className="entry-single-col">
-            <input aria-label="Amount" />
+            <input aria-label="Amount" className="modal-amount-input" />
             <label id="what">{page === 0 ? 'Category' : 'Source'}</label>
           </div>
         </div>
@@ -76,6 +76,7 @@ describe('moving from one form to another', () => {
     expect(old).toHaveTextContent('Category');
     expect(old).toHaveAttribute('aria-hidden', 'true');
     expect(document.querySelectorAll('#what')).toHaveLength(1);
+    expect(amount).toHaveFocus();
     expect(moved).not.toContain(amount);
     expect(moved).toContain(screen.getByText('Source'));
     done();
@@ -87,5 +88,6 @@ describe('moving from one form to another', () => {
     fireEvent.click(screen.getByText('Next'));
     expect(document.querySelector('.form-switch-old')).toBeNull();
     expect(screen.getByText('Source')).toBeInTheDocument();
+    expect(screen.getByLabelText('Amount')).toHaveFocus();
   });
 });

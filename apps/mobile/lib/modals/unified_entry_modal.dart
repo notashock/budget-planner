@@ -293,6 +293,8 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
   int _sessionCount = 0;
   int _sessionTotal = 0;
   final FocusNode _amountFocus = FocusNode();
+  final _amountKey = GlobalKey(), _fieldsKey = GlobalKey();
+  final _scroll = ScrollController();
   late final BudgetProvider _budgetRef;
 
   // Smart assists: people (for the held/lent hint), dismissed hints, the person preset
@@ -747,6 +749,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
     _customCategoryCtrl.dispose();
     _customSourceCtrl.dispose();
     _amountFocus.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -792,8 +795,10 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
       child: Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
       child: ConstrainedBox(
+        // One height for every kind of new entry, so switching never moves the sheet
         constraints: BoxConstraints(
-          maxHeight: _maxHeight(context),
+          minHeight: _isSteady ? _steadyHeight(context) : 0,
+          maxHeight: _isSteady ? _steadyHeight(context) : _maxHeight(context),
           maxWidth: 820,
         ),
         child: Glass(
@@ -839,53 +844,46 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
 
               // Scrollable body
               Flexible(
+                fit: _isSteady ? FlexFit.tight : FlexFit.loose,
                 child: SingleChildScrollView(
+                  controller: _scroll,
                   // Inside the scroll view, which clips: a chip's glow fades out in it
                   padding: _sides,
                   // Its own layer: scrolling moves it instead of painting it again
-                  child: RepaintBoundary(child: FormHeight(page: _page(budget), child: Column(
+                  child: RepaintBoundary(child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       if (_isPersonMove)
-                        FormSwitch(
-                          key: const ValueKey('entry-person'),
-                          page: 0,
-                          enter: _switched,
-                          child: HeldLentForm(
+                        HeldLentForm(
                           initialAction: _personAction,
                           initialFundId: _personFundId,
                           initialPersonName: _personName,
-                          initialAmount: _amountCtrl.text.trim(),
                           initialNote: _nameCtrl.text.trim(),
                           initialDate: _selectedDate,
                           initialAccountId: _sourceAccountId,
                           onSaved: () => Navigator.pop(context),
                           footer: _personFooter,
-                        )),
+                          sheet: _parts(budget),
+                        ),
                       if (_isInvest)
-                        FormSwitch(
-                          key: const ValueKey('entry-invest'),
-                          page: 200,
-                          enter: _switched,
-                          child: InvestForm(
-                            amount: _amountCtrl,
-                            note: _nameCtrl,
-                            preset: widget.invest,
-                            entry: widget.initialTransaction,
-                            initialDate: _selectedDate,
-                            initialAccountId: _selectedAccountId,
-                            onPicked: (date, accountId) {
-                              _selectedDate = date;
-                              final type = _accountTypeOf(budget, accountId);
-                              if (type == null) return;
-                              _accountType = type;
-                              _selectedAccountId = accountId;
-                            },
-                            onLoaded: () => setState(() => _editSnapshot = _editValues(budget)),
-                            onSaved: () => Navigator.pop(context),
-                            footer: _personFooter,
-                          ),
+                        InvestForm(
+                          sheet: _parts(budget),
+                          note: _nameCtrl,
+                          preset: widget.invest,
+                          entry: widget.initialTransaction,
+                          initialDate: _selectedDate,
+                          initialAccountId: _selectedAccountId,
+                          onPicked: (date, accountId) {
+                            _selectedDate = date;
+                            final type = _accountTypeOf(budget, accountId);
+                            if (type == null) return;
+                            _accountType = type;
+                            _selectedAccountId = accountId;
+                          },
+                          onLoaded: () => setState(() => _editSnapshot = _editValues(budget)),
+                          onSaved: () => Navigator.pop(context),
+                          footer: _personFooter,
                         ),
                       if (_isInvest && _isEditing) _buildEditSummary(budget),
                       if (!_isPersonMove && !_isInvest)
@@ -926,7 +924,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
                           },
                         ),
                     ],
-                  ))),
+                  )),
                 ),
               ),
 
@@ -966,15 +964,23 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
         const SizedBox(height: 6),
         _buildHeroAmount(),
         // The amount stays where it is; the rest slides to the other kind's fields
-        FormSwitch(page: _page(budget), enter: _switched, child: _buildFields(budget, isRecurring, noAccounts, isDark)),
+        _switching(budget, _buildFields(budget, isRecurring, noAccounts, isDark)),
       ],
     );
   }
 
+  /// The fields under the amount, in the one switch that every kind's fields go through.
+  Widget _switching(BudgetProvider budget, Widget fields) => FormSwitch(key: _fieldsKey, page: _page(budget), child: fields);
+
+  EntrySheetParts _parts(BudgetProvider budget) => EntrySheetParts(
+        amount: _amountCtrl,
+        amountKey: _amountKey,
+        amountFocus: _amountFocus,
+        fields: (fields) => _switching(budget, fields),
+      );
+
   Widget _buildFields(BudgetProvider budget, bool isRecurring, bool noAccounts, bool isDark) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    return FormRows(
       children: [
         if (_activeType != EntryType.goal) ...[
           const SizedBox(height: 8),
@@ -1322,13 +1328,10 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
       EntryType.goal => 'Target amount ($moneySymbol)',
     };
     final isRefund = _txType == 'income';
-    return Row(
-      children: [
-        Expanded(
-          child: Text(label, style: AppTypography.inter(fontSize: 12, fontWeight: FontWeight.w600, color: p.textSecondary)),
-        ),
-        if (_activeType == EntryType.transaction)
-          CycleButton<bool>(
+    return EntryAmountLabel(
+      label,
+      trailing: switch (_activeType) {
+        EntryType.transaction => CycleButton<bool>(
             key: const ValueKey('entry-refund-toggle'),
             label: 'Type',
             value: isRefund,
@@ -1340,15 +1343,15 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
               _refundTargetId = null;
             }),
           ),
-        if (_activeType == EntryType.item)
-          CycleButton<String>(
+        EntryType.item => CycleButton<String>(
             key: const ValueKey('entry-repeat'),
             label: 'Repeat',
             value: _itemType,
             options: const [('one-time', 'One-Time'), ('recurring', 'Recurring')],
             onChanged: (v) => setState(() => _itemType = v),
           ),
-      ],
+        _ => null,
+      },
     );
   }
 
@@ -1360,6 +1363,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
         : (_activeType == EntryType.transfer ? p.accent : p.textMuted);
     return EntryAmount(
       fieldKey: const ValueKey('entry-amount'),
+      inputKey: _amountKey,
       controller: _amountCtrl,
       focusNode: _amountFocus,
       autofocus: true,
@@ -2050,6 +2054,11 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
 
   /// The sheet stays below the status bar, also with the keyboard open. The
   /// sheet's own MediaQuery has the top inset removed, so ask the view.
+  /// A new entry can change its kind; an edit and a goal stay as they are, as tall as their form.
+  bool get _isSteady => !_isEditing && widget.initialType != EntryType.goal;
+
+  double _steadyHeight(BuildContext context) => math.min(760, _maxHeight(context));
+
   double _maxHeight(BuildContext context) {
     final view = View.of(context);
     final height = MediaQuery.sizeOf(context).height;
@@ -2136,7 +2145,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
           Flexible(
             child: TextButton(
               key: const ValueKey('entry-already-paid'),
-              onPressed: () => setState(() => _activeType = EntryType.transaction),
+              onPressed: () => _switchForm(() => _activeType = EntryType.transaction),
               child: const Text('Already paid?', overflow: TextOverflow.ellipsis),
             ),
           )
@@ -2252,7 +2261,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
         return banner('assist-person', "$question It wouldn't count as ${flow == 'in' ? 'income' : 'spending'}.", [
           TextButton(onPressed: () => setState(() => _dismissedAssists.add('person')), child: const Text('No')),
           FilledButton(
-            onPressed: () => setState(() {
+            onPressed: () => _switchForm(() {
               final fund = hint.fund;
               _personAction = action;
               _personFundId = fund?.id;
@@ -2356,8 +2365,18 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
     );
   }
 
-  void _pickType(BudgetProvider budget, EntryType type) {
+  /// Shows another form from its top, ready for the amount.
+  void _switchForm(VoidCallback change) {
+    if (_scroll.hasClients) _scroll.jumpTo(0);
     setState(() {
+      change();
+      _switched = true;
+    });
+    _amountFocus.requestFocus();
+  }
+
+  void _pickType(BudgetProvider budget, EntryType type) {
+    _switchForm(() {
       if (type == EntryType.transfer) {
         final options = _moveOptions(budget);
         if (_activeType != type) {
@@ -2367,7 +2386,6 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
           _setMoveTarget(budget, nextCycleValue(options, _moveTarget));
         }
       }
-      _switched = true;
       _activeType = type;
       _placeAhead();
       _formError = null;
