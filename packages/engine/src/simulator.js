@@ -226,8 +226,9 @@ export function simulate(
 
   let committedUpcomingItems = 0;
   events.forEach((evt) => {
-    // Consider all upcoming planned expenses as committed bills; strictly future events (day > effectiveDay)
-    if (evt.day > effectiveDay && !evt.isActual && evt.amount < 0 && evt.passThroughKind !== 'held_return' && evt.itemType !== 'card-bill' && !evt.cardPaymentFor) {
+    // Upcoming planned expenses are committed bills; strictly future events (day > effectiveDay).
+    // One planned on a card takes nothing from the accounts: it goes on that card's next bill (ADR 0083)
+    if (evt.day > effectiveDay && !evt.isActual && evt.amount < 0 && !evt.isCardSpend && evt.passThroughKind !== 'held_return' && evt.itemType !== 'card-bill' && !evt.cardPaymentFor) {
       committedUpcomingItems += Math.abs(evt.amount);
     }
   });

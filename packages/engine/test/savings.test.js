@@ -82,4 +82,23 @@ describe('simulate: savings on each account', () => {
     expect(savingsFor).toEqual([{ key: 'emergency', label: 'Emergency fund', amount: rs(10400), remaining: rs(44600) }]);
     expect(accounts.salary.savingsFor).toEqual([{ key: 'emergency', label: 'Emergency fund', amount: rs(2400), remaining: rs(44600) }]);
   });
+
+  it('takes a payment planned on a card out of no account, so the accounts add up to the total', () => {
+    const plan = (name, amount, accountId, accountType) => ({
+      id: name, name, status: 'planned', origin: 'planned', amount: rs(amount), plannedAmount: rs(amount), date: '2027-01-20', plannedDate: '2027-01-20', accountId, bankAccountId: accountId, accountType
+    });
+    const { accounts, safeVelocity } = simulate(
+      { safetyFloor: rs(13000), currentDay: 5, incomeAmount: 0, creditCards: [{ id: 'card', name: 'Card', type: 'credit_card', openingBalance: 0, payFromAccountId: 'salary' }], accounts: { bankAccounts: [
+        { id: 'salary', name: 'Salary', openingBalance: rs(13000), isPrimary: true, minimumBalance: 0 },
+        { id: 'other', name: 'Other', openingBalance: rs(12000), minimumBalance: 0 }
+      ], wallets: [] } },
+      [],
+      { year: 2027, month: 1 },
+      [plan('Rent', 8000, 'salary', 'bank'), plan('Subscription', 2400, 'card', 'credit_card')],
+      []
+    );
+    expect(safeVelocity.committedUpcomingItems).toBe(rs(8000));
+    expect(safeVelocity.freeSurplus).toBe(rs(4000));
+    expect(accounts.salary.safeVelocity.freeSurplus + accounts.other.safeVelocity.freeSurplus).toBe(rs(4000));
+  });
 });
