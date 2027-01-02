@@ -60,7 +60,7 @@ class PaySources extends StatelessWidget {
   }
 }
 
-/// A card's payability: what pays each bill, the money there will be on the due date, and how much
+/// A card's payability: what pays each bill, and how much
 /// more can go on the card. Figures and their names only, no advice.
 class CardPayabilityView extends StatelessWidget {
   const CardPayabilityView({super.key, required this.payability, required this.currencySymbol});
@@ -69,10 +69,9 @@ class CardPayabilityView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = context.palette, m = payability.money;
-    if (m == null) return const SizedBox.shrink();
+    final p = context.palette;
+    if (!payability.hasBills) return const SizedBox.shrink();
     String money(int v) => formatCurrencyWhole(v, symbol: currencySymbol);
-    String signed(int v, String sign) => v == 0 ? money(0) : '$sign${money(v)}';
     String day(String iso) => formatDisplayDate(iso, includeWeekday: false);
     final tone = switch (payability.status) { 'short' => p.badInk, 'savings' => p.warnInk, _ => p.goodInk };
 
@@ -120,21 +119,10 @@ class CardPayabilityView extends StatelessWidget {
         PaySources(sources: bill.sources, currencySymbol: currencySymbol),
       ],
       divider,
-      head('Free money by ${day(m.date)}', money(m.free), weight: FontWeight.w500),
+      Semantics(header: true, child: Text('Safe to spend on card', style: _inter(13, FontWeight.w500, p.text))),
       const SizedBox(height: 8),
       facts([
-        ('Balance now', money(m.balance)),
-        ('Income', signed(m.income, '+')),
-        ('Expenses', m.expenses < 0 ? signed(-m.expenses, '+') : signed(m.expenses, '−')),
-        ('Everyday, ${money(m.everydayRate)}/day', signed(m.everyday, '−')),
-        ('Savings', signed(m.savings, '−')),
-        if (m.otherCards > 0) ('Other cards', signed(m.otherCards, '−')),
-      ]),
-      divider,
-      Semantics(header: true, child: Text('Left to spend on card', style: _inter(13, FontWeight.w500, p.text))),
-      const SizedBox(height: 8),
-      facts([
-        ('Before savings', money(payability.leftBeforeSavings)),
+        ('Without savings', money(payability.leftBeforeSavings)),
         ('With savings', money(payability.leftWithSavings)),
         ('Your pace', '${money(payability.rate)}/day'),
       ]),

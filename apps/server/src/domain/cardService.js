@@ -1,5 +1,5 @@
 import { eq, and, or, desc, asc, gt, inArray } from 'drizzle-orm';
-import { splitCardDebt } from '@budget/engine';
+import { listPastCycles, splitCardDebt } from '@budget/engine';
 import { db, transactional, savepoint } from '../db/index.js';
 import * as s from '../db/schema.js';
 import { serialize } from '../utils/serializer.js';
@@ -657,7 +657,8 @@ export const CardService = {
 
   /**
    * What the simulation needs for each card, plus what a bill due next month is judged
-   * against: the next expected income, plans saved for later and the past spending pace.
+   * against: the next expected income, plans saved for later and what past periods
+   * took in and spent.
    */
   async getSimulationContext(userId, month) {
     const empty = { creditCards: [], nextIncome: null };
@@ -733,7 +734,8 @@ export const CardService = {
         });
         const plannedAhead = rows.filter((t) => ['planned', 'scheduled'].includes(t.status) && t.date > monthEnd);
         const cashPaceHistory = burnRates(prior, rows, cards.map((c) => c.id));
-        return { creditCards, nextIncome, plannedAhead: serialize(plannedAhead), cashPaceHistory };
+        const pastCycles = listPastCycles(prior, rows, cards.map((c) => c.id));
+        return { creditCards, nextIncome, plannedAhead: serialize(plannedAhead), cashPaceHistory, pastCycles };
       });
     } catch (err) {
       console.warn('[Simulation] Could not load credit cards:', safeError(err).message || safeError(err));

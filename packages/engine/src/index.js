@@ -10,6 +10,7 @@ export { predictPayday, forecastPayday, getSalaryReminder, getSpendCaption, SALA
 export { DETECTION_KINDS, detectionFeatures, trainDetectionModel, learnDetection, predictDetection } from './detectionModel.js';
 export { trainPaymentModel, recallPayment, predictFromHabits } from './paymentCategory.js';
 export { tidyPayee } from './payeeName.js';
+export { listPastCycles } from './pastCycles.js';
 export { getNetWorth } from './netWorth.js';
 export { measureHolding, splitSale } from './holdings.js';
 export { HOLDING_KINDS, HOLDING_TYPES, buildBalanceSheet, describeSheet, getLoggedInvestments, isInvestmentEntry, listLoggedInvestments } from './balanceSheet.js';

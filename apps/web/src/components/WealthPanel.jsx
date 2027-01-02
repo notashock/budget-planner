@@ -231,7 +231,7 @@ export function WealthPanel({ wealth, currencySymbol = '₹', onAdd, onOpen, onM
           {sheet.owed === 0 && loans.length === 0 ? empty('Add a loan', 'loan') : (
             <ul className="acct-inset">
               {loans.map((h) => holdingRow(h, BuildingLibraryIcon))}
-              {cards.map((c) => <Row key={c.id} Icon={CreditCardIcon} tone="credit" title={c.name} caption="Billed" amount={money(c.owed)} />)}
+              {cards.map((c) => <Row key={c.id} Icon={CreditCardIcon} tone="credit" title={c.name} caption={c.planned > 0 ? `Billed · ${money(c.planned)} planned` : 'Billed'} amount={money(c.owed)} />)}
               {overdrawn.map((a) => <Row key={a.id} Icon={accountIcon(a)} title={a.name} caption="Overdrawn" amount={money(-a.balance)} />)}
               {sheet.held > 0 && (
                 <Row Icon={UserIcon} title="Held for people" caption={namesOf(details.held)} amount={money(sheet.held)}>

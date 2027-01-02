@@ -9,6 +9,7 @@ const SEGMENT_META = {
   committed: { label: 'Upcoming bills', className: 'alloc-committed' },
   held: { label: 'Held for others', className: 'alloc-held' },
   cards: { label: 'Owed on cards', className: 'alloc-cards' },
+  planned: { label: 'Planned on cards', className: 'alloc-planned' },
   savings: { label: 'Savings', className: 'alloc-goals' },
   free: { label: 'Free to spend', className: 'alloc-free' },
   shortfall: { label: 'Shortfall', className: 'alloc-shortfall' }
@@ -19,6 +20,7 @@ const SEGMENT_META = {
  * Bills → savings → free surplus, plus a shortfall part when bills and
  * savings exceed the balance. Identity is carried by the legend (name + amount)
  * and a 2px surface gap between parts, so the bar never relies on colour alone.
+ * `cardPlanned` is listed after what is owed on cards, but is not in the bar: it is not owed yet (ADR 0111).
  * Savings are the month's and this month's goal shares; `savingsFor` lists what they are for (ADR 0108).
  */
 export function CashAllocationBar({
@@ -28,6 +30,7 @@ export function CashAllocationBar({
   goalReserve = 0,
   heldReserve = 0,
   cardReserve = 0,
+  cardPlanned = 0,
   savingsFor = null,
   freeSurplus,
   currencySymbol = '₹',
@@ -44,6 +47,10 @@ export function CashAllocationBar({
   if (savings > 0) {
     const before = segments.filter((s) => ['committed', 'held', 'cards'].includes(s.key)).length;
     segments.splice(before, 0, { key: 'savings', amount: savings, lines: savingsFor });
+  }
+  if (cardPlanned > 0) {
+    const before = segments.filter((s) => ['committed', 'held', 'cards'].includes(s.key)).length;
+    segments.splice(before, 0, { key: 'planned', amount: cardPlanned, isOutside: true });
   }
   const parts = segments.map((s) => ({
     ...s,
@@ -64,9 +71,10 @@ export function CashAllocationBar({
   );
 }
 
-/** An amount as a bar of its parts, each named with its amount below: parts are { key, label, className, amount, share, lines? }. */
+/** An amount as a bar of its parts, each named with its amount below: parts are { key, label, className, amount, share, lines?, isOutside? }; one outside is only listed. */
 export function SplitBar({ title, name = title, total, parts, currencySymbol, onOpen = null, openLabel = undefined }) {
-  const summary = parts
+  const inBar = parts.filter((p) => !p.isOutside);
+  const summary = inBar
     .map((p) => `${p.label} ${formatCurrency(p.amount, currencySymbol)} (${Math.round(p.share * 100)}%)`)
     .join(', ');
 
@@ -82,7 +90,7 @@ export function SplitBar({ title, name = title, total, parts, currencySymbol, on
       </div>
 
       <div className="alloc-bar" role="img" aria-label={`${name}: ${summary}`}>
-        {parts.map((p) => (
+        {inBar.map((p) => (
           <div
             key={p.key}
             className={`alloc-seg ${p.className}`}

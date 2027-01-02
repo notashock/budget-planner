@@ -38,6 +38,20 @@ describe('BreakdownSheet', () => {
     expect(stat('Saved')).toHaveTextContent('Saved▲56%₹43,000Projected₹31,100');
   });
 
+  it('shows the spending so far by date, next to the same day of the month before', async () => {
+    open();
+    const chart = await screen.findByRole('region', { name: 'Spending so far' });
+    expect(chart).toHaveTextContent('10 Dec₹12,000');
+    expect(chart).toHaveTextContent('10 Nov₹10,000');
+    expect([...chart.querySelectorAll('.bd-axis-label')].map((el) => el.textContent)).toEqual(['1 Dec', '9 Dec', '16 Dec', '24 Dec', '31 Dec']);
+    expect(chart).not.toHaveTextContent('Day ');
+    // November is a day shorter: both end together, at the whole of it
+    const lines = chart.querySelector('.bd-lines');
+    vi.spyOn(lines, 'getBoundingClientRect').mockReturnValue({ left: 0, width: 300 });
+    fireEvent.pointerDown(lines, { clientX: 300 });
+    expect(chart).toHaveTextContent('31 Dec–30 Nov₹15,000');
+  });
+
   it('promises nothing past today while the salary is awaited', async () => {
     api.getBreakdown.mockResolvedValue(breakdown({
       entries: ENTRIES.map((t, i) => ({ id: `e${i}`, monthId: t.date.slice(0, 7), status: 'successful', ...t })),

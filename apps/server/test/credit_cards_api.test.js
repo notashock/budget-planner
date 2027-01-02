@@ -256,8 +256,11 @@ describe('Credit cards API', () => {
     const after = (await sim()).cards.find((c) => c.id === cardId).payability.money;
     const monthDays = new Date(year, month, 0).getDate();
     expect(after.everydayRate).toBe(Math.round((1 - now.getDate() / monthDays) * 10000));
+    // Due after this month: what the past one had spent by the same day, or the plan if that is more.
     // Due inside this month, a plan without a month is not ahead of it
     const isNextMonth = before.date > `${year}-${pad(month)}-${pad(monthDays)}`;
-    expect(after.expenses).toBe(before.expenses + (isNextMonth ? 30000 : 0));
+    const [dueYear, dueMonth, dueDay] = before.date.split('-').map(Number);
+    const cycles = (dueYear - year) * 12 + dueMonth - month - 1 + (dueDay >= 5 ? 1 : 0);
+    expect(after.expenses).toBe(before.expenses + (isNextMonth ? Math.max(30000, cycles * days * 10000) : 0));
   });
 });

@@ -164,6 +164,7 @@ async function heldBackOnPlan(userId, periods, goals, accounts) {
     minimumBalance: simulation.safetyFloor,
     committed: committed + Math.max(0, balance - simulation.todayBalance),
     savingsFor: simulation.savingsFor,
+    plannedOnCards: new Map(simulation.cards.map((c) => [c.id, c.planned])),
     setAside: { minimum: kept.floorReserve, goals: kept.goalSavings },
     goalReserve: getGoalMonthlyReserve(goals, month)
   };
@@ -211,7 +212,7 @@ export const WealthService = {
     // The figures use what is still owned; `coversEntriesTo` is only on the saved rows
     const holdings = savedHoldings.map((h, i) => ({ ...h, ...described[i] })).filter((h) => !h.isClosed);
     const cards = debtOn(today);
-    const { setAside, savingsFor, ...heldBack } = await heldBackOnPlan(userId, periods, goals, allAccounts);
+    const { setAside, savingsFor, plannedOnCards, ...heldBack } = await heldBackOnPlan(userId, periods, goals, allAccounts);
     const sheet = buildBalanceSheet({ accounts: allAccounts, cards, personFunds: funds.totals, holdings, entries, setAside });
     const pattern = getMoneyPattern({ entries, periods, today, cardIds: everyCard.map((c) => c.id) });
     const plan = planMoney({ pattern, sheet, holdings, goals, ...heldBack });
@@ -229,7 +230,7 @@ export const WealthService = {
       accounts: allAccounts
         .filter((a) => a.type !== 'credit_card')
         .map((a) => ({ id: a.id, name: a.name, type: a.type, balance: a.currentBalance })),
-      cards: cards.filter((c) => c.billed > 0).map((c) => ({ id: c.id, name: nameOf.get(c.id) || 'Card', owed: c.billed })),
+      cards: cards.filter((c) => c.billed > 0).map((c) => ({ id: c.id, name: nameOf.get(c.id) || 'Card', owed: c.billed, planned: plannedOnCards?.get(c.id) || 0 })),
       holdings: described.filter((h) => !h.isClosed),
       pastHoldings: described.filter((h) => h.isClosed)
     };

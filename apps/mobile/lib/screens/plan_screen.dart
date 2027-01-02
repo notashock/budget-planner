@@ -136,6 +136,7 @@ class _PlanScreenState extends State<PlanScreen> {
             accountId: selectedCard?.account.id ?? (isFilteringAccount ? selectedAccount!.id : null),
             accountName: selectedCard?.account.name ?? (isFilteringAccount ? selectedAccount!.name : null),
             isCard: selectedCard != null,
+            cardPlanned: selectedCard?.planned ?? 0,
             plan: upcomingToday == null || selectedCard != null
                 ? null
                 : (
@@ -240,6 +241,7 @@ class _PlanScreenState extends State<PlanScreen> {
                     freeSurplus: sv.freeSurplus,
                   ),
                   currencySymbol: currencySymbol,
+                  cardPlanned: sv.cardPlanned,
                   savingsFor: activeSimulation.savingsFor,
                   // Wealth is about today
                   onOpenWealth: month.isClosed ? null : () => tabRequest.value = 'Wealth',

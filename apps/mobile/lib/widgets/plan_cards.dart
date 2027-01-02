@@ -74,6 +74,7 @@ class PlanCardSummary extends StatelessWidget {
       // An earlier month has no open bill, so billed is what is owed and not unbilled
       ('Billed', owed > card.unbilled ? owed - card.unbilled : 0),
       ('Unbilled', card.unbilled),
+      if (card.planned > 0) ('Planned', card.planned),
       if (limit > 0) ('Limit left', limit > owed ? limit - owed : 0),
     ];
     return Material(

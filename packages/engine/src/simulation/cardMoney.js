@@ -1,6 +1,7 @@
 import { daysBetween } from '../cardPayability.js';
 import { getGoalMonthlyReserve } from '../planInsights.js';
 import { blendPace } from '../pace.js';
+import { expectFromPast } from '../pastCycles.js';
 
 const toInt = (v) => Math.round(Number(v) || 0);
 const isLive = (t) => t.status !== 'cancelled';
@@ -42,7 +43,9 @@ export function listPlansAhead({ transactions = [], plannedAhead = [], after, un
 
 /**
  * The money there will be on a date, before any card bill is paid (ADR 0109): today's own balance, plus
- * income, less expenses and everyday spending at the user's pace until then. The savings are
+ * income, less expenses and everyday spending at the user's pace until then. After this period both come
+ * from past cycles (ADR 0112): what had come in and gone out by the same day of them, and never less spending
+ * than the bills already planned. Without a past cycle: the salary set, the plans and the pace. The savings are
  * the period's savings and the goal shares of every period begun by then.
  * @returns {(due: string) => { date, balance, income, expenses, everyday, everydayRate, savings }}
  */
@@ -63,6 +66,21 @@ export function createCardMoney({
     transactions: transactions.filter((t) => isLive(t) && t.origin !== 'transfer' && !t.destinationAccountId
       && !cardIds.has(String(t.accountId || t.bankAccountId)) && (!t.date || t.date <= today)),
     daysPassed: currentDay, daysInMonth, history: settings.cashPaceHistory, minDays: 7
+  });
+
+  const pastCycles = settings.pastCycles || [];
+  const nextStart = new Date(Date.parse(`${periodEnd}T00:00:00Z`) + 86400000).toISOString().slice(0, 10);
+  const payday = nextIncome?.date > nextStart ? nextIncome.date : nextStart;
+  /** Where `due` falls in the cycles that start on `first` and every month after: whole ones, then days of the last. */
+  const cycleDayOn = (first, due) => {
+    let whole = 0;
+    while (monthsOn(first, whole + 1) <= due) whole += 1;
+    return { whole, days: daysBetween(monthsOn(first, whole), due) + 1 };
+  };
+  /** What past cycles say comes in and goes out between the end of this period and `due`. */
+  const estimateAfter = (due) => ({
+    income: payday > due ? 0 : expectFromPast(pastCycles, 'income', cycleDayOn(payday, due)),
+    spent: expectFromPast(pastCycles, 'spent', cycleDayOn(nextStart, due))
   });
 
   const paydaysBy = (due) => {
@@ -91,12 +109,15 @@ export function createCardMoney({
       const index = year * 12 + monthNum - 1 + n;
       savings += getGoalMonthlyReserve(goals, { year: Math.floor(index / 12), month: (index % 12) + 1 }).total;
     }
+    const plannedAfter = sumAhead(false);
+    const estimate = pastCycles.length > 0 && due > periodEnd ? estimateAfter(due) : null;
+    const everydayUntil = estimate ? periodEnd : due;
     return {
       date: due,
       balance,
-      income: incomeInPeriod + paydays * (nextIncome ? toInt(nextIncome.amount) : 0) + sumAhead(true),
-      expenses: incomeInPeriod - change + sumAhead(false),
-      everyday: everydayRate * Math.max(0, daysBetween(today, due)),
+      income: incomeInPeriod + (estimate ? estimate.income : paydays * (nextIncome ? toInt(nextIncome.amount) : 0) + sumAhead(true)),
+      expenses: incomeInPeriod - change + (estimate ? Math.max(estimate.spent, plannedAfter) : plannedAfter),
+      everyday: everydayRate * Math.max(0, daysBetween(today, everydayUntil)),
       everydayRate,
       savings
     };

@@ -18,7 +18,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
   final Color good, goodSubtle, goodInk;
   final Color bad, badSubtle, badInk;
   final Color warn, warnSubtle, warnInk;
-  final Color indigo, goal, cyan;
+  final Color indigo, goal;
 
   const AppPalette({
     required this.bg,
@@ -43,7 +43,6 @@ class AppPalette extends ThemeExtension<AppPalette> {
     required this.warnInk,
     required this.indigo,
     required this.goal,
-    required this.cyan,
   });
 
   /// Light values from packages/tokens/tokens.json (via app_tokens.dart).
@@ -70,7 +69,6 @@ class AppPalette extends ThemeExtension<AppPalette> {
     warnInk: AppTokens.lightWarnInk,
     indigo: AppTokens.lightIndigo,
     goal: AppTokens.lightGoal,
-    cyan: AppTokens.lightCatCyan,
   );
 
   /// Dark values from packages/tokens/tokens.json (via app_tokens.dart).
@@ -97,7 +95,6 @@ class AppPalette extends ThemeExtension<AppPalette> {
     warnInk: AppTokens.darkWarnInk,
     indigo: AppTokens.darkIndigo,
     goal: AppTokens.darkGoal,
-    cyan: AppTokens.darkCatCyan,
   );
 
   /// Whether the accent is a grey: the default black and white, or a phone whose
@@ -135,7 +132,6 @@ class AppPalette extends ThemeExtension<AppPalette> {
         warnInk: warnInk,
         indigo: indigo,
         goal: goal,
-        cyan: cyan,
       );
 
   @override
@@ -165,7 +161,6 @@ class AppPalette extends ThemeExtension<AppPalette> {
       warnInk: l(warnInk, other.warnInk),
       indigo: l(indigo, other.indigo),
       goal: l(goal, other.goal),
-      cyan: l(cyan, other.cyan),
     );
   }
 }

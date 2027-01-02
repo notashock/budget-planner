@@ -67,6 +67,7 @@ export function PlanCardSummary({ card, currencySymbol = '₹', detailsOpen = fa
       <dl className="pcard-facts tabular-nums">
         <div><dt>Billed</dt><dd>{money(Math.max(0, (card.outstanding || 0) - unbilled))}</dd></div>
         <div><dt>Unbilled</dt><dd>{money(unbilled)}</dd></div>
+        {card.planned > 0 && <div><dt>Planned</dt><dd>{money(card.planned)}</dd></div>}
         {card.creditLimit > 0 && <div><dt>Limit left</dt><dd>{money(Math.max(0, card.creditLimit - (card.outstanding || 0)))}</dd></div>}
       </dl>
       {/* Covers the card, so a tap anywhere on it counts */}

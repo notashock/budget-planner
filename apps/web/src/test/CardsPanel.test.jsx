@@ -27,7 +27,6 @@ const payability = {
     { kind: 'billed', amount: 200000, dueDate: '2026-12-08', fromFree: 200000, fromSavings: 0, shortfall: 0, status: 'free' },
     { kind: 'next', amount: 400000, dueDate: '2027-01-08', fromFree: 250000, fromSavings: 100000, shortfall: 50000, status: 'short' }
   ],
-  money: { date: '2027-01-08', balance: 900000, income: 500000, expenses: 600000, everyday: 250000, everydayRate: 10000, otherCards: 0, savings: 100000, free: 450000 },
   leftBeforeSavings: 120000, leftWithSavings: 220000, rate: 15000
 };
 
@@ -46,9 +45,16 @@ describe('CardsPanel', () => {
     expect(tracker).toHaveTextContent('PayabilityShort');
     expect(tracker).toHaveTextContent('BillDue 8 Dec₹2,000Free money₹2,000');
     expect(tracker).toHaveTextContent('Next bill, expectedDue 8 Jan₹4,000Free money₹2,500Savings₹1,000Short₹500');
-    expect(tracker).toHaveTextContent('Free money by 8 Jan₹4,500Balance now₹9,000Income+₹5,000Expenses−₹6,000Everyday, ₹100/day−₹2,500Savings−₹1,000');
-    expect(tracker).not.toHaveTextContent('Other cards');
-    expect(tracker).toHaveTextContent('Left to spend on cardBefore savings₹1,200With savings₹2,200Your pace₹150/day');
+    expect(tracker).not.toHaveTextContent('Free money by');
+    expect(tracker).toHaveTextContent('Safe to spend on cardWithout savings₹1,200With savings₹2,200Your pace₹150/day');
+  });
+
+  it('lists what is planned on the card apart from what is owed', async () => {
+    api.getCards.mockResolvedValue([draftCard]);
+    render(<CardsPanel bankAccounts={[bank]} simulationCards={[{ id: 'c1', planned: 30000, plannedPayments: [{ id: 't1', name: 'Music', date: '2026-12-12', amount: 30000 }] }]} />);
+    fireEvent.click(await screen.findByRole('button', { name: /^Visa/ }));
+    expect(screen.getByText('Owed now').parentElement).toHaveTextContent('₹2,100');
+    expect(screen.getByRole('region', { name: 'Planned on Visa' })).toHaveTextContent('Planned on card₹300Music12 Dec₹300');
   });
 
   it('confirms a bill with the bank amount and logs the difference', async () => {

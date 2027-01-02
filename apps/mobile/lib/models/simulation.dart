@@ -152,6 +152,9 @@ class SafeVelocity {
   final int goalReserve;
   final int heldReserve;
   final int cardReserve;
+
+  /// Planned on cards and not owed yet (ADR 0111).
+  final int cardPlanned;
   final int? freeSurplus;
 
   SafeVelocity({
@@ -164,6 +167,7 @@ class SafeVelocity {
     this.goalReserve = 0,
     this.heldReserve = 0,
     this.cardReserve = 0,
+    this.cardPlanned = 0,
     this.freeSurplus,
   });
 
@@ -185,6 +189,7 @@ class SafeVelocity {
       goalReserve: (num.tryParse('${json['goalReserve'] ?? 0}') ?? 0).round(),
       heldReserve: (num.tryParse('${json['heldReserve'] ?? 0}') ?? 0).round(),
       cardReserve: (num.tryParse('${json['cardReserve'] ?? 0}') ?? 0).round(),
+      cardPlanned: (num.tryParse('${json['cardPlanned'] ?? 0}') ?? 0).round(),
       freeSurplus: num.tryParse('${json['freeSurplus']}')?.round(),
     );
   }

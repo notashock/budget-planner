@@ -1,6 +1,8 @@
 import { projectCycleSpend, scoreCardPayability, daysBetween, splitCardDebt, owedBill } from '../cardPayability.js';
 import { createCardMoney, listPlansAhead, spareFor } from './cardMoney.js';
 
+export const sumAmounts = (payments) => payments.reduce((sum, p) => sum + p.amount, 0);
+
 /**
  * What is owed on cards today. Only what is already billed is ring-fenced out of
  * Safe-to-Spend; unbilled swipes are the next bill and are only reported (ADR 0083).
@@ -11,10 +13,16 @@ export function splitCardDebts({ creditCards, currentDay, events, cardOpeningBal
   // Once a cycle is superseded by a newer started cycle, unpaid card debt moves
   // to the new cycle only so it isn't shown as owed in both cycles.
   const cardEndingBalances = events.length > 0 ? events[events.length - 1].cardBalances : cardOpeningBalances;
+  const plannedOnCards = listPlannedOnCards({ creditCards, currentDay, events });
   const cardBalancesToday = (() => {
     if (currentDay === 0) return cardOpeningBalances;
     if (currentDay === null) return cardEndingBalances;
-    return cardBalancesByDay[currentDay] || cardEndingBalances;
+    const balances = { ...(cardBalancesByDay[currentDay] || cardEndingBalances) };
+    // Planned for today or earlier and still not paid: it is not owed yet
+    plannedOnCards.forEach((payments, id) => {
+      payments.filter((p) => p.day <= currentDay).forEach((p) => { balances[id] -= p.amount; });
+    });
+    return balances;
   })();
   const isCardCycleSuperseded = creditCards.some((c) => c.superseded);
   // A generated bill planned for a later day is owed on cards, not an upcoming bill
@@ -45,8 +53,20 @@ export function splitCardDebts({ creditCards, currentDay, events, cardOpeningBal
   const cardUnbilled = cardDebt.reduce((sum, d) => sum + d.unbilled, 0);
 
   return {
-    cardEndingBalances, cardBalancesToday, isCardCycleSuperseded, cardDebt, cardReserve, cardUnbilled
+    cardEndingBalances, cardBalancesToday, isCardCycleSuperseded, cardDebt, cardReserve, cardUnbilled, plannedOnCards
   };
+}
+
+/**
+ * Payments planned on each card and not made yet, soonest first (ADR 0111). They are not owed until they
+ * happen, so they are only reported next to what is. A closed period has none to come.
+ * @returns {Map<string, Array<{ id: string|null, name: string, date: string, day: number, amount: number }>>}
+ */
+function listPlannedOnCards({ creditCards, currentDay, events }) {
+  return new Map(creditCards.map((card) => [card.id, currentDay === null ? [] : events
+    .filter((e) => e.isCardSpend && e.cardAccountId === card.id && !e.isActual && !e.isPaid && e.amount < 0)
+    .map((e) => ({ id: e.transactionId || e.itemId || null, name: e.name || e.label, date: e.originalDate || e.date, day: e.day, amount: Math.abs(e.amount) }))
+    .sort((a, b) => a.date.localeCompare(b.date))]));
 }
 
 /**
@@ -54,7 +74,7 @@ export function splitCardDebts({ creditCards, currentDay, events, cardOpeningBal
  */
 export function outlookCards({
   settings, creditCards, nextIncome, safetyFloor, currentDay, events, endingBalance, heldEnding,
-  cardEndingBalances, cardBalancesToday, isCardCycleSuperseded, cardDebt, cardReserve, cardUnbilled,
+  cardEndingBalances, cardBalancesToday, isCardCycleSuperseded, cardDebt, cardReserve, cardUnbilled, plannedOnCards,
   transactions, goals, ownDailyBalances, cal
 }) {
   const { year, monthNum, daysInMonth, formatDate } = cal;
@@ -153,6 +173,9 @@ export function outlookCards({
       // Not on a bill yet, the card's part of cardUnbilled; a closed or coming month has no split of its own
       unbilled: isCardCycleSuperseded || currentDay === 0 ? unbilledSoFar : cardDebt.find((x) => x.card === card).unbilled,
       billedUnpaid,
+      // Not owed yet: kept apart from `outstanding`
+      planned: sumAmounts(plannedOnCards.get(card.id)),
+      plannedPayments: plannedOnCards.get(card.id).map(({ day: _day, ...payment }) => payment),
       utilization: limit > 0 ? Math.round((outstanding / limit) * 1000) / 1000 : null,
       availableCredit: limit > 0 ? Math.max(0, limit - outstanding) : null,
       cycleStart: card.cycleStart || null,

@@ -114,6 +114,12 @@ describe('SummaryCards components', () => {
       expect(screen.getByRole('img', { name: /Today's balance split/i })).toBeInTheDocument();
     });
 
+    it('lists what is planned on cards apart from what is owed, outside the bar', () => {
+      render(<CashAllocationBar todayBalance={5000000} cardReserve={1000000} cardPlanned={246800} currencySymbol="₹" />);
+      expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Owed on cards₹10,000', 'Planned on cards₹2,468', 'Free to spend₹40,000']);
+      expect(screen.getByRole('img')).toHaveAccessibleName("Today's balance split: Owed on cards ₹10,000 (20%), Free to spend ₹40,000 (80%)");
+    });
+
     it('shows a shortfall part when bills and the minimum exceed the balance', () => {
       render(
         <CashAllocationBar todayBalance={1200000} committedUpcomingItems={500000} safetyFloor={1000000}

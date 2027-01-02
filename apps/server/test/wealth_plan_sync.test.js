@@ -251,8 +251,10 @@ describe('Wealth agrees with Plan, Accounts and Goals', () => {
     expect((await check(p)).sheet.cardsOwed).toBe(0);
     await p.call('post', `/cards/statements/${openBill.statementId}/confirm`, {});
     await p.spend('Dinner', 700, { accountId: card.id }); // not billed yet: only a notice (ADR 0083)
-    const { sheet } = await check(p);
+    await p.plan('Music', 300, '2026-11-28', { accountId: card.id }); // planned on the card: not owed (ADR 0111)
+    const { sheet, page } = await check(p);
     expect(sheet).toMatchObject({ overdrawn: rupees(700), held: rupees(4000), lent: rupees(3000), cardsOwed: rupees(9000) });
+    expect(page.cards).toEqual([{ id: card.id, name: 'Card', owed: rupees(9000), planned: rupees(300) }]);
   });
 
   it('logged investments, a refund of one, and money moved between accounts', async () => {

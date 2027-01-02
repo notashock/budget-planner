@@ -430,6 +430,20 @@ export function CardsPanel({
                       <div><dt>That bill is due</dt><dd>{dayLabel(card.cycleDueDate)}</dd></div>
                     </dl>
 
+                    {simCard?.planned > 0 && (
+                      <section className="cc-planned" aria-label={`Planned on ${card.name}`}>
+                        <div className="cc-pay-head">
+                          <h3>Planned on card</h3>
+                          <strong className="tabular-nums">{money(simCard.planned, currencySymbol)}</strong>
+                        </div>
+                        <ul>
+                          {simCard.plannedPayments.map((p, i) => (
+                            <li key={p.id || i}><span>{p.name}</span><small>{dayLabel(p.date)}</small><span className="tabular-nums">{money(p.amount, currencySymbol)}</span></li>
+                          ))}
+                        </ul>
+                      </section>
+                    )}
+
                     {bill && draft && (
                       <div className="cc-banner" role="status">
                         <span>Bill ready: <strong className="tabular-nums">{money(bill.amount, currencySymbol)}</strong>, due {dayLabel(bill.dueDate)}. Check it against your bank.</span>

@@ -258,7 +258,8 @@ const runningTotal = (values) => {
 };
 
 /** One or two lines over the same steps, read by pointing at a step. */
-function Lines({ series, count, currencySymbol, onPoint, pointed, startLabel, endLabel, label }) {
+/** `ticks`: what to write under the line, by step. A series with `isFilled` is shaded down to zero. */
+function Lines({ series, count, currencySymbol, onPoint, pointed, ticks, label }) {
   const all = series.flatMap((s) => s.values);
   const x = (i) => (count > 1 ? (i / (count - 1)) * 100 : 50);
   const pointAt = (e) => {
@@ -271,6 +272,9 @@ function Lines({ series, count, currencySymbol, onPoint, pointed, startLabel, en
       {(pct) => (
         <div className="bd-lines" onPointerMove={pointAt} onPointerDown={pointAt} onPointerLeave={() => onPoint(null)}>
           <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+            {series.filter((s) => s.isFilled).map((s) => (
+              <polygon key={s.tone} className={`bd-area-${s.tone}`} points={[`0,${100 - pct(0)}`, ...s.values.map((v, i) => `${x(i)},${100 - pct(v)}`), `${x(s.values.length - 1)},${100 - pct(0)}`].join(' ')} />
+            ))}
             {series.map((s) => (
               <polyline key={s.tone} className={`bd-line bd-line-${s.tone}`} points={s.values.map((v, i) => `${x(i)},${100 - pct(v)}`).join(' ')} />
             ))}
@@ -282,40 +286,52 @@ function Lines({ series, count, currencySymbol, onPoint, pointed, startLabel, en
               <span key={s.tone} className={`bd-point bd-fill-${s.tone}`} style={{ left: `${x(i)}%`, bottom: `${pct(s.values[i])}%` }} />
             );
           })}
-          <span className="bd-axis-label is-start">{startLabel}</span>
-          <span className="bd-axis-label is-end">{endLabel}</span>
+          {ticks.map(({ at, text }) => (
+            <span
+              key={at}
+              className={`bd-axis-label ${at === 0 ? 'is-start' : at === count - 1 ? 'is-end' : 'is-middle'}`}
+              style={at === 0 || at === count - 1 ? undefined : { left: `${x(at)}%` }}
+            >{text}</span>
+          ))}
         </div>
       )}
     </Plot>
   );
 }
 
-/** This month's spending adding up, over the month before. */
+/** Up to five steps spread evenly over `count`, the first and the last among them. */
+const spreadSteps = (count) => [...new Set([0, 1, 2, 3, 4].map((n) => Math.round((n / 4) * (count - 1))))];
+
+/** This month's spending adding up by date, over the month before on the same day of it. */
 export function PaceLines({ month, previousName, currencySymbol }) {
   const [pointed, setPointed] = useState(null);
   const money = (v) => formatCurrencyWhole(v, currencySymbol);
+  const dateOf = (start, i) => formatDisplayDate(addDays(start, i), false);
   const now = runningTotal(month.everydayByDay.map((v, i) => v + month.billsByDay[i]));
-  const before = month.comparison ? runningTotal(month.comparison.spentByDay) : null;
+  const count = month.lengthDays;
+  const past = month.comparison?.spentByDay.length > 0 ? runningTotal(month.comparison.spentByDay) : null;
+  // The months can differ in length: both end together
+  const pastStep = (i) => (i === count - 1 ? past.length - 1 : Math.min(i, past.length - 1));
+  const before = past && Array.from({ length: count }, (_, i) => past[pastStep(i)]);
   const day = pointed ?? now.length - 1;
-  const series = [before && { tone: 'before', values: before }, { tone: 'out', values: now }].filter(Boolean);
+  const series = [before && { tone: 'before', values: before }, { tone: 'out', values: now, isFilled: true }].filter(Boolean);
+  const last = now.length - 1;
   return (
     <ChartCard
       title="Spending so far"
       meta={<>
-        <span>Day {day + 1}</span>
-        <Key tone="out" label={monthName(month)} value={now[day] === undefined ? '–' : money(now[day])} />
-        {before && <Key tone="before" label={previousName} value={money(before[Math.min(day, before.length - 1)])} />}
+        <Key tone="out" label={dateOf(month.start, day)} value={now[day] === undefined ? '–' : money(now[day])} />
+        {before && <Key tone="before" label={dateOf(month.comparison.start, pastStep(day))} value={money(before[day])} />}
       </>}
     >
       <Lines
         series={series}
-        count={Math.max(month.lengthDays, before?.length || 0)}
+        count={count}
         currencySymbol={currencySymbol}
         pointed={pointed}
         onPoint={setPointed}
-        startLabel="Day 1"
-        endLabel={`Day ${Math.max(month.lengthDays, before?.length || 0)}`}
-        label={`${money(now[now.length - 1])} spent by day ${now.length}${before ? `, against ${money(before[Math.min(now.length, before.length) - 1])} in ${previousName}` : ''}`}
+        ticks={spreadSteps(count).map((i) => ({ at: i, text: dateOf(month.start, i) }))}
+        label={`${money(now[last])} spent by ${dateOf(month.start, last)}${before ? `, against ${money(before[last])} by ${dateOf(month.comparison.start, pastStep(last))} in ${previousName}` : ''}`}
       />
     </ChartCard>
   );
@@ -336,8 +352,7 @@ export function BalanceLine({ title, months, currencySymbol }) {
         currencySymbol={currencySymbol}
         pointed={pointed}
         onPoint={setPointed}
-        startLabel={monthName(months[0])}
-        endLabel={monthName(months[months.length - 1])}
+        ticks={[0, months.length - 1].map((i) => ({ at: i, text: monthName(months[i]) }))}
         label={`${title} went from ${money(values[0])} in ${monthName(months[0], true)} to ${money(values[values.length - 1])} in ${monthName(months[months.length - 1], true)}`}
       />
     </ChartCard>

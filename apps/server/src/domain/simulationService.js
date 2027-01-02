@@ -73,6 +73,7 @@ export function buildSimulationSettings({
     nextIncome: cards.nextIncome || null,
     plannedAhead: cards.plannedAhead || [],
     cashPaceHistory: cards.cashPaceHistory || [],
+    pastCycles: cards.pastCycles || [],
     emergencyFund,
     currencySymbol: month.currencySymbol || '₹'
   };

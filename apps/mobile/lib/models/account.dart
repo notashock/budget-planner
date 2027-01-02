@@ -228,24 +228,6 @@ typedef BillSources = ({int fromFree, int fromSavings, int shortfall});
 /// A bill to come on a card: the one owed now, or the next one at the current pace.
 typedef PayableBill = ({bool isBilled, int amount, String? dueDate, BillSources sources});
 
-/// The money there will be on a bill's due date (ADR 0109).
-/// balance + income − expenses − everyday − other cards − savings = free.
-class CardMoney {
-  final String date;
-  final int balance, income, expenses, everyday, everydayRate, otherCards, savings, free;
-
-  CardMoney.fromReader(JsonReader r)
-      : date = r.optDate('date') ?? '',
-        balance = r.optMoney('balance') ?? 0,
-        income = r.optMoney('income') ?? 0,
-        expenses = r.optMoney('expenses') ?? 0,
-        everyday = r.optMoney('everyday') ?? 0,
-        everydayRate = r.optMoney('everydayRate') ?? 0,
-        otherCards = r.optMoney('otherCards') ?? 0,
-        savings = r.optMoney('savings') ?? 0,
-        free = r.optMoney('free') ?? 0;
-}
-
 /// Whether free money pays a card's bills, or savings have to, or neither is enough (CONTEXT.md).
 class CardPayability {
   /// free | savings | short: the worst of [bills].
@@ -253,8 +235,8 @@ class CardPayability {
   final String bandLabel;
   final List<PayableBill> bills;
 
-  /// Null from a server older than ADR 0109.
-  final CardMoney? money;
+  /// False from a server older than ADR 0109.
+  final bool hasBills;
   final int leftBeforeSavings;
   final int leftWithSavings;
 
@@ -265,7 +247,7 @@ class CardPayability {
     required this.status,
     required this.bandLabel,
     this.bills = const [],
-    this.money,
+    this.hasBills = false,
     this.leftBeforeSavings = 0,
     this.leftWithSavings = 0,
     this.rate = 0,
@@ -273,7 +255,6 @@ class CardPayability {
 
   factory CardPayability.fromJson(Object? source) {
     final r = JsonReader('CardPayability', source);
-    final money = r.json['money'];
     return CardPayability(
       status: r.optString('status') ?? '',
       bandLabel: r.optString('bandLabel') ?? '',
@@ -292,7 +273,7 @@ class CardPayability {
                 ),
               );
             }),
-      money: money == null ? null : CardMoney.fromReader(JsonReader('CardMoney', money)),
+      hasBills: r.json['bills'] != null,
       leftBeforeSavings: r.optMoney('leftBeforeSavings') ?? 0,
       leftWithSavings: r.optMoney('leftWithSavings') ?? 0,
       rate: r.optMoney('rate') ?? 0,
@@ -368,6 +349,10 @@ class SimulatedCard {
   /// Owed but not on a bill yet.
   final int unbilled;
 
+  /// Payments planned on it and not owed yet, soonest first (ADR 0111).
+  final List<({String name, String date, int amount})> plannedPayments;
+  int get planned => plannedPayments.fold(0, (sum, p) => sum + p.amount);
+
   /// The day the next bill is made.
   final String? nextStatementDate;
 
@@ -377,6 +362,7 @@ class SimulatedCard {
     this.openBill,
     this.paidInCycle = 0,
     this.unbilled = 0,
+    this.plannedPayments = const [],
     this.nextStatementDate,
   });
 
@@ -390,6 +376,10 @@ class SimulatedCard {
       openBill: bill == null ? null : CardBill.fromJson(bill),
       paidInCycle: r.optMoney('paidInCycle') ?? 0,
       unbilled: r.optMoney('unbilled') ?? r.optMoney('unbilledSoFar') ?? 0,
+      plannedPayments: r.list('plannedPayments', (item) {
+        final p = JsonReader('SimulatedCard.plannedPayment', item);
+        return (name: p.string('name'), date: p.string('date'), amount: p.money('amount'));
+      }),
       nextStatementDate: r.optDate('nextStatementDate') ?? r.optDate('cycleEnd'),
     );
   }

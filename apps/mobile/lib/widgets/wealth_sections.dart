@@ -693,7 +693,7 @@ class WealthLists extends StatelessWidget {
           [
             for (final h in loans) holding(h, WebIcons.buildingLibrary),
             for (final c in wealth.cards)
-              _Row(key: ValueKey('wealth-card-${c.id}'), icon: WebIcons.creditCard, title: c.name, caption: 'Billed', amount: _money(c.owed)),
+              _Row(key: ValueKey('wealth-card-${c.id}'), icon: WebIcons.creditCard, title: c.name, caption: c.planned > 0 ? 'Billed · ${_money(c.planned)} planned' : 'Billed', amount: _money(c.owed)),
             for (final a in wealth.accounts) if (a.balance < 0) overdrawn(a),
             if (sheet.held > 0) 
               _Row(

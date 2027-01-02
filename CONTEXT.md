@@ -73,7 +73,7 @@ A transfer from a bank account or wallet into a card. It moves cash once and is 
 _Avoid_: Card expense, bill expense.
 
 **Card Payability**:
-Whether a card's bills can be paid when due: Covered (free money pays them), Uses savings, or Short. Worked out for each due date from the balance, income, expenses, everyday pace, other cards and savings (ADR 0109). The 0-100 score behind it is not a bureau credit score and is not shown.
+Whether a card's bills can be paid when due: Covered (free money pays them), Uses savings, or Short. Worked out for each due date from the balance, income, expenses, everyday pace, other cards and savings (ADR 0109); after this cycle, income and spending are what past cycles had by the same day (ADR 0112). The 0-100 score behind it is not a bureau credit score and is not shown.
 _Avoid_: Credit score, CIBIL score, credit rating.
 
 **Spot Transaction**:

@@ -471,20 +471,35 @@ class WeekdayBars extends StatelessWidget {
   }
 }
 
+Path _dashed(Path line) {
+  final dashes = Path();
+  for (final part in line.computeMetrics()) {
+    for (var at = 0.0; at < part.length; at += 8) {
+      dashes.addPath(part.extractPath(at, at + 4), Offset.zero);
+    }
+  }
+  return dashes;
+}
+
+/// Up to five steps spread evenly over [count], the first and the last among them.
+List<int> _spreadSteps(int count) => {for (var n = 0; n <= 4; n++) (n / 4 * (count - 1)).round()}.toList();
+
 List<int> _runningTotal(List<int> values) {
   var total = 0;
   return [for (final v in values) total += v];
 }
 
-/// One or two lines over the same steps; [pointed] is marked on each.
+/// One or two lines over the same steps; [pointed] is marked on each. [ticks] are written under their
+/// steps, and the [filled] line is shaded down to zero.
 Widget _lines(BuildContext context, {
   required List<(Tone, List<int>)> series,
   required int count,
   required int? pointed,
   required ValueChanged<int> onPoint,
   required String symbol,
-  required (String, String) ends,
+  required List<(int, String)> ticks,
   required String semantics,
+  Tone? filled,
 }) {
   final p = context.palette;
   final all = [for (final (_, v) in series) ...v];
@@ -492,7 +507,7 @@ Widget _lines(BuildContext context, {
     min: all.reduce(math.min),
     max: all.reduce(math.max),
     symbol: symbol,
-    labels: [(ends.$1, 0, false), (ends.$2, 1, false)],
+    labels: [for (final (i, text) in ticks) (text, count > 1 ? i / (count - 1) : 0.5, false)],
     semantics: semantics,
     onPoint: (x) => onPoint((x * (count - 1)).round()),
     draw: (canvas, plot, y) {
@@ -501,7 +516,15 @@ Widget _lines(BuildContext context, {
         canvas.drawLine(Offset(x(pointed), plot.top), Offset(x(pointed), plot.bottom), Paint()..color = p.borderStrong);
       }
       for (final (tone, values) in series) {
-        canvas.drawPath(Path()..addPolygon([for (final (i, v) in values.indexed) Offset(x(i), y(v))], false), _stroke(toneColor(p, tone)));
+        final points = [for (final (i, v) in values.indexed) Offset(x(i), y(v))];
+        if (tone == filled) {
+          canvas.drawPath(
+            Path()..addPolygon([Offset(x(0), y(0)), ...points, Offset(x(values.length - 1), y(0))], true),
+            Paint()..color = toneColor(p, tone).withValues(alpha: 0.1),
+          );
+        }
+        final line = Path()..addPolygon(points, false);
+        canvas.drawPath(tone == Tone.before ? _dashed(line) : line, _stroke(toneColor(p, tone)));
         final i = pointed ?? values.length - 1;
         if (i >= values.length || (pointed == null && tone == Tone.before)) continue;
         canvas.drawCircle(Offset(x(i), y(values[i])), 6, Paint()..color = p.surface);
@@ -511,7 +534,7 @@ Widget _lines(BuildContext context, {
   );
 }
 
-/// This month's spending adding up, over the month before.
+/// This month's spending adding up by date, over the month before on the same day of it.
 class PaceLines extends StatefulWidget {
   const PaceLines({super.key, required this.month, required this.symbol});
   final BreakdownPeriod month;
@@ -531,17 +554,18 @@ class _PaceLinesState extends State<PaceLines> {
     final now = _runningTotal([for (final (i, v) in m.everydayByDay.indexed) v + m.billsByDay[i]]);
     if (now.isEmpty) return const SizedBox.shrink();
     final c = m.comparison;
-    final before = c == null || c.spentByDay.isEmpty ? null : _runningTotal(c.spentByDay);
-    final previous = c == null ? '' : monthNameOf(c.key);
+    final count = math.max(1, m.lengthDays);
+    final past = c == null || c.start == null || c.spentByDay.isEmpty ? null : _runningTotal(c.spentByDay);
+    // The months can differ in length: both end together
+    int pastStep(int i) => i == count - 1 ? past!.length - 1 : math.min(i, past!.length - 1);
+    final before = past == null ? null : [for (var i = 0; i < count; i++) past[pastStep(i)]];
+    String dateOf(String start, int i) => formatDisplayDate(addDays(start, i), includeWeekday: false);
     final day = _at ?? now.length - 1;
-    final count = math.max(m.lengthDays, before?.length ?? 0);
-    int beforeAt(int i) => before![math.min(i, before.length - 1)];
     return BreakdownCard(
       title: 'Spending so far',
       meta: [
-        MetaText('Day ${day + 1}'),
-        ToneKey(Tone.out, monthName(m), value: day < now.length ? money(now[day]) : '–'),
-        if (before != null) ToneKey(Tone.before, previous, value: money(beforeAt(day))),
+        ToneKey(Tone.out, dateOf(m.start, day), value: day < now.length ? money(now[day]) : '–'),
+        if (before != null) ToneKey(Tone.before, dateOf(c!.start!, pastStep(day)), value: money(before[day])),
       ],
       child: _lines(
         context,
@@ -550,9 +574,10 @@ class _PaceLinesState extends State<PaceLines> {
         pointed: _at,
         onPoint: (i) => setState(() => _at = i),
         symbol: widget.symbol,
-        ends: ('Day 1', 'Day $count'),
-        semantics: '${money(now.last)} spent by day ${now.length}'
-            '${before == null ? '' : ', against ${money(beforeAt(now.length - 1))} in $previous'}',
+        ticks: [for (final i in _spreadSteps(count)) (i, dateOf(m.start, i))],
+        filled: Tone.out,
+        semantics: '${money(now.last)} spent by ${dateOf(m.start, now.length - 1)}'
+            '${before == null ? '' : ', against ${money(before[now.length - 1])} by ${dateOf(c!.start!, pastStep(now.length - 1))}'}',
       ),
     );
   }
@@ -586,7 +611,7 @@ class _BalanceLineState extends State<BalanceLine> {
         pointed: _at,
         onPoint: (i) => setState(() => _at = i),
         symbol: widget.symbol,
-        ends: (monthName(months.first), monthName(months.last)),
+        ticks: [(0, monthName(months.first)), (months.length - 1, monthName(months.last))],
         semantics: '${money(months.first)} in ${monthName(months.first, withYear: true)}, ${money(months.last)} in ${monthName(months.last, withYear: true)}',
       ),
     );

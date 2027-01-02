@@ -194,6 +194,24 @@ class _CardsSectionState extends State<CardsSection> {
               ]),
             ),
         ]),
+        if (sim != null && sim.planned > 0) ...[
+          const SizedBox(height: 12),
+          Row(children: [
+            Expanded(child: Text('Planned on card', style: AppTypography.inter(fontSize: 13, fontWeight: FontWeight.w600, color: p.text))),
+            Text(_money(sim.planned), style: AppTypography.inter(fontSize: 13, fontWeight: FontWeight.w600, color: p.text)),
+          ]),
+          for (final payment in sim.plannedPayments)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Row(children: [
+                Expanded(child: Text(payment.name, style: AppTypography.inter(fontSize: 12, color: p.textSecondary))),
+                const SizedBox(width: 12),
+                Text(_day(payment.date), style: AppTypography.inter(fontSize: 11, color: p.textMuted)),
+                const SizedBox(width: 12),
+                Text(_money(payment.amount), style: AppTypography.inter(fontSize: 12, color: p.textSecondary)),
+              ]),
+            ),
+        ],
         if (bill != null) ...[
           const SizedBox(height: 12),
           Container(

@@ -772,6 +772,7 @@ export function PlanScreen({
             savingsFor={isFilteringAccount ? activeAccountSummary?.savingsFor : simulation?.savingsFor}
             heldReserve={activeSafeVelocity?.heldReserve ?? 0}
             cardReserve={activeSafeVelocity?.cardReserve ?? 0}
+            cardPlanned={activeSafeVelocity?.cardPlanned ?? 0}
             freeSurplus={activeSafeVelocity?.freeSurplus}
             currencySymbol={month.currencySymbol}
             onOpenWealth={isReviewMode ? null : onOpenWealth}
@@ -817,6 +818,7 @@ export function PlanScreen({
         accountId={selectedCard?.id || (isFilteringAccount ? selectedAccountId : null)}
         accountName={selectedCard?.name || (isFilteringAccount ? selectedAccount.name : null)}
         isCard={Boolean(selectedCard)}
+        cardPlanned={selectedCard?.planned ?? 0}
         monthKey={`${month.year}-${pad2(month.month)}`}
         currencySymbol={month.currencySymbol}
         plan={!selectedCard && upcomingTodayStr && {
