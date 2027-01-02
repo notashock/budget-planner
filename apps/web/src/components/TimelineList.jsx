@@ -291,7 +291,7 @@ export function TimelineList({
             {selectedAccount.accountType === 'wallet' ? <WalletIcon size={11} /> : <BuildingLibraryIcon size={11} />}
             <span>{selectedAccount.name}</span>
             {safetyFloor > 0 && (
-              <span className="apple-timeline-meta-muted">• Minimum {formatCurrency(safetyFloor, currencySymbol)}</span>
+              <span className="apple-timeline-meta-muted">• {isFilteringAccount ? 'Minimum' : 'Savings'} {formatCurrency(safetyFloor, currencySymbol)}</span>
             )}
           </span>
         </div>

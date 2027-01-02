@@ -1,4 +1,4 @@
-import { getGoalMonthlyReserve, isSpendRefundEvent } from './planInsights.js';
+import { buildCashAllocation, getGoalMonthlyReserve, isSpendRefundEvent } from './planInsights.js';
 import {
   deriveTransactionState, isDiscretionarySpend, summarizeLowPoints, isSameTransaction, dailyLimit,
   classifyPace, buildDayRows, indexAccountSummaries
@@ -14,6 +14,8 @@ import { addTransferEvents, addCardBillEvents } from './simulation/transferEvent
 import { runBalances } from './simulation/runningBalances.js';
 import { fillDailyBalances } from './simulation/dailyBalances.js';
 import { splitCardDebts, outlookCards } from './simulation/cards.js';
+import { describeSavings } from './savings.js';
+import { getFundLeft } from './moneyPlan.js';
 import { summarizeAccounts } from './simulation/accountSummaries.js';
 
 // Re-exported so existing imports from './simulator.js' keep working
@@ -283,12 +285,26 @@ export function simulate(
     ? Math.max(0, Math.round(allowanceLeft / daysLeft))
     : safeVelocityPerDay;
 
+  // The savings today's money covers, and what they are for (ADR 0108)
+  const { floorReserve, goalSavings } = buildCashAllocation({
+    todayBalance, committedUpcomingItems, safetyFloor, goalReserve: activeGoalsCost, heldReserve, cardReserve
+  });
+  const savingsFor = describeSavings({
+    floorReserve,
+    goalSavings,
+    goals,
+    goalReserve: goalReserveInfo,
+    fund: getFundLeft(settings.emergencyFund, {
+      todayBalance, committed: committedUpcomingItems, heldReserve, cardReserve, goalSavings, minimumBalance: safetyFloor
+    })
+  });
+
   const accountSummaries = summarizeAccounts({
     settings, transactions, salaryBankAccountId, isCardId, normalizedAccounts, primaryBankId,
     designatedSalaryBankId, currentDay, isSalaryMarkedCredited, salaryTx, effectiveSalaryAmount,
     getCanonicalAccId, accountRunningBalances, accountInitialBalances, accountHeldOpening, events,
     accountDailyBalances, accountHeldByDay, heldAtDay, effectiveDay, daysLeft, daysElapsed, goalReserveInfo,
-    cal
+    floorReserve, goalSavings, savingsRows: savingsFor, cal
   });
 
   const { accountsMap, accountSimulations } = indexAccountSummaries(accountSummaries, accountDailyBalances);
@@ -333,7 +349,7 @@ export function simulate(
   const { cardSummaries, cardPayability } = outlookCards({
     settings, creditCards, nextIncome, safetyFloor, currentDay, events, endingBalance, heldEnding,
     cardEndingBalances, cardBalancesToday, isCardCycleSuperseded, cardDebt, cardReserve, cardUnbilled,
-    activeGoalsCost, ownDailyBalances, cal
+    transactions: transactions || [], goals, ownDailyBalances, cal
   });
 
   // 12. One row per day for the chart and the timeline
@@ -359,6 +375,8 @@ export function simulate(
       return match ? match.day : 1;
     })(),
     safetyFloor,
+    savings: floorReserve + goalSavings,
+    savingsFor,
     floorBreached: aggFloorBreached,
     totalIncome: totalSimIncome,
     incomeAmount: totalSimIncome,

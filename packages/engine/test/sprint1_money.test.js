@@ -61,9 +61,9 @@ describe('Sprint 1: one unified daily limit', () => {
     const { settings, accounts } = twoAccountSettings({ bankOpening: 100000, walletOpening: 50000, bankMin: 20000 });
     const result = simulate(settings, [], PERIOD, [], [], [], accounts);
 
-    // Bank A: (100,000 - 20,000) / 22 = 3,636 · Wallet B: 50,000 / 22 = 2,272
-    expect(result.accounts['bank-a'].safeVelocity.safeVelocityPerDay).toBe(3636);
-    expect(result.accounts['wallet-b'].safeVelocity.safeVelocityPerDay).toBe(2272);
+    // The 20,000 is shared by what each has left (ADR 0108): (100,000 - 13,400) / 22 = 3,936 · (50,000 - 6,600) / 22 = 1,972
+    expect(result.accounts['bank-a'].safeVelocity.safeVelocityPerDay).toBe(3936);
+    expect(result.accounts['wallet-b'].safeVelocity.safeVelocityPerDay).toBe(1972);
   });
 
   it('reserves a goal\'s monthly share in both the unified and the funding account limits', () => {

@@ -56,10 +56,11 @@ export function listLoggedInvestments(entries = [], holdings = []) {
  * @param {object} params.sheet - buildBalanceSheet's answer
  * @param {number} params.committed - bills still to be paid this month
  * @param {{ items: Array }} params.goalReserve - getGoalMonthlyReserve's answer
+ * @param {Array|null} params.savingsFor - what Plan says the savings are for; without it, what they come from
  * @param {Array} params.logged - the entries behind sheet.loggedInvestments, with name and date
  * @param {Array} params.funds - open Held & Lent records with personName, direction, outstanding
  */
-export function describeSheet({ sheet, committed = 0, goalReserve = { items: [] }, funds = [], logged = [] }) {
+export function describeSheet({ sheet, committed = 0, goalReserve = { items: [] }, savingsFor = null, funds = [], logged = [] }) {
   // Takes its amount out of what is left, in the order Plan pays: bills, held, cards
   const share = (total, parts) => {
     let left = total;
@@ -82,7 +83,9 @@ export function describeSheet({ sheet, committed = 0, goalReserve = { items: [] 
     .sort((a, b) => b.outstanding - a.outstanding)
     .map((f) => ({ label: f.personName, amount: f.outstanding, ...(f.note && { note: f.note }), ...(f.expectedSettleDate && { date: f.expectedSettleDate }) }));
   return {
-    savings: [{ label: 'Minimum balance', amount: sheet.minimumBalance }, ...goals.lines],
+    savings: savingsFor
+      ? share(sheet.savings, savingsFor.map(({ label, amount }) => ({ label, amount }))).lines
+      : [{ label: 'Savings', amount: sheet.minimumBalance }, ...goals.lines],
     everyday: [...spending.lines, { label: 'Free to spend', amount: spending.left }],
     held: people('held'),
     lent: people('lent'),

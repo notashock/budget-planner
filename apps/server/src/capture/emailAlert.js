@@ -11,8 +11,12 @@ const MONTH = '(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*';
 // Where the alert ends and the bank's standing text begins. That text names OTPs, offers and
 // due dates, which would make the rules turn a real payment away.
 const FOOTER = /\b(?:if (?:you (?:did not|didn't|have not|haven't)|not (?:you|done)|this (?:transaction|payment|was not))|in case (?:you have not|this)|not (?:you|done by you)\s*\?|never share|(?:do not|don't) share|please do not reply|(?:warm |best |kind )?regards\b|sincerely\b|yours faithfully|disclaimer|this is (?:a|an) (?:system|auto)|for (?:any )?(?:queries|assistance|more details)|to report|terms (?:and|&) conditions)/i;
-const NOT_AN_ALERT = /\b(?:otp|one[- ]time password|e-?statement|statement|offers?|rewards?|due|reminder|e-?mandate|request|declined|failed|unsuccessful)\b/i;
-const PAYEE_LABEL = /(?:^|\n)\s*(?:merchant(?: name)?|paid to|payee(?: name)?|beneficiary(?: name)?)\s*:\s*([^\n]{2,60})/i;
+const NOT_AN_ALERT = /\b(?:otp|one[- ]time password|e-?statement|statement|offers?|vouchers?|rewards?|due|reminder|e-?mandate|request|declined|failed|unsuccessful)\b/i;
+const ADVERT = /\b(?:get|claim|win|unlock(?:ed)?) (?:an? |your )?(?:[\w.]+ ){0,2}(?:gift )?voucher\b/i;
+// A card bill payment names the card in words only: "received payment of INR 500 on your Pixel Play credit card"
+const CARD_RECEIPT = /\breceived (?:a |your )?payment\b|\bpayment of [^.]{0,40}(?:\.\d{2})?[^.]{0,40}\breceived\b/i;
+const SENDER_LABEL = /\bsender\s*:\s*([^\n(:]{2,60}?)(?=\s*(?:\(|\n|\b[a-z]\.\s|$))/i;
+const PAYEE_LABEL = /(?:^|\n)\s*(?:(?:from )?merchant(?: name)?|paid to|payee(?: name)?|beneficiary(?: name)?)\s*:\s*([^\n]{2,60})/i;
 
 const ENTITIES = { nbsp: ' ', amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", rsquo: "'", lsquo: "'", ndash: '-', mdash: '-' };
 
@@ -98,10 +102,12 @@ function readAlert(text, receivedAt) {
   const end = text.search(FOOTER);
   const body = likeSms((end > 0 ? text.slice(0, end) : text)).slice(0, MAX_ALERT);
   const found = parseMessage(body, { receivedAt });
+  if (!found || ADVERT.test(body)) return null;
   // An alert names the account or card, or the payment's reference. An advert names neither.
-  if (!found || !(found.last4 || found.reference)) return null;
+  const receipt = found.instrument === 'card' && found.direction === 'credit' && CARD_RECEIPT.test(body);
+  if (!found.last4 && !found.reference && !receipt) return null;
   // "merchant@ybl MERCHANT NAME": the name reads better than the UPI id
-  const counterparty = PAYEE_LABEL.exec(text)?.[1].trim() || found.counterparty.replace(/^\S+@\S+\s+(?=\S)/, '');
+  const counterparty = PAYEE_LABEL.exec(text)?.[1].trim() || (found.direction === 'credit' && SENDER_LABEL.exec(text)?.[1].trim()) || found.counterparty.replace(/^\S+@\S+\s+(?=\S)/, '');
   return { ...found, counterparty, snippet: redact(body) };
 }
 

@@ -7,7 +7,7 @@ import { ValidationError, NotFoundError, AppError } from '../utils/errors.js';
 import { predictCategory, predictFromHabits, recallPayment, tidyPayee, trainDetectionModel, trainPaymentModel, predictDetection } from '@budget/engine';
 import { BudgetExecution } from './budgetExecution.js';
 import { CategoryService, UNNAMED } from './categoryService.js';
-import { redact, SENDERS } from '../capture/parser.js';
+import { bankInText, cardKind, redact, SENDERS } from '../capture/parser.js';
 import { serialize } from '../utils/serializer.js';
 import { reverseGeocode } from '../services/reverseGeocode.js';
 
@@ -95,7 +95,7 @@ export function fingerprintOf(d) {
 /** The user's account with these last digits, told apart by bank name when two share them. */
 function loadAccounts(userId) {
   return db
-    .select({ id: s.accounts.id, institution: s.accounts.institution, masked: s.accounts.accountNumberMasked, type: s.accounts.type })
+    .select({ id: s.accounts.id, name: s.accounts.name, institution: s.accounts.institution, masked: s.accounts.accountNumberMasked, type: s.accounts.type })
     .from(s.accounts)
     .where(and(eq(s.accounts.userId, userId), eq(s.accounts.isArchived, false)));
 }
@@ -103,43 +103,77 @@ function loadAccounts(userId) {
 const digitsOf = (a) => (a.masked || '').replace(/\D/g, '');
 const escapeRe = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/** Words that name the bank in an account's name or institution ("hdfc", "sbi", "state"). */
-function bankWords(bankCode) {
-  if (!bankCode) return [];
-  const bank = SENDERS.banks.find((b) => b.code === bankCode);
-  return [...new Set([bankCode, bank?.name?.split(' ')[0]].filter(Boolean).map((n) => n.toLowerCase()))];
+// Too common to name a bank by itself ("Bank of Baroda", "India Post Payments Bank")
+const COMMON_WORDS = ['bank', 'india'];
+const BANK_WORDS = SENDERS.banks.map((bank) => ({
+  bank,
+  words: [...new Set([bank.code, bank.name.split(' ')[0]].map((w) => w.toLowerCase()))]
+    .filter((w) => !COMMON_WORDS.includes(w))
+    .map((w) => new RegExp(`\\b${escapeRe(w)}\\b`, 'i'))
+}));
+// People name an SBI Card just "SBI"
+const family = (code) => (code === 'SBICARD' ? 'SBI' : code);
+
+/** The bank an account is at, from its institution and name ("HDFC Regalia"), or null. */
+function bankOfAccount(a) {
+  const text = `${a.institution || ''} ${a.name || ''}`;
+  const full = bankInText(text);
+  if (full) return family(full.code);
+  const codes = new Set(BANK_WORDS.filter(({ words }) => words.some((w) => w.test(text))).map(({ bank }) => family(bank.code)));
+  return codes.size === 1 ? [...codes][0] : null;
+}
+
+const sameDigits = (saved, seen) => saved.length >= 3 && (saved.endsWith(seen) || seen.endsWith(saved));
+
+const isCredit = (a) => a.type === 'credit_card';
+
+/** The kind of card an alert is surely about: 'credit', 'debit', or null when it doesn't say. */
+function cardKindOf(d) {
+  if (SENDERS.banks.find((b) => b.code === d.bankCode)?.type === 'card') return 'credit';
+  return d.instrument === 'card' ? cardKind(d.snippet) : null;
+}
+
+/** Pure: false when the message itself rules this account out (a credit card alert, a bank account). */
+export function accountFits(a, d) {
+  const kind = cardKindOf(d);
+  return !kind || isCredit(a) === (kind === 'credit');
 }
 
 /**
  * Pure: the one account in `rows` this alert belongs to, or null. In order:
  * the account digits; then the account the user picked for this bank and
  * digits last time (`learned`); then the only account of that kind at that bank.
- * A card alert prefers credit cards; a card issuer's sender (SBI Card, Amex) is always a card.
+ * The message's own facts come first: a credit card alert is never a bank account, a debit card
+ * alert is never a credit card, and an account known to be at another bank is never picked by digits.
  * `digitsOnly` is for the other account named in a message, which is often at another bank.
  */
 export function resolveAccount(rows, d, learned = null, { digitsOnly = false } = {}) {
   if (!rows?.length) return null;
   const bank = d.bankCode ? SENDERS.banks.find((b) => b.code === d.bankCode) : null;
   const isCard = d.instrument === 'card' || bank?.type === 'card';
-  const words = bankWords(d.bankCode).map((w) => new RegExp(`\\b${escapeRe(w)}\\b`, 'i'));
-  const atBank = (a) => words.some((w) => w.test(`${a.institution || ''} ${a.name || ''}`));
-  const preferCards = (list) => (isCard && list.some((a) => a.type === 'credit_card') ? list.filter((a) => a.type === 'credit_card') : list);
+  const prefer = (list, test) => (list.some(test) ? list.filter(test) : list);
+  const atBank = (a) => {
+    const at = bankOfAccount(a);
+    return Boolean(at && d.bankCode && at === family(d.bankCode));
+  };
+  const elsewhere = (a) => Boolean(bank && bankOfAccount(a) && !atBank(a));
+  const ofKind = (list) => {
+    if (cardKindOf(d)) return list.filter((a) => accountFits(a, d));
+    if (isCard) return prefer(list, isCredit);
+    return d.instrument === 'account' ? prefer(list, (a) => !isCredit(a)) : list;
+  };
 
   if (d.last4) {
-    let hits = preferCards(rows.filter((a) => digitsOf(a).endsWith(d.last4)));
-    if (hits.length > 1 && words.length) {
-      const byBank = hits.filter(atBank);
-      if (byBank.length) hits = byBank;
-    }
+    const hits = prefer(ofKind(rows.filter((a) => sameDigits(digitsOf(a), d.last4) && (digitsOnly || !elsewhere(a)))), atBank);
     if (hits.length === 1) return hits[0].id;
     if (hits.length > 1) return hits.some((a) => a.id === learned) ? learned : null;
   }
   if (digitsOnly) return null;
   if (learned && rows.some((a) => a.id === learned)) return learned;
-  // Accounts saved without digits: the only one of that kind at that bank
-  if (!words.length) return null;
-  let pool = rows.filter((a) => atBank(a) && (!d.last4 || !digitsOf(a)));
-  pool = isCard ? preferCards(pool) : pool.filter((a) => a.type !== 'credit_card');
+  // Accounts saved without digits: the only one of that kind at that bank.
+  // A debit card's digits are never the account's, so they rule nothing out.
+  let pool = rows.filter((a) => atBank(a) && (!d.last4 || cardKindOf(d) === 'debit' || !digitsOf(a)));
+  pool = isCard ? ofKind(pool) : pool.filter((a) => !isCredit(a));
   return pool.length === 1 ? pool[0].id : null;
 }
 
@@ -221,6 +255,11 @@ async function withSuggestions(userId, rows, { models, accounts } = {}) {
     const row = rows[i];
     if (row.status !== 'pending') return r;
     const guess = predictDetection(kinds, row, { accounts: ids });
+    // The model adds to the rules: its own guess never goes against what the message says.
+    // An answer the user gave before for these digits stands.
+    if (guess.account?.from === 'learned' && !accountFits(own.find((a) => a.id === guess.account.label), row)) {
+      guess.account = predictDetection(kinds, row, { accounts: own.filter((a) => accountFits(a, row)).map((a) => a.id) }).account;
+    }
     const kind = guess.kind?.label || null;
     const payment = paymentOf(row, guess.account?.label);
     const shown = { ...r };

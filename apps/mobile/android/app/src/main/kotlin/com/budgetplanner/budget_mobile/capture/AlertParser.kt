@@ -63,12 +63,22 @@ object AlertParser {
     )
     private val FOREIGN = Regex("\\b(usd|eur|gbp|aed|sgd|aud|cad|jpy|chf)\\s*([\\d,]+(?:\\.\\d{1,2})?)", I)
     private val BALANCE = Regex("(?:avl\\.?\\s*bal(?:ance)?|available\\s+bal(?:ance)?|bal(?:ance)?)\\s*(?:is|:|-)?\\s*(?:rs|inr|₹)\\s*[.:]?\\s*(\\d[\\d,]*(?:\\.\\d{1,2})?)", I)
-    private val ACCOUNT = Regex(
-        "\\b(a/c|ac|acct|account|[a-z]*card)\\b(?:\\s*(?:no\\.?|number|ending(?:\\s*(?:with|in))?))?[\\s:]*[x*.]*\\s*(\\d{3,5})\\b",
+    // An account or card word and its number: XX1234, 4375 XXXX XXXX 1234, or a full number.
+    // Amex shows 5 digits; the last 4 are kept. "card 500.00" is an amount, not a number.
+    private val IDENTITY = Regex(
+        "\\b(a/c|acc?|acct|account|[a-z]*card)\\b\\.?(?:\\s*(?:no\\b\\.?|number\\b|(?:ending|ends)\\b(?:\\s*(?:with|in)\\b)?))*[\\s:(-]*" +
+            "(?:\\d{1,6}[ -]?[x*]{2,}(?:[ -][x*]{2,})*[ -]?(\\d{3,5})|\\d{5,14}(\\d{4})|[x*.]*[\\s-]*(\\d{3,5}))\\b(?![.,]\\d)",
         I,
     )
-    // XX1234, **1234, 4XXXXXXXXXXX1234, xxxx xxxx xxxx 1234 (Amex shows 5 digits; the last 4 are kept)
-    private val MASKED = Regex("\\b\\d{0,6}(?:[x*]{2,}[ -]?)+(\\d{3,5})\\b", I)
+
+    // The same number with no account word before it. "******5769@axl" is a UPI id.
+    private val MASKED = Regex("(?<![\\w*])\\d{0,6}[x*]{2,}(?:[ -][x*]{2,})*[ -]?(\\d{3,5})\\b(?!\\S*@)", I)
+    private val PHONE_BEFORE = Regex("\\b(?:mobile|phone)\\D{0,10}$", I)
+    private val NOT_A_NUMBER_BEFORE = Regex("\\b(?:mob(?:ile)?|phone|vpa|upi|ref(?:erence)?)\\D{0,10}$", I)
+    private val DEBIT_CARD_BEFORE = Regex("(?<!credit ?/ ?)\\b(?:debit|atm)[ /-]*$", I)
+    private val DIRECTION_WORD = Regex("\\b(from|by|to|into|in|towards|for)\\b", I)
+    private val ACCOUNT_WORD = Regex("\\b(?:a/c|acc?|acct|(?<!card )account)\\b", I)
+    private val TO_A_CARD = Regex("\\b(?:to|towards|for)\\s+(?:[a-z]+\\s+){0,5}card\\b|\\bcard (?:bill|payment)\\b", I)
     private val TRANSFER = Regex("\\b(neft|imps|rtgs|fund(?:s)? transfer|transferred|self[- ]?transfer|own a/c|own account)\\b", I)
     private val REFERENCE = Regex(
         "\\b(?:upi/[a-z0-9]{2,5}/|upi\\s*ref(?:erence)?(?:\\s*no\\.?)?|upi|ref(?:erence)?(?:\\s*(?:no|number))?\\.?|rrn|utr|txn\\s*id)[\\s.:#-]*([a-z0-9]{6,22})\\b",
@@ -118,7 +128,6 @@ object AlertParser {
     )
     private val HAS_A = Regex("\\bhas an? (debit|credit)\\b", I)
     private val UPI_ID_FIRST = Regex("^\\S+@\\S+\\s+(?=\\S)")
-    private val PHONE_BEFORE = Regex("\\b(?:mobile|phone)\\D{0,10}$", I)
     private val NEAR_BALANCE = Regex("\\b(bal|balance|limit|lmt|avl|available|outstanding)\\b")
     private val HAS_LONG_NUMBER = Regex("\\d{6,}")
     private val NOT_A_PAYEE = Regex("^(your|a/c|ac|acct|account|[a-z]*card)\\b|^[+\\d]|\\b(?:ac|acct|account|[a-z]*card)\\b.*[x*\\d]{2}|^(?:mob(?:ile)? (?:bk|bank(?:ing)?|no|number)|(?:inter)?net ?banking|neft|imps|rtgs|upi|clearing|transfer|using|vpa|rs|inr)\\b", I)
@@ -182,16 +191,60 @@ object AlertParser {
     /** What the money was for, when the message names nobody ("ATM withdrawal"). */
     private fun purposeOf(text: String): String = PURPOSES.firstOrNull { it.first.containsMatchIn(text) }?.second ?: ""
 
-    /** Last digits of a second account in the message ("from A/c XX1234 to A/c XX5678"). */
-    private fun otherAccountDigits(text: String, own: String): String? {
-        val seen = LinkedHashSet<String>()
-        ACCOUNT.findAll(text).forEach { if (!isPhone(text, it)) seen += it.groupValues[2].takeLast(4) }
-        MASKED.findAll(text).forEach { if (!isPhone(text, it)) seen += it.groupValues[1].takeLast(4) }
-        return seen.firstOrNull { it != own }
+    /** An account or card number in the text. [kind] is account, card or debit-card. */
+    private class Identity(val digits: String, val kind: String, val at: Int, val end: Int)
+
+    /** Every account or card number in the text, in order. */
+    private fun identities(text: String): List<Identity> {
+        val found = ArrayList<Identity>()
+        for (m in IDENTITY.findAll(text)) {
+            val before = text.substring(0, m.range.first)
+            if (PHONE_BEFORE.containsMatchIn(before)) continue
+            val kind = when {
+                !m.groupValues[1].endsWith("card", ignoreCase = true) -> "account"
+                DEBIT_CARD_BEFORE.containsMatchIn(before) -> "debit-card"
+                else -> "card"
+            }
+            val digits = m.groupValues.drop(2).first { it.isNotEmpty() }.takeLast(4)
+            found += Identity(digits, kind, m.range.first, m.range.last + 1)
+        }
+        for (m in MASKED.findAll(text)) {
+            val at = m.range.first
+            if (found.any { at >= it.at && at < it.end } || NOT_A_NUMBER_BEFORE.containsMatchIn(text.substring(0, at))) continue
+            val kind = if (CARD_WORD.containsMatchIn(text)) "card" else "account"
+            found += Identity(m.groupValues[1].takeLast(4), kind, at, m.range.last + 1)
+        }
+        return found.sortedBy { it.at }
     }
 
-    /** "linked to mobile no XX3210" */
-    private fun isPhone(text: String, m: MatchResult): Boolean = PHONE_BEFORE.containsMatchIn(text.substring(0, m.range.first))
+    /** The "from", "to" or similar word that leads to this number. */
+    private fun leadWord(text: String, identity: Identity): String =
+        DIRECTION_WORD.findAll(text.substring(maxOf(0, identity.at - 40), identity.at)).lastOrNull()?.groupValues?.get(1)?.lowercase() ?: ""
+
+    /** Which account or card the message is about, and the second one it names, if any. */
+    private fun ownAndOther(head: String, body: String, direction: String): Pair<Identity?, Identity?> {
+        val all = identities(head).ifEmpty { identities(body).take(1) }
+        // A debit card only points at the account it draws from
+        val named = all.filter { it.kind != "debit-card" }.ifEmpty { all }
+        var own = named.firstOrNull() ?: return null to null
+        val away = if (direction == "credit") listOf("from", "by") else listOf("to", "into", "towards")
+        val home = if (direction == "credit") listOf("to", "into", "in") else listOf("from")
+        // "From A/c XX1234 credited to your A/c XX9012": the money came to the second one
+        if (leadWord(head, own) in away) {
+            val first = own
+            own = named.firstOrNull { it.digits != first.digits && leadWord(head, it) in home } ?: first
+        }
+        // "Card XX1234 used at X, billed to A/c XX9012" is a purchase
+        val purchase = own.kind != "account" && direction == "debit" && !TRANSFER.containsMatchIn(body)
+        return own to (if (purchase) null else named.firstOrNull { it.digits != own.digits })
+    }
+
+    /** Card or account when the message gives no number ("on your Pixel Play credit card"). */
+    private fun instrumentInWords(text: String, direction: String): String? = when {
+        ACCOUNT_WORD.containsMatchIn(text) -> "account"
+        !CARD_WORD.containsMatchIn(text) || (direction == "debit" && TO_A_CARD.containsMatchIn(text)) -> null
+        else -> "card"
+    }
 
     private fun firstIndex(re: Regex, text: String): Int = re.find(text)?.range?.first ?: Int.MAX_VALUE
 
@@ -253,17 +306,18 @@ object AlertParser {
         if (FAILED.containsMatchIn(head) && !reversal) return null
 
         val found = findAmount(head) ?: return null
-        val acct = ACCOUNT.find(body)
-        val masked = if (acct == null) MASKED.find(body) else null
         var c = firstIndex(CREDIT, head)
         var d = firstIndex(DEBIT, head)
         if (d == Int.MAX_VALUE && c == Int.MAX_VALUE) d = firstIndex(WEAK_DEBIT, head)
-        if (d == Int.MAX_VALUE && c == Int.MAX_VALUE && (acct != null || masked != null)) {
+        if (d == Int.MAX_VALUE && c == Int.MAX_VALUE && identities(body).isNotEmpty()) {
             d = firstIndex(SHORT_DEBIT, head)
             c = firstIndex(SHORT_CREDIT, head)
         }
         if (d == Int.MAX_VALUE && c == Int.MAX_VALUE) return null
-        val direction = if (reversal && c != Int.MAX_VALUE) "credit" else if (d < c) "debit" else "credit"
+        // "A transaction reversal of Rs.500 has been initiated to your card": only "transaction" reads as a debit
+        val moneyBack = reversal && (c != Int.MAX_VALUE || !DEBIT.containsMatchIn(head))
+        val direction = if (!moneyBack && d < c) "debit" else "credit"
+        val (own, other) = ownAndOther(head, body, direction)
 
         val ref = REFERENCE.find(body)
         val cp = UPI_PAYEE.find(head) ?: CARD_PAYEE.find(head) ?: TIMED_PAYEE.find(head)
@@ -275,18 +329,17 @@ object AlertParser {
         val raw = (cp?.groupValues?.get(1)?.trim() ?: "").replace(UPI_ID_FIRST, "")
         val named = (if (raw.contains('@')) VPA_NAME.find(head)?.groupValues?.get(1)?.trim() else null) ?: raw
         val counterparty = if (named.isNotEmpty() && !NOT_A_PAYEE.containsMatchIn(named)) named.take(60) else purposeOf(head)
-        val last4 = (acct?.groupValues?.get(2) ?: masked?.groupValues?.get(1))?.takeLast(4)
-        val otherLast4 = last4?.let { otherAccountDigits(body, it) }
+        val otherLast4 = other?.digits
 
         return ParsedAlert(
             direction = direction,
             amount = found.amount,
             currency = found.currency,
-            last4 = last4,
-            instrument = when {
-                acct != null -> if (acct.groupValues[1].contains("card", ignoreCase = true)) "card" else "account"
-                masked != null -> if (CARD_WORD.containsMatchIn(body)) "card" else "account"
-                else -> null
+            last4 = own?.digits,
+            instrument = when (own?.kind) {
+                null -> instrumentInWords(head, direction)
+                "account" -> "account"
+                else -> "card"
             },
             reference = ref?.groupValues?.get(1)?.takeIf { HAS_LONG_NUMBER.containsMatchIn(it) },
             counterparty = counterparty,

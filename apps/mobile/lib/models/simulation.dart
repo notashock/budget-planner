@@ -4,6 +4,8 @@
 // (computed by @budget/engine), so web and mobile always show the same numbers.
 // These classes only parse that JSON.
 
+import 'account.dart';
+
 class TimelineEvent {
   final String id;
   final String date;
@@ -189,26 +191,38 @@ class SafeVelocity {
 }
 
 /// Card spending not on a bill yet, and whether today's balance could clear it
-/// (engine's unbilledPayoff, ADR 0083). The wording comes from the engine too.
+/// (engine's unbilledPayoff, ADR 0083).
 class UnbilledCards {
-  const UnbilledCards({required this.amount, required this.status, required this.message, this.dueDate});
+  const UnbilledCards({required this.amount, required this.sources, this.dueDate});
   final int amount;
-  final String status; // free | savings | partial | none
-  final String message;
+  final BillSources sources;
   final String? dueDate;
 
   static UnbilledCards? fromJson(dynamic json) {
     if (json is! Map) return null;
-    final amount = (num.tryParse('${json['amount']}') ?? 0).round();
+    int part(String key) => (num.tryParse('${json[key]}') ?? 0).round();
+    final amount = part('amount');
     if (amount <= 0) return null;
     return UnbilledCards(
       amount: amount,
-      status: '${json['status'] ?? ''}',
-      message: '${json['message'] ?? ''}',
+      sources: (fromFree: part('fromFree'), fromSavings: part('fromSavings') + part('fromMinimum'), shortfall: part('shortfall')),
       dueDate: json['dueDate'] is String ? json['dueDate'] as String : null,
     );
   }
 }
+
+/// One thing the savings are for, and what it still needs (engine's describeSavings, ADR 0108).
+typedef SavingsLine = ({String label, int amount, int remaining});
+
+List<SavingsLine> _savingsLines(dynamic json) => [
+      if (json is List)
+        for (final row in json.whereType<Map>())
+          (
+            label: '${row['label'] ?? ''}',
+            amount: (num.tryParse('${row['amount']}') ?? 0).round(),
+            remaining: (num.tryParse('${row['remaining']}') ?? 0).round(),
+          ),
+    ];
 
 class SimulationResult {
   final int openingBalance;
@@ -246,6 +260,12 @@ class SimulationResult {
   /// The minimum balance the engine used, when it sent one: the month's, or the accounts' own.
   final int? safetyFloor;
 
+  /// The savings today's money covers: all of them, or this account's part. Null from an older server.
+  final int? savings;
+
+  /// What [savings] are for; empty until the server can tell.
+  final List<SavingsLine> savingsFor;
+
   SimulationResult({
     required this.openingBalance,
     required this.closingBalance,
@@ -271,6 +291,8 @@ class SimulationResult {
     this.daysInMonth,
     this.lowestDate,
     this.safetyFloor,
+    this.savings,
+    this.savingsFor = const [],
   });
 
   factory SimulationResult.fromJson(Map<String, dynamic> json) {
@@ -327,6 +349,8 @@ class SimulationResult {
       daysInMonth: json['daysInMonth'] is num ? (json['daysInMonth'] as num).toInt() : null,
       lowestDate: json['lowestDate'] is String && (json['lowestDate'] as String).isNotEmpty ? json['lowestDate'] as String : null,
       safetyFloor: json['safetyFloor'] is num ? (json['safetyFloor'] as num).round() : null,
+      savings: json['savings'] is num ? (json['savings'] as num).round() : null,
+      savingsFor: _savingsLines(json['savingsFor']),
     );
   }
 }

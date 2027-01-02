@@ -128,29 +128,6 @@
   margin-top: 10px;
 }
 
-.unbilled-message {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  margin: 0;
-  padding: 10px 12px;
-  border-radius: var(--radius-md);
-  background: var(--brand-subtle);
-  color: var(--text);
-  font-size: var(--fs-xs);
-  line-height: 1.45;
-}
-
-.unbilled-message svg {
-  color: var(--brand);
-  flex-shrink: 0;
-  margin-top: 1px;
-}
-
-/* A warning keeps the warning colours, whatever the accent */
-.unbilled-notice.is-warn .unbilled-message { background: var(--warn-subtle); color: var(--warn-ink); }
-.unbilled-notice.is-warn .unbilled-message svg { color: inherit; }
-
 /* ---- A card's page ---- */
 .pcard-figures {
   display: flex;
@@ -260,17 +237,6 @@
 }
 .alloc-shortfall { background: var(--bad); }
 
-/* Floor reserve is a neutral "held back" amount: grey + 45° hatch as the
-   secondary encoding (it sits next to green, which some CVD types confuse) */
-.alloc-floor {
-  background-color: var(--border-strong);
-  background-image: repeating-linear-gradient(
-    45deg,
-    var(--text-muted) 0 1.5px,
-    transparent 1.5px 4px
-  );
-}
-
 .alloc-legend {
   list-style: none;
   margin: 0;
@@ -307,6 +273,32 @@
   font-weight: 600;
   color: var(--text);
   white-space: nowrap;
+}
+
+/* What the savings are for, under their name */
+.alloc-legend-wide {
+  grid-column: 1 / -1;
+  flex-wrap: wrap;
+}
+
+.alloc-lines {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 16px;
+  flex-basis: 100%;
+  display: grid;
+  gap: 4px;
+}
+
+.alloc-lines li {
+  display: flex;
+  gap: 12px;
+  color: var(--text-muted);
+}
+
+.alloc-lines li > :first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 /* ---- KPI strip additions ---- */

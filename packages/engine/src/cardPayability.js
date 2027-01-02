@@ -1,10 +1,10 @@
 /**
- * Card Payability Score (ADR 0070): an in-app score, not a bureau credit score.
+ * Card Payability (ADR 0070, 0109): where the money for a card's bills will come from.
  *
- * It answers one question: "Will I be able to pay this card's next bill in full
- * when it is due?" It compares the bill you are heading for (what is already
- * billed and unpaid, plus this cycle's spend projected from your pace and your
- * last bills) with the cash you can safely spare on the due date.
+ * It answers one question: "When this bill is due, can free money pay it, does it eat
+ * into the savings, or is it more than both?" The bill is what is already billed plus this
+ * cycle's spend projected from your pace. The money is worked out for the due date
+ * from the balance, income, expenses, everyday spending and savings (simulation/cards.js).
  *
  * Pure: no dates are read from the clock, all money is in minor units.
  */
@@ -40,17 +40,35 @@ function shortDate(iso) {
 export const PAYABILITY_BANDS = [
   { key: 'comfortable', label: 'Comfortable', min: 85 },
   { key: 'on-track', label: 'On track', min: 65 },
-  { key: 'tight', label: 'Tight', min: 40 },
-  { key: 'over', label: 'Over', min: 0 }
+  { key: 'tight', label: 'Uses savings', min: 40 },
+  { key: 'over', label: 'Short', min: 0 }
 ];
 
-/** Coverage (capacity ÷ bill) to a 0-100 score, before penalties. */
-export function coverageScore(coverage) {
-  if (!Number.isFinite(coverage)) return 100;
-  if (coverage >= 1.5) return Math.min(100, 85 + (coverage - 1.5) * 30);
-  if (coverage >= 1.1) return 65 + ((coverage - 1.1) / 0.4) * 19;
-  if (coverage >= 0.9) return 40 + ((coverage - 0.9) / 0.2) * 24;
-  return Math.max(0, (coverage / 0.9) * 39);
+/** Where the score sits for each answer. The worst of a card's bills speaks for the card. */
+const ZONE = { free: [65, 100], savings: [40, 64], short: [0, 39] };
+const STATUS_LABEL = { free: 'Covered', savings: 'Uses savings', short: 'Short' };
+
+/**
+ * Splits a payment over the money there is: free money first, then savings. What neither covers is short.
+ * @param {{ amount: number, free: number, savings?: number }} p
+ */
+export function coverBill({ amount, free, savings = 0 }) {
+  const bill = Math.max(0, toInt(amount));
+  const fromFree = Math.min(bill, Math.max(0, toInt(free)));
+  const fromSavings = Math.min(bill - fromFree, Math.max(0, toInt(savings)));
+  const shortfall = bill - fromFree - fromSavings;
+  return { fromFree, fromSavings, shortfall, status: shortfall > 0 ? 'short' : fromSavings > 0 ? 'savings' : 'free' };
+}
+
+/** 0-100. The status sets the zone (free 65+, savings 40-64, short under 40); how much is left sets the place in it. */
+export function payabilityScore({ amount, free, savings = 0 }) {
+  const bill = Math.max(0, toInt(amount));
+  if (bill === 0) return 100;
+  const { status, fromFree, fromSavings } = coverBill({ amount, free, savings });
+  if (status === 'short') return ZONE.short[1] * ((fromFree + fromSavings) / bill);
+  if (status === 'savings') return ZONE.savings[1] - 24 * (fromSavings / toInt(savings));
+  const coverage = toInt(free) / bill;
+  return Math.min(100, coverage >= 1.5 ? 85 + (coverage - 1.5) * 30 : 65 + (coverage - 1) * 40);
 }
 
 export function bandFor(score) {
@@ -59,8 +77,8 @@ export function bandFor(score) {
 
 /**
  * Projects this cycle's spend: what is already spent, plus the remaining days at
- * a blended daily rate (60% this cycle's pace, 40% the last bills' pace), plus
- * planned charges on the card before the cycle closes.
+ * a daily rate that leans on the last bills' pace early in the cycle and on this
+ * cycle's own later on, plus planned charges on the card before the cycle closes.
  *
  * @param {object} p
  * @param {number} p.unbilledSoFar - spend on the card since the last statement
@@ -71,12 +89,15 @@ export function bandFor(score) {
  */
 export function projectCycleSpend({ unbilledSoFar = 0, daysElapsed = 1, daysRemaining = 0, history = [], plannedOnCard = 0 }) {
   const spent = Math.max(0, toInt(unbilledSoFar));
-  const currentRate = spent / Math.max(1, daysElapsed);
+  const elapsed = Math.max(1, daysElapsed);
   const past = (history || []).slice(0, 3).filter((h) => toInt(h.cycleDays) > 0);
   const historicalRate = past.length > 0
     ? past.reduce((sum, h) => sum + Math.max(0, toInt(h.newSpend)) / toInt(h.cycleDays), 0) / past.length
     : null;
-  const rate = historicalRate === null ? currentRate : (0.6 * currentRate + 0.4 * historicalRate);
+  // Without past bills, the first days' spending is spread over a week
+  const currentRate = spent / (historicalRate === null ? Math.max(7, elapsed) : elapsed);
+  const weight = elapsed / (elapsed + Math.max(0, toInt(daysRemaining)));
+  const rate = historicalRate === null ? currentRate : weight * currentRate + (1 - weight) * historicalRate;
   const remaining = Math.max(0, toInt(daysRemaining));
   const projected = spent + Math.round(rate * remaining) + Math.max(0, toInt(plannedOnCard));
   return { projected, rate: Math.round(rate), currentRate: Math.round(currentRate), historicalRate: historicalRate === null ? null : Math.round(historicalRate) };
@@ -89,7 +110,10 @@ export function projectCycleSpend({ unbilledSoFar = 0, daysElapsed = 1, daysRema
  * @param {number} p.billedUnpaid - confirmed bill not yet paid
  * @param {number} p.unbilledSoFar - spend since the last statement
  * @param {number} p.projectedCycleSpend - from projectCycleSpend()
- * @param {number} p.capacity - cash you can safely spare on the due date
+ * @param {number} p.capacity - free money on the due date, savings already kept out of it
+ * @param {number} [p.savings=0] - the savings there on that date
+ * @param {Array<{kind:string, amount:number, dueDate:string|null, free:number, savings:number}>} [p.bills] -
+ *   each bill with the money on its own due date; left out, everything is judged on `dueDate`
  * @param {number} p.daysRemaining - days left in the cycle
  * @param {number} [p.plannedOnCard=0]
  * @param {number} [p.creditLimit=0]
@@ -103,6 +127,8 @@ export function scoreCardPayability({
   unbilledSoFar = 0,
   projectedCycleSpend = 0,
   capacity = 0,
+  savings = 0,
+  bills = null,
   daysRemaining = 0,
   plannedOnCard = 0,
   creditLimit = 0,
@@ -112,81 +138,80 @@ export function scoreCardPayability({
   currencySymbol = '₹'
 }) {
   const billed = Math.max(0, toInt(billedUnpaid));
-  const projectedBill = billed + Math.max(0, toInt(projectedCycleSpend));
+  // The next bill is this cycle's spend; compare it with the last bill
+  const nextBill = Math.max(0, toInt(projectedCycleSpend));
+  const projectedBill = billed + nextBill;
   const cap = toInt(capacity);
-  const coverage = projectedBill > 0 ? Math.max(0, cap) / projectedBill : Infinity;
+  const kept = Math.max(0, toInt(savings));
 
-  let score = coverageScore(coverage);
+  const checks = (bills || [{ kind: 'next', amount: projectedBill, dueDate, free: cap, savings: kept }])
+    .filter((b) => toInt(b.amount) > 0)
+    .map((b) => ({ ...b, ...coverBill(b), score: payabilityScore(b) }));
+  const worst = checks.reduce((low, c) => (!low || c.score < low.score ? c : low), null);
+  const status = worst ? worst.status : 'free';
+
+  // Habits move the score inside its zone, never across: they don't change what the money can pay
   const past = (history || []).slice(0, 3);
   const latePayments = past.filter((h) => h.paidLate || h.paidInFull === false).length;
-  score -= 5 * latePayments;
   const limit = Math.max(0, toInt(creditLimit));
-  const utilization = limit > 0 ? Math.max(0, toInt(outstanding)) / limit : null;
-  if (utilization !== null) {
-    if (utilization > 0.8) score -= 10;
-    else if (utilization > 0.5) score -= 5;
-  }
-  score = Math.round(Math.max(0, Math.min(100, score)));
+  const owed = Math.max(0, toInt(outstanding));
+  const utilization = limit > 0 ? owed / limit : null;
+  const marksDown = 5 * latePayments + (utilization > 0.8 ? 10 : utilization > 0.5 ? 5 : 0);
+  const [low, high] = ZONE[status];
+  const score = Math.round(Math.max(low, Math.min(high, (worst ? worst.score : 100) - marksDown)));
   const band = bandFor(score);
 
-  const shortfall = Math.max(0, projectedBill - Math.max(0, cap));
+  // What can still go on the card: until savings are touched, and until they are gone
   const remaining = Math.max(0, toInt(daysRemaining));
-  const room = Math.max(0, cap) - billed - Math.max(0, toInt(unbilledSoFar)) - Math.max(0, toInt(plannedOnCard));
-  const safeCardSpendPerDay = remaining > 0 ? Math.max(0, Math.floor(room / remaining)) : 0;
+  const committed = billed + Math.max(0, toInt(unbilledSoFar)) + Math.max(0, toInt(plannedOnCard));
+  const limitLeft = limit > 0 ? Math.max(0, limit - owed) : Infinity;
+  const leftBeforeSavings = Math.min(limitLeft, Math.max(0, cap - committed));
+  const leftWithSavings = Math.min(limitLeft, Math.max(0, Math.max(0, cap) + kept - committed));
+  const safeCardSpendPerDay = remaining > 0 ? Math.floor(leftBeforeSavings / remaining) : 0;
 
   const previousBill = past.length > 0 ? Math.max(0, toInt(past[0].amount)) : null;
   const averageBill = past.length > 0
     ? Math.round(past.reduce((sum, h) => sum + Math.max(0, toInt(h.amount)), 0) / past.length)
     : null;
-  // The next bill is this cycle's spend; compare it with the last bill
-  const nextBill = Math.max(0, toInt(projectedCycleSpend));
-  const trend = {
-    previousBill,
-    averageBill,
-    nextBill,
-    changeFromPrevious: previousBill === null ? null : nextBill - previousBill
-  };
-
-  const parts = [];
-  if (projectedBill <= 0) {
-    parts.push('Nothing to pay on this card so far.');
-  } else {
-    let lead = `At your current pace this card's ${billed > 0 ? 'next ' : ''}bill will be about ${rupees(nextBill, currencySymbol)}`;
-    if (trend.changeFromPrevious !== null && Math.abs(trend.changeFromPrevious) >= 100) {
-      lead += ` (${rupees(Math.abs(trend.changeFromPrevious), currencySymbol)} ${trend.changeFromPrevious > 0 ? 'more' : 'less'} than last bill)`;
-    }
-    parts.push(`${lead}.`);
-    if (billed > 0) {
-      parts.push(`${rupees(billed, currencySymbol)} is still due on the current bill, so ${rupees(projectedBill, currencySymbol)} in all.`);
-    }
-    parts.push(`${dueDate ? `By ${shortDate(dueDate)}` : 'When it is due'} you'll have about ${rupees(Math.max(0, cap), currencySymbol)} you can safely pay.`);
-    if (shortfall > 0) {
-      parts.push(`You're ${rupees(shortfall, currencySymbol)} over.`);
-    } else {
-      parts.push(`You can pay it in full${coverage >= 1.5 ? ' with room to spare' : ''}.`);
-    }
-    if (remaining > 0) {
-      parts.push(safeCardSpendPerDay > 0
-        ? `Keep card spending under ${rupees(safeCardSpendPerDay, currencySymbol)}/day for the remaining ${remaining} day${remaining === 1 ? '' : 's'} of this cycle to stay payable.`
-        : 'Avoid new spending on this card until the bill is paid.');
-    }
-  }
 
   return {
     score,
     band: band.key,
-    bandLabel: band.label,
+    bandLabel: STATUS_LABEL[status],
+    status,
+    bills: checks.map(({ kind, amount, dueDate: due, fromFree, fromSavings, shortfall, status: state }) => (
+      { kind, amount: toInt(amount), dueDate: due || null, fromFree, fromSavings, shortfall, status: state }
+    )),
     projectedBill,
     capacity: cap,
-    coverage: Number.isFinite(coverage) ? Math.round(coverage * 100) / 100 : null,
-    shortfall,
+    savings: kept,
+    coverage: projectedBill > 0 ? Math.round((Math.max(0, cap) / projectedBill) * 100) / 100 : null,
+    shortfall: worst ? worst.shortfall : 0,
+    leftBeforeSavings,
+    leftWithSavings,
     safeCardSpendPerDay,
     daysRemaining: remaining,
     latePayments,
     utilization: utilization === null ? null : Math.round(utilization * 1000) / 1000,
-    trend,
-    statement: parts.join(' ')
+    trend: {
+      previousBill,
+      averageBill,
+      nextBill,
+      changeFromPrevious: previousBill === null ? null : nextBill - previousBill
+    },
+    // For app versions that show one line of text: the same figures, no advice
+    statement: worst
+      ? [`${worst.kind === 'billed' ? 'Bill' : 'Next bill'} ${rupees(worst.amount, currencySymbol)}${worst.dueDate ? `, ${shortDate(worst.dueDate)}` : ''}`, sourcesLine(worst, currencySymbol)].join(' · ')
+      : 'No bill'
   };
+}
+
+/** "Free money ₹900 · Savings ₹100", leaving out what is zero. */
+function sourcesLine({ fromFree, fromSavings, shortfall }, symbol) {
+  return [['Free money', fromFree], ['Savings', fromSavings], ['Short', shortfall]]
+    .filter(([, v]) => v > 0)
+    .map(([label, v]) => `${label} ${rupees(v, symbol)}`)
+    .join(' · ');
 }
 
 /** The bill owed on a card: the one the user generated. A draft waiting to be generated is unbilled (ADR 0104). */
@@ -237,17 +262,8 @@ export function unbilledPayoff({ unbilled = 0, spare = 0, goalSavings = 0, minim
   const fromMinimum = Math.min(amount - fromFree - fromSavings, kept);
   const shortfall = amount - fromFree - fromSavings - fromMinimum;
   const status = shortfall === 0 ? (fromSavings + fromMinimum > 0 ? 'savings' : 'free') : (shortfall < amount ? 'partial' : 'none');
-  const m = (v) => rupees(v, currencySymbol);
-
-  const message = {
-    free: `Can be paid now, ${m(free - fromFree)} left to spend`,
-    savings: `Can be paid now using ${[
-      fromSavings > 0 && `${m(fromSavings)} of goal savings`,
-      fromMinimum > 0 && `${m(fromMinimum)} of your minimum balance`
-    ].filter(Boolean).join(' and ')}`,
-    partial: `${m(shortfall)} short to pay now${fromSavings + fromMinimum > 0 ? ', even with savings' : ''}`,
-    none: "Can't be paid from your balance now"
-  }[status];
+  // For app versions that show one line of text
+  const message = sourcesLine({ fromFree, fromSavings: fromSavings + fromMinimum, shortfall }, currencySymbol);
   return {
     amount, status, fromFree, fromSavings, fromMinimum, shortfall,
     freeAfter: free - fromFree, savingsAfter: savings - fromSavings, minimumAfter: kept - fromMinimum,

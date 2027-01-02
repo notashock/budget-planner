@@ -108,7 +108,7 @@ describe('SummaryCards components', () => {
       // 20,400 = 5,000 bills + 10,000 kept aside + 5,400 free
       expect(screen.getByText('Upcoming bills')).toBeInTheDocument();
       expect(screen.getByText('₹5,000')).toBeInTheDocument();
-      expect(screen.getByText('Minimum balance')).toBeInTheDocument();
+      expect(screen.getByText('Savings')).toBeInTheDocument();
       expect(screen.getByText('Free to spend')).toBeInTheDocument();
       expect(screen.getByText('₹5,400')).toBeInTheDocument();
       expect(screen.getByRole('img', { name: /Today's balance split/i })).toBeInTheDocument();
@@ -122,27 +122,29 @@ describe('SummaryCards components', () => {
       expect(screen.getByText('Shortfall')).toBeInTheDocument();
     });
 
-    it("sets aside this month's goal share as its own part of the bar", () => {
+    it("counts this month's goal share in the savings, and says what they are for", () => {
       render(
         <CashAllocationBar todayBalance={2040000} committedUpcomingItems={500000} safetyFloor={1000000}
-          goalReserve={200000} freeSurplus={340000} currencySymbol="₹" />
+          goalReserve={200000} freeSurplus={340000} currencySymbol="₹"
+          savingsFor={[{ key: 'emergency', label: 'Emergency fund', amount: 1000000, remaining: 4700000 }, { key: 'goal-1', label: 'Phone', amount: 200000, remaining: 0 }]} />
       );
 
-      // 20,400 = 5,000 bills + 10,000 kept aside + 2,000 goals + 3,400 free
-      expect(screen.getByText('Goal savings')).toBeInTheDocument();
+      // 20,400 = 5,000 bills + 12,000 savings (2,000 for a goal) + 3,400 free
+      expect(screen.getByText('₹12,000')).toBeInTheDocument();
+      expect(screen.getByText('Emergency fund (₹47,000 remaining)')).toBeInTheDocument();
+      expect(screen.getByText('Phone')).toBeInTheDocument();
       expect(screen.getByText('₹2,000')).toBeInTheDocument();
       expect(screen.getByText('₹3,400')).toBeInTheDocument();
     });
   });
 
   describe('UnbilledCardsNotice', () => {
-    it('shows the amount, the due date and what paying it now would cost', () => {
-      const message = 'Can be paid now using ₹4,000 of goal savings';
-      render(<UnbilledCardsNotice unbilled={{ amount: 1600000, status: 'savings', dueDate: '2026-12-08', message }} currencySymbol="₹" />);
+    it('shows the amount, the due date and what could pay it now', () => {
+      render(<UnbilledCardsNotice unbilled={{ amount: 1600000, status: 'savings', dueDate: '2026-12-08', fromFree: 1000000, fromSavings: 400000, fromMinimum: 200000, shortfall: 0 }} currencySymbol="₹" />);
       expect(screen.getByText('₹16,000')).toBeInTheDocument();
       expect(screen.getByText('Due 8 Dec')).toBeInTheDocument();
-      expect(screen.getByText(message)).toBeInTheDocument();
-      expect(screen.getByTestId('unbilled-notice')).toHaveClass('is-warn');
+      expect(screen.getByTestId('unbilled-notice')).toHaveTextContent('Free money₹10,000Savings₹6,000');
+      expect(screen.queryByText('Short')).not.toBeInTheDocument();
     });
 
     it('shows nothing when nothing is unbilled', () => {

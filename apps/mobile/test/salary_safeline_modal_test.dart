@@ -85,7 +85,7 @@ void main() {
     expect(find.text('PAID INTO'), findsOneWidget);
     expect(find.text('HDFC'), findsOneWidget);
     expect(find.text('Monthly salary (₹)'), findsOneWidget);
-    expect(find.text('Minimum balance (₹)'), findsOneWidget);
+    expect(find.text('Savings (₹)'), findsOneWidget);
     expect(find.text('Salary date'), findsOneWidget);
     expect(find.text('Cancel'), findsOneWidget);
     expect(find.byKey(const ValueKey('salary-lock-banner')), findsNothing);
@@ -99,11 +99,11 @@ void main() {
   testWidgets('after the window: locked notice, only the minimum balance changes', (tester) async {
     final budget = await pump(tester, DateTime(2026, 11, 26));
     expect(find.byKey(const ValueKey('salary-lock-banner')), findsOneWidget);
-    expect(find.textContaining('Window closed on 5 Nov. Your minimum balance can still be changed.'), findsOneWidget);
+    expect(find.textContaining('Window closed on 5 Nov. Your savings can still be changed.'), findsOneWidget);
     expect(tester.widget<RowInput>(find.byKey(const ValueKey('salary-amount-input'))).enabled, isFalse);
 
     await tester.enterText(find.byKey(const ValueKey('safeline-floor-input')), '6000');
-    await tester.tap(find.text('Update minimum balance'));
+    await tester.tap(find.text('Update savings'));
     await tester.pump();
     expect(budget.saved, {'floor': 600000});
   });

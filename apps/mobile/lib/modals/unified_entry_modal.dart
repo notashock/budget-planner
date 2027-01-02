@@ -1133,8 +1133,8 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
                           const SizedBox(height: 2),
                           Text(
                             goalRec.feasible
-                                ? 'Leaves ${formatCurrencyWhole(goalRec.savingsBuffer)} above your minimum balance.'
-                                : 'Buying it this month would take you below your minimum balance.',
+                                ? 'Leaves ${formatCurrencyWhole(goalRec.savingsBuffer)} on top of your savings.'
+                                : 'Buying it this month would use up some of your savings.',
                             style: TextStyle(
                               fontSize: 11,
                               color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
@@ -1490,7 +1490,7 @@ class _UnifiedEntryModalState extends State<UnifiedEntryModal> {
         if (isRecurring) SetupRow(label: 'When', child: _buildDayStepper()),
         if (_isSalaryCredit && w?.minimumBalance != null)
           SetupRow(
-            label: 'Minimum balance (${budget.monthInfo?.currencySymbol ?? '₹'})',
+            label: 'Savings (${budget.monthInfo?.currencySymbol ?? '₹'})',
             labelWidth: 180,
             child: _rowInput(_floorCtrl, '0',
                 key: const ValueKey('entry-minimum-balance'),

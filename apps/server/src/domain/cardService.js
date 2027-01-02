@@ -1,4 +1,4 @@
-import { eq, and, or, desc, asc, inArray } from 'drizzle-orm';
+import { eq, and, or, desc, asc, gt, inArray } from 'drizzle-orm';
 import { splitCardDebt } from '@budget/engine';
 import { db, transactional, savepoint } from '../db/index.js';
 import * as s from '../db/schema.js';
@@ -11,6 +11,7 @@ import { safeError } from '../utils/safeError.js';
 import { pad, dateIso, localTime, todayIso } from '../utils/clock.js';
 import { findMonth } from './monthLookup.js';
 import { withOpenCycle } from './openCycle.js';
+import { burnRates } from './burnHistory.js';
 
 /**
  * Credit cards (ADR 0070).
@@ -655,8 +656,8 @@ export const CardService = {
   },
 
   /**
-   * What the simulation needs for each card, plus the next expected income so a
-   * bill due next month can be judged against next month's money.
+   * What the simulation needs for each card, plus what a bill due next month is judged
+   * against: the next expected income, plans saved for later and the past spending pace.
    */
   async getSimulationContext(userId, month) {
     const empty = { creditCards: [], nextIncome: null };
@@ -718,7 +719,21 @@ export const CardService = {
             statements: c.statements || []
           });
         }
-        return { creditCards, nextIncome: await this.nextIncomeAfter(userId, month) };
+        const nextIncome = await this.nextIncomeAfter(userId, month);
+        // Only the running period says what will pay a bill
+        if (creditCards.length === 0 || today < monthStart || today > monthEnd) return { creditCards, nextIncome };
+        const order = (m) => Number(m.year) * 12 + Number(m.month);
+        const prior = userMonths.filter((m) => order(m) < monthIdx).sort((a, b) => order(b) - order(a)).slice(0, 3);
+        const isAhead = and(inArray(s.transactions.status, ['planned', 'scheduled']), gt(s.transactions.date, monthEnd));
+        const rows = await db.query.transactions.findMany({
+          where: and(
+            eq(s.transactions.userId, userId),
+            prior.length > 0 ? or(isAhead, inArray(s.transactions.monthId, prior.map((m) => m.id))) : isAhead
+          )
+        });
+        const plannedAhead = rows.filter((t) => ['planned', 'scheduled'].includes(t.status) && t.date > monthEnd);
+        const cashPaceHistory = burnRates(prior, rows, cards.map((c) => c.id));
+        return { creditCards, nextIncome, plannedAhead: serialize(plannedAhead), cashPaceHistory };
       });
     } catch (err) {
       console.warn('[Simulation] Could not load credit cards:', safeError(err).message || safeError(err));

@@ -863,7 +863,7 @@ export function UnifiedEntryModal({
       if (rec?.recommendedDate) {
         setDate(rec.recommendedDate);
       } else {
-        setFormError(rec?.explanation || 'No safe date this month keeps you above your minimum balance.');
+        setFormError(rec?.explanation || 'No safe date this month leaves your savings untouched.');
       }
     } catch {
       setFormError('Could not work out a date just now, so the date is unchanged. Try again or pick one.');

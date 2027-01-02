@@ -6,6 +6,7 @@ import 'package:budget_mobile/modals/unified_entry_modal.dart';
 import 'package:budget_mobile/providers/budget_provider.dart';
 import 'package:budget_mobile/screens/accounts_screen.dart';
 import 'package:budget_mobile/screens/plan_screen.dart';
+import 'package:budget_mobile/theme/app_palette.dart';
 import 'package:budget_mobile/widgets/cards_section.dart';
 import 'package:budget_mobile/widgets/held_lent_section.dart';
 import 'package:flutter/material.dart';
@@ -49,6 +50,24 @@ void main() {
       };
 
   group('People', () {
+    testWidgets('the amount held for a person is in the picked accent', (tester) async {
+      const accent = Color(0xFFA3188A);
+      final fb = FixtureBudget();
+      final budget = (await tester.runAsync(() => fb.load(edit: raviEntries)))!;
+      await tester.pumpWidget(ChangeNotifierProvider.value(
+        value: budget,
+        child: MaterialApp(
+          theme: ThemeData(extensions: [AppPalette.light.copyWith(accent: accent)]),
+          home: const Scaffold(body: SingleChildScrollView(child: HeldLentSection())),
+        ),
+      ));
+      await settle(tester);
+
+      final row = find.byKey(const ValueKey('person-$ravi'));
+      final amount = tester.widget<Text>(find.descendant(of: row, matching: find.textContaining('₹')).last);
+      expect(amount.style?.color, accent);
+    });
+
     testWidgets('an open person lists their entries, with Edit details and Delete person in the menu', (tester) async {
       final fb = FixtureBudget();
       final budget = (await tester.runAsync(() => fb.load(edit: raviEntries)))!;
