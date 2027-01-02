@@ -6,7 +6,9 @@ import { ConfirmProvider } from './components/ui/ConfirmDialog.jsx';
 import '@fontsource-variable/inter/wght.css';
 import './styles/index.css';
 import { listenForChips } from './utils/chipTouch.js';
+import { listenForPresses } from './utils/pressHaptics.js';
 
+listenForPresses();
 listenForChips();
 
 const legalDoc = legalDocFor(window.location.pathname);

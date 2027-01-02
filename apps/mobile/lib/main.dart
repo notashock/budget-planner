@@ -29,6 +29,7 @@ import 'widgets/load_error_banner.dart';
 import 'widgets/sync_strip.dart';
 import 'widgets/app_lock_gate.dart';
 import 'widgets/motion.dart';
+import 'widgets/press_tick.dart';
 import 'widgets/tab_states.dart';
 
 void main() async {
@@ -149,7 +150,7 @@ class _BudgetMobileAppState extends State<BudgetMobileApp>
           value: _systemBars(Theme.of(context).brightness),
           child: AppLockGate(
             signedIn: authProvider.isAuthenticated,
-            child: child ?? const SizedBox.shrink(),
+            child: PressTick(child: child ?? const SizedBox.shrink()),
           ),
         ),
         // Signing out shows it too; signing in must not, or the form starts over.
@@ -267,7 +268,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     // The dock floats over the content (extendBody), so lists scroll under
     // its blur; Scaffold passes its height to them as bottom padding.
     // One blur of the page for the header and the dock, not one each.
-    return BackdropGroup(child: Scaffold(
+    // Back on any tab goes to Plan; only Plan's own Back leaves the app. Sheets
+    // and pages over a tab are routes of their own and close first.
+    return PopScope(canPop: _currentIndex == 0, onPopInvokedWithResult: (didPop, _) => didPop ? null : _showTab(0), child: BackdropGroup(child: Scaffold(
       extendBody: true,
       body: Column(
         children: [
@@ -290,7 +293,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                 removeTop: true,
                 child: AddButtonScroll(
                   visible: _addVisible,
-                  child: TabFade(index: _currentIndex, children: _screens),
+                  child: TabPour(index: _currentIndex, children: _screens),
                 ),
               ),
             ),
@@ -304,7 +307,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         index: _currentIndex,
         onTab: _showTab,
       ),
-    ));
+    )));
   }
 }
 

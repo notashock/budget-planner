@@ -1,8 +1,8 @@
 /**
- * Haptics on phones that have them in the browser (Android Chrome). Few on
- * purpose, as in the Android app: something saved, something refused, and a tick
- * for a choice made in a form or a switcher.
- * Opening a menu or a card, the dock's tabs and loading stay silent.
+ * Haptics on phones that have them in the browser (Android Chrome), as in the
+ * Android app: a light tick for every press (pressHaptics.js) and for a choice
+ * made by dragging, and a feel of their own for something saved or refused.
+ * Loading and scrolling stay silent.
  */
 const play = (pattern) => {
   try {

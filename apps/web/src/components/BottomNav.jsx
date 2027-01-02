@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { PlusIcon, ZapIcon } from './Icons.jsx';
+import { LiquidDrop } from './LiquidDrop.jsx';
+import { useDockSwipe } from '../hooks/useDockSwipe.js';
 import { NAV_TABS } from './AppSidebar.jsx';
 import { isSettling, isViewing, leaveView, onViewingChange } from '../utils/viewing.js';
 
@@ -52,6 +54,7 @@ export function BottomNav({
 }) {
   const activeSlot = NAV_TABS.findIndex((tab) => tab.id === activeTab);
   const addShown = useShownWhileScrolling(activeTab);
+  const { drag, handlers } = useDockSwipe(activeSlot, NAV_TABS.length, (i) => onSelectTab(NAV_TABS[i].id));
   const youVisible = activeTab === 'plan';
 
   return (
@@ -80,24 +83,22 @@ export function BottomNav({
         </button>
       )}
       <div className="dock-row">
-        <nav className="bottom-nav" aria-label="Tabs">
-          <span
-            className="dock-indicator"
-            aria-hidden="true"
-            style={{ '--dock-slots': NAV_TABS.length, '--dock-slot': Math.max(activeSlot, 0), opacity: activeSlot < 0 ? 0 : 1 }}
-          />
-          {NAV_TABS.map((tab) => {
+        <nav className="bottom-nav" aria-label="Tabs" {...handlers}>
+          <LiquidDrop slot={Math.max(drag ?? activeSlot, 0)} slots={NAV_TABS.length} hidden={activeSlot < 0} />
+          {NAV_TABS.map((tab, i) => {
             const isActive = activeTab === tab.id;
+            // The icon the drop is over is the lit one
+            const lit = drag === null ? isActive : Math.round(drag) === i;
             return (
               <button
                 key={tab.id}
                 type="button"
-                className={`nav-tab ${isActive ? 'active' : ''}`}
+                className={`nav-tab ${lit ? 'active' : ''}`}
                 aria-current={isActive ? 'page' : undefined}
                 title={tab.label}
                 onClick={() => onSelectTab(tab.id)}
               >
-                <tab.Icon size={22} color="currentColor" strokeWidth={isActive ? 2.3 : 1.9} />
+                <tab.Icon size={22} color="currentColor" strokeWidth={lit ? 2.3 : 1.9} />
                 <span className="sr-only">{tab.label}</span>
               </button>
             );

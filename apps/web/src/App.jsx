@@ -35,6 +35,7 @@ import {
   writeCachedAccountSimulations
 } from './utils/userScope.js';
 import { haptics } from './utils/haptics.js';
+import { pourScreen } from './utils/liquid.js';
 import { localTodayIso } from './utils/localDate.js';
 
 // Code that the first screen does not need loads in its own chunk: the entry
@@ -151,8 +152,9 @@ export default function App() {
   const setTab = (tab) => {
     const place = (id) => NAV_TABS.findIndex((t) => t.id === id);
     tabScrollRef.current[activeTab] = window.scrollY;
-    tabDirRef.current = Math.sign(place(tab) - place(activeTab));
-    showTab(tab);
+    const dir = Math.sign(place(tab) - place(activeTab));
+    tabDirRef.current = dir;
+    pourScreen(dir, () => showTab(tab));
   };
   const shownTabRef = useRef(activeTab);
   useLayoutEffect(() => {
@@ -160,19 +162,11 @@ export default function App() {
     shownTabRef.current = activeTab;
     document.documentElement.scrollTop = tabScrollRef.current[activeTab] ?? 0;
   }, [activeTab]);
-  // Back returns to the tab you came from; each tab is remembered once
-  const [pastTabs, setPastTabs] = useState([]);
   const setActiveTab = (tab) => {
-    if (tab === activeTab) return;
-    setPastTabs((past) => [...past.filter((t) => t !== tab && t !== activeTab), activeTab]);
-    setTab(tab);
+    if (tab !== activeTab) setTab(tab);
   };
-  useBackLayer(pastTabs.length > 0, () => {
-    setTab(pastTabs[pastTabs.length - 1]);
-    setPastTabs(pastTabs.slice(0, -1));
-    return pastTabs.length === 1; // more tabs to go back through: keep catching Back
-  });
-
+  // Back on any tab goes to Plan; only Plan's own Back leaves the app
+  useBackLayer(activeTab !== 'plan', () => setTab('plan'));
 
   // Modals state
   const [unifiedEntryOpen, setUnifiedEntryOpen] = useState(false);

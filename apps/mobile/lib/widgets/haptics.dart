@@ -1,8 +1,9 @@
 import 'package:flutter/services.dart';
 
-/// The app's haptics. Few on purpose: a gesture reaching the point where
-/// letting go acts, something saved, something refused, and a tick for a choice
-/// made in a form or a switcher. Opening a menu or a card, the dock's tabs and loading stay silent.
+/// The app's haptics: a light tick for every press (press_tick.dart) and for a
+/// choice made by dragging, and a feel of their own for a gesture reaching the
+/// point where letting go acts, something saved and something refused. Loading
+/// and scrolling stay silent.
 ///
 /// Android has a feel of its own for each (MainActivity.kt); older versions
 /// fall back to Flutter's nearest one.
@@ -21,7 +22,11 @@ abstract final class Haptics {
   /// It could not be done.
   static void reject() => _play('reject', HapticFeedback.heavyImpact);
 
+  /// How many have been played: a press stays quiet when what it did has already been felt.
+  static int played = 0;
+
   static Future<void> _play(String kind, Future<void> Function() fallback) async {
+    played++;
     try {
       if (await _channel.invokeMethod<bool>('perform', kind) == true) return;
     } on PlatformException {
