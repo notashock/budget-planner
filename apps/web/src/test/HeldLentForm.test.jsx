@@ -41,6 +41,21 @@ describe('HeldLentForm', () => {
     expect(onSaved).toHaveBeenCalled();
   });
 
+  it.each([
+    ['a passed date is not reused', { expectedSettleDate: '2020-01-01' }, null],
+    ['a settled person starts without a date', { outstanding: 0, status: 'settled', expectedSettleDate: '2099-01-10' }, null],
+    ['a date still ahead is kept', { expectedSettleDate: '2099-01-10' }, '2099-01-10']
+  ])('holding more for someone: %s', async (_, fund, sent) => {
+    api.getPersonFunds.mockResolvedValue({ funds: [{ ...ravi, ...fund }], totals: { held: 200000, lent: 0 } });
+    api.addPersonFundEntry.mockResolvedValue({ id: 't1' });
+    render(<HeldLentForm bankAccounts={[bank]} initialAction="hold" onSaved={() => {}} />);
+    fireEvent.click(await screen.findByText('Ravi'));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'No date' }).classList.contains('is-selected')).toBe(sent === null));
+    fireEvent.change(screen.getByLabelText(/Amount/), { target: { value: '100' } });
+    fireEvent.submit(screen.getByTestId('held-lent-form'));
+    await waitFor(() => expect(api.addPersonFundEntry).toHaveBeenCalledWith('f1', expect.objectContaining({ flow: 'in', expectedSettleDate: sent })));
+  });
+
   it('logs a return against someone and blocks returning more than is held', async () => {
     api.getPersonFunds.mockResolvedValue({ funds: [ravi], totals: { held: 200000, lent: 0 } });
     api.addPersonFundEntry.mockResolvedValue({ id: 't1' });

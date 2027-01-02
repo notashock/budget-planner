@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:budget_mobile/modals/held_lent_modal.dart';
 import 'package:budget_mobile/providers/budget_provider.dart';
 import 'package:budget_mobile/widgets/choice_rail.dart';
@@ -72,6 +74,33 @@ void main() {
     await tester.pump();
     expect(due(), isNull);
   });
+
+  for (final (name, outstanding, date, kept) in [
+    ('a passed return date is not reused', 5000, '2020-01-01', false),
+    ('a settled person starts without a date', 0, '2099-01-10', false),
+    ('a return date still ahead is kept', 5000, '2099-01-10', true),
+  ]) {
+    testWidgets('more money for someone: $name', (tester) async {
+      final fb = FixtureBudget();
+      final budget = (await tester.runAsync(() => fb.load(edit: (f) {
+        for (final fund in (f['person_funds']['funds'] as List).cast<Map<String, dynamic>>()) {
+          fund['outstanding'] = outstanding;
+          fund['expectedSettleDate'] = date;
+        }
+      })))!;
+      await pumpForm(tester, budget, action: 'hold', account: main);
+      await tester.enterText(find.byKey(const ValueKey('hl-amount')), '10');
+      await tester.ensureVisible(find.text('Receive to hold'));
+      await tester.tap(find.text('Receive to hold'));
+      for (var i = 0; i < 4; i++) {
+        await tester.pump();
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+      }
+      final sent = jsonDecode(fb.requests.lastWhere((r) => r.method == 'POST' && r.url.path.endsWith('/entries')).body) as Map;
+      expect(sent.containsKey('expectedSettleDate'), isTrue);
+      expect(sent['expectedSettleDate'], kept ? date : isNull);
+    });
+  }
 
   testWidgets('picking an account is one tap on its chip', (tester) async {
     final budget = (await tester.runAsync(FixtureBudget().load))!;

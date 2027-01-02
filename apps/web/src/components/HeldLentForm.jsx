@@ -142,6 +142,12 @@ export function HeldLentForm({
   const selectedFund = funds.find((f) => String(f.id) === String(fundId)) || null;
   const outstanding = selectedFund ? selectedFund.outstanding : 0;
 
+  // More money for someone keeps the date already agreed; one that has passed, or was for settled money, is not reused
+  const agreedDate = startsNew && outstanding > 0 && selectedFund.expectedSettleDate >= todayIso() ? selectedFund.expectedSettleDate : '';
+  useEffect(() => {
+    setExpectedDate(agreedDate);
+  }, [agreedDate, fundId, current.direction]);
+
   // A return (or repayment) goes back through the account the money sits in, so
   // default to it. Taking it from another account lowers that account instead.
   const findAccount = (id) => {
@@ -240,12 +246,9 @@ export function HeldLentForm({
           date,
           accountId: accountId || undefined,
           note,
-          ...monthRef
+          ...monthRef,
+          expectedSettleDate: startsNew ? expectedDate || null : undefined
         });
-        // Lending more / holding more can set or move the expected date
-        if (startsNew && expectedDate && typeof api.updatePersonFund === 'function') {
-          await api.updatePersonFund(fundId, { expectedSettleDate: expectedDate });
-        }
       }
       rememberChoice('person', current.key);
       onSaved?.(saved);
