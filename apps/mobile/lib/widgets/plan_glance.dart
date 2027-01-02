@@ -6,7 +6,6 @@ import '../engine/engine.dart';
 import '../engine/plan_insights.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_typography.dart';
-import 'card_payability.dart';
 import 'min_tap.dart';
 import 'springs.dart';
 import 'web_icons.dart';
@@ -362,8 +361,7 @@ class SplitBar extends StatelessWidget {
 }
 
 /// web's UnbilledCardsNotice: card spending not on a bill yet (ADR 0083). Never
-/// part of today's money; it shows what today's balance could clear it from.
-/// Sits inside [DueSoonCard].
+/// part of today's money. Sits inside [DueSoonCard].
 class UnbilledCardsNotice extends StatelessWidget {
   const UnbilledCardsNotice({super.key, required this.unbilled, required this.currencySymbol});
   final UnbilledCards unbilled;
@@ -385,8 +383,6 @@ class UnbilledCardsNotice extends StatelessWidget {
           Text('Due ${formatDisplayDate(unbilled.dueDate!, includeWeekday: false)}',
               style: AppTypography.inter(fontSize: 12, color: p.textMuted)),
         ],
-        const SizedBox(height: 10),
-        PaySources(sources: unbilled.sources, currencySymbol: currencySymbol),
       ],
     );
   }
