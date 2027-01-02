@@ -214,6 +214,10 @@ class UnbilledCards {
 /// One thing the savings are for, and what it still needs (engine's describeSavings, ADR 0108).
 typedef SavingsLine = ({String label, int amount, int remaining});
 
+/// The one thing the savings are for now, as the engine's getSavingsReason: the first that still needs a
+/// rupee or more, or null when nothing does.
+SavingsLine? savingsReason(List<SavingsLine> lines) => lines.where((l) => l.remaining >= 100).firstOrNull;
+
 List<SavingsLine> _savingsLines(dynamic json) => [
       if (json is List)
         for (final row in json.whereType<Map>())

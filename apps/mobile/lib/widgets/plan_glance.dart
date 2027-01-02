@@ -198,7 +198,7 @@ class CashAllocationBar extends StatelessWidget {
   /// Listed after what is owed on cards, but not in the bar: it is not owed yet (ADR 0111).
   final int cardPlanned;
 
-  /// What the savings are for, listed under them (ADR 0108).
+  /// What the savings can be for, in order: they are named with the first that still needs money (ADR 0115).
   final List<SavingsLine> savingsFor;
   final String currencySymbol;
 
@@ -207,8 +207,8 @@ class CashAllocationBar extends StatelessWidget {
     if (allocation.total <= 0) return const SizedBox.shrink();
     int of(String key) => allocation.segments.where((s) => s.key == key).firstOrNull?.amount ?? 0;
     final savings = of('floor') + of('goals');
-    SplitPart part(String key, int amount, [List<SavingsLine> lines = const []]) =>
-        (key: key, label: _segmentLabels[key]!, amount: amount, lines: lines);
+    final reason = savingsReason(savingsFor);
+    SplitPart part(String key, int amount, [String? note]) => (key: key, label: _segmentLabels[key]!, amount: amount, note: note);
     return SplitBar(
       title: "After today's bills",
       name: "Today's balance split",
@@ -217,7 +217,7 @@ class CashAllocationBar extends StatelessWidget {
         for (final key in const ['committed', 'held', 'cards'])
           if (of(key) > 0) part(key, of(key)),
         if (cardPlanned > 0) part('planned', cardPlanned),
-        if (savings > 0) part('savings', savings, savingsFor),
+        if (savings > 0) part('savings', savings, reason == null ? null : '${reason.label} remaining ${_wholeDown(reason.remaining, currencySymbol)}'),
         for (final key in const ['free', 'shortfall'])
           if (of(key) > 0) part(key, of(key)),
       ],
@@ -229,8 +229,11 @@ class CashAllocationBar extends StatelessWidget {
   }
 }
 
-/// `key` picks the colour and pattern ('planned' is only listed, not in the bar); `lines` are listed under the part.
-typedef SplitPart = ({String key, String label, int amount, List<SavingsLine> lines});
+/// `key` picks the colour and pattern ('planned' is only listed, not in the bar); `note` follows the name in brackets.
+typedef SplitPart = ({String key, String label, int amount, String? note});
+
+/// Rounded down, as on web: never show more than there is.
+String _wholeDown(int v, String symbol) => formatCurrencyWhole((v / 100).floor() * 100, symbol: symbol);
 
 /// An amount as a bar of its parts, each named with its amount below (web's SplitBar), under a line.
 class SplitBar extends StatelessWidget {
@@ -281,10 +284,10 @@ class SplitBar extends StatelessWidget {
     final p = context.palette;
     final inBar = [for (final s in parts) if (s.key != 'planned') s];
     final sum = inBar.fold(0, (all, s) => all + s.amount);
-    // Rounded down, as on web: never show more than there is
-    String money(int v) => formatCurrencyWhole((v / 100).floor() * 100, symbol: currencySymbol);
+    String money(int v) => _wholeDown(v, currencySymbol);
+    String named(SplitPart s) => s.note == null ? s.label : '${s.label} (${s.note})';
     final summary = inBar
-        .map((s) => '${s.label} ${money(s.amount)} (${(s.amount / sum * 100).round()}%)')
+        .map((s) => '${named(s)} ${money(s.amount)} (${(s.amount / sum * 100).round()}%)')
         .join(', ');
     final split = Container(
       margin: const EdgeInsets.symmetric(horizontal: 14),
@@ -328,25 +331,12 @@ class SplitBar extends StatelessWidget {
                       borderRadius: BorderRadius.circular(3),
                       child: _swatch(p, s.key, const BoxConstraints.tightFor(width: 10, height: 10))),
                   const SizedBox(width: 6),
-                  Expanded(child: Text(s.label, style: _inter(12, FontWeight.w400, p.textSecondary))),
+                  Expanded(child: Text(named(s), style: _inter(12, FontWeight.w400, p.textSecondary))),
+                  const SizedBox(width: 12),
                   Text(money(s.amount), style: _inter(12, FontWeight.w600, p.text)),
                 ]),
               ),
             ),
-            for (final line in s.lines)
-              Padding(
-                padding: const EdgeInsets.only(top: 4, left: 16),
-                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Expanded(
-                    child: Text(
-                      line.remaining > 0 ? '${line.label} (${money(line.remaining)} remaining)' : line.label,
-                      style: _inter(12, FontWeight.w400, p.textMuted),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Text(money(line.amount), style: _inter(12, FontWeight.w600, p.text)),
-                ]),
-              ),
           ],
         ],
       ),

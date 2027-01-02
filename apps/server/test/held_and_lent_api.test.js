@@ -228,6 +228,32 @@ describe('Held & Lent money API', () => {
     expect(res.body.data.id).toBe(heldId);
   });
 
+  // 31 Dec 2026: new money on a settled record showed the return date of the money before it
+  it('new money never takes an old return date, and the date is optional', async () => {
+    const entry = async (id, body) => {
+      const res = await request(app).post(`/api/v1/person-funds/${id}/entries`).set(auth).send({ date: day1, accountId, ...body });
+      expect(res.status).toBe(201);
+      return (await request(app).get(`/api/v1/person-funds/${id}`).set(auth)).body.data;
+    };
+    const hold = async (body) => (await request(app).post('/api/v1/person-funds').set(auth)
+      .send({ personName: 'Kiran', direction: 'held', date: day1, accountId, ...body })).body.data;
+
+    const { id, expectedSettleDate } = await hold({ amount: 1000, expectedSettleDate: '2099-01-10' });
+    expect(expectedSettleDate).toBe('2099-01-10');
+    expect((await entry(id, { flow: 'in', amount: 1100 })).expectedSettleDate, 'a date still ahead stays').toBe('2099-01-10');
+    expect((await entry(id, { flow: 'in', amount: 1200, expectedSettleDate: null })).expectedSettleDate, 'No date clears it').toBeNull();
+    expect((await hold({ amount: 1300, expectedSettleDate: '2099-02-01' })).expectedSettleDate, 'a known person takes the new date').toBe('2099-02-01');
+
+    const settled = await entry(id, { flow: 'out', amount: 4600 });
+    expect(settled.status).toBe('settled');
+    expect((await entry(id, { flow: 'in', amount: 1400 })).expectedSettleDate, 'settled money leaves no date behind').toBeNull();
+
+    await db.update(s.personFunds).set({ expectedSettleDate: '2020-01-01' }).where(eq(s.personFunds.id, id));
+    expect((await entry(id, { flow: 'out', amount: 100 })).expectedSettleDate, 'giving some back changes no date').toBe('2020-01-01');
+    expect((await entry(id, { flow: 'in', amount: 1500 })).expectedSettleDate, 'a passed date is dropped').toBeNull();
+    await request(app).delete(`/api/v1/person-funds/${id}?withEntries=true`).set(auth);
+  });
+
   it('moving the same entry to a person twice only moves it once', async () => {
     const income = await request(app)
       .post(`/api/months/${year}/${month}/transactions`)

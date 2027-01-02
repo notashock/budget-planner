@@ -29,7 +29,8 @@ export function splitSavings({ total = 0, accounts = [] }) {
 }
 
 /**
- * What the savings are for, in order: the emergency fund until it is full, then the goals, soonest first.
+ * What the savings are for, in order: the emergency fund until it is full, then the goals by priority
+ * (0 is the highest), soonest first.
  * `remaining` is what each still needs. Null until the fund can be sized.
  * @param {object} p
  * @param {number} p.floorReserve - the month's savings covered by today's money
@@ -51,7 +52,7 @@ export function describeSavings({ floorReserve = 0, goalSavings = 0, fund = null
   let rest = pos(floorReserve) - inFund;
   const rows = [{ key: 'emergency', label: 'Emergency fund', amount: inFund, remaining: pos(fund.left) }];
   getReservingGoals(goals)
-    .sort((a, b) => String(a.targetDate || '9999').localeCompare(String(b.targetDate || '9999')))
+    .sort((a, b) => (Number(a.priority) || 0) - (Number(b.priority) || 0) || String(a.targetDate || '9999').localeCompare(String(b.targetDate || '9999')))
     .forEach((goal) => {
       const target = pos(goal.targetAmount);
       const own = reserved.get(goal) || 0;
@@ -61,6 +62,17 @@ export function describeSavings({ floorReserve = 0, goalSavings = 0, fund = null
     });
   if (rest > 0) rows.push({ key: 'other', label: 'Other savings', amount: rest, remaining: 0 });
   return rows.filter((r) => r.amount > 0 || r.remaining > 0);
+}
+
+/**
+ * The one thing the savings are for now: the first row that still needs money, or null when nothing does
+ * (ADR 0115). Less than a rupee missing counts as reached.
+ * @param {Array|null} rows - describeSavings' answer
+ * @returns {{ label: string, remaining: number }|null}
+ */
+export function getSavingsReason(rows) {
+  const next = (rows || []).find((r) => r.remaining >= RUPEE);
+  return next ? { label: next.label, remaining: next.remaining } : null;
 }
 
 /**
