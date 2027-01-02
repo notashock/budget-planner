@@ -682,7 +682,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
           title: title,
           tags: [
             if (tx.origin == TxOrigin.goal) RowTag('Goal', ink: const Color(0xFF8B5CF6), fill: const Color(0x1A8B5CF6)),
-            if (passTag != null) RowTag(passTag, ink: p.accent, fill: p.accent.withValues(alpha: 0.1)),
+            if (passTag != null) RowTag(passTag, ink: p.indigo, fill: p.indigo.withValues(alpha: 0.1)),
             ?RowTag.refunds(links.refundsOf(tx)),
             if (RefundLinks.isLinked(tx))
               RowTag('Refund for ${links.spendOf(tx)?.name ?? 'an earlier spend'}'),
