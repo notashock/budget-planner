@@ -34,7 +34,29 @@ describe('Bank email -> detection (ADR 0105)', () => {
       .toMatchObject({ direction: 'credit', amount: 200000, last4: '1234', reference: '634500001111' });
   });
 
+  // The wording HDFC uses today, with made-up names and numbers
+  it('reads a card named above the payment', () => {
+    expect(read({ subject: 'Recent activity update on your Pixel Play Credit Card!', html: 'Dear Customer,<br><br>Greetings from HDFC Bank!<br><br>Thank you for using your HDFC Bank Pixel Play Credit Card ending with 4477.<br><br>We noticed a transaction of Rs. 249.00 at shop.rzp@hdfcbank on 25/12/26 at 22:08.<br><br>If this transaction was not done by you, please act quickly. To Block Your Pixel Credit Card' }))
+      .toMatchObject({ direction: 'debit', amount: 24900, last4: '4477', instrument: 'card', counterparty: 'shop.rzp@hdfcbank', isTransfer: false });
+  });
+
+  it('reads a card bill payment that gives no card number', () => {
+    expect(read({ subject: 'Pixel Credit Card Payment received!', text: 'Dear Customer, We have received payment of INR 7759.30 on your Pixel Play credit card on 18/12/26 04:56. Sincerely, Pixel Play Credit Card' }))
+      .toMatchObject({ direction: 'credit', amount: 775930, last4: null, instrument: 'card' });
+  });
+
+  it('reads a reversal to a card as money back', () => {
+    expect(read({ subject: 'Refund has been credited to your PIXEL Credit Card', html: 'A transaction reversal of Rs. 1260.24 has been initiated to your HDFC Bank PIXEL Credit Card ending with 4477.<br>From Merchant: BOOK MY SHOW<br>Date &amp; Time: 21/12/26 12:26<br>Please allow up to 48 hours for the reversal to reflect in your credit card statement.' }))
+      .toMatchObject({ direction: 'credit', amount: 126024, last4: '4477', instrument: 'card', counterparty: 'BOOK MY SHOW' });
+  });
+
+  it('reads a UPI credit with its sender, and a hidden UPI id as no account', () => {
+    expect(read({ subject: 'View: Account update for your HDFC Bank A/c', text: "We're writing to inform you that Rs.1000.00 has been successfully credited to your HDFC Bank account ending in 1234. Transaction Details: a. Date: 18-12-26 b. Sender: Ravi Kumar (VPA: ******4958@ybl) c. UPI Reference No.: 638377322233 Need Help?" }))
+      .toMatchObject({ direction: 'credit', last4: '1234', instrument: 'account', otherLast4: null, counterparty: 'Ravi Kumar', reference: '638377322233' });
+  });
+
   it.each([
+    ['a voucher advert', { subject: 'For you', text: 'Get voucher of Rs. 250 on spends of Rs. 7541 using your Pixel Credit Card 4477 Claim Voucher' }],
     ['a one-time password', { subject: 'Your code', text: 'OTP is 123456 for a transaction of Rs 500.00 at AMAZON on card ending 1234.' }],
     ['an OTP named only in the subject', { subject: 'OTP for your transaction', text: 'Use 123456. Transaction of Rs 500.00 at AMAZON on card ending 1234.' }],
     ['a statement', { subject: 'Your credit card statement', text: 'Payment of Rs 5,000.00 received on card ending 1234. Total due Rs 0.' }],
