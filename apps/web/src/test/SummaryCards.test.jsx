@@ -128,7 +128,7 @@ describe('SummaryCards components', () => {
       expect(screen.getByText('Shortfall')).toBeInTheDocument();
     });
 
-    it("counts this month's goal share in the savings, and says what they are for", () => {
+    it("counts this month's goal share in the savings, and says the one thing they are for", () => {
       render(
         <CashAllocationBar todayBalance={2040000} committedUpcomingItems={500000} safetyFloor={1000000}
           goalReserve={200000} freeSurplus={340000} currencySymbol="₹"
@@ -137,10 +137,17 @@ describe('SummaryCards components', () => {
 
       // 20,400 = 5,000 bills + 12,000 savings (2,000 for a goal) + 3,400 free
       expect(screen.getByText('₹12,000')).toBeInTheDocument();
-      expect(screen.getByText('Emergency fund (₹47,000 remaining)')).toBeInTheDocument();
-      expect(screen.getByText('Phone')).toBeInTheDocument();
-      expect(screen.getByText('₹2,000')).toBeInTheDocument();
+      expect(screen.getByText('Savings (Emergency fund remaining ₹47,000)')).toBeInTheDocument();
+      expect(screen.queryByText(/Phone/)).not.toBeInTheDocument();
       expect(screen.getByText('₹3,400')).toBeInTheDocument();
+    });
+
+    it('calls them only savings once nothing needs them', () => {
+      render(
+        <CashAllocationBar todayBalance={2000000} safetyFloor={1000000} freeSurplus={1000000} currencySymbol="₹"
+          savingsFor={[{ key: 'emergency', label: 'Emergency fund', amount: 1000000, remaining: 0 }]} />
+      );
+      expect(screen.getByText('Savings')).toBeInTheDocument();
     });
   });
 

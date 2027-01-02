@@ -1,5 +1,5 @@
 import React from 'react';
-import { formatCurrencyWhole, buildCashAllocation } from '@budget/engine';
+import { formatCurrencyWhole, buildCashAllocation, getSavingsReason } from '@budget/engine';
 import { ChevronRightIcon } from './Icons.jsx';
 
 /** Whole rupees rounded down, so the bar never promises more money than there is. */
@@ -21,7 +21,8 @@ const SEGMENT_META = {
  * savings exceed the balance. Identity is carried by the legend (name + amount)
  * and a 2px surface gap between parts, so the bar never relies on colour alone.
  * `cardPlanned` is listed after what is owed on cards, but is not in the bar: it is not owed yet (ADR 0111).
- * Savings are the month's and this month's goal shares; `savingsFor` lists what they are for (ADR 0108).
+ * Savings are the month's and this month's goal shares, named with the one thing of
+ * `savingsFor` they are for now (ADR 0115).
  */
 export function CashAllocationBar({
   todayBalance = 0,
@@ -46,7 +47,12 @@ export function CashAllocationBar({
   const segments = alloc.segments.filter((s) => s.key !== 'goals' && s.key !== 'floor');
   if (savings > 0) {
     const before = segments.filter((s) => ['committed', 'held', 'cards'].includes(s.key)).length;
-    segments.splice(before, 0, { key: 'savings', amount: savings, lines: savingsFor });
+    const reason = getSavingsReason(savingsFor);
+    segments.splice(before, 0, {
+      key: 'savings',
+      amount: savings,
+      note: reason && `${reason.label} remaining ${formatCurrency(reason.remaining, currencySymbol)}`
+    });
   }
   if (cardPlanned > 0) {
     const before = segments.filter((s) => ['committed', 'held', 'cards'].includes(s.key)).length;
@@ -71,7 +77,7 @@ export function CashAllocationBar({
   );
 }
 
-/** An amount as a bar of its parts, each named with its amount below: parts are { key, label, className, amount, share, lines?, isOutside? }; one outside is only listed. */
+/** An amount as a bar of its parts, each named with its amount below: parts are { key, label, className, amount, share, note?, isOutside? }; one outside is only listed. */
 export function SplitBar({ title, name = title, total, parts, currencySymbol, onOpen = null, openLabel = undefined }) {
   const inBar = parts.filter((p) => !p.isOutside);
   const summary = inBar
@@ -102,20 +108,10 @@ export function SplitBar({ title, name = title, total, parts, currencySymbol, on
 
       <ul className="alloc-legend">
         {parts.map((p) => (
-          <li key={p.key} className={`alloc-legend-item${p.lines?.length ? ' alloc-legend-wide' : ''}`}>
+          <li key={p.key} className={`alloc-legend-item${p.note ? ' alloc-legend-wide' : ''}`}>
             <span className={`alloc-swatch ${p.className}`} aria-hidden="true" />
-            <span className="alloc-legend-label">{p.label}</span>
+            <span className="alloc-legend-label">{p.label}{p.note && ` (${p.note})`}</span>
             <span className="alloc-legend-value tabular-nums">{formatCurrency(p.amount, currencySymbol)}</span>
-            {p.lines?.length > 0 && (
-              <ul className="alloc-lines">
-                {p.lines.map((line) => (
-                  <li key={line.key}>
-                    <span>{line.label}{line.remaining > 0 && ` (${formatCurrency(line.remaining, currencySymbol)} remaining)`}</span>
-                    <span className="alloc-legend-value tabular-nums">{formatCurrency(line.amount, currencySymbol)}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
           </li>
         ))}
       </ul>
