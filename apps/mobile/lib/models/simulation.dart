@@ -4,6 +4,8 @@
 // (computed by @budget/engine), so web and mobile always show the same numbers.
 // These classes only parse that JSON.
 
+import 'account.dart';
+
 class TimelineEvent {
   final String id;
   final String date;
@@ -189,22 +191,21 @@ class SafeVelocity {
 }
 
 /// Card spending not on a bill yet, and whether today's balance could clear it
-/// (engine's unbilledPayoff, ADR 0083). The wording comes from the engine too.
+/// (engine's unbilledPayoff, ADR 0083).
 class UnbilledCards {
-  const UnbilledCards({required this.amount, required this.status, required this.message, this.dueDate});
+  const UnbilledCards({required this.amount, required this.sources, this.dueDate});
   final int amount;
-  final String status; // free | savings | partial | none
-  final String message;
+  final BillSources sources;
   final String? dueDate;
 
   static UnbilledCards? fromJson(dynamic json) {
     if (json is! Map) return null;
-    final amount = (num.tryParse('${json['amount']}') ?? 0).round();
+    int part(String key) => (num.tryParse('${json[key]}') ?? 0).round();
+    final amount = part('amount');
     if (amount <= 0) return null;
     return UnbilledCards(
       amount: amount,
-      status: '${json['status'] ?? ''}',
-      message: '${json['message'] ?? ''}',
+      sources: (fromFree: part('fromFree'), fromSavings: part('fromSavings') + part('fromMinimum'), shortfall: part('shortfall')),
       dueDate: json['dueDate'] is String ? json['dueDate'] as String : null,
     );
   }

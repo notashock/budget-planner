@@ -8,6 +8,7 @@ import '../theme/app_palette.dart';
 import '../theme/app_typography.dart';
 import '../modals/card_modals.dart';
 import 'acct_inset.dart';
+import 'card_payability.dart';
 import 'web_icons.dart';
 import 'springs.dart';
 
@@ -20,19 +21,8 @@ String _shortDate(String? iso) {
   return '${int.tryParse(parts[2]) ?? parts[2]} ${months[(m - 1).clamp(0, 11)]}';
 }
 
-Color _bandColor(BuildContext context, String? band) {
-  switch (band) {
-    case 'over':
-      return context.palette.badInk;
-    case 'tight':
-      return context.palette.warnInk;
-    default:
-      return context.palette.goodInk;
-  }
-}
-
 /// Credit cards (ADR 0070): what is owed, bills to confirm or pay, and the
-/// Card Payability Score with what to do about it.
+/// what will pay them (ADR 0109).
 class CardsSection extends StatefulWidget {
   const CardsSection({super.key, this.reload});
 
@@ -230,39 +220,7 @@ class _CardsSectionState extends State<CardsSection> {
             ]),
           ),
         ],
-        if (score != null) ...[
-          const SizedBox(height: 12),
-          Divider(height: 1, color: p.borderSubtle),
-          const SizedBox(height: 12),
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            SizedBox(
-              width: 56,
-              height: 56,
-              child: Stack(fit: StackFit.expand, children: [
-                CircularProgressIndicator(
-                  value: score.score / 100,
-                  strokeWidth: 6,
-                  strokeCap: StrokeCap.round,
-                  backgroundColor: p.surfaceSubtle,
-                  color: _bandColor(context, score.band),
-                ),
-                Center(
-                  child: Text('${score.score}',
-                      style: AppTypography.inter(fontSize: 14, fontWeight: FontWeight.w700, color: p.text)),
-                ),
-              ]),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Payability: ${score.bandLabel}',
-                    style: AppTypography.inter(fontSize: 12, fontWeight: FontWeight.w600, color: _bandColor(context, score.band))),
-                const SizedBox(height: 2),
-                Text(score.statement, style: AppTypography.inter(fontSize: 12, height: 1.5, color: p.textSecondary)),
-              ]),
-            ),
-          ]),
-        ],
+        if (score != null) CardPayabilityView(payability: score, currencySymbol: moneySymbol),
         const SizedBox(height: 12),
         Align(
           alignment: Alignment.centerLeft,

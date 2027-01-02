@@ -165,7 +165,10 @@ describe('Credit cards API', () => {
     expect(card.outstanding).toBe(260000);
     expect(card.payability).toBeTruthy();
     expect(typeof card.payability.score).toBe('number');
-    expect(card.payability.statement).toMatch(/bill/);
+    expect(card.payability.statement).toMatch(/^(Bill|Next bill) ₹/);
+    expect(card.payability.bills[0]).toMatchObject({ kind: 'billed', amount: 210000 });
+    const { balance, income, expenses, everyday, otherCards, savings, free } = card.payability.money;
+    expect(balance + income - expenses - everyday - otherCards - savings).toBe(free);
     expect(after.cardPayability).toBeTruthy();
     // Net worth counts the 210000 bill, not the swipe, the same on Accounts and in Details
     const { netWorth } = (await request(app).get(`/api/v1/periods/${year}/${month}/summary`).set(auth)).body.data;
@@ -238,5 +241,23 @@ describe('Credit cards API', () => {
     const live = await balanceOf(cardId);
     await LedgerService.recomputeAccountBalance(cardId);
     expect(await balanceOf(cardId)).toBe(live);
+  });
+
+  it('reads later plans and the past pace, without the swipes, for the money on the due date', async () => {
+    const before = (await sim()).cards.find((c) => c.id === cardId).payability.money;
+    const [past] = await db.insert(s.months).values({ userId, year: year - 1, month, openingBalance: 0 }).returning();
+    const row = (extra) => ({ userId, name: 'Row', origin: 'spot', status: 'successful', ...extra });
+    const days = new Date(year - 1, month, 0).getDate();
+    await db.insert(s.transactions).values([
+      row({ monthId: past.id, date: `${year - 1}-${pad(month)}-05`, amount: days * 10000, accountId: bankId }),
+      row({ monthId: past.id, date: `${year - 1}-${pad(month)}-05`, amount: days * 70000, accountId: cardId }),
+      row({ origin: 'planned', status: 'scheduled', date: before.date, amount: 30000, accountId: bankId })
+    ]);
+    const after = (await sim()).cards.find((c) => c.id === cardId).payability.money;
+    const monthDays = new Date(year, month, 0).getDate();
+    expect(after.everydayRate).toBe(Math.round((1 - now.getDate() / monthDays) * 10000));
+    // Due inside this month, a plan without a month is not ahead of it
+    const isNextMonth = before.date > `${year}-${pad(month)}-${pad(monthDays)}`;
+    expect(after.expenses).toBe(before.expenses + (isNextMonth ? 30000 : 0));
   });
 });

@@ -52,7 +52,7 @@ describe('UpcomingOutflows', () => {
   });
 
   it('holds unbilled card spending in the same card, below the due payments', () => {
-    const unbilled = { amount: 1600000, status: 'free', dueDate: '2026-12-08', message: 'Can be paid now' };
+    const unbilled = { amount: 1600000, status: 'free', dueDate: '2026-12-08', fromFree: 1600000, fromSavings: 0, fromMinimum: 0, shortfall: 0 };
     const { container, rerender } = render(<UpcomingOutflows events={events} todayStr="2026-11-17" unbilled={unbilled} />);
     expect(container.querySelectorAll('.summary-card')).toHaveLength(1);
     const notice = screen.getByTestId('unbilled-notice');

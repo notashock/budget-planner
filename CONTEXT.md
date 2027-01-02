@@ -72,8 +72,8 @@ _Avoid_: Auto bill, invoice, card EMI.
 A transfer from a bank account or wallet into a card. It moves cash once and is never counted as spending.
 _Avoid_: Card expense, bill expense.
 
-**Card Payability Score**:
-An in-app 0-100 score (not a bureau credit score) of whether the next card bill can be paid in full when due, from this cycle's pace, the last bills and the cash available on the due date, with a plain statement and a safe card spend per day.
+**Card Payability**:
+Whether a card's bills can be paid when due: Covered (free money pays them), Uses savings, or Short. Worked out for each due date from the balance, income, expenses, everyday pace, other cards and savings (ADR 0109). The 0-100 score behind it is not a bureau credit score and is not shown.
 _Avoid_: Credit score, CIBIL score, credit rating.
 
 **Spot Transaction**:

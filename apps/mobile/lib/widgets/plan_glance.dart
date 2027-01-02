@@ -6,6 +6,7 @@ import '../engine/engine.dart';
 import '../engine/plan_insights.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_typography.dart';
+import 'card_payability.dart';
 import 'min_tap.dart';
 import 'springs.dart';
 import 'web_icons.dart';
@@ -353,8 +354,8 @@ class SplitBar extends StatelessWidget {
 }
 
 /// web's UnbilledCardsNotice: card spending not on a bill yet (ADR 0083). Never
-/// part of today's money; it says whether today's balance could clear it. Sits
-/// inside [DueSoonCard].
+/// part of today's money; it shows what today's balance could clear it from.
+/// Sits inside [DueSoonCard].
 class UnbilledCardsNotice extends StatelessWidget {
   const UnbilledCardsNotice({super.key, required this.unbilled, required this.currencySymbol});
   final UnbilledCards unbilled;
@@ -363,7 +364,6 @@ class UnbilledCardsNotice extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final ok = unbilled.status == 'free';
     return Column(
       key: const ValueKey('unbilled-notice'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -378,18 +378,7 @@ class UnbilledCardsNotice extends StatelessWidget {
               style: AppTypography.inter(fontSize: 12, color: p.textMuted)),
         ],
         const SizedBox(height: 10),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          decoration: BoxDecoration(color: ok ? p.accent.withValues(alpha: 0.14) : p.warnSubtle, borderRadius: BorderRadius.circular(10)),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Padding(
-              padding: const EdgeInsets.only(top: 1),
-              child: WebIcon(ok ? WebIcons.checkCircle : WebIcons.alertTriangle, size: 14, color: ok ? p.accent : p.warnInk),
-            ),
-            const SizedBox(width: 8),
-            Expanded(child: Text(unbilled.message, style: _inter(12, FontWeight.w400, ok ? p.text : p.warnInk).copyWith(height: 1.45))),
-          ]),
-        ),
+        PaySources(sources: unbilled.sources, currencySymbol: currencySymbol),
       ],
     );
   }

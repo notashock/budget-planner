@@ -5,7 +5,8 @@ import { db, runMigrations } from '../src/db/index.js';
 import * as s from '../src/db/schema.js';
 import { and, eq } from 'drizzle-orm';
 import { MonthLifecycle } from '../src/domain/monthLifecycle.js';
-import { loadBurnHistory, loadRecommenderInputs } from '../src/domain/simulationService.js';
+import { loadBurnHistory } from '../src/domain/burnHistory.js';
+import { loadRecommenderInputs } from '../src/domain/simulationService.js';
 
 // Upgrade plan Phase 2: the recommender blends this period's spending pace with
 // the user's past periods. Past periods with nothing logged are missing data.

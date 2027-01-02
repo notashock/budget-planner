@@ -1,4 +1,5 @@
 import { projectCycleSpend, scoreCardPayability, daysBetween, splitCardDebt, owedBill } from '../cardPayability.js';
+import { createCardMoney, listPlansAhead, spareFor } from './cardMoney.js';
 
 /**
  * What is owed on cards today. Only what is already billed is ring-fenced out of
@@ -49,14 +50,14 @@ export function splitCardDebts({ creditCards, currentDay, events, cardOpeningBal
 }
 
 /**
- * Credit cards: what is owed, this cycle, and whether the next bill is payable.
+ * Credit cards: what is owed, this cycle, and what will pay each bill (ADR 0109).
  */
 export function outlookCards({
   settings, creditCards, nextIncome, safetyFloor, currentDay, events, endingBalance, heldEnding,
   cardEndingBalances, cardBalancesToday, isCardCycleSuperseded, cardDebt, cardReserve, cardUnbilled,
-  activeGoalsCost, ownDailyBalances, cal
+  transactions, goals, ownDailyBalances, cal
 }) {
-  const { year, monthNum, daysInMonth, getRelativeDay, formatDate } = cal;
+  const { year, monthNum, daysInMonth, formatDate } = cal;
   // 11b. Credit cards: what you owe, this cycle, and whether the next bill is payable
   const todayIso = typeof currentDay === 'number' && currentDay >= 1 ? formatDate(year, monthNum, currentDay) : null;
   const ownByDay = {};
@@ -64,22 +65,17 @@ export function outlookCards({
     ownByDay[pt.day] = pt.balance;
   });
   const ownEnding = ownDailyBalances.length > 0 ? ownDailyBalances[ownDailyBalances.length - 1].balance : (endingBalance - heldEnding);
-  const cardBillsUpTo = (day) => events
-    .filter((e) => e.itemType === 'card-bill' && (day === null || e.day <= day))
-    .reduce((sum, e) => sum + Math.abs(e.amount), 0);
-  // Cash you could put toward card bills on a date, before paying any of them
-  const capacityAt = (dueDate) => {
-    if (!dueDate || !todayIso) return 0;
-    let base;
-    if (dueDate > formatDate(year, monthNum, daysInMonth)) {
-      const incomeBefore = nextIncome && (!nextIncome.date || nextIncome.date <= dueDate) ? Math.round(Number(nextIncome.amount) || 0) : 0;
-      base = ownEnding + cardBillsUpTo(null) + incomeBefore;
-    } else {
-      const day = Math.max(getRelativeDay(dueDate, year, monthNum), currentDay);
-      base = (ownByDay[day] !== undefined ? ownByDay[day] : ownEnding) + cardBillsUpTo(day);
-    }
-    return base - safetyFloor - activeGoalsCost;
-  };
+  const dueDates = creditCards.map((c) => c.cycleDueDate || c.openBill?.dueDate).filter(Boolean).sort();
+  const plansAhead = todayIso && dueDates.length > 0
+    ? listPlansAhead({
+        transactions, plannedAhead: settings.plannedAhead, after: formatDate(year, monthNum, daysInMonth), until: dueDates[dueDates.length - 1]
+      })
+    : [];
+  const moneyOn = todayIso
+    ? createCardMoney({
+        settings, creditCards, transactions, goals, nextIncome, safetyFloor, currentDay, events, ownByDay, ownEnding, plansAhead, cal
+      })
+    : null;
 
   const cardDrafts = creditCards.map((card) => {
     const outstanding = Math.max(0, Math.round(Number((cardBalancesToday || {})[card.id]) || 0));
@@ -93,34 +89,54 @@ export function outlookCards({
       const daysRemaining = Math.max(0, daysBetween(todayIso, card.cycleEnd));
       const plannedOnCard = events
         .filter((e) => e.isCardSpend && e.cardAccountId === card.id && !e.isActual && e.amount < 0 && e.date > todayIso && e.date <= card.cycleEnd)
-        .reduce((sum, e) => sum + Math.abs(e.amount), 0);
+        .reduce((sum, e) => sum + Math.abs(e.amount), 0)
+        + plansAhead.filter((p) => !p.isIncome && String(p.accountId) === String(card.id) && p.date <= card.cycleEnd).reduce((sum, p) => sum + p.amount, 0);
       const spend = projectCycleSpend({ unbilledSoFar, daysElapsed, daysRemaining, history, plannedOnCard });
       projection = { ...spend, daysRemaining, plannedOnCard, projectedBill: billedUnpaid + spend.projected };
     }
     return { card, outstanding, limit, unbilledSoFar, billedUnpaid, history, projection };
   });
-  const totalProjected = cardDrafts.reduce((sum, d) => sum + (d.projection ? d.projection.projectedBill : 0), 0);
+
+  // Every bill to come, in the order they are due: the earlier ones are paid first, out of the same money
+  const bills = cardDrafts.filter((d) => d.projection).flatMap(({ card, billedUnpaid, projection }) => {
+    const nextDue = card.cycleDueDate || card.openBill?.dueDate || todayIso;
+    return [
+      { cardId: card.id, kind: 'billed', amount: billedUnpaid, dueDate: owedBill(card)?.dueDate || nextDue },
+      { cardId: card.id, kind: 'next', amount: projection.projected, dueDate: nextDue }
+    ];
+  }).sort((x, y) => x.dueDate.localeCompare(y.dueDate));
+  bills.forEach((bill, i) => {
+    bill.before = bills.slice(0, i).reduce((sum, x) => sum + x.amount, 0);
+    Object.assign(bill, spareFor(moneyOn(bill.dueDate), bill.before));
+  });
 
   const cardSummaries = cardDrafts.map((d) => {
     const { card, outstanding, limit, unbilledSoFar, billedUnpaid, history, projection } = d;
     let payability = null;
     if (projection) {
-      // Other cards' bills come out of the same cash
-      const othersProjected = totalProjected - projection.projectedBill;
-      const dueDate = card.cycleDueDate || card.openBill?.dueDate || null;
+      const own = bills.filter((x) => x.cardId === card.id);
+      const next = own.find((x) => x.kind === 'next');
+      // The money on the next bill's due date, before this card takes any of it
+      const ownBefore = own.filter((x) => x !== next && bills.indexOf(x) < bills.indexOf(next)).reduce((sum, x) => sum + x.amount, 0);
+      const otherCards = next.before - ownBefore;
+      const money = moneyOn(next.dueDate);
+      const { free, savings } = spareFor(money, otherCards);
       payability = scoreCardPayability({
         billedUnpaid,
         unbilledSoFar,
         projectedCycleSpend: projection.projected,
-        capacity: capacityAt(dueDate) - othersProjected,
+        capacity: free,
+        savings,
+        bills: own,
         daysRemaining: projection.daysRemaining,
         plannedOnCard: projection.plannedOnCard,
         creditLimit: limit,
         outstanding,
         history,
-        dueDate,
+        dueDate: next.dueDate,
         currencySymbol: settings.currencySymbol || '₹'
       });
+      payability.money = { ...money, otherCards, free };
       payability.rate = projection.rate;
       payability.currentRate = projection.currentRate;
       payability.historicalRate = projection.historicalRate;
@@ -151,19 +167,22 @@ export function outlookCards({
   const cardPayability = (() => {
     const scored = cardSummaries.filter((c) => c.payability);
     if (scored.length === 0) return null;
-    const dueDates = scored.map((c) => c.nextDueDate || c.openBill?.dueDate).filter(Boolean).sort();
     const totalLimit = cardSummaries.reduce((sum, c) => sum + c.creditLimit, 0);
+    const last = bills[bills.length - 1];
+    const { free, savings } = spareFor(moneyOn(last.dueDate));
     return scoreCardPayability({
       billedUnpaid: cardDrafts.reduce((sum, dd) => sum + dd.billedUnpaid, 0),
       unbilledSoFar: cardDrafts.reduce((sum, dd) => sum + dd.unbilledSoFar, 0),
       projectedCycleSpend: cardDrafts.reduce((sum, dd) => sum + (dd.projection ? dd.projection.projected : 0), 0),
-      capacity: capacityAt(dueDates[0] || null),
+      capacity: free,
+      savings,
+      bills,
       daysRemaining: Math.min(...cardDrafts.filter((dd) => dd.projection).map((dd) => dd.projection.daysRemaining)),
       plannedOnCard: cardDrafts.reduce((sum, dd) => sum + (dd.projection ? dd.projection.plannedOnCard : 0), 0),
       creditLimit: totalLimit,
       outstanding: cardReserve + cardUnbilled,
       history: [],
-      dueDate: dueDates[0] || null,
+      dueDate: last.dueDate,
       currencySymbol: settings.currencySymbol || '₹'
     });
   })();
