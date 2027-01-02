@@ -3,7 +3,8 @@ import {
   simulate,
   scoreCardPayability,
   projectCycleSpend,
-  coverageScore,
+  payabilityScore,
+  coverBill,
   buildCashAllocation,
   splitCardDebt,
   unbilledPayoff,
@@ -180,27 +181,27 @@ describe('paying off unbilled spending today (ADR 0083)', () => {
   it('uses free money first', () => {
     const p = payoff(900000);
     expect(p).toMatchObject({ status: 'free', fromFree: 900000, fromSavings: 0, freeAfter: 300000, savingsAfter: 800000, shortfall: 0 });
-    expect(p.message).toBe('Can be paid now, ₹3,000 left to spend');
+    expect(p.message).toBe('Free money ₹9,000');
   });
 
   it('then gives up goal savings', () => {
     const p = payoff(1600000);
     expect(p).toMatchObject({ status: 'savings', fromFree: 1200000, fromSavings: 400000, freeAfter: 0, savingsAfter: 400000, shortfall: 0 });
-    expect(p.message).toBe('Can be paid now using ₹4,000 of goal savings');
+    expect(p.message).toBe('Free money ₹12,000 · Savings ₹4,000');
   });
 
   it('then the minimum balance', () => {
     const p = payoff(2600000, { minimumBalance: 1000000 });
     expect(p).toMatchObject({ status: 'savings', fromFree: 1200000, fromSavings: 800000, fromMinimum: 600000, minimumAfter: 400000, shortfall: 0 });
-    expect(p.message).toBe('Can be paid now using ₹8,000 of goal savings and ₹6,000 of your minimum balance');
-    expect(payoff(1500000, { goalSavings: 0, spare: 1200000, minimumBalance: 1000000 }).message).toBe('Can be paid now using ₹3,000 of your minimum balance');
+    expect(p.message).toBe('Free money ₹12,000 · Savings ₹14,000');
+    expect(payoff(1500000, { goalSavings: 0, spare: 1200000, minimumBalance: 1000000 }).message).toBe('Free money ₹12,000 · Savings ₹3,000');
     // 4,000 under the minimum already: only the other 6,000 is there
     expect(payoff(900000, { spare: -400000, minimumBalance: 1000000 })).toMatchObject({ status: 'partial', fromMinimum: 600000, shortfall: 300000 });
   });
 
   it('never goes past the money there is', () => {
     expect(payoff(2600000)).toMatchObject({ status: 'partial', shortfall: 600000 });
-    expect(payoff(2600000).message).toBe('₹6,000 short to pay now, even with savings');
+    expect(payoff(2600000).message).toBe('Free money ₹12,000 · Savings ₹8,000 · Short ₹6,000');
     expect(payoff(100000, { spare: -500000 })).toMatchObject({ status: 'none', fromFree: 0, fromSavings: 0, shortfall: 100000 });
     expect(payoff(0)).toBeNull();
   });
@@ -232,13 +233,29 @@ describe('paying off unbilled spending today (ADR 0083)', () => {
 });
 
 describe('Card Payability Score', () => {
-  it('maps coverage to the four bands', () => {
-    expect(coverageScore(2)).toBeGreaterThanOrEqual(85);
-    expect(coverageScore(1.3)).toBeGreaterThanOrEqual(65);
-    expect(coverageScore(1.3)).toBeLessThan(85);
-    expect(coverageScore(1.0)).toBeGreaterThanOrEqual(40);
-    expect(coverageScore(1.0)).toBeLessThan(65);
-    expect(coverageScore(0.5)).toBeLessThan(40);
+  it('pays from free money, then savings, then is short', () => {
+    expect(coverBill({ amount: 900, free: 1000, savings: 500 })).toEqual({ fromFree: 900, fromSavings: 0, shortfall: 0, status: 'free' });
+    expect(coverBill({ amount: 1200, free: 1000, savings: 500 })).toEqual({ fromFree: 1000, fromSavings: 200, shortfall: 0, status: 'savings' });
+    expect(coverBill({ amount: 1600, free: 1000, savings: 500 })).toEqual({ fromFree: 1000, fromSavings: 500, shortfall: 100, status: 'short' });
+    expect(coverBill({ amount: 100, free: -500, savings: 0 })).toEqual({ fromFree: 0, fromSavings: 0, shortfall: 100, status: 'short' });
+  });
+
+  it('keeps each answer in its own part of the score', () => {
+    const score = (amount) => payabilityScore({ amount, free: 1000, savings: 500 });
+    expect(score(500)).toBeGreaterThanOrEqual(85);
+    expect(score(1000)).toBe(65);
+    expect(score(1001)).toBeLessThan(65);
+    expect(score(1500)).toBe(40);
+    expect(score(1501)).toBeLessThan(40);
+    // Late payments and a full card never turn a payable bill into an unpayable one
+    const habits = scoreCardPayability({ projectedCycleSpend: 1000, capacity: 1000, creditLimit: 1000, outstanding: 1000, history: [{ amount: 1, paidLate: true }] });
+    expect(habits).toMatchObject({ score: 65, status: 'free', bandLabel: 'Covered' });
+  });
+
+  it('says how much can still go on the card, before savings and with them', () => {
+    const p = scoreCardPayability({ billedUnpaid: 100, unbilledSoFar: 200, plannedOnCard: 50, projectedCycleSpend: 400, capacity: 1000, savings: 300, daysRemaining: 10 });
+    expect(p).toMatchObject({ leftBeforeSavings: 650, leftWithSavings: 950, safeCardSpendPerDay: 65 });
+    expect(scoreCardPayability({ projectedCycleSpend: 400, capacity: 1000, creditLimit: 500, outstanding: 400 })).toMatchObject({ leftBeforeSavings: 100, leftWithSavings: 100 });
   });
 
   it('projects spend from this cycle and past bills', () => {
@@ -248,11 +265,14 @@ describe('Card Payability Score', () => {
       unbilledSoFar: 100000, daysElapsed: 10, daysRemaining: 10,
       history: [{ newSpend: 600000, cycleDays: 30 }]
     });
-    // 0.6 × 10,000/day + 0.4 × 20,000/day = 14,000/day
-    expect(withHistory.projected).toBe(100000 + 140000);
+    // Half of the cycle is over: half 10,000/day, half 20,000/day
+    expect(withHistory.projected).toBe(100000 + 150000);
+    // One big swipe on the first day is not the pace of the month
+    expect(projectCycleSpend({ unbilledSoFar: 700000, daysElapsed: 1, daysRemaining: 29 }).rate).toBe(100000);
+    expect(projectCycleSpend({ unbilledSoFar: 600000, daysElapsed: 1, daysRemaining: 29, history: [{ newSpend: 300000, cycleDays: 30 }] }).rate).toBe(29667);
   });
 
-  it('says how much over you are and how to get back to payable', () => {
+  it('gives the figures of a bill that is more than the money', () => {
     const p = scoreCardPayability({
       billedUnpaid: 0, unbilledSoFar: 2000000, projectedCycleSpend: 4230000,
       capacity: 3500000, daysRemaining: 12, history: [{ amount: 3620000, paidInFull: true }], dueDate: '2026-12-05'
@@ -261,21 +281,16 @@ describe('Card Payability Score', () => {
     expect(p.band).toBe('over');
     expect(p.shortfall).toBe(730000);
     expect(p.safeCardSpendPerDay).toBe(Math.floor((3500000 - 2000000) / 12));
-    expect(p.statement).toMatch(/about ₹42,300/);
-    expect(p.statement).toMatch(/₹6,100 more than last bill/);
-    expect(p.statement).toMatch(/By 5 Dec/);
-    expect(p.statement).toMatch(/₹7,300 over/);
+    expect(p.statement).toBe('Next bill ₹42,300, 5 Dec · Free money ₹35,000 · Short ₹7,300');
   });
 
-  it('compares the next bill with the last one and mentions what is still due', () => {
+  it('compares the next bill with the last one', () => {
     const p = scoreCardPayability({
       billedUnpaid: 1875000, unbilledSoFar: 420000, projectedCycleSpend: 2276800,
       capacity: 15500000, daysRemaining: 25, history: [{ amount: 1875000, paidInFull: false }], dueDate: '2026-12-28'
     });
     expect(p.trend.nextBill).toBe(2276800);
     expect(p.trend.changeFromPrevious).toBe(2276800 - 1875000);
-    expect(p.statement).toMatch(/next bill will be about ₹22,768 \(₹4,018 more than last bill\)/);
-    expect(p.statement).toMatch(/₹18,750 is still due on the current bill, so ₹41,518 in all/);
   });
 
   it('marks down late payments and high usage', () => {
@@ -301,6 +316,70 @@ describe('Card Payability Score', () => {
     expect(withIncome.cardPayability.score).toBeGreaterThanOrEqual(withoutIncome.cardPayability.score);
     expect(withIncome.cards[0].outstanding).toBe(500000);
     expect(withIncome.cards[0].utilization).toBe(0.1);
+  });
+
+  describe('the money on the due date', () => {
+    const money = (txs, extra = {}, cards = [card()], goals = []) => simulate({
+      openingBalance: 10000000, incomeAmount: 0, incomeCreditDay: 1, safetyFloor: 1000000, currentDay: 10, scale: 100,
+      accountOpeningBalances: [{ accountId: 'b1', amount: 10000000 }], creditCards: cards, ...extra
+    }, [], MONTH, txs, goals, [], [bank]).cards.map((c) => c.payability);
+    const spot = (id, amount, date, more = {}) => ({ id, name: id, amount, date, status: 'successful', origin: 'spot', accountId: 'b1', isIncome: false, ...more });
+    const plan = (id, amount, date, more = {}) => ({ ...spot(id, amount, date), status: 'planned', origin: 'planned', plannedDate: date, plannedAmount: amount, ...more });
+    const addsUp = (m) => expect(m.balance + m.income - m.expenses - m.everyday - m.otherCards - m.savings).toBe(m.free);
+
+    it('takes the everyday pace until the due date, without the swipes', () => {
+      const [p] = money([spot('food', 100000, '2026-11-05'), swipe('s1', 500000, '2026-11-05')]);
+      // 1,000 over 10 days is 100 a day; 28 days to 8 December
+      expect(p.money).toMatchObject({ date: '2026-12-08', balance: 9900000, everydayRate: 10000, everyday: 280000, savings: 1000000 });
+      expect(p.capacity).toBe(9900000 - 280000 - 1000000);
+      addsUp(p.money);
+      // Leans on past months early on
+      expect(money([spot('food', 100000, '2026-11-05')], { cashPaceHistory: [40000] })[0].money.everydayRate).toBe(Math.round((1 / 3) * 10000 + (2 / 3) * 40000));
+    });
+
+    it('takes this period\'s plans and the monthly ones due again before the bill', () => {
+      const rent = plan('rent', 2000000, '2026-11-05', { status: 'successful', recurrence: 'monthly', recurrenceDay: 5, seriesId: 'r', isFixed: true });
+      const gym = plan('gym', 100000, '2026-11-25', { recurrence: 'monthly', recurrenceDay: 25, seriesId: 'g' });
+      const [p] = money([rent, gym, plan('trip', 300000, '2026-11-20')]);
+      // gym 25 Nov, trip 20 Nov, rent again 5 Dec; gym again on 25 Dec is after the bill
+      expect(p.money.expenses).toBe(100000 + 300000 + 2000000);
+      addsUp(p.money);
+      // Already saved for December: counted once
+      const saved = { ...rent, id: 'rent2', date: '2026-12-05', amount: 2100000, status: 'planned' };
+      expect(money([rent], { plannedAhead: [saved, { ...saved, id: 'late', seriesId: 'x', date: '2026-12-20' }] })[0].money.expenses).toBe(2100000);
+    });
+
+    it('takes every salary and its goal share that comes before the due date', () => {
+      const goals = [{ id: 'g1', name: 'Phone', status: 'logged', targetAmount: 400000, targetDate: '2027-02-10' }];
+      const nextIncome = { amount: 5000000, date: '2026-12-01' };
+      const [p] = money([], { nextIncome }, [card()], goals);
+      // 1,000 a month over four months, then 4,000 / 3 from December
+      expect(p.money).toMatchObject({ income: 5000000, savings: 1000000 + 100000 + 133400 });
+      addsUp(p.money);
+      expect(money([], { nextIncome }, [card({ cycleDueDate: '2027-01-08' })])[0].money.income).toBe(10000000);
+      expect(money([], { nextIncome }, [card({ cycleDueDate: '2026-11-28' })])[0].money.income).toBe(0);
+    });
+
+    it('judges the bill owed now on its own due date, before the salary', () => {
+      const owed = card({
+        openingOutstanding: 9500000, generatedBill: { statementId: 's', remaining: 9500000, dueDate: '2026-11-25' },
+        openBill: { statementId: 's', remaining: 9500000, dueDate: '2026-11-25' }
+      });
+      const [p] = money([], { nextIncome: { amount: 5000000, date: '2026-12-01' } }, [owed]);
+      expect(p).toMatchObject({ status: 'savings', band: 'tight', bandLabel: 'Uses savings' });
+      expect(p.bills).toEqual([{ kind: 'billed', amount: 9500000, dueDate: '2026-11-25', fromFree: 9000000, fromSavings: 500000, shortfall: 0, status: 'savings' }]);
+      expect(p.capacity).toBe(10000000 + 5000000 - 1000000);
+      expect(p.leftBeforeSavings).toBe(0); // 95,000 is owed on a 50,000 limit
+    });
+
+    it('pays the card due first first', () => {
+      const a = card({ id: 'c1', unbilledSoFar: 8000000, cycleEnd: '2026-11-10', cycleDueDate: '2026-11-28', creditLimit: 0 });
+      const b = card({ id: 'c2', unbilledSoFar: 3000000, cycleEnd: '2026-11-10', cycleDueDate: '2026-11-30', creditLimit: 0 });
+      const [first, second] = money([], {}, [a, b]);
+      expect(first).toMatchObject({ status: 'free', money: { otherCards: 0, free: 9000000 } });
+      expect(second).toMatchObject({ status: 'short', savings: 1000000, money: { otherCards: 8000000, free: 1000000 } });
+      expect(second.bills[0]).toMatchObject({ fromFree: 1000000, fromSavings: 1000000, shortfall: 1000000 });
+    });
   });
 
   it('is left out for past months', () => {

@@ -2,6 +2,9 @@ import { getDaysInMonth, formatDate, clampDayToMonth } from './calendar.js';
 import { simulate, cycleFrame } from './simulator.js';
 import { scoreCardPayability, daysBetween } from './cardPayability.js';
 import { getGoalMonthlyReserve } from './planInsights.js';
+import { blendPace, unplannedDailyRate } from './pace.js';
+
+export { unplannedDailyRate };
 
 /**
  * Goal statuses the engine evaluates for a purchase-date recommendation.
@@ -20,41 +23,6 @@ function money(minor, symbol = '₹', scale = 100) {
   // Lakh/crore grouping for rupees, thousands grouping otherwise
   const locale = symbol === '₹' ? 'en-IN' : 'en-US';
   return `${major < 0 ? '−' : ''}${symbol}${Math.abs(major).toLocaleString(locale)}`;
-}
-
-/** Day-to-day (unplanned) spends in a period's transactions, in minor units. */
-function unplannedAmounts(transactions) {
-  return (transactions || [])
-    .filter((tx) => {
-      if (tx.isIncome) return false;
-      if (['held_in', 'held_return', 'lent_out', 'lent_repaid'].includes(tx.origin)) return false;
-      if (Number(tx.amount) <= 0) return false;
-      // Pending debits are real outflows already committed, so they count toward pace
-      if (tx.status && tx.status !== 'successful' && tx.status !== 'pending') return false;
-      if (tx.origin === 'spot') return true;
-      if (!tx.plannedItemId && tx.origin !== 'planned' && tx.origin !== 'goal') return true;
-      return false;
-    })
-    .map((tx) => Math.round(Number(tx.amount)));
-}
-
-/**
- * Daily day-to-day spending rate over `days`. One-off spikes are capped at the
- * 90th percentile so a single big purchase does not set the pace for the month.
- * shortcut: the cap needs 5+ spends to mean anything; below that amounts are used as-is.
- * @param {Array<object>} transactions
- * @param {number} days
- * @returns {number} minor units per day
- */
-export function unplannedDailyRate(transactions, days) {
-  const amounts = unplannedAmounts(transactions);
-  let cap = Infinity;
-  if (amounts.length >= 5) {
-    const sorted = [...amounts].sort((a, b) => a - b);
-    cap = sorted[Math.ceil(0.9 * sorted.length) - 1];
-  }
-  const total = amounts.reduce((sum, a) => sum + Math.min(a, cap), 0);
-  return Math.round(total / Math.max(1, days));
 }
 
 /** ISO date `days` after `iso`. */
@@ -80,7 +48,7 @@ function nextPeriodOf(month, frame) {
 
 /**
  * The best card to put this purchase on, if any: enough credit left and the next
- * bill still comfortably payable (band comfortable / on-track) with the purchase
+ * bill still payable from free money, with some to spare and the purchase
  * added. Paying by card moves the cash out to the bill's due date.
  * @returns {object|null}
  */
@@ -90,12 +58,15 @@ function bestCardOption(cards, cost, swipeDate, burnRatePerDay = 0) {
     .map((c) => {
       const p = c.payability;
       const days = Math.max(0, daysBetween(swipeDate, c.nextDueDate));
+      // Everyday spending is already out of this money at the user's own pace; a higher planned
+      // pace takes the rest of it (prudence)
+      const extraPace = Math.max(0, burnRatePerDay - (p.money?.everydayRate || 0)) * days;
       const after = scoreCardPayability({
         billedUnpaid: c.billedUnpaid,
         unbilledSoFar: c.unbilledSoFar + cost,
         projectedCycleSpend: Math.max(0, p.projectedBill - c.billedUnpaid) + cost,
-        // Day-to-day spending until the due date comes out of the same cash (prudence)
-        capacity: p.capacity - burnRatePerDay * days,
+        capacity: p.capacity - extraPace,
+        savings: p.savings,
         daysRemaining: p.daysRemaining,
         creditLimit: c.creditLimit,
         outstanding: c.outstanding + cost,
@@ -113,13 +84,17 @@ function bestCardOption(cards, cost, swipeDate, burnRatePerDay = 0) {
         interestFreeDays: days,
         payabilityBand: after.band,
         payabilityScore: after.score,
+        // Free money covers the bill with a tenth to spare
+        isSafe: after.status === 'free' && (after.coverage === null || after.coverage >= 1.1),
         laterSwipeDate: afterStatement,
         laterBillDueDate: afterStatement ? addMonthIso(c.nextDueDate) : null
       };
     })
-    .filter((o) => o.payabilityBand === 'comfortable' || o.payabilityBand === 'on-track')
+    .filter((o) => o.isSafe)
     .sort((a, b) => b.payabilityScore - a.payabilityScore || b.interestFreeDays - a.interestFreeDays);
-  return options[0] || null;
+  if (options.length === 0) return null;
+  const { isSafe: _isSafe, ...best } = options[0];
+  return best;
 }
 
 /** Consecutive days with the same reason, as { from, to, reason } ranges. */
@@ -131,12 +106,6 @@ function toRanges(days) {
     else ranges.push({ from: date, to: date, reason });
   }
   return ranges;
-}
-
-function median(values) {
-  const sorted = [...values].sort((a, b) => a - b);
-  const mid = Math.floor(sorted.length / 2);
-  return sorted.length % 2 ? sorted[mid] : Math.round((sorted[mid - 1] + sorted[mid]) / 2);
 }
 
 /**
@@ -246,14 +215,9 @@ export function recommendPurchaseDate(
   // of past cycles (settings.burnHistory, minor units/day), leaning on history
   // early in the cycle when a few days of data say little.
   const daysPassed = Math.max(1, currentDay);
-  const actualDailyBurnRate = unplannedDailyRate(transactions, daysPassed);
-  const burnHistory = (Array.isArray(settings.burnHistory) ? settings.burnHistory : [])
-    .map(Number)
-    .filter((r) => Number.isFinite(r) && r >= 0);
-  const historyWeight = burnHistory.length > 0 ? 1 - Math.min(1, daysPassed / daysInMonth) : 0;
-  const pacedRate = Math.round(
-    (1 - historyWeight) * actualDailyBurnRate + historyWeight * (burnHistory.length > 0 ? median(burnHistory) : 0)
-  );
+  const { rate: pacedRate, history: burnHistory } = blendPace({
+    transactions, daysPassed, daysInMonth, history: settings.burnHistory
+  });
   const plannedDailyRate = settings.unplannedAllowance
     ? Math.round(settings.unplannedAllowance / daysInMonth)
     : 0;

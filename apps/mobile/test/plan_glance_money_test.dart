@@ -59,15 +59,18 @@ void main() {
     expect(SimulationResult.fromJson({}).savings, isNull);
   });
 
-  testWidgets('unbilled card spending shares the Due soon card, with the engine\'s words', (tester) async {
-    const message = 'Can be paid now using ₹4,000 of goal savings';
-    final unbilled = UnbilledCards.fromJson({'amount': 1600000, 'status': 'savings', 'dueDate': '2026-12-08', 'message': message})!;
+  testWidgets('unbilled card spending shares the Due soon card, with what could pay it', (tester) async {
+    final unbilled = UnbilledCards.fromJson({'amount': 1600000, 'status': 'savings', 'dueDate': '2026-12-08', 'fromFree': 1000000, 'fromSavings': 400000, 'fromMinimum': 200000, 'shortfall': 0})!;
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(body: DueSoonCard(events: const [], today: '2026-11-23', currencySymbol: '₹', unbilled: unbilled)),
     ));
     expect(find.text('₹16,000'), findsOneWidget);
     expect(find.text('Due 8 Dec'), findsOneWidget);
-    expect(find.text(message), findsOneWidget);
+    expect(find.text('Free money'), findsOneWidget);
+    expect(find.text('₹10,000'), findsOneWidget);
+    expect(find.text('Savings'), findsOneWidget);
+    expect(find.text('₹6,000'), findsOneWidget);
+    expect(find.text('Short'), findsNothing);
     expect(find.byType(PlanCard), findsOneWidget);
     expect(find.byType(Divider), findsNothing);
     expect(find.text('Nothing to pay this week.'), findsOneWidget);

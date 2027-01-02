@@ -6,41 +6,14 @@ import { AccountChips } from './AccountChips.jsx';
 import { DatePicker } from './DatePicker.jsx';
 import { Button } from './ui/Button.jsx';
 import { PayBillForm, resolvePayFromType } from './PayBillForm.jsx';
+import { CardPayability } from './CardPayability.jsx';
 import { CreditCardIcon, EditIcon, AlertTriangleIcon } from './Icons.jsx';
 import { Fold } from './motion/Fold.jsx';
 import { MotionList } from './motion/MotionList.jsx';
 
-const BAND_TONE = {
-  comfortable: 'good',
-  'on-track': 'good',
-  tight: 'warn',
-  over: 'bad'
-};
-
 const money = (minor, symbol) => formatCurrency(minor || 0, symbol, 100, { decimals: 'auto' });
 const toMajorInput = (minor) => (minor ? String(Math.round(minor) / 100) : '');
 const dayLabel = (iso) => (iso ? formatDisplayDate(iso, false) : '—');
-
-/** Small ring for the 0-100 Card Payability Score. */
-function ScoreRing({ score, band, label }) {
-  const r = 22;
-  const c = 2 * Math.PI * r;
-  const pct = Math.max(0, Math.min(100, score)) / 100;
-  return (
-    <div className={`cc-score tone-${BAND_TONE[band] || 'good'}`} role="img" aria-label={`Payability score ${score} of 100, ${label}`}>
-      <svg width="56" height="56" viewBox="0 0 56 56" aria-hidden="true">
-        <circle cx="28" cy="28" r={r} className="cc-score-track" />
-        <circle
-          cx="28" cy="28" r={r}
-          className="cc-score-arc"
-          strokeDasharray={`${c * pct} ${c}`}
-          transform="rotate(-90 28 28)"
-        />
-      </svg>
-      <span className="cc-score-value tabular-nums">{score}</span>
-    </div>
-  );
-}
 
 /** Add or edit a card. The bill generation day and due day are always the user's. */
 function CardForm({ card = null, bankAccounts, wallets, currencySymbol, onSaved }) {
@@ -301,7 +274,7 @@ export function ConfirmBillForm({ card, statement, currencySymbol, onSaved }) {
 
 /**
  * Credit cards on the Accounts screen (ADR 0070): what is owed, this cycle, the
- * bill to confirm or pay, and the Card Payability Score with what to do about it.
+ * bill to confirm or pay, and what will pay it (ADR 0109).
  */
 export function CardsPanel({
   bankAccounts = [],
@@ -476,15 +449,7 @@ export function CardsPanel({
                       </div>
                     )}
 
-                    {score && (
-                      <div className={`cc-payability tone-${BAND_TONE[score.band] || 'good'}`}>
-                        <ScoreRing score={score.score} band={score.band} label={score.bandLabel} />
-                        <div className="cc-payability-text">
-                          <span className="cc-payability-band">Payability: {score.bandLabel}</span>
-                          <p>{score.statement}</p>
-                        </div>
-                      </div>
-                    )}
+                    {score && <CardPayability payability={score} currencySymbol={currencySymbol} />}
 
                     {!isReviewMode && (
                       <div className="acct-row-actions">

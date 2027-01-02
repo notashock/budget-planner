@@ -128,29 +128,6 @@
   margin-top: 10px;
 }
 
-.unbilled-message {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  margin: 0;
-  padding: 10px 12px;
-  border-radius: var(--radius-md);
-  background: var(--brand-subtle);
-  color: var(--text);
-  font-size: var(--fs-xs);
-  line-height: 1.45;
-}
-
-.unbilled-message svg {
-  color: var(--brand);
-  flex-shrink: 0;
-  margin-top: 1px;
-}
-
-/* A warning keeps the warning colours, whatever the accent */
-.unbilled-notice.is-warn .unbilled-message { background: var(--warn-subtle); color: var(--warn-ink); }
-.unbilled-notice.is-warn .unbilled-message svg { color: inherit; }
-
 /* ---- A card's page ---- */
 .pcard-figures {
   display: flex;

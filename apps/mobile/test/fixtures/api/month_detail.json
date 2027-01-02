@@ -1211,24 +1211,53 @@
         "payability": {
           "score": 100,
           "band": "comfortable",
-          "bandLabel": "Comfortable",
-          "projectedBill": 368421,
-          "capacity": 17037000,
-          "coverage": 46.24,
+          "bandLabel": "Covered",
+          "status": "free",
+          "bills": [
+            {
+              "kind": "next",
+              "amount": 10500000,
+              "dueDate": "2027-01-05",
+              "fromFree": 10500000,
+              "fromSavings": 0,
+              "shortfall": 0,
+              "status": "free"
+            }
+          ],
+          "projectedBill": 10500000,
+          "capacity": 25673420,
+          "savings": 500000,
+          "coverage": 2.45,
           "shortfall": 0,
-          "safeCardSpendPerDay": 16687000,
-          "daysRemaining": 1,
+          "leftBeforeSavings": 9650000,
+          "leftWithSavings": 9650000,
+          "safeCardSpendPerDay": 332758,
+          "daysRemaining": 29,
           "latePayments": 0,
           "utilization": 0.035,
           "trend": {
             "previousBill": null,
             "averageBill": null,
-            "nextBill": 368421,
+            "nextBill": 10500000,
             "changeFromPrevious": null
           },
-          "statement": "At your current pace this card's bill will be about ₹3,684. By 5 Dec you'll have about ₹1,70,370 you can safely pay. You can pay it in full with room to spare. Keep card spending under ₹1,66,870/day for the remaining 1 day of this cycle to stay payable.",
-          "rate": 18421,
-          "currentRate": 18421,
+          "statement": "Next bill ₹1,05,000, 5 Jan · Free money ₹1,05,000",
+          "money": {
+            "date": "2027-01-05",
+            "balance": 6437000,
+            "income": 24000000,
+            "expenses": 2500000,
+            "everyday": 563580,
+            "everydayRate": 12524,
+            "savings": 500000,
+            "otherCards": 1200000,
+            "free": 25673420,
+            "day": 5,
+            "dayOfMonth": 5,
+            "originalDay": 5
+          },
+          "rate": 350000,
+          "currentRate": 350000,
           "historicalRate": null
         },
         "_id": "00000000-0000-4000-8000-000000000004"
@@ -1260,13 +1289,28 @@
         "payability": {
           "score": 95,
           "band": "comfortable",
-          "bandLabel": "Comfortable",
-          "projectedBill": 2400000,
-          "capacity": 19068579,
-          "coverage": 7.95,
+          "bandLabel": "Covered",
+          "status": "free",
+          "bills": [
+            {
+              "kind": "next",
+              "amount": 1200000,
+              "dueDate": "2026-11-28",
+              "fromFree": 1200000,
+              "fromSavings": 0,
+              "shortfall": 0,
+              "status": "free"
+            }
+          ],
+          "projectedBill": 1200000,
+          "capacity": 11349332,
+          "savings": 500000,
+          "coverage": 9.46,
           "shortfall": 0,
-          "safeCardSpendPerDay": 714743,
-          "daysRemaining": 25,
+          "leftBeforeSavings": 3800000,
+          "leftWithSavings": 3800000,
+          "safeCardSpendPerDay": 0,
+          "daysRemaining": 0,
           "latePayments": 1,
           "utilization": 0.24,
           "trend": {
@@ -1275,9 +1319,23 @@
             "nextBill": 1200000,
             "changeFromPrevious": 0
           },
-          "statement": "At your current pace this card's next bill will be about ₹12,000. ₹12,000 is still due on the current bill, so ₹24,000 in all. By 28 Dec you'll have about ₹1,90,686 you can safely pay. You can pay it in full with room to spare. Keep card spending under ₹7,147/day for the remaining 25 days of this cycle to stay payable.",
-          "rate": 48000,
-          "currentRate": 0,
+          "statement": "Next bill ₹12,000, 28 Nov · Free money ₹12,000",
+          "money": {
+            "date": "2026-11-28",
+            "balance": 6437000,
+            "income": 8000000,
+            "expenses": 2500000,
+            "everyday": 87668,
+            "everydayRate": 12524,
+            "savings": 500000,
+            "otherCards": 0,
+            "free": 11349332,
+            "day": 28,
+            "dayOfMonth": 28,
+            "originalDay": 28
+          },
+          "rate": 68000,
+          "currentRate": 33333,
           "historicalRate": 120000
         },
         "_id": "00000000-0000-4000-8000-000000000005"
@@ -1286,22 +1344,46 @@
     "cardPayability": {
       "score": 100,
       "band": "comfortable",
-      "bandLabel": "Comfortable",
-      "projectedBill": 2768421,
-      "capacity": 19437000,
-      "coverage": 7.02,
+      "bandLabel": "Covered",
+      "status": "free",
+      "bills": [
+        {
+          "kind": "next",
+          "amount": 1200000,
+          "dueDate": "2026-11-28",
+          "fromFree": 1200000,
+          "fromSavings": 0,
+          "shortfall": 0,
+          "status": "free"
+        },
+        {
+          "kind": "next",
+          "amount": 10500000,
+          "dueDate": "2027-01-05",
+          "fromFree": 10500000,
+          "fromSavings": 0,
+          "shortfall": 0,
+          "status": "free"
+        }
+      ],
+      "projectedBill": 11700000,
+      "capacity": 26873420,
+      "savings": 500000,
+      "coverage": 2.3,
       "shortfall": 0,
-      "safeCardSpendPerDay": 17887000,
-      "daysRemaining": 1,
+      "leftBeforeSavings": 13450000,
+      "leftWithSavings": 13450000,
+      "safeCardSpendPerDay": 0,
+      "daysRemaining": 0,
       "latePayments": 0,
       "utilization": 0.103,
       "trend": {
         "previousBill": null,
         "averageBill": null,
-        "nextBill": 1568421,
+        "nextBill": 11700000,
         "changeFromPrevious": null
       },
-      "statement": "At your current pace this card's next bill will be about ₹15,684. ₹12,000 is still due on the current bill, so ₹27,684 in all. By 5 Dec you'll have about ₹1,94,370 you can safely pay. You can pay it in full with room to spare. Keep card spending under ₹1,78,870/day for the remaining 1 day of this cycle to stay payable."
+      "statement": "Next bill ₹12,000, 28 Nov · Free money ₹12,000"
     },
     "heldReserve": 200000,
     "heldForOthers": 200000,
@@ -1408,6 +1490,19 @@
         "walletType": "cash",
         "walletId": "00000000-0000-4000-8000-000000000010"
       }
+    },
+    "unbilledCards": {
+      "amount": 1550000,
+      "status": "free",
+      "fromFree": 1550000,
+      "fromSavings": 0,
+      "fromMinimum": 0,
+      "shortfall": 0,
+      "freeAfter": 1887000,
+      "savingsAfter": 0,
+      "minimumAfter": 500000,
+      "dueDate": "2026-11-28",
+      "message": "Free money ₹15,500"
     }
   },
   "accountSimulations": {

@@ -21,21 +21,34 @@ const draftCard = {
   openBill: { statementId: 's1', remaining: 200000, amount: 200000, dueDate: '2026-12-08', isDraft: true },
   statements: [{ id: 's1', isDraft: true, amount: 200000, computedAmount: 200000, newSpend: 180000, cycleStart: '2026-10-21', cycleEnd: '2026-11-20', dueDate: '2026-12-08' }]
 };
-const payability = { score: 32, band: 'over', bandLabel: 'Over', statement: "At your current pace this card's bill will be about ₹4,000. You're ₹500 over." };
+const payability = {
+  score: 20, band: 'over', bandLabel: 'Short', status: 'short', statement: '',
+  bills: [
+    { kind: 'billed', amount: 200000, dueDate: '2026-12-08', fromFree: 200000, fromSavings: 0, shortfall: 0, status: 'free' },
+    { kind: 'next', amount: 400000, dueDate: '2027-01-08', fromFree: 250000, fromSavings: 100000, shortfall: 50000, status: 'short' }
+  ],
+  money: { date: '2027-01-08', balance: 900000, income: 500000, expenses: 600000, everyday: 250000, everydayRate: 10000, otherCards: 0, savings: 100000, free: 450000 },
+  leftBeforeSavings: 120000, leftWithSavings: 220000, rate: 15000
+};
 
 describe('CardsPanel', () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it('shows what is owed, the bill to confirm and the payability score', async () => {
+  it('shows what is owed, the bill to confirm and what pays each bill', async () => {
     api.getCards.mockResolvedValue([draftCard]);
     render(<CardsPanel bankAccounts={[bank]} simulationCards={[{ id: 'c1', payability }]} />);
     expect(await screen.findByText('Visa')).toBeInTheDocument();
     fireEvent.click(await screen.findByRole('button', { name: /^Visa/ }));
     expect(screen.getByText(/^Bill ready to check · due /)).toBeInTheDocument();
     expect(screen.getByText(/Bill ready:/)).toBeInTheDocument();
-    expect(screen.getByText('Payability: Over')).toBeInTheDocument();
-    expect(screen.getByText(/₹500 over/)).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: /Payability score 32 of 100/ })).toBeInTheDocument();
+    const tracker = screen.getByTestId('card-payability');
+    expect(tracker).toHaveClass('tone-bad');
+    expect(tracker).toHaveTextContent('PayabilityShort');
+    expect(tracker).toHaveTextContent('BillDue 8 Dec₹2,000Free money₹2,000');
+    expect(tracker).toHaveTextContent('Next bill, expectedDue 8 Jan₹4,000Free money₹2,500Savings₹1,000Short₹500');
+    expect(tracker).toHaveTextContent('Free money by 8 Jan₹4,500Balance now₹9,000Income+₹5,000Expenses−₹6,000Everyday, ₹100/day−₹2,500Savings−₹1,000');
+    expect(tracker).not.toHaveTextContent('Other cards');
+    expect(tracker).toHaveTextContent('Left to spend on cardBefore savings₹1,200With savings₹2,200Your pace₹150/day');
   });
 
   it('confirms a bill with the bank amount and logs the difference', async () => {

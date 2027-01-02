@@ -222,30 +222,80 @@ class CardStatement {
   int get billAmount => statementAmount ?? computedAmount;
 }
 
-/// The in-app Card Payability Score (CONTEXT.md; not a bureau score).
+/// What pays a bill: free money first, then savings; the rest is short.
+typedef BillSources = ({int fromFree, int fromSavings, int shortfall});
+
+/// A bill to come on a card: the one owed now, or the next one at the current pace.
+typedef PayableBill = ({bool isBilled, int amount, String? dueDate, BillSources sources});
+
+/// The money there will be on a bill's due date (ADR 0109).
+/// balance + income − expenses − everyday − other cards − savings = free.
+class CardMoney {
+  final String date;
+  final int balance, income, expenses, everyday, everydayRate, otherCards, savings, free;
+
+  CardMoney.fromReader(JsonReader r)
+      : date = r.optDate('date') ?? '',
+        balance = r.optMoney('balance') ?? 0,
+        income = r.optMoney('income') ?? 0,
+        expenses = r.optMoney('expenses') ?? 0,
+        everyday = r.optMoney('everyday') ?? 0,
+        everydayRate = r.optMoney('everydayRate') ?? 0,
+        otherCards = r.optMoney('otherCards') ?? 0,
+        savings = r.optMoney('savings') ?? 0,
+        free = r.optMoney('free') ?? 0;
+}
+
+/// Whether free money pays a card's bills, or savings have to, or neither is enough (CONTEXT.md).
 class CardPayability {
-  final int score;
-  final String band;
+  /// free | savings | short: the worst of [bills].
+  final String status;
   final String bandLabel;
-  final String statement;
-  final int? safeCardSpendPerDay;
+  final List<PayableBill> bills;
+
+  /// Null from a server older than ADR 0109.
+  final CardMoney? money;
+  final int leftBeforeSavings;
+  final int leftWithSavings;
+
+  /// Card spending per day the next bill is worked out with.
+  final int rate;
 
   const CardPayability({
-    required this.score,
-    required this.band,
+    required this.status,
     required this.bandLabel,
-    required this.statement,
-    this.safeCardSpendPerDay,
+    this.bills = const [],
+    this.money,
+    this.leftBeforeSavings = 0,
+    this.leftWithSavings = 0,
+    this.rate = 0,
   });
 
   factory CardPayability.fromJson(Object? source) {
     final r = JsonReader('CardPayability', source);
+    final money = r.json['money'];
     return CardPayability(
-      score: r.optInt('score') ?? 0,
-      band: r.optString('band') ?? '',
+      status: r.optString('status') ?? '',
       bandLabel: r.optString('bandLabel') ?? '',
-      statement: r.optString('statement') ?? '',
-      safeCardSpendPerDay: r.optMoney('safeCardSpendPerDay'),
+      bills: r.json['bills'] == null
+          ? const []
+          : r.list('bills', (source) {
+              final b = JsonReader('PayableBill', source);
+              return (
+                isBilled: b.optString('kind') == 'billed',
+                amount: b.optMoney('amount') ?? 0,
+                dueDate: b.optDate('dueDate'),
+                sources: (
+                  fromFree: b.optMoney('fromFree') ?? 0,
+                  fromSavings: b.optMoney('fromSavings') ?? 0,
+                  shortfall: b.optMoney('shortfall') ?? 0,
+                ),
+              );
+            }),
+      money: money == null ? null : CardMoney.fromReader(JsonReader('CardMoney', money)),
+      leftBeforeSavings: r.optMoney('leftBeforeSavings') ?? 0,
+      leftWithSavings: r.optMoney('leftWithSavings') ?? 0,
+      rate: r.optMoney('rate') ?? 0,
     );
   }
 }
@@ -305,7 +355,7 @@ class CreditCardSummary {
   }
 }
 
-/// A card as the month simulation reports it: owed today and the payability score.
+/// A card as the month simulation reports it: owed today and what pays its bills.
 class SimulatedCard {
   final Account account;
   final CardPayability? payability;

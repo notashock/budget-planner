@@ -1,5 +1,5 @@
-import { eq, and, or, lt, desc, inArray } from 'drizzle-orm';
-import { simulate, unplannedDailyRate } from '@budget/engine';
+import { eq, and, inArray } from 'drizzle-orm';
+import { simulate } from '@budget/engine';
 import { db, savepoint } from '../db/index.js';
 import * as schema from '../db/schema.js';
 import { serialize } from '../utils/serializer.js';
@@ -9,6 +9,7 @@ import { attachAccountOpeningsToMonth, resolveCurrentDay } from './monthHelpers.
 import { withOpenCycle } from './openCycle.js';
 import { PersonFundService } from './personFundService.js';
 import { CardService } from './cardService.js';
+import { loadBurnHistory } from './burnHistory.js';
 import { safeError } from '../utils/safeError.js';
 import { localNow, todayIso } from '../utils/clock.js';
 
@@ -70,6 +71,8 @@ export function buildSimulationSettings({
     lentOpeningBalance: held.lentOpeningBalance || 0,
     creditCards: cards.creditCards || [],
     nextIncome: cards.nextIncome || null,
+    plannedAhead: cards.plannedAhead || [],
+    cashPaceHistory: cards.cashPaceHistory || [],
     emergencyFund,
     currencySymbol: month.currencySymbol || '₹'
   };
@@ -95,42 +98,6 @@ export async function loadArchivedAccountsInMonth(userId, month, transactions = 
   return inMonth.map((a) => ({
     ...a, openingBalance: openings.get(a.id) ?? ledger[a.id] ?? 0, minimumBalance: 0, isPrimary: false
   }));
-}
-
-const DAY_MS = 24 * 60 * 60 * 1000;
-function periodDays(m) {
-  if (m.startDate && m.endDate) {
-    return Math.round((Date.parse(`${m.endDate}T00:00:00Z`) - Date.parse(`${m.startDate}T00:00:00Z`)) / DAY_MS) + 1;
-  }
-  return new Date(Date.UTC(Number(m.year), Number(m.month), 0)).getUTCDate();
-}
-
-/**
- * Daily day-to-day spending rates of the user's last `count` periods before
- * `month`, newest first. The recommender blends their median with this
- * period's pace (upgrade plan Phase 2).
- * @returns {Promise<number[]>} minor units per day
- */
-export async function loadBurnHistory(userId, month, count = 3) {
-  const prior = await db.query.months.findMany({
-    where: and(
-      eq(schema.months.userId, userId),
-      or(
-        lt(schema.months.year, month.year),
-        and(eq(schema.months.year, month.year), lt(schema.months.month, month.month))
-      )
-    ),
-    orderBy: [desc(schema.months.year), desc(schema.months.month)],
-    limit: count
-  });
-  if (prior.length === 0) return [];
-  const txs = await db.query.transactions.findMany({
-    where: and(eq(schema.transactions.userId, userId), inArray(schema.transactions.monthId, prior.map((m) => m.id)))
-  });
-  // A period with nothing logged is missing data, not zero spending
-  return prior
-    .map((m) => txs.filter((t) => t.monthId === m.id).length > 0 ? unplannedDailyRate(txs.filter((t) => t.monthId === m.id), periodDays(m)) : null)
-    .filter((r) => r !== null);
 }
 
 /**

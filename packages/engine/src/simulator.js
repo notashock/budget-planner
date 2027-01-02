@@ -349,7 +349,7 @@ export function simulate(
   const { cardSummaries, cardPayability } = outlookCards({
     settings, creditCards, nextIncome, safetyFloor, currentDay, events, endingBalance, heldEnding,
     cardEndingBalances, cardBalancesToday, isCardCycleSuperseded, cardDebt, cardReserve, cardUnbilled,
-    activeGoalsCost, ownDailyBalances, cal
+    transactions: transactions || [], goals, ownDailyBalances, cal
   });
 
   // 12. One row per day for the chart and the timeline
