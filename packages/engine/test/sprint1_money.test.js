@@ -61,8 +61,8 @@ describe('Sprint 1: one unified daily limit', () => {
     const { settings, accounts } = twoAccountSettings({ bankOpening: 100000, walletOpening: 50000, bankMin: 20000 });
     const result = simulate(settings, [], PERIOD, [], [], [], accounts);
 
-    // Bank A: (100,000 - 20,000) / 22 = 3,636 · Wallet B: 50,000 / 22 = 2,272
-    expect(result.accounts['bank-a'].safeVelocity.safeVelocityPerDay).toBe(3636);
+    // Too little in either to keep savings past the ₹1,000 gap (ADR 0108): 100,000 / 22 = 4,545 · 50,000 / 22 = 2,272
+    expect(result.accounts['bank-a'].safeVelocity.safeVelocityPerDay).toBe(4545);
     expect(result.accounts['wallet-b'].safeVelocity.safeVelocityPerDay).toBe(2272);
   });
 

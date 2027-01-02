@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterAll } from 'vitest';
 import React from 'react';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { GoalsScreen } from '../screens/GoalsScreen.jsx';
@@ -21,7 +21,7 @@ const page = (over = {}) => ({
   emergencyFund: { have: 1950000, target: 15600000, left: 13650000, months: 3, monthsHeld: 0.3, monthly: 650000, needed: 650000, lines: [{ label: 'Recent monthly income', amount: 6500000 }, { label: 'Months to keep', text: '3 months', note: 'Uneven income' }] },
   details: {
     logged: [{ label: 'Tax saver', amount: 1500000, on: '2020-09-04' }, { label: 'Index SIP', amount: 500000, on: '2020-08-04' }],
-    savings: [{ label: 'Minimum balance', amount: 1000000 }, { label: 'Goa trip', amount: 500000, date: '2027-12-20' }],
+    savings: [{ label: 'Emergency fund', amount: 1000000 }, { label: 'Goa trip', amount: 500000, date: '2027-12-20' }],
     everyday: [{ label: 'Held for people', amount: 500000 }, { label: 'Free to spend', amount: 3000000 }],
     held: [{ label: 'Asha', amount: 500000, note: 'Trip money', date: '2027-01-10' }],
     lent: [{ label: 'Ravi', amount: 300000 }]
@@ -43,6 +43,10 @@ const page = (over = {}) => ({
 const show = (props = {}) => render(<GoalsScreen month={null} goals={[]} {...props} />);
 const region = (name) => within(screen.getByRole('region', { name }));
 
+// Dates are written with a year only when it isn't this one
+vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-29T06:00:00Z') });
+afterAll(() => vi.useRealTimers());
+
 describe('Wealth', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -53,7 +57,7 @@ describe('Wealth', () => {
     const onOpenPlan = vi.fn(), onOpenAccounts = vi.fn();
     show({ onOpenPlan, onOpenAccounts });
     expect(await screen.findByText('₹1,15,000')).toBeInTheDocument();
-    expect(region('In accounts').getByText('₹10,000 minimum · ₹5,000 goals')).toBeInTheDocument();
+    expect(region('In accounts').getByText('Emergency fund, Goa trip')).toBeInTheDocument();
     fireEvent.click(region('In accounts').getByRole('button', { name: /Savings.*₹15,000/ }));
     fireEvent.click(region('In accounts').getByRole('button', { name: /For bills and spending₹30,000 free to spend₹35,000/ }));
     expect([onOpenPlan, onOpenAccounts].map((f) => f.mock.calls.length)).toEqual([0, 0]);

@@ -9,18 +9,17 @@ const SEGMENT_META = {
   committed: { label: 'Upcoming bills', className: 'alloc-committed' },
   held: { label: 'Held for others', className: 'alloc-held' },
   cards: { label: 'Owed on cards', className: 'alloc-cards' },
-  floor: { label: 'Minimum balance', className: 'alloc-floor' },
-  goals: { label: 'Goal savings', className: 'alloc-goals' },
+  savings: { label: 'Savings', className: 'alloc-goals' },
   free: { label: 'Free to spend', className: 'alloc-free' },
   shortfall: { label: 'Shortfall', className: 'alloc-shortfall' }
 };
 
 /**
  * Thin segmented bar: where today's balance is already promised.
- * Bills → floor reserve → free surplus, plus a shortfall part when bills and
- * floor exceed the balance. Identity is carried by the legend (name + amount),
- * a 2px surface gap between parts and a hatch on the floor reserve, so the
- * bar never relies on colour alone.
+ * Bills → savings → free surplus, plus a shortfall part when bills and
+ * savings exceed the balance. Identity is carried by the legend (name + amount)
+ * and a 2px surface gap between parts, so the bar never relies on colour alone.
+ * Savings are the month's and this month's goal shares; `savingsFor` lists what they are for (ADR 0108).
  */
 export function CashAllocationBar({
   todayBalance = 0,
@@ -29,6 +28,7 @@ export function CashAllocationBar({
   goalReserve = 0,
   heldReserve = 0,
   cardReserve = 0,
+  savingsFor = null,
   freeSurplus,
   currencySymbol = '₹',
   onOpenWealth = null
@@ -39,7 +39,13 @@ export function CashAllocationBar({
     return null;
   }
 
-  const parts = alloc.segments.map((s) => ({
+  const savings = alloc.floorReserve + alloc.goalSavings;
+  const segments = alloc.segments.filter((s) => s.key !== 'goals' && s.key !== 'floor');
+  if (savings > 0) {
+    const before = segments.filter((s) => ['committed', 'held', 'cards'].includes(s.key)).length;
+    segments.splice(before, 0, { key: 'savings', amount: savings, lines: savingsFor });
+  }
+  const parts = segments.map((s) => ({
     ...s,
     ...SEGMENT_META[s.key],
     share: s.amount / alloc.total
@@ -58,7 +64,7 @@ export function CashAllocationBar({
   );
 }
 
-/** An amount as a bar of its parts, each named with its amount below: parts are { key, label, className, amount, share }. */
+/** An amount as a bar of its parts, each named with its amount below: parts are { key, label, className, amount, share, lines? }. */
 export function SplitBar({ title, name = title, total, parts, currencySymbol, onOpen = null, openLabel = undefined }) {
   const summary = parts
     .map((p) => `${p.label} ${formatCurrency(p.amount, currencySymbol)} (${Math.round(p.share * 100)}%)`)
@@ -88,10 +94,20 @@ export function SplitBar({ title, name = title, total, parts, currencySymbol, on
 
       <ul className="alloc-legend">
         {parts.map((p) => (
-          <li key={p.key} className="alloc-legend-item">
+          <li key={p.key} className={`alloc-legend-item${p.lines?.length ? ' alloc-legend-wide' : ''}`}>
             <span className={`alloc-swatch ${p.className}`} aria-hidden="true" />
             <span className="alloc-legend-label">{p.label}</span>
             <span className="alloc-legend-value tabular-nums">{formatCurrency(p.amount, currencySymbol)}</span>
+            {p.lines?.length > 0 && (
+              <ul className="alloc-lines">
+                {p.lines.map((line) => (
+                  <li key={line.key}>
+                    <span>{line.label}{line.remaining > 0 && ` (${formatCurrency(line.remaining, currencySymbol)} remaining)`}</span>
+                    <span className="alloc-legend-value tabular-nums">{formatCurrency(line.amount, currencySymbol)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
           </li>
         ))}
       </ul>

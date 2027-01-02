@@ -112,7 +112,7 @@ describe('Salary Linking and Income Logging Integration', () => {
     fireEvent.click(dateButton);
     fireEvent.click(screen.getAllByRole('button', { name: '5' })[0]);
 
-    const saveBtn = screen.getByRole('button', { name: /save salary schedule|update minimum balance/i });
+    const saveBtn = screen.getByRole('button', { name: /save salary schedule|update savings/i });
     fireEvent.click(saveBtn);
 
     await waitFor(() => {
@@ -145,7 +145,7 @@ describe('Salary Linking and Income Logging Integration', () => {
         currentDate={openWindowDate}
       />
     );
-    const floor = screen.getByLabelText(/^Minimum balance/, { selector: 'input' });
+    const floor = screen.getByLabelText(/^Savings/, { selector: 'input' });
     expect(floor.value).toBe('5000');
     fireEvent.click(screen.getByLabelText('Already credited this month', { selector: '#salary-credited-checkbox' }));
     await waitFor(() => expect(floor.value).toBe('9000'));
@@ -182,7 +182,7 @@ describe('Salary Linking and Income Logging Integration', () => {
 
     // Verify lock banner
     expect(screen.getByTestId('salary-lock-banner')).toBeInTheDocument();
-    expect(screen.getByText(/minimum balance can still be changed/i)).toBeInTheDocument();
+    expect(screen.getByText(/savings can still be changed/i)).toBeInTheDocument();
 
     // Verify salary fields are disabled
     expect(screen.getByRole('radio', { name: 'HDFC Bank' })).toBeDisabled();
@@ -191,11 +191,11 @@ describe('Salary Linking and Income Logging Integration', () => {
     expect(screen.getByLabelText(/already credited this month/i)).toBeDisabled();
 
     // Verify safeline floor input is enabled
-    const safelineInput = screen.getByLabelText(/^minimum balance/i, { selector: 'input' });
+    const safelineInput = screen.getByLabelText(/^savings/i, { selector: 'input' });
     expect(safelineInput).toBeEnabled();
 
     // Verify submit button label
-    const submitBtn = screen.getByRole('button', { name: /update minimum balance/i });
+    const submitBtn = screen.getByRole('button', { name: /update savings/i });
     expect(submitBtn).toBeEnabled();
 
     // Edit safeline floor and submit
@@ -287,7 +287,7 @@ describe('Salary Linking and Income Logging Integration', () => {
     expect(screen.getByRole('radio', { name: 'HDFC Bank' })).toBeChecked();
 
     // Submit the form
-    const saveBtn = screen.getByRole('button', { name: /save salary schedule|update minimum balance/i });
+    const saveBtn = screen.getByRole('button', { name: /save salary schedule|update savings/i });
     fireEvent.click(saveBtn);
 
     await waitFor(() => {

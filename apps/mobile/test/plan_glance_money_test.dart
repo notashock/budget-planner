@@ -29,11 +29,34 @@ void main() {
           home: Scaffold(body: CashAllocationBar(todayBalance: 5000000, allocation: allocation, currencySymbol: '₹', onOpenWealth: onOpen)),
         ));
     await pump(() => opened++);
-    expect(find.text('Goal savings'), findsOneWidget);
-    await tester.tap(find.text('Minimum balance'));
+    await tester.tap(find.text('Savings'));
     expect(opened, 1);
     await pump(null);
     expect(find.byKey(const ValueKey('open-wealth')), findsNothing);
+  });
+
+  testWidgets('savings hold the goal share and say what they are for', (tester) async {
+    final simulation = SimulationResult.fromJson({
+      'savings': 1500000,
+      'savingsFor': [
+        {'key': 'emergency', 'label': 'Emergency fund', 'amount': 1000000, 'remaining': 4700000},
+        {'key': 'goal-1', 'label': 'Phone', 'amount': 500000, 'remaining': 0},
+      ],
+    });
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: CashAllocationBar(
+          todayBalance: 5000000,
+          allocation: buildCashAllocation(todayBalance: 5000000, safetyFloor: 1000000, goalReserve: 500000),
+          currencySymbol: '₹',
+          savingsFor: simulation.savingsFor,
+        ),
+      ),
+    ));
+    expect(find.text('₹15,000'), findsOneWidget);
+    expect(find.text('Emergency fund (₹47,000 remaining)'), findsOneWidget);
+    expect(find.text('Phone'), findsOneWidget);
+    expect(SimulationResult.fromJson({}).savings, isNull);
   });
 
   testWidgets('unbilled card spending shares the Due soon card, with the engine\'s words', (tester) async {

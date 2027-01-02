@@ -265,10 +265,51 @@ const ownMoney = (sheet) => sheet.inAccounts - sheet.overdrawn - sheet.held - sh
 /** What is already in reserve: the minimum balance set aside, or all that is left after a usual month's spending, and deposits. */
 function getReserve({ pattern, sheet, minimumBalance, holdings, committed }) {
   const own = ownMoney(sheet);
-  const deposits = sum(holdings.filter((h) => h.kind === 'investment' && h.type === 'deposit').map((h) => Math.max(0, toInt(h.value))));
-  const pastTheMonth = pattern ? own - sheet.goalSavings - Math.max(pattern.needs + pattern.wants, committed) : 0;
-  const inAccounts = Math.max(0, Math.min(own - committed, toInt(minimumBalance)), pastTheMonth);
-  return { inAccounts, reserve: inAccounts + deposits };
+  const inAccounts = reserveInAccounts({ own, goalSavings: sheet.goalSavings, usualMonth: usualMonth(pattern), committed, minimumBalance });
+  return { inAccounts, reserve: inAccounts + depositsIn(holdings) };
+}
+
+const usualMonth = (pattern) => (pattern ? pattern.needs + pattern.wants : null);
+const depositsIn = (holdings) => sum(holdings.filter((h) => h.kind === 'investment' && h.type === 'deposit').map((h) => Math.max(0, toInt(h.value))));
+
+function reserveInAccounts({ own, goalSavings = 0, usualMonth: month = null, committed = 0, minimumBalance = 0 }) {
+  const pastTheMonth = month === null ? 0 : own - goalSavings - Math.max(month, committed);
+  return Math.max(0, Math.min(own - committed, toInt(minimumBalance)), pastTheMonth);
+}
+
+/**
+ * What simulate() needs to say how full the emergency fund is, so that Plan and Wealth give one answer.
+ * Null when there is neither income nor spending to size it by.
+ * @param {object} params
+ * @param {object|null} params.pattern - getMoneyPattern's answer
+ * @param {number} params.expectedIncome - the current month's salary
+ * @param {Array} params.holdings - kind, type, value
+ * @param {number|null} params.balance - the money in all accounts now; null takes Plan's own
+ */
+export function getFundInputs({ pattern, expectedIncome = 0, holdings = [], balance = null }) {
+  const { month, months } = sizeEmergencyFund(pattern, expectedIncome);
+  if (month <= 0) return null;
+  return { target: month * months, deposits: depositsIn(holdings), usualMonth: usualMonth(pattern), balance };
+}
+
+/**
+ * How much of the fund the accounts have to hold, and how much of it is still missing.
+ * @param {object|null} inputs - getFundInputs' answer
+ * @param {object} plan - Plan's own figures for today
+ */
+export function getFundLeft(inputs, { todayBalance, committed, heldReserve, cardReserve, goalSavings, minimumBalance }) {
+  if (!inputs) return null;
+  const { target, deposits, usualMonth: month } = inputs;
+  const balance = inputs.balance ?? todayBalance;
+  const have = deposits + reserveInAccounts({
+    own: balance - heldReserve - cardReserve,
+    goalSavings,
+    usualMonth: month,
+    // Plan's balance is the one after today's unpaid bills
+    committed: committed + Math.max(0, balance - todayBalance),
+    minimumBalance
+  });
+  return { need: Math.max(0, target - deposits), left: Math.max(0, target - have) };
 }
 
 /**

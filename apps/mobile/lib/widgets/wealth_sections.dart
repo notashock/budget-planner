@@ -621,15 +621,14 @@ class WealthLists extends StatelessWidget {
           child: rows.isEmpty && kind != null ? AcctEmpty(label: add!, onAdd: () => onAdd(kind)) : AcctInset(children: rows),
         );
 
+    final savingsNames = {for (final l in wealth.savings) if (l.label != 'Savings') l.label};
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       section('In accounts', sheet.inAccounts, [
         _Row(
           key: const ValueKey('wealth-savings'),
           icon: WebIcons.banknote,
           title: 'Savings',
-          caption: sheet.goalSavings > 0
-              ? '${_money(sheet.minimumBalance)} minimum · ${_money(sheet.goalSavings)} goals'
-              : 'Minimum balance',
+          caption: savingsNames.isEmpty ? null : savingsNames.join(', '),
           amount: _money(sheet.savings),
           lines: wealth.savings,
           link: 'Plan',

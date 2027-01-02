@@ -78,10 +78,22 @@ describe('Wealth agrees with Plan, Accounts and Goals', () => {
       todayBalance: simulation.todayBalance, committedUpcomingItems: v.committedUpcomingItems, safetyFloor: simulation.safetyFloor,
       goalReserve: v.goalReserve, heldReserve: v.heldReserve, cardReserve: v.cardReserve, freeSurplus: v.freeSurplus
     });
-    // Plan's "Minimum balance" and "Goal savings"
+    // Plan's "Savings": the month's and the goal shares
     expect(sheet.minimumBalance).toBe(kept.floorReserve);
     expect(sheet.goalSavings).toBe(kept.goalSavings);
     expect(sheet.savings).toBe(sheet.minimumBalance + sheet.goalSavings);
+    expect(simulation.savings).toBe(sheet.savings);
+    // Plan and Wealth size the emergency fund alike, and the rows add up to the savings (ADR 0108)
+    const fundLeft = page.emergencyFund?.left ?? null;
+    expect(simulation.savingsFor === null).toBe(page.emergencyFund === null);
+    if (simulation.savingsFor) {
+      expect(simulation.savingsFor.reduce((sum, r) => sum + r.amount, 0)).toBe(sheet.savings);
+      expect(simulation.savingsFor.find((r) => r.key === 'emergency')?.remaining ?? 0).toBe(fundLeft);
+    }
+    for (const a of Object.values(detail.accountSimulations)) {
+      expect(a.savings).toBeLessThanOrEqual(Math.max(0, a.todayBalance));
+      if (a.savingsFor) expect(a.savingsFor.reduce((sum, r) => sum + r.amount, 0)).toBe(a.savings);
+    }
     expect(sheet.savings + sheet.everyday).toBe(sheet.inAccounts);
     expect(sheet.everyday).toBeGreaterThanOrEqual(0);
     expect(sheet.netWorth).toBe(sheet.owned - sheet.owed);

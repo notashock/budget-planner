@@ -11,6 +11,7 @@ import { PersonFundService } from './personFundService.js';
 import { accountMinimums } from './minimumBalance.js';
 import { MonthLifecycle } from './monthLifecycle.js';
 import { linkRows } from './holdingLinks.js';
+import { monthInForce } from './monthHelpers.js';
 import { listOpenCycles } from './openCycle.js';
 import { ReportsExecution, settledByCategory } from './reportsExecution.js';
 
@@ -131,17 +132,12 @@ async function settleCost(userId, holding, body) {
   await db.update(s.holdings).set({ cost: isUnknown ? null : Math.max(0, amountOf(body.putIn, 'What you paid') - logged) }).where(ownHolding(userId, holding.id));
 }
 
-/** The month in force: the newest one that has started. */
-const currentMonth = (periods) => periods
-  .filter((p) => (p.startDate || `${p.year}-${String(p.month).padStart(2, '0')}-01`) <= todayIso())
-  .sort((a, b) => b.year - a.year || b.month - a.month)[0];
-
 /**
  * What Plan holds back today, from Plan's own simulation, so the two screens can't disagree:
  * the minimum balance, this month's share of dated goals and the bills still to be paid.
  */
 async function heldBackOnPlan(userId, periods, goals, accounts) {
-  const month = currentMonth(periods);
+  const month = monthInForce(periods);
   if (!month) {
     // Variable income (ADR 0082): Plan has no month, so goals set nothing aside
     const [settings, minimums, planned] = await Promise.all([
@@ -167,6 +163,7 @@ async function heldBackOnPlan(userId, periods, goals, accounts) {
   return {
     minimumBalance: simulation.safetyFloor,
     committed: committed + Math.max(0, balance - simulation.todayBalance),
+    savingsFor: simulation.savingsFor,
     setAside: { minimum: kept.floorReserve, goals: kept.goalSavings },
     goalReserve: getGoalMonthlyReserve(goals, month)
   };
@@ -214,7 +211,7 @@ export const WealthService = {
     // The figures use what is still owned; `coversEntriesTo` is only on the saved rows
     const holdings = savedHoldings.map((h, i) => ({ ...h, ...described[i] })).filter((h) => !h.isClosed);
     const cards = debtOn(today);
-    const { setAside, ...heldBack } = await heldBackOnPlan(userId, periods, goals, allAccounts);
+    const { setAside, savingsFor, ...heldBack } = await heldBackOnPlan(userId, periods, goals, allAccounts);
     const sheet = buildBalanceSheet({ accounts: allAccounts, cards, personFunds: funds.totals, holdings, entries, setAside });
     const pattern = getMoneyPattern({ entries, periods, today, cardIds: everyCard.map((c) => c.id) });
     const plan = planMoney({ pattern, sheet, holdings, goals, ...heldBack });
@@ -227,8 +224,8 @@ export const WealthService = {
       months,
       shownMonth: getShownMonth(months),
       plan,
-      emergencyFund: getEmergencyFund({ pattern, plan, sheet, holdings, ...heldBack, expectedIncome: currentMonth(periods)?.incomeAmount ?? 0 }),
-      details: describeSheet({ sheet, committed: heldBack.committed, goalReserve: heldBack.goalReserve, funds: funds.funds, logged }),
+      emergencyFund: getEmergencyFund({ pattern, plan, sheet, holdings, ...heldBack, expectedIncome: monthInForce(periods)?.incomeAmount ?? 0 }),
+      details: describeSheet({ sheet, committed: heldBack.committed, goalReserve: heldBack.goalReserve, savingsFor, funds: funds.funds, logged }),
       accounts: allAccounts
         .filter((a) => a.type !== 'credit_card')
         .map((a) => ({ id: a.id, name: a.name, type: a.type, balance: a.currentBalance })),

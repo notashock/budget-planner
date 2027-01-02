@@ -3,7 +3,7 @@ import { db } from '../db/index.js';
 import * as s from '../db/schema.js';
 import { LedgerService, settledEffect } from './ledgerService.js';
 import { moveUnpaidPlans } from './recurringPlans.js';
-import { localNow, pad, dateIso } from '../utils/clock.js';
+import { localNow, pad, dateIso, todayIso } from '../utils/clock.js';
 import { findMonth } from './monthLookup.js';
 import { waitingCycleOn } from './openCycle.js';
 
@@ -228,3 +228,8 @@ export async function adoptEntriesWithoutMonth(userId, month) {
   await moveUnpaidPlans(userId, overdue, month);
   return true;
 }
+
+/** The month in force: the newest one that has started. */
+export const monthInForce = (periods) => periods
+  .filter((p) => (p.startDate || `${p.year}-${String(p.month).padStart(2, '0')}-01`) <= todayIso())
+  .sort((a, b) => b.year - a.year || b.month - a.month)[0];

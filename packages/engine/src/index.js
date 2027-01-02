@@ -2,6 +2,7 @@ export { simulate, deriveTransactionState, summarizeLowPoints, isDiscretionarySp
 export { PASS_THROUGH_ORIGINS, isPassThrough, passThroughCashSign, passThroughDeltas } from './simulatorParts.js';
 export { scoreCardPayability, projectCycleSpend, splitCardDebt, unbilledPayoff, coverageScore, bandFor, daysBetween, PAYABILITY_BANDS } from './cardPayability.js';
 export { calculateFuelEfficiency } from './fuelLog.js';
+export { splitSavings, describeSavings, describeAccountSavings, ACCOUNT_FREE_GAP } from './savings.js';
 export { growMinimumBalance, MINIMUM_BALANCE_STEP } from './minimumBalance.js';
 export { buildBreakdown, getChange, listEntries } from './breakdown.js';
 export { DEFAULT_SPEND_CATEGORIES, INCOME_WORDS, trainCategoryModel, learnCategory, predictCategory } from './categoryModel.js';
@@ -12,7 +13,7 @@ export { tidyPayee } from './payeeName.js';
 export { getNetWorth } from './netWorth.js';
 export { measureHolding, splitSale } from './holdings.js';
 export { HOLDING_KINDS, HOLDING_TYPES, buildBalanceSheet, describeSheet, getLoggedInvestments, isInvestmentEntry, listLoggedInvestments } from './balanceSheet.js';
-export { FOOD_CATEGORY, PLAN_RULES, getEmergencyFund, getMoneyMonth, getMoneyMonths, getMoneyPart, getMoneyPattern, getShownMonth, planMoney } from './moneyPlan.js';
+export { FOOD_CATEGORY, PLAN_RULES, getEmergencyFund, getFundInputs, getMoneyMonth, getMoneyMonths, getMoneyPart, getMoneyPattern, getShownMonth, planMoney } from './moneyPlan.js';
 export { getRefundedAmount, getRefundableRemaining, isLinkedRefund, linkRefunds, nestRefunds } from './refunds.js';
 export { recommendPurchaseDate, evaluateGoalsWithReservation, unplannedDailyRate } from './recommender.js';
 export { getDaysInMonth, clampDayToMonth, formatDate, getRelativeDay, getDateFromRelativeDay, getSalaryWindowStatus, formatPeriodLabel } from './calendar.js';

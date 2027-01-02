@@ -185,7 +185,7 @@ class _SalarySafelineModalState extends State<SalarySafelineModal> {
     return AppSheet(title: 'Salary schedule', children: [
       const SizedBox(height: 8),
       if (locked)
-        notice(WebIcons.lock, 'Salary logging locked:', '$lockReason Your minimum balance can still be changed.',
+        notice(WebIcons.lock, 'Salary logging locked:', '$lockReason Your savings can still be changed.',
             key: const ValueKey('salary-lock-banner')),
       if (status.isMidMonthSetup && !locked)
         notice(
@@ -273,7 +273,7 @@ class _SalarySafelineModalState extends State<SalarySafelineModal> {
         footer: 'The plan warns you before your money drops below this.',
         children: [
           FormRow(
-            label: 'Minimum balance ($sym)',
+            label: 'Savings ($sym)',
             labelWidth: 180,
             child: RowInput(
               key: const ValueKey('safeline-floor-input'),
@@ -289,7 +289,7 @@ class _SalarySafelineModalState extends State<SalarySafelineModal> {
       ElevatedButton(
         key: const ValueKey('salary-save'),
         onPressed: _loading || (!locked && banks.isEmpty) ? null : () => _submit(locked),
-        child: Text(_loading ? 'Saving…' : (locked ? 'Update minimum balance' : 'Save salary schedule')),
+        child: Text(_loading ? 'Saving…' : (locked ? 'Update savings' : 'Save salary schedule')),
       ),
     ]);
   }

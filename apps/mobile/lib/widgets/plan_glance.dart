@@ -182,28 +182,40 @@ const _segmentLabels = {
   'committed': 'Upcoming bills',
   'held': 'Held for others',
   'cards': 'Owed on cards',
-  'floor': 'Minimum balance',
-  'goals': 'Goal savings',
+  'savings': 'Savings',
   'free': 'Free to spend',
   'shortfall': 'Shortfall',
 };
 
 /// The lower part of [MonthHealthHero]'s card, with the line above it.
 class CashAllocationBar extends StatelessWidget {
-  const CashAllocationBar({super.key, required this.todayBalance, required this.allocation, required this.currencySymbol, this.onOpenWealth});
+  const CashAllocationBar({super.key, required this.todayBalance, required this.allocation, required this.currencySymbol, this.onOpenWealth, this.savingsFor = const []});
   final VoidCallback? onOpenWealth;
   final int todayBalance;
   final CashAllocation allocation;
+
+  /// What the savings are for, listed under them (ADR 0108).
+  final List<SavingsLine> savingsFor;
   final String currencySymbol;
 
   @override
   Widget build(BuildContext context) {
     if (allocation.total <= 0) return const SizedBox.shrink();
+    int of(String key) => allocation.segments.where((s) => s.key == key).firstOrNull?.amount ?? 0;
+    final savings = of('floor') + of('goals');
+    SplitPart part(String key, int amount, [List<SavingsLine> lines = const []]) =>
+        (key: key, label: _segmentLabels[key]!, amount: amount, lines: lines);
     return SplitBar(
       title: "After today's bills",
       name: "Today's balance split",
       total: todayBalance < 0 ? 0 : todayBalance,
-      parts: [for (final s in allocation.segments) (key: s.key, label: _segmentLabels[s.key]!, amount: s.amount)],
+      parts: [
+        for (final key in const ['committed', 'held', 'cards'])
+          if (of(key) > 0) part(key, of(key)),
+        if (savings > 0) part('savings', savings, savingsFor),
+        for (final key in const ['free', 'shortfall'])
+          if (of(key) > 0) part(key, of(key)),
+      ],
       currencySymbol: currencySymbol,
       onOpen: onOpenWealth,
       openHint: 'Open Wealth',
@@ -211,6 +223,9 @@ class CashAllocationBar extends StatelessWidget {
     );
   }
 }
+
+/// `key` picks the colour and pattern; `lines` are listed under the part.
+typedef SplitPart = ({String key, String label, int amount, List<SavingsLine> lines});
 
 /// An amount as a bar of its parts, each named with its amount below (web's SplitBar), under a line.
 class SplitBar extends StatelessWidget {
@@ -228,8 +243,7 @@ class SplitBar extends StatelessWidget {
   final String title, name;
   final int total;
 
-  /// `key` picks the colour and pattern.
-  final List<({String key, String label, int amount})> parts;
+  final List<SplitPart> parts;
   final String currencySymbol;
   final VoidCallback? onOpen;
   final String? openHint;
@@ -239,20 +253,18 @@ class SplitBar extends StatelessWidget {
         'committed' || 'held' => p.indigo,
         'cards' => p.cyan,
         'everyday' => p.accent,
-        'floor' => p.borderStrong,
-        'goals' => p.goal,
+        'savings' || 'goals' => p.goal,
         'free' => p.good,
         _ => p.bad,
       };
 
-  /// web hatches the floor (muted 45° lines) and dots held money,
+  /// web dots held money,
   /// so the bar never relies on colour alone.
   Widget _swatch(AppPalette p, String key, BoxConstraints c) => Container(
         constraints: c,
         color: _colour(p, key),
         child: switch (key) {
-          'floor' => CustomPaint(painter: _Pattern(p.textMuted, dots: false)),
-          'held' => CustomPaint(painter: _Pattern(p.surface.withValues(alpha: 0.6), dots: true)),
+          'held' => CustomPaint(painter: _Pattern(p.surface.withValues(alpha: 0.6))),
           _ => null,
         },
       );
@@ -299,7 +311,7 @@ class SplitBar extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 8),
-          for (final (i, s) in parts.indexed)
+          for (final (i, s) in parts.indexed) ...[
             Padding(
               padding: EdgeInsets.only(top: i == 0 ? 0 : 4),
               child: ExcludeSemantics(
@@ -313,6 +325,21 @@ class SplitBar extends StatelessWidget {
                 ]),
               ),
             ),
+            for (final line in s.lines)
+              Padding(
+                padding: const EdgeInsets.only(top: 4, left: 16),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Expanded(
+                    child: Text(
+                      line.remaining > 0 ? '${line.label} (${money(line.remaining)} remaining)' : line.label,
+                      style: _inter(12, FontWeight.w400, p.textMuted),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Text(money(line.amount), style: _inter(12, FontWeight.w600, p.text)),
+                ]),
+              ),
+          ],
         ],
       ),
     );
@@ -501,31 +528,23 @@ class DueSoonCard extends StatelessWidget {
   }
 }
 
+/// Dots.
 class _Pattern extends CustomPainter {
-  _Pattern(this.color, {required this.dots});
+  _Pattern(this.color);
   final Color color;
-  final bool dots;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..strokeWidth = 1.5;
-    if (dots) {
-      for (var x = 2.0; x < size.width; x += 4) {
-        for (var y = 2.0; y < size.height; y += 4) {
-          canvas.drawCircle(Offset(x, y), 0.9, paint);
-        }
+    final paint = Paint()..color = color;
+    for (var x = 2.0; x < size.width; x += 4) {
+      for (var y = 2.0; y < size.height; y += 4) {
+        canvas.drawCircle(Offset(x, y), 0.9, paint);
       }
-      return;
-    }
-    for (var x = -size.height; x < size.width; x += 4) {
-      canvas.drawLine(Offset(x, size.height), Offset(x + size.height, 0), paint);
     }
   }
 
   @override
-  bool shouldRepaint(_Pattern old) => old.color != color || old.dots != dots;
+  bool shouldRepaint(_Pattern old) => old.color != color;
 }
 
 /// web's AllowancePaceMeter: the unplanned allowance used so far against an

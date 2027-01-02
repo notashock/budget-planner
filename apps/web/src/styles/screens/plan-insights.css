@@ -260,17 +260,6 @@
 }
 .alloc-shortfall { background: var(--bad); }
 
-/* Floor reserve is a neutral "held back" amount: grey + 45° hatch as the
-   secondary encoding (it sits next to green, which some CVD types confuse) */
-.alloc-floor {
-  background-color: var(--border-strong);
-  background-image: repeating-linear-gradient(
-    45deg,
-    var(--text-muted) 0 1.5px,
-    transparent 1.5px 4px
-  );
-}
-
 .alloc-legend {
   list-style: none;
   margin: 0;
@@ -307,6 +296,32 @@
   font-weight: 600;
   color: var(--text);
   white-space: nowrap;
+}
+
+/* What the savings are for, under their name */
+.alloc-legend-wide {
+  grid-column: 1 / -1;
+  flex-wrap: wrap;
+}
+
+.alloc-lines {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 16px;
+  flex-basis: 100%;
+  display: grid;
+  gap: 4px;
+}
+
+.alloc-lines li {
+  display: flex;
+  gap: 12px;
+  color: var(--text-muted);
+}
+
+.alloc-lines li > :first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 /* ---- KPI strip additions ---- */

@@ -43,7 +43,8 @@ export function buildSimulationSettings({
   transfers = [],
   currentDay = null,
   heldContext = null,
-  cardContext = null
+  cardContext = null,
+  emergencyFund = null
 }) {
   const cards = cardContext || {};
   const held = heldContext || {};
@@ -69,6 +70,7 @@ export function buildSimulationSettings({
     lentOpeningBalance: held.lentOpeningBalance || 0,
     creditCards: cards.creditCards || [],
     nextIncome: cards.nextIncome || null,
+    emergencyFund,
     currencySymbol: month.currencySymbol || '₹'
   };
 }
@@ -210,7 +212,8 @@ export const SimulationService = {
     goals = [],
     currentDay = null,
     heldContext = null,
-    cardContext = null
+    cardContext = null,
+    emergencyFund = null
   }) {
     const held = heldContext || {};
     const personNames = held.personNames || {};
@@ -225,7 +228,7 @@ export const SimulationService = {
     ];
 
     const simulation = simulate(
-      buildSimulationSettings({ month, bankAccounts, wallets, accountOpenings, transfers, currentDay, heldContext, cardContext }),
+      buildSimulationSettings({ month, bankAccounts, wallets, accountOpenings, transfers, currentDay, heldContext, cardContext, emergencyFund }),
       serialize(items),
       { year: month.year, month: month.month, startDate: month.startDate, endDate: month.endDate, spendUntil: month.spendUntil, isWaiting: month.isWaiting },
       txsForSim,

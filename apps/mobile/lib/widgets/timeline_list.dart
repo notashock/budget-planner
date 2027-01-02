@@ -194,7 +194,7 @@ class _TimelineListWidgetState extends State<TimelineListWidget> {
           const SizedBox(width: 4),
           Text(widget.accountName!, style: AppTypography.inter(fontSize: 11, fontWeight: FontWeight.w600, color: p.text)),
           if (widget.safetyFloor > 0)
-            Text(' • Minimum ${formatCurrency(widget.safetyFloor, symbol: widget.currencySymbol)}',
+            Text(' • ${widget.accountName == null ? 'Savings' : 'Minimum'} ${formatCurrency(widget.safetyFloor, symbol: widget.currencySymbol)}',
                 style: AppTypography.inter(fontSize: 11, color: p.textMuted)),
         ]),
       ),

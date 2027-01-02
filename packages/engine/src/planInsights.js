@@ -362,6 +362,10 @@ const goalFundingIds = (g) => [g?.fundingAccountId, g?.fundingBankAccountId, g?.
   .filter(Boolean)
   .map((v) => String(v._id || v.id || v));
 
+/** The goals still being saved for. */
+export const getReservingGoals = (goals) => (goals || [])
+  .filter((g) => g && RESERVING_GOAL_STATUSES.has(String(g.status || 'logged').toLowerCase()) && toInt(g.targetAmount) > 0);
+
 /**
  * This month's share of each open goal: the money to set aside now so the
  * goal is fully funded by its target date.
@@ -383,10 +387,9 @@ export function getGoalMonthlyReserve(goals = [], { year, month } = {}) {
   if (!year || !month) return { total: 0, items };
   const periodIndex = Number(year) * 12 + (Number(month) - 1);
 
-  (goals || []).forEach((g) => {
-    if (!g || !RESERVING_GOAL_STATUSES.has(String(g.status || 'logged').toLowerCase())) return;
+  getReservingGoals(goals).forEach((g) => {
     const target = toInt(g.targetAmount);
-    if (target <= 0 || !g.targetDate) return;
+    if (!g.targetDate) return;
     const [ty, tm] = String(g.targetDate).split('-').map(Number);
     if (!ty || !tm) return;
     const targetIndex = ty * 12 + (tm - 1);
