@@ -183,6 +183,7 @@ const _segmentLabels = {
   'committed': 'Upcoming bills',
   'held': 'Held for others',
   'cards': 'Owed on cards',
+  'planned': 'Planned on cards',
   'savings': 'Savings',
   'free': 'Free to spend',
   'shortfall': 'Shortfall',
@@ -190,10 +191,13 @@ const _segmentLabels = {
 
 /// The lower part of [MonthHealthHero]'s card, with the line above it.
 class CashAllocationBar extends StatelessWidget {
-  const CashAllocationBar({super.key, required this.todayBalance, required this.allocation, required this.currencySymbol, this.onOpenWealth, this.savingsFor = const []});
+  const CashAllocationBar({super.key, required this.todayBalance, required this.allocation, required this.currencySymbol, this.onOpenWealth, this.cardPlanned = 0, this.savingsFor = const []});
   final VoidCallback? onOpenWealth;
   final int todayBalance;
   final CashAllocation allocation;
+
+  /// Listed after what is owed on cards, but not in the bar: it is not owed yet (ADR 0111).
+  final int cardPlanned;
 
   /// What the savings are for, listed under them (ADR 0108).
   final List<SavingsLine> savingsFor;
@@ -213,6 +217,7 @@ class CashAllocationBar extends StatelessWidget {
       parts: [
         for (final key in const ['committed', 'held', 'cards'])
           if (of(key) > 0) part(key, of(key)),
+        if (cardPlanned > 0) part('planned', cardPlanned),
         if (savings > 0) part('savings', savings, savingsFor),
         for (final key in const ['free', 'shortfall'])
           if (of(key) > 0) part(key, of(key)),
@@ -225,7 +230,7 @@ class CashAllocationBar extends StatelessWidget {
   }
 }
 
-/// `key` picks the colour and pattern; `lines` are listed under the part.
+/// `key` picks the colour and pattern ('planned' is only listed, not in the bar); `lines` are listed under the part.
 typedef SplitPart = ({String key, String label, int amount, List<SavingsLine> lines});
 
 /// An amount as a bar of its parts, each named with its amount below (web's SplitBar), under a line.
@@ -262,7 +267,10 @@ class SplitBar extends StatelessWidget {
   /// owed on cards in the savings' orange.
   Widget _swatch(AppPalette p, String key, BoxConstraints c) => Container(
         constraints: c,
-        color: _colour(p, key),
+        // Not owed yet, so only an outline of what is
+        decoration: key == 'planned'
+            ? BoxDecoration(border: Border.all(color: p.goal, width: 1.5), borderRadius: BorderRadius.circular(3))
+            : BoxDecoration(color: _colour(p, key)),
         child: switch (key) {
           'held' || 'cards' => CustomPaint(painter: _Pattern(p.surface.withValues(alpha: 0.6))),
           _ => null,
@@ -272,10 +280,11 @@ class SplitBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final sum = parts.fold(0, (all, s) => all + s.amount);
+    final inBar = [for (final s in parts) if (s.key != 'planned') s];
+    final sum = inBar.fold(0, (all, s) => all + s.amount);
     // Rounded down, as on web: never show more than there is
     String money(int v) => formatCurrencyWhole((v / 100).floor() * 100, symbol: currencySymbol);
-    final summary = parts
+    final summary = inBar
         .map((s) => '${s.label} ${money(s.amount)} (${(s.amount / sum * 100).round()}%)')
         .join(', ');
     final split = Container(
@@ -297,7 +306,7 @@ class SplitBar extends StatelessWidget {
             child: SizedBox(
               height: 8,
               child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                for (final (i, s) in parts.indexed) ...[
+                for (final (i, s) in inBar.indexed) ...[
                   if (i > 0) const SizedBox(width: 2),
                   Expanded(
                     flex: s.amount,

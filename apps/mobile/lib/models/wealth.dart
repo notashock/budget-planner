@@ -60,7 +60,7 @@ class Wealth {
   /// What each row the app works out itself is made of.
   final List<WealthLine> savings, everyday, held, lent, logged;
   final List<({String id, String name, bool isBank, int balance})> accounts;
-  final List<({String id, String name, int owed})> cards;
+  final List<({String id, String name, int owed, int planned})> cards;
   final List<Holding> holdings;
 
   /// Investments and assets that were sold.
@@ -92,7 +92,7 @@ class Wealth {
       }),
       cards: r.list('cards', (item) {
         final c = JsonReader('Wealth.card', item);
-        return (id: c.string('id'), name: c.string('name'), owed: c.money('owed'));
+        return (id: c.string('id'), name: c.string('name'), owed: c.money('owed'), planned: c.optMoney('planned') ?? 0);
       }),
       holdings: r.list('holdings', Holding.fromJson),
       pastHoldings: r.list('pastHoldings', Holding.fromJson),

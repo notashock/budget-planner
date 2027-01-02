@@ -368,6 +368,10 @@ class SimulatedCard {
   /// Owed but not on a bill yet.
   final int unbilled;
 
+  /// Payments planned on it and not owed yet, soonest first (ADR 0111).
+  final List<({String name, String date, int amount})> plannedPayments;
+  int get planned => plannedPayments.fold(0, (sum, p) => sum + p.amount);
+
   /// The day the next bill is made.
   final String? nextStatementDate;
 
@@ -377,6 +381,7 @@ class SimulatedCard {
     this.openBill,
     this.paidInCycle = 0,
     this.unbilled = 0,
+    this.plannedPayments = const [],
     this.nextStatementDate,
   });
 
@@ -390,6 +395,10 @@ class SimulatedCard {
       openBill: bill == null ? null : CardBill.fromJson(bill),
       paidInCycle: r.optMoney('paidInCycle') ?? 0,
       unbilled: r.optMoney('unbilled') ?? r.optMoney('unbilledSoFar') ?? 0,
+      plannedPayments: r.list('plannedPayments', (item) {
+        final p = JsonReader('SimulatedCard.plannedPayment', item);
+        return (name: p.string('name'), date: p.string('date'), amount: p.money('amount'));
+      }),
       nextStatementDate: r.optDate('nextStatementDate') ?? r.optDate('cycleEnd'),
     );
   }

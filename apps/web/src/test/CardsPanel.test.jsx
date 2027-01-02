@@ -51,6 +51,14 @@ describe('CardsPanel', () => {
     expect(tracker).toHaveTextContent('Left to spend on cardBefore savings₹1,200With savings₹2,200Your pace₹150/day');
   });
 
+  it('lists what is planned on the card apart from what is owed', async () => {
+    api.getCards.mockResolvedValue([draftCard]);
+    render(<CardsPanel bankAccounts={[bank]} simulationCards={[{ id: 'c1', planned: 30000, plannedPayments: [{ id: 't1', name: 'Music', date: '2026-12-12', amount: 30000 }] }]} />);
+    fireEvent.click(await screen.findByRole('button', { name: /^Visa/ }));
+    expect(screen.getByText('Owed now').parentElement).toHaveTextContent('₹2,100');
+    expect(screen.getByRole('region', { name: 'Planned on Visa' })).toHaveTextContent('Planned on card₹300Music12 Dec₹300');
+  });
+
   it('confirms a bill with the bank amount and logs the difference', async () => {
     api.getCards.mockResolvedValue([draftCard]);
     api.confirmCardStatement.mockResolvedValue({});

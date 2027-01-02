@@ -31,6 +31,7 @@ class BreakdownScreen extends StatefulWidget {
     this.accountId,
     this.accountName,
     this.isCard = false,
+    this.cardPlanned = 0,
     this.plan,
     this.allowance,
   });
@@ -44,6 +45,9 @@ class BreakdownScreen extends StatefulWidget {
 
   /// The account is a credit card, so it has payments and an amount owed, not cash.
   final bool isCard;
+
+  /// Planned on that card in the Plan month and not owed yet.
+  final int cardPlanned;
   final PlanAhead? plan;
 
   /// Plan's own allowance meter for its month, shown under Day.
@@ -199,11 +203,12 @@ class _BreakdownScreenState extends State<BreakdownScreen> {
 
   /// The four headline figures, the same for a month and a year.
   Widget _headline(BreakdownPeriod period, List<BreakdownPeriod> history, String? against) {
-    StatCard stat(String label, String key, {Tone tone = Tone.accent, bool upIsGood = true, String? note}) => StatCard(
+    StatCard stat(String label, String key, {Tone tone = Tone.accent, bool upIsGood = true, String? note, List<(String, String)> facts = const []}) => StatCard(
           label: label,
           value: _money(period[key]),
           delta: DeltaText(period.comparison?[key], symbol: _symbol, upIsGood: upIsGood, against: against),
           note: note,
+          facts: facts.isEmpty ? null : facts,
           trend: [for (final h in history) h[key]],
           tone: tone,
         );
@@ -211,7 +216,9 @@ class _BreakdownScreenState extends State<BreakdownScreen> {
       if (_isCard) ...[
         stat('Spent', 'spent', tone: Tone.out, upIsGood: false),
         stat('Paid in', 'moneyIn', tone: Tone.moneyIn),
-        stat('Owed', 'endBalance', upIsGood: false),
+        stat('Owed', 'endBalance', upIsGood: false, facts: [
+          if (widget.cardPlanned > 0 && period.month > 0 && period.key == widget.monthKey) ('Planned', _money(widget.cardPlanned)),
+        ]),
         if (period.month > 0)
           stat('Everyday per day', 'perDay', tone: Tone.out, upIsGood: false)
         else

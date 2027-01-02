@@ -3,6 +3,7 @@ import {
   isDiscretionarySpend, summarizeLowPoints, isSameTransaction, dailyLimit, classifyPace
 } from '../simulatorParts.js';
 import { describeAccountSavings, splitSavings } from '../savings.js';
+import { sumAmounts } from './cards.js';
 import { normalizeId, toOwnPoints } from './shared.js';
 
 /**
@@ -13,7 +14,7 @@ export function summarizeAccounts({
   designatedSalaryBankId, currentDay, isSalaryMarkedCredited, salaryTx, effectiveSalaryAmount,
   getCanonicalAccId, accountRunningBalances, accountInitialBalances, accountHeldOpening, events,
   accountDailyBalances, accountHeldByDay, heldAtDay, effectiveDay, daysLeft, daysElapsed, goalReserveInfo,
-  floorReserve, goalSavings, savingsRows, cal
+  floorReserve, goalSavings, savingsRows, creditCards, plannedOnCards, cal
 }) {
   const { year, monthNum, getRelativeDay, formatDate } = cal;
   // Build rich per-account summaries with isolated velocity and metrics
@@ -142,6 +143,15 @@ export function summarizeAccounts({
       : (accountHeldOpening[accId] || 0);
     const accHeld = heldAtDay(accountHeldByDay[accId] || {}, accountHeldOpening[accId] || 0, accHeldEnding);
 
+    // What is planned on the cards this account pays; without one set, the main account pays, as for bills
+    const accCardPlanned = creditCards
+      .filter((c) => {
+        const payer = getCanonicalAccId(c.payFromAccountId);
+        const isKnown = payer && accountRunningBalances[payer] !== undefined;
+        return matchesThisAcc(isKnown ? payer : getCanonicalAccId(primaryBankId || designatedSalaryBankId));
+      })
+      .reduce((sum, c) => sum + sumAmounts(plannedOnCards.get(c.id)), 0);
+
     const accLows = summarizeLowPoints(toOwnPoints(accountDailyBalances[accId] || [], accountHeldByDay[accId]), {
       currentDay,
       floor: minBal,
@@ -181,6 +191,7 @@ export function summarizeAccounts({
       // What the account's savings are worked out from, once every account is known
       limits: { balance: accToday, committed: accCommitted, goalReserve: accGoals, heldReserve: accHeld, cardReserve: accCardReserve, daysLeft },
       spentToDate: accSpentToDate,
+      cardPlanned: accCardPlanned,
       ownGoals
     };
   });
@@ -196,7 +207,7 @@ export function summarizeAccounts({
   });
   const rowsOf = describeAccountSavings(savingsRows, afterBills.map((a) => ({ ...a, savings: shares.get(a.id) + a.forGoals })));
 
-  return accountSummaries.map(({ limits, spentToDate, ownGoals: _ownGoals, ...summary }, i) => {
+  return accountSummaries.map(({ limits, spentToDate, cardPlanned, ownGoals: _ownGoals, ...summary }, i) => {
     const share = shares.get(summary.id);
     const { freeSurplus, rate } = dailyLimit({ ...limits, floor: share });
     const burnRate = spentToDate > 0 ? Math.round(spentToDate / daysElapsed) : 0;
@@ -221,6 +232,7 @@ export function summarizeAccounts({
         activeGoalsCost: limits.goalReserve,
         heldReserve: limits.heldReserve,
         cardReserve: limits.cardReserve,
+        cardPlanned,
         daysLeft,
         daysElapsed
       }

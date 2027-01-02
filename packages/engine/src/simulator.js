@@ -13,7 +13,7 @@ import { addActualEvents } from './simulation/actualEvents.js';
 import { addTransferEvents, addCardBillEvents } from './simulation/transferEvents.js';
 import { runBalances } from './simulation/runningBalances.js';
 import { fillDailyBalances } from './simulation/dailyBalances.js';
-import { splitCardDebts, outlookCards } from './simulation/cards.js';
+import { splitCardDebts, outlookCards, sumAmounts } from './simulation/cards.js';
 import { describeSavings } from './savings.js';
 import { getFundLeft } from './moneyPlan.js';
 import { summarizeAccounts } from './simulation/accountSummaries.js';
@@ -188,7 +188,7 @@ export function simulate(
   const lentEnding = events.length > 0 ? events[events.length - 1].lentAfter : lentOpeningBalance;
   const heldReserve = heldAtDay(heldByDay, heldOpeningBalance, heldEnding);
 
-  const { cardEndingBalances, cardBalancesToday, isCardCycleSuperseded, cardDebt, cardReserve, cardUnbilled } = splitCardDebts({
+  const { cardEndingBalances, cardBalancesToday, isCardCycleSuperseded, cardDebt, cardReserve, cardUnbilled, plannedOnCards } = splitCardDebts({
     creditCards, currentDay, events, cardOpeningBalances, cardBalancesByDay
   });
   const lentToday = (() => {
@@ -199,6 +199,8 @@ export function simulate(
     });
     return lent;
   })();
+
+  const cardPlanned = sumAmounts([...plannedOnCards.values()].flat());
 
   // 10. Net item summaries for items with refunds
   const itemNetMap = {};
@@ -305,7 +307,7 @@ export function simulate(
     designatedSalaryBankId, currentDay, isSalaryMarkedCredited, salaryTx, effectiveSalaryAmount,
     getCanonicalAccId, accountRunningBalances, accountInitialBalances, accountHeldOpening, events,
     accountDailyBalances, accountHeldByDay, heldAtDay, effectiveDay, daysLeft, daysElapsed, goalReserveInfo,
-    floorReserve, goalSavings, savingsRows: savingsFor, cal
+    floorReserve, goalSavings, savingsRows: savingsFor, creditCards, plannedOnCards, cal
   });
 
   const { accountsMap, accountSimulations } = indexAccountSummaries(accountSummaries, accountDailyBalances);
@@ -349,7 +351,7 @@ export function simulate(
   // 11b. Credit cards: what you owe, this cycle, and whether the next bill is payable
   const { cardSummaries, cardPayability } = outlookCards({
     settings, creditCards, nextIncome, safetyFloor, currentDay, events, endingBalance, heldEnding,
-    cardEndingBalances, cardBalancesToday, isCardCycleSuperseded, cardDebt, cardReserve, cardUnbilled,
+    cardEndingBalances, cardBalancesToday, isCardCycleSuperseded, cardDebt, cardReserve, cardUnbilled, plannedOnCards,
     transactions: transactions || [], goals, ownDailyBalances, cal
   });
 
@@ -423,6 +425,7 @@ export function simulate(
         goalReserve: activeGoalsCost,
         heldReserve,
         cardReserve,
+        cardPlanned,
         daysLeft,
         daysElapsed,
         paceStatus: pace,
@@ -432,6 +435,8 @@ export function simulate(
     // Credit cards (ADR 0070)
     cardReserve,
     cardUnbilled,
+    // Planned on cards and not owed yet: set aside from nothing (ADR 0111)
+    cardPlanned,
     cardLiability: cardReserve + cardUnbilled,
     unbilledCards,
     cards: cardSummaries,

@@ -383,6 +383,27 @@
   border-top: 1px solid var(--border-subtle);
 }
 
+/* Planned on a card: apart from what is owed on it */
+.cc-planned ul {
+  list-style: none;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-1);
+}
+
+.cc-planned li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: baseline;
+  gap: var(--space-3);
+  font-size: var(--fs-xs);
+  color: var(--text-secondary);
+}
+
+.cc-planned li span:first-child { overflow-wrap: anywhere; }
+.cc-planned small { font-size: var(--fs-2xs); color: var(--text-muted); }
+
 /* What pays a bill: free money, savings, short */
 .pay-bar {
   display: flex;

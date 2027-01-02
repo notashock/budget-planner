@@ -59,6 +59,24 @@ void main() {
     expect(SimulationResult.fromJson({}).savings, isNull);
   });
 
+  testWidgets('what is planned on cards is listed apart from what is owed, and is not in the bar', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: CashAllocationBar(
+          todayBalance: 5000000,
+          allocation: buildCashAllocation(todayBalance: 5000000, cardReserve: 1000000),
+          currencySymbol: '₹',
+          cardPlanned: 246800,
+        ),
+      ),
+    ));
+    expect(find.text('Owed on cards'), findsOneWidget);
+    expect(find.text('₹10,000'), findsOneWidget);
+    expect(find.text('Planned on cards'), findsOneWidget);
+    expect(find.text('₹2,468'), findsOneWidget);
+    expect(find.bySemanticsLabel("Today's balance split: Owed on cards ₹10,000 (20%), Free to spend ₹40,000 (80%)"), findsOneWidget);
+  });
+
   testWidgets('unbilled card spending shares the Due soon card, with what could pay it', (tester) async {
     final unbilled = UnbilledCards.fromJson({'amount': 1600000, 'status': 'savings', 'dueDate': '2026-12-08', 'fromFree': 1000000, 'fromSavings': 400000, 'fromMinimum': 200000, 'shortfall': 0})!;
     await tester.pumpWidget(MaterialApp(

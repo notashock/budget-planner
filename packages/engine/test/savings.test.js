@@ -101,4 +101,27 @@ describe('simulate: savings on each account', () => {
     expect(safeVelocity.freeSurplus).toBe(rs(4000));
     expect(accounts.salary.safeVelocity.freeSurplus + accounts.other.safeVelocity.freeSurplus).toBe(rs(4000));
   });
+
+  it('tells what is planned on a card apart from what is owed on it, and who will pay it', () => {
+    const plan = (name, amount, date) => ({
+      id: name, name, status: 'planned', origin: 'planned', amount: rs(amount), plannedAmount: rs(amount), date, plannedDate: date, accountId: 'card', bankAccountId: 'card', accountType: 'credit_card'
+    });
+    const run = (currentDay) => simulate(
+      { safetyFloor: 0, currentDay, incomeAmount: 0, creditCards: [{ id: 'card', name: 'Card', type: 'credit_card', openingOutstanding: rs(5000), payFromAccountId: 'other' }], accounts: { bankAccounts: [
+        { id: 'salary', name: 'Salary', openingBalance: rs(13000), isPrimary: true, minimumBalance: 0 },
+        { id: 'other', name: 'Other', openingBalance: rs(12000), minimumBalance: 0 }
+      ], wallets: [] } },
+      [],
+      { year: 2027, month: 1 },
+      [plan('Music', 100, '2027-01-20'), plan('Overdue', 300, '2027-01-02'), plan('Today', 200, '2027-01-05')],
+      []
+    );
+    const sim = run(5);
+    const [card] = sim.cards;
+    expect([card.outstanding, card.unbilled, card.planned]).toEqual([rs(5000), rs(5000), rs(600)]);
+    expect(card.plannedPayments.map((p) => [p.name, p.date, p.amount])).toEqual([['Overdue', '2027-01-02', rs(300)], ['Today', '2027-01-05', rs(200)], ['Music', '2027-01-20', rs(100)]]);
+    expect([sim.cardPlanned, sim.safeVelocity.cardPlanned]).toEqual([rs(600), rs(600)]);
+    expect([sim.accounts.salary.safeVelocity.cardPlanned, sim.accounts.other.safeVelocity.cardPlanned]).toEqual([0, rs(600)]);
+    expect(run(null).cardPlanned).toBe(0); // a closed month has nothing to come
+  });
 });

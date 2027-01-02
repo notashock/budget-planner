@@ -236,6 +236,8 @@
   background-size: 4px 4px;
 }
 .alloc-shortfall { background: var(--bad); }
+/* Planned on cards: not owed yet, so only an outline of what is */
+.alloc-planned { border: 1.5px dashed var(--goal); }
 
 .alloc-legend {
   list-style: none;
