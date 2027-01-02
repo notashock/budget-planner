@@ -1,23 +1,20 @@
 import { getReservingGoals } from './planInsights.js';
 
-/** What an account keeps free before it holds any savings: ₹1,000 (minor units). */
-export const ACCOUNT_FREE_GAP = 100000;
-
 const RUPEE = 100;
 const toInt = (v) => Math.round(Number(v) || 0);
 const pos = (v) => Math.max(0, toInt(v));
 
 /**
- * How the savings are divided between the accounts (ADR 0108). An account can hold what its bills leave
- * over, less the gap that stays free. Savings that don't fill every account are shared in proportion, so
- * each one keeps something to spend. Nothing is moved: it only says what not to spend from where.
+ * How the savings are divided between the accounts (ADR 0108): every account saves the same percentage
+ * of what its bills leave over, and the rest of it stays free to spend. The percentage is the savings
+ * over all that is left. Nothing is moved: it only says what not to spend from where.
  * @param {object} p
  * @param {number} p.total - the savings to divide
  * @param {Array<{ id: string, spare: number }>} p.accounts - `spare` is what is left after bills
- * @returns {Map<string, number>} never more than `total` together, and less when the gaps don't allow it
+ * @returns {Map<string, number>} never more than `total` together, and less only when the accounts have less left
  */
 export function splitSavings({ total = 0, accounts = [] }) {
-  const rows = accounts.map(({ id, spare }) => ({ id, room: Math.max(0, toInt(spare) - ACCOUNT_FREE_GAP) }));
+  const rows = accounts.map(({ id, spare }) => ({ id, room: pos(spare) }));
   const room = rows.reduce((sum, r) => sum + r.room, 0);
   const wanted = Math.min(pos(total), room);
   if (wanted === room) return new Map(rows.map((r) => [r.id, r.room]));

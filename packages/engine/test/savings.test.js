@@ -7,14 +7,18 @@ const sum = (list) => list.reduce((total, n) => total + n, 0);
 describe('splitSavings', () => {
   const split = (total, ...spares) => [...splitSavings({ total: rs(total), accounts: spares.map((n, i) => ({ id: `${i}`, spare: rs(n) })) }).values()].map((n) => n / 100);
 
-  it('leaves 1,000 free in each account', () => {
-    expect(split(13000, 3000, 10000)).toEqual([2000, 9000]);
-    expect(split(13000, 800, -500, 0)).toEqual([0, 0, 0]);
+  it('saves the same percentage of what each account has left', () => {
+    expect(split(10400, 3000, 10000)).toEqual([2400, 8000]); // 80%
+    expect(split(6500, 3000, 10000)).toEqual([1500, 5000]); // 50%
+  });
+
+  it('saves all that is left when the savings need it, never more', () => {
+    expect(split(13000, 3000, 10000)).toEqual([3000, 10000]);
+    expect(split(13000, 800, -500, 0)).toEqual([800, 0, 0]);
     expect(split(13000)).toEqual([]);
   });
 
-  it('shares savings that fill no account in proportion, and loses nothing to rounding', () => {
-    expect(split(5500, 3000, 10000)).toEqual([1000, 4500]);
+  it('loses nothing to rounding', () => {
     const odd = split(100.5, 2000, 2000, 2000);
     expect(sum(odd)).toBe(100.5);
   });
@@ -54,7 +58,7 @@ describe('describeSavings', () => {
 
 describe('simulate: savings on each account', () => {
   const run = (emergencyFund = null, goals = []) => simulate(
-    { safetyFloor: rs(13000), currentDay: 5, incomeAmount: 0, emergencyFund, accounts: { bankAccounts: [
+    { safetyFloor: rs(10400), currentDay: 5, incomeAmount: 0, emergencyFund, accounts: { bankAccounts: [
       { id: 'salary', name: 'Salary', openingBalance: rs(20000), isPrimary: true, minimumBalance: 0 },
       { id: 'other', name: 'Other', openingBalance: rs(25000), minimumBalance: 0 }
     ], wallets: [] } },
@@ -66,16 +70,16 @@ describe('simulate: savings on each account', () => {
     goals
   );
 
-  it("Ashok's example: 20,000 with 3,000 left keeps 2,000, and 25,000 with 10,000 left keeps 9,000", () => {
-    const { accounts, savings, savingsFor, safetyFloor } = run();
-    expect([accounts.salary.savings, accounts.other.savings]).toEqual([rs(2000), rs(9000)]);
-    expect([accounts.salary.safeVelocity.freeSurplus, accounts.other.safeVelocity.freeSurplus]).toEqual([rs(1000), rs(1000)]);
-    expect([savings, safetyFloor, savingsFor]).toEqual([rs(13000), rs(13000), null]);
+  it('saves 80% of the 3,000 and the 10,000 left, which adds up to the savings', () => {
+    const { accounts, savings, safeVelocity, savingsFor } = run();
+    expect([accounts.salary.savings, accounts.other.savings]).toEqual([rs(2400), rs(8000)]);
+    expect([accounts.salary.safeVelocity.freeSurplus, accounts.other.safeVelocity.freeSurplus]).toEqual([rs(600), rs(2000)]);
+    expect([savings, safeVelocity.freeSurplus, savingsFor]).toEqual([rs(10400), rs(2600), null]);
   });
 
   it('says what each account saves for, and what the fund still needs', () => {
     const { accounts, savingsFor } = run({ target: rs(60000), deposits: rs(5000), usualMonth: null, balance: rs(45000) });
-    expect(savingsFor).toEqual([{ key: 'emergency', label: 'Emergency fund', amount: rs(13000), remaining: rs(42000) }]);
-    expect(accounts.salary.savingsFor).toEqual([{ key: 'emergency', label: 'Emergency fund', amount: rs(2000), remaining: rs(42000) }]);
+    expect(savingsFor).toEqual([{ key: 'emergency', label: 'Emergency fund', amount: rs(10400), remaining: rs(44600) }]);
+    expect(accounts.salary.savingsFor).toEqual([{ key: 'emergency', label: 'Emergency fund', amount: rs(2400), remaining: rs(44600) }]);
   });
 });
