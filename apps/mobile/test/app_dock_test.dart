@@ -64,4 +64,29 @@ void main() {
       findsNothing,
     );
   });
+
+  testWidgets('a swipe along the dock opens the tab it is let go on, a short one the next', (tester) async {
+    final tab = await _pumpDock(tester);
+    final dock = find.byKey(const ValueKey('dock-tab-Plan'));
+    final slot = tester.getSize(dock).width;
+
+    final finger = await tester.startGesture(tester.getCenter(dock));
+    for (var i = 0; i < 8; i++) {
+      await finger.moveBy(Offset(slot * 2.2 / 8, 0));
+      await tester.pump(const Duration(milliseconds: 60));
+    }
+    expect(tab.value, 0, reason: 'nothing opens before the finger lifts');
+    await tester.pump(const Duration(milliseconds: 300));
+    await finger.up();
+    await tester.pumpAndSettle();
+    expect(tab.value, 2);
+
+    await tester.fling(find.byKey(const ValueKey('dock-tab-Detected')), Offset(-slot * 0.5, 0), 900);
+    await tester.pumpAndSettle();
+    expect(tab.value, 1);
+
+    await tester.drag(find.byKey(const ValueKey('dock-tab-Detected')), const Offset(-900, 0));
+    await tester.pumpAndSettle();
+    expect(tab.value, 0, reason: 'it stops at the first tab');
+  });
 }

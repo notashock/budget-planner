@@ -6,7 +6,7 @@
 
    - Things that move or grow ride springs (--spring, --spring-fast) that set off
      softly and slow into place without a bounce
-   - Screens slide in a little from the side of the tab you tapped
+   - Screens pour in from the side of the tab you tapped (a short slide on wide windows)
    - Rows glide, come in and fade away as their list changes
      (components/motion/MotionList.jsx); cards open in place (Fold.jsx)
    - Cards and list rows fade up as they appear, a few ms apart
@@ -65,6 +65,35 @@
 
 .app-box-3 > :where(:not(.modal-overlay)) {
   animation: motion-tab-in var(--dur-spring-fast) var(--spring-fast) backwards;
+}
+
+/* On a phone the new screen pours in over the old one behind a wave instead
+   (utils/liquid.js). The dock floats above it, live. */
+[data-pour] .app-box-3 > :where(:not(.modal-overlay)) {
+  animation: none;
+}
+
+[data-pour="on"] .bottom-dock {
+  view-transition-name: dock;
+}
+
+[data-pour="on"]::view-transition {
+  pointer-events: none;
+}
+
+[data-pour="on"]::view-transition-image-pair(*) {
+  isolation: auto;
+}
+
+[data-pour="on"]::view-transition-group(*),
+[data-pour="on"]::view-transition-old(*),
+[data-pour="on"]::view-transition-new(*) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+[data-pour="on"]::view-transition-old(dock) {
+  display: none;
 }
 
 /* ---- Cards and rows: fade up as they appear, slightly staggered ---- */

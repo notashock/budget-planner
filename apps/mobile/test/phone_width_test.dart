@@ -136,6 +136,23 @@ void main() {
     });
   });
 
+  testWidgets('Back goes to Plan from any tab, and only leaves the app from there', (tester) async {
+    await pumpAt(tester, const AppShell(), await loaded(tester), width: 393);
+    bool leaves() => tester.widget<PopScope>(find.byWidgetPredicate((w) => w is PopScope)).canPop;
+    int shown() => tester.widget<AppDock>(find.byType(AppDock)).index;
+    expect(leaves(), isTrue);
+    for (final tab in ['Transactions', 'Accounts']) {
+      await tester.tap(find.byKey(ValueKey('dock-tab-$tab')));
+      await tester.pumpAndSettle();
+      expect(shown(), isNot(0));
+      expect(leaves(), isFalse);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(shown(), 0);
+      expect(leaves(), isTrue);
+    }
+  });
+
   // The Detected inbox opens as a tab or, from a notification, as a page: both
   // carry the Transactions header, and the page only adds a back arrow.
   for (final width in [320.0, 360.0, 393.0]) {

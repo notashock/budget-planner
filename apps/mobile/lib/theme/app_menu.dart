@@ -460,7 +460,7 @@ class _MenuPanel extends StatelessWidget {
         child: Material(
           key: const ValueKey('app-menu'),
           // The sheets' glass colour, but solid: a blur inside a fading layer
-          // draws a pattern on Android (see TabFade)
+          // draws a pattern on Android (see TabPour)
           color: p.menuFill,
           clipBehavior: Clip.antiAlias,
           shape: RoundedRectangleBorder(borderRadius: radius, side: BorderSide(color: p.glassRim, width: 0.5)),

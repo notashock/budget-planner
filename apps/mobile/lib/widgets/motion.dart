@@ -3,6 +3,8 @@ import 'package:flutter/physics.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_tokens.dart';
 import 'fade.dart';
+import 'glass.dart';
+import 'liquid.dart';
 
 /// The app's motion, as on web's motion.css: quick (100–450 ms), a few
 /// pixels at most, and none at all when the system asks for less motion.
@@ -125,63 +127,109 @@ class _FadeSlideInState extends State<FadeSlideIn> with SingleTickerProviderStat
       );
 }
 
-/// The tabs: shows [children] at [index] and keeps the rest alive. A switch is
-/// instant, with a short slide in from the side of the tab that was tapped.
-class TabFade extends StatefulWidget {
-  const TabFade({super.key, required this.index, required this.children});
+/// The tabs: shows [children] at [index] and keeps the rest alive. The new
+/// screen pours in over the old one from the side of the tab that was tapped,
+/// behind a liquid edge that starts at the dock (liquid.dart).
+class TabPour extends StatefulWidget {
+  const TabPour({super.key, required this.index, required this.children});
   final int index;
   final List<Widget> children;
 
   @override
-  State<TabFade> createState() => _TabFadeState();
+  State<TabPour> createState() => _TabPourState();
 }
 
-class _TabFadeState extends State<TabFade> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 300), value: 1);
-  late final Animation<double> _t = CurvedAnimation(parent: _c, curve: AppMotion.spring);
+class _TabPourState extends State<TabPour> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 380), value: 1)
+    ..addStatusListener((status) {
+      if (status == AnimationStatus.completed && mounted) setState(() => _leaving = null);
+    });
+  late final CurvedAnimation _t = CurvedAnimation(parent: _c, curve: AppMotion.spring);
+
+  /// The screen underneath while the new one comes in.
+  int? _leaving;
   double _dir = 1;
 
+  /// The leaving screen's own blur: in the shared one the dock would show the
+  /// old screen through its glass until the switch ends.
+  final _leavingBlur = BackdropKey();
+
   @override
-  void didUpdateWidget(TabFade old) {
+  void didUpdateWidget(TabPour old) {
     super.didUpdateWidget(old);
-    if (old.index != widget.index && AppMotion.of(context, AppTokens.durBase) != Duration.zero) {
-      _dir = widget.index > old.index ? 1 : -1;
-      _c.forward(from: 0);
+    if (old.index == widget.index) return;
+    if (AppMotion.off(context)) {
+      _leaving = null;
+      _c.value = 1;
+      return;
     }
+    _leaving = old.index;
+    _dir = widget.index > old.index ? 1 : -1;
+    _c.forward(from: 0);
   }
 
   @override
   void dispose() {
+    _t.dispose();
     _c.dispose();
     super.dispose();
   }
 
   // No Opacity here: the screens hold glass headers (BackdropFilter), and a
   // backdrop blur inside a faded layer samples an empty offscreen buffer, which
-  // showed as a pattern over the background on Android. A scrim in the page's
-  // own background colour fades out over the new screen instead.
+  // showed as a pattern over the background on Android.
   @override
   Widget build(BuildContext context) {
-    // Not scaffoldBackgroundColor: that is transparent, which turns black with an alpha
-    final bg = context.palette.bg;
-    return AnimatedBuilder(
-      animation: _c,
-      builder: (context, child) {
-        final t = _t.value;
-        return Stack(fit: StackFit.passthrough, children: [
-          Transform.translate(offset: Offset(_dir * 24 * (1 - t), 0), child: child),
-          if (t < 1)
-            Positioned.fill(
-              child: IgnorePointer(child: ColoredBox(key: const ValueKey('tab-fade-scrim'), color: bg.withValues(alpha: 0.6 * (1 - t)))),
+    final p = context.palette;
+    final shared = BackdropGroup.of(context)?.backdropKey;
+    final leaving = _leaving;
+
+    // The same widgets around a screen at rest and in motion, so it keeps its state.
+    Widget screen(int i) {
+      final coming = i == widget.index, moving = leaving != null && (coming || i == leaving);
+      return Offstage(
+        key: ValueKey(i),
+        offstage: !coming && i != leaving,
+        child: IgnorePointer(
+          ignoring: !coming,
+          child: ExcludeSemantics(
+            excluding: !coming,
+            child: ClipPath(
+              clipper: moving && coming ? LiquidClipper(_t, _dir) : null,
+              clipBehavior: moving && coming ? Clip.antiAlias : Clip.none,
+              child: AnimatedBuilder(
+                animation: _t,
+                builder: (context, child) => Transform.translate(
+                  offset: Offset(!moving ? 0 : _dir * (coming ? 36 * (1 - _t.value) : -24 * _t.value), 0),
+                  child: child,
+                ),
+                child: BackdropGroup(
+                  backdropKey: i == leaving ? _leavingBlur : shared,
+                  // Opaque, to cover the screen underneath. Its own layer: the
+                  // slide moves the finished picture instead of painting the
+                  // whole screen again on every frame.
+                  child: RepaintBoundary(child: ColoredBox(color: p.bg, child: widget.children[i])),
+                ),
+              ),
             ),
-        ]);
-      },
-      child: IndexedStack(index: widget.index, children: [
-        // Its own layer: the slide moves the finished picture of the screen
-        // instead of painting the whole screen again on every frame.
-        for (final screen in widget.children) RepaintBoundary(child: screen),
-      ]),
-    );
+          ),
+        ),
+      );
+    }
+
+    return Stack(fit: StackFit.expand, children: [
+      for (var i = 0; i < widget.children.length; i++)
+        if (i != widget.index && i != leaving) screen(i),
+      if (leaving != null) screen(leaving),
+      screen(widget.index),
+      if (leaving != null)
+        IgnorePointer(
+          child: CustomPaint(
+            key: const ValueKey('tab-pour-rim'),
+            painter: LiquidRimPainter(_t, _dir, shade: p.glassShadow, rim: p.border),
+          ),
+        ),
+    ]);
   }
 }
 
