@@ -252,20 +252,19 @@ class SplitBar extends StatelessWidget {
 
   Color _colour(AppPalette p, String key) => switch (key) {
         'committed' || 'held' => p.indigo,
-        'cards' => p.cyan,
         'everyday' => p.accent,
-        'savings' || 'goals' => p.goal,
+        'savings' || 'goals' || 'cards' => p.goal,
         'free' => p.good,
         _ => p.bad,
       };
 
-  /// web dots held money,
-  /// so the bar never relies on colour alone.
+  /// Money that is not yours to spend is dotted, as on web: held for others in the bills' indigo,
+  /// owed on cards in the savings' orange.
   Widget _swatch(AppPalette p, String key, BoxConstraints c) => Container(
         constraints: c,
         color: _colour(p, key),
         child: switch (key) {
-          'held' => CustomPaint(painter: _Pattern(p.surface.withValues(alpha: 0.6))),
+          'held' || 'cards' => CustomPaint(painter: _Pattern(p.surface.withValues(alpha: 0.6))),
           _ => null,
         },
       );

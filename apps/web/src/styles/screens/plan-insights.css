@@ -226,12 +226,12 @@
 .alloc-committed { background: var(--indigo); }
 .alloc-free { background: var(--good); }
 .alloc-goals { background: var(--goal); }
-/* Owed on cards: billed and unpaid; its own cyan, whatever the accent */
-.alloc-cards { background: var(--cat-cyan); }
 .alloc-everyday { background: var(--brand); }
-/* Held for others: not yours to spend; indigo with a dotted pattern so it never reads as free cash */
-.alloc-held {
-  background-color: var(--indigo);
+/* Not yours to spend, so dotted: held for others in the bills' indigo, owed on cards in the savings' orange */
+.alloc-held { background-color: var(--indigo); }
+.alloc-cards { background-color: var(--goal); }
+.alloc-held,
+.alloc-cards {
   background-image: radial-gradient(rgba(255, 255, 255, 0.45) 1px, transparent 1.2px);
   background-size: 4px 4px;
 }
