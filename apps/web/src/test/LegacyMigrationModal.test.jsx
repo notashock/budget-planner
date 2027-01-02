@@ -180,13 +180,13 @@ describe('Single Unified Migration Flow & Header Salary/Safeline Linking', () =>
       expect(screen.getByText('Salary schedule')).toBeInTheDocument();
       expect(screen.getByRole('radio', { name: 'HDFC Salary Account' })).toBeChecked();
       expect(screen.getByLabelText(/monthly salary/i)).toHaveValue(19799);
-      expect(screen.getByLabelText(/^minimum balance/i, { selector: 'input' })).toHaveValue(10000);
+      expect(screen.getByLabelText(/^savings/i, { selector: 'input' })).toHaveValue(10000);
 
       // Edit values
       fireEvent.change(screen.getByLabelText(/monthly salary/i), { target: { value: '25000' } });
-      fireEvent.change(screen.getByLabelText(/^minimum balance/i, { selector: 'input' }), { target: { value: '15000' } });
+      fireEvent.change(screen.getByLabelText(/^savings/i, { selector: 'input' }), { target: { value: '15000' } });
 
-      const saveBtn = screen.getByRole('button', { name: /save salary schedule|update minimum balance/i });
+      const saveBtn = screen.getByRole('button', { name: /save salary schedule|update savings/i });
       fireEvent.click(saveBtn);
 
       await waitFor(() => {

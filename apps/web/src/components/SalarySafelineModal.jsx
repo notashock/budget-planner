@@ -267,7 +267,7 @@ export function SalarySafelineModal({
           {salaryLockStatus.isLocked && (
             <div className="sheet-note" data-testid="salary-lock-banner">
               <LockIcon size={16} />
-              <span><strong>Salary logging locked:</strong> {String(salaryLockStatus.reason || '').replace(/\.?$/, '.')} Your minimum balance can still be changed.</span>
+              <span><strong>Salary logging locked:</strong> {String(salaryLockStatus.reason || '').replace(/\.?$/, '.')} Your savings can still be changed.</span>
             </div>
           )}
 
@@ -355,9 +355,9 @@ export function SalarySafelineModal({
           </div>
 
           <div>
-            <div className="sheet-group" role="group" aria-label="Minimum balance">
+            <div className="sheet-group" role="group" aria-label="Savings">
               <div className="sheet-row">
-                <label className="sheet-row-label" htmlFor="safeline-floor-input">Minimum balance ({currencySymbol})</label>
+                <label className="sheet-row-label" htmlFor="safeline-floor-input">Savings ({currencySymbol})</label>
                 <input autoComplete="off"
                   id="safeline-floor-input"
                   type="number"
@@ -385,7 +385,7 @@ export function SalarySafelineModal({
               className="btn-primary"
               disabled={loading || (!salaryLockStatus.isLocked && bankAccounts.length === 0)}
             >
-              {loading ? 'Saving…' : (salaryLockStatus.isLocked ? 'Update minimum balance' : 'Save salary schedule')}
+              {loading ? 'Saving…' : (salaryLockStatus.isLocked ? 'Update savings' : 'Save salary schedule')}
             </button>
           </div>
         </form>

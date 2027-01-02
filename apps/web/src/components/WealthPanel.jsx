@@ -183,9 +183,7 @@ export function WealthPanel({ wealth, currencySymbol = '₹', onAdd, onOpen, onM
             <Row
               Icon={BanknoteIcon}
               title="Savings"
-              caption={sheet.goalSavings > 0
-                ? `${money(sheet.minimumBalance)} minimum · ${money(sheet.goalSavings)} goals`
-                : 'Minimum balance'}
+              caption={namesOf(details.savings.filter((line) => line.label !== 'Savings')) || null}
               amount={money(sheet.savings)}
             >
               <Lines lines={details.savings} money={money} link="See Plan" onLink={onOpenPlan} />

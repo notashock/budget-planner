@@ -120,7 +120,7 @@ export function LogSalarySheet({ isOpen, onClose, bankAccounts = [], currencySym
               </div>
             </div>
             <div className="sheet-row">
-              <label className="sheet-row-label" htmlFor="log-salary-floor">Minimum balance ({currencySymbol})</label>
+              <label className="sheet-row-label" htmlFor="log-salary-floor">Savings ({currencySymbol})</label>
               <input autoComplete="off" id="log-salary-floor" type="number" inputMode="decimal" step="0.01" min="0"
                 className="sheet-row-input tabular-nums" placeholder="0.00" value={floor}
                 onChange={(e) => { setFloor(e.target.value); setFloorTyped(true); }} />

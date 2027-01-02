@@ -87,7 +87,7 @@ describe('Log salary sheet', () => {
   it('says it is late when the window is over, and sends a minimum balance that was typed', async () => {
     const { onLog } = open({ state: 'late' });
     await waitFor(() => expect(screen.getByLabelText(/^Amount/)).toHaveValue(80000));
-    fireEvent.change(screen.getByLabelText(/^Minimum balance/), { target: { value: '12000' } });
+    fireEvent.change(screen.getByLabelText(/^Savings/), { target: { value: '12000' } });
     submit();
     await waitFor(() => expect(onLog).toHaveBeenCalled());
     expect(onLog.mock.calls[0][1]).toMatchObject({ late: true, safetyFloor: 1200000 });

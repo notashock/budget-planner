@@ -232,13 +232,15 @@ class _PlanScreenState extends State<PlanScreen> {
                   allocation: buildCashAllocation(
                     todayBalance: activeSimulation.todaysBalance,
                     committedUpcomingItems: sv.committedUpcomingItems,
-                    safetyFloor: activeSafetyFloor,
-                    goalReserve: sv.goalReserve,
+                    // An account keeps its part of the savings, its own goals' included
+                    safetyFloor: isFilteringAccount ? activeSimulation.savings ?? activeSafetyFloor : activeSafetyFloor,
+                    goalReserve: isFilteringAccount && activeSimulation.savings != null ? 0 : sv.goalReserve,
                     heldReserve: sv.heldReserve,
                     cardReserve: sv.cardReserve,
                     freeSurplus: sv.freeSurplus,
                   ),
                   currencySymbol: currencySymbol,
+                  savingsFor: activeSimulation.savingsFor,
                   // Wealth is about today
                   onOpenWealth: month.isClosed ? null : () => tabRequest.value = 'Wealth',
                 ),

@@ -166,7 +166,7 @@ class PlanPreview extends StatelessWidget {
             ),
           ),
         ),
-        if (parts.isNotEmpty) SplitBar(title: 'Income', name: 'Where the income went', total: month['income'], parts: parts, currencySymbol: symbol),
+        if (parts.isNotEmpty) SplitBar(title: 'Income', name: 'Where the income went', total: month['income'], parts: [for (final x in parts) (key: x.key, label: x.label, amount: x.amount, lines: const [])], currencySymbol: symbol),
       ]),
     );
   }

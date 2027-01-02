@@ -767,8 +767,9 @@ export function PlanScreen({
           <CashAllocationBar
             todayBalance={activeTodayBalance}
             committedUpcomingItems={activeSafeVelocity?.committedUpcomingItems ?? activeSafeVelocity?.committedBills ?? 0}
-            safetyFloor={activeSafetyFloor}
-            goalReserve={activeSafeVelocity?.goalReserve ?? 0}
+            safetyFloor={isFilteringAccount ? activeAccountSummary?.savings ?? activeSafetyFloor : activeSafetyFloor}
+            goalReserve={isFilteringAccount ? 0 : activeSafeVelocity?.goalReserve ?? 0}
+            savingsFor={isFilteringAccount ? activeAccountSummary?.savingsFor : simulation?.savingsFor}
             heldReserve={activeSafeVelocity?.heldReserve ?? 0}
             cardReserve={activeSafeVelocity?.cardReserve ?? 0}
             freeSurplus={activeSafeVelocity?.freeSurplus}

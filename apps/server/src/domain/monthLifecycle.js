@@ -13,6 +13,7 @@ import { attachRefunds, loadLinkedRefunds } from './refundLinks.js';
 import { loadAccountTypeMap, attachAccountTypes } from '../utils/accountTypes.js';
 import { isHistoricalPastMonth, attachAccountOpeningsToMonth, salaryTxCondition, isNextCycleCredit, resolveCurrentDay, openingsAfter, adoptEntriesWithoutMonth } from './monthHelpers.js';
 import { MonthTransitions } from './monthTransitions.js';
+import { loadFundInputs } from './emergencyFund.js';
 import { grownMinimumBalance, inheritedMinimumBalance } from './minimumBalance.js';
 import { localNow, pad, dateIso, todayIso } from '../utils/clock.js';
 import { findMonth } from './monthLookup.js';
@@ -226,11 +227,14 @@ export const MonthLifecycle = {
     }));
     const currentDay = resolveCurrentDay(month, now);
 
-    const [goals, heldContext, cardContext, archivedAccounts] = await Promise.all([
+    const cashNow = allAccounts.filter((a) => a.type !== 'credit_card').reduce((total, a) => total + a.currentBalance, 0);
+    const [goals, heldContext, cardContext, archivedAccounts, emergencyFund] = await Promise.all([
       loadGoalsForUser(userId),
       PersonFundService.getSimulationContext(userId, month),
       CardService.getSimulationContext(userId, month),
-      loadArchivedAccountsInMonth(userId, month, rawTransactions)
+      loadArchivedAccountsInMonth(userId, month, rawTransactions),
+      // A month that is over has nothing left to save; one still to come starts from its own balance
+      currentDay === null ? null : loadFundInputs(userId, cycles, currentDay >= 1 ? cashNow : undefined)
     ]);
     const { simulation, accountSimulations } = SimulationService.computeSimulation({
       month,
@@ -244,7 +248,8 @@ export const MonthLifecycle = {
       goals,
       currentDay,
       heldContext,
-      cardContext
+      cardContext,
+      emergencyFund
     });
 
     // The engine's result also carries `allEvents` (the same array as `events`)

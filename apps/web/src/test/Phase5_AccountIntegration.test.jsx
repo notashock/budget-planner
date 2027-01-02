@@ -13,7 +13,7 @@ describe('Phase 5: Multi-Account Frontend Integration', () => {
   });
   afterEach(() => vi.restoreAllMocks());
 
-  const minimumBalance = () => within(within(document.querySelector('.alloc')).getByText('Minimum balance').closest('li')).getByText(/₹/);
+  const minimumBalance = () => within(within(document.querySelector('.alloc')).getByText('Savings').closest('li')).getByText(/₹/);
 
   const mockMonth = {
     year: 2026,
