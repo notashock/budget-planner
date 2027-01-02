@@ -181,6 +181,7 @@ button.bd-col { cursor: pointer; }
 }
 .bd-col.is-selected .bd-col-label { color: var(--text); font-weight: 600; }
 .bd-axis-label.is-start { left: 0; }
+.bd-axis-label.is-middle { transform: translateX(-50%); }
 .bd-axis-label.is-end { right: 0; }
 .bd-average { position: absolute; left: 0; right: 0; border-top: 1.5px dashed var(--text-secondary); pointer-events: none; }
 
@@ -190,7 +191,8 @@ button.bd-col { cursor: pointer; }
 .bd-line-in { stroke: var(--bd-in); }
 .bd-line-brand,
 .bd-line-out { stroke: var(--brand); }
-.bd-line-before { stroke: var(--border-strong); }
+.bd-line-before { stroke: var(--border-strong); stroke-dasharray: 4 4; }
+.bd-area-out { fill: var(--brand); fill-opacity: 0.1; }
 .bd-crosshair { position: absolute; top: 0; bottom: 0; border-left: 1px solid var(--border-strong); }
 .bd-point {
   position: absolute;

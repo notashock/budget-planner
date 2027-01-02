@@ -360,6 +360,36 @@ describe('Card Payability Score', () => {
       expect(money([], { nextIncome }, [card({ cycleDueDate: '2026-11-28' })])[0].money.income).toBe(0);
     });
 
+    describe('with past cycles', () => {
+      const nextIncome = { amount: 5000000, date: '2026-12-01' };
+      const spentBy = (...steps) => Array.from({ length: 30 }, (_, i) => steps.filter(([day]) => day <= i + 1).reduce((sum, [, v]) => sum + v, 0));
+      const cycle = (salary, rent, food) => ({ income: spentBy([1, salary], [20, 50000]), spent: spentBy([5, rent], [6, food], [25, 900000]) });
+      const pastCycles = [cycle(4000000, 1000000, 100000), cycle(4200000, 1200000, 200000), cycle(9000000, 1100000, 900000)];
+
+      it('takes what had come in and gone out by the same day of them', () => {
+        const [p] = money([spot('food', 100000, '2026-11-05')], { nextIncome, pastCycles });
+        // 20 days of November at the pace, then the 8th day of the cycle: the middle of the three
+        expect(p.money).toMatchObject({ income: 4200000, everyday: 20 * 10000, expenses: 1400000 });
+        addsUp(p.money);
+      });
+
+      it('adds a whole cycle for each one that ends before the due date', () => {
+        const [p] = money([], { nextIncome, pastCycles }, [card({ cycleDueDate: '2027-01-08' })]);
+        expect(p.money).toMatchObject({ income: 2 * 4200000 + 50000, expenses: 1400000 + 2300000 });
+      });
+
+      it('never spends less than what is planned, and waits for a payday after the due date', () => {
+        const trip = plan('trip', 3000000, '2026-12-05');
+        const [p] = money([], { nextIncome: { ...nextIncome, date: '2026-12-09' }, pastCycles, plannedAhead: [trip] });
+        expect(p.money).toMatchObject({ income: 0, expenses: 3000000 });
+      });
+
+      it('changes nothing for a bill due in this period', () => {
+        const due = [card({ cycleDueDate: '2026-11-28' })];
+        expect(money([], { nextIncome, pastCycles }, due)).toEqual(money([], { nextIncome }, due));
+      });
+    });
+
     it('judges the bill owed now on its own due date, before the salary', () => {
       const owed = card({
         openingOutstanding: 9500000, generatedBill: { statementId: 's', remaining: 9500000, dueDate: '2026-11-25' },

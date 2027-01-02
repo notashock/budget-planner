@@ -29,19 +29,12 @@ export function PaySources({ fromFree = 0, fromSavings = 0, shortfall = 0, curre
 }
 
 /**
- * A card's payability (ADR 0109): what pays each bill, the money there will be on the due date, and how
- * much more can go on the card. Figures and their names only, no advice.
+ * A card's payability (ADR 0109): what pays each bill, and how much more can go on the card. Figures and their names only, no advice.
  */
 export function CardPayability({ payability, currencySymbol = '₹' }) {
-  const { money: m, bills } = payability;
-  if (!m || !bills) return null;
+  const { bills } = payability;
+  if (!bills) return null;
   const money = (v) => formatCurrencyWhole(v, currencySymbol);
-  const signed = (v, sign) => (v === 0 ? money(0) : `${sign}${money(v)}`);
-  const facts = (rows) => (
-    <dl className="cc-facts">
-      {rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd className="tabular-nums">{value}</dd></div>)}
-    </dl>
-  );
   return (
     <section className={`cc-payability tone-${TONE[payability.status]}`} aria-label="Payability" data-testid="card-payability">
       <div className="cc-pay-head">
@@ -58,26 +51,14 @@ export function CardPayability({ payability, currencySymbol = '₹' }) {
         </div>
       ))}
       <div className="cc-pay-group">
-        <div className="cc-pay-head">
-          <h4>Free money by {formatDisplayDate(m.date, false)}</h4>
-          <strong className="tabular-nums">{money(m.free)}</strong>
-        </div>
-        {facts([
-          ['Balance now', money(m.balance)],
-          ['Income', signed(m.income, '+')],
-          ['Expenses', m.expenses < 0 ? signed(-m.expenses, '+') : signed(m.expenses, '−')],
-          [`Everyday, ${money(m.everydayRate)}/day`, signed(m.everyday, '−')],
-          ['Savings', signed(m.savings, '−')],
-          ...(m.otherCards > 0 ? [['Other cards', signed(m.otherCards, '−')]] : [])
-        ])}
-      </div>
-      <div className="cc-pay-group">
-        <div className="cc-pay-head"><h4>Left to spend on card</h4></div>
-        {facts([
-          ['Before savings', money(payability.leftBeforeSavings)],
-          ['With savings', money(payability.leftWithSavings)],
-          ['Your pace', `${money(payability.rate)}/day`]
-        ])}
+        <div className="cc-pay-head"><h4>Safe to spend on card</h4></div>
+        <dl className="cc-facts">
+          {[
+            ['Without savings', money(payability.leftBeforeSavings)],
+            ['With savings', money(payability.leftWithSavings)],
+            ['Your pace', `${money(payability.rate)}/day`]
+          ].map(([label, value]) => <div key={label}><dt>{label}</dt><dd className="tabular-nums">{value}</dd></div>)}
+        </dl>
       </div>
     </section>
   );
