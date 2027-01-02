@@ -144,7 +144,7 @@
 }
 
 .hl-person-amount.held {
-  color: var(--indigo-ink);
+  color: var(--brand);
 }
 
 .hl-entries {
@@ -218,9 +218,9 @@
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  color: var(--indigo-ink);
-  background: var(--indigo-subtle);
-  border: 1px solid var(--indigo-border);
+  color: var(--brand);
+  background: var(--brand-subtle);
+  border: 1px solid color-mix(in srgb, var(--brand) 25%, transparent);
 }
 
 /* Credit cards panel (ADR 0070) */

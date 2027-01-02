@@ -236,9 +236,9 @@ class SplitBar extends StatelessWidget {
   final Key? openKey;
 
   Color _colour(AppPalette p, String key) => switch (key) {
-        'committed' || 'held' => p.indigo,
+        'committed' => p.indigo,
         'cards' => p.cyan,
-        'everyday' => p.accent,
+        'held' || 'everyday' => p.accent,
         'floor' => p.borderStrong,
         'goals' => p.goal,
         'free' => p.good,

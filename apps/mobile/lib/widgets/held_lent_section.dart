@@ -275,7 +275,7 @@ class _HeldLentSectionState extends State<HeldLentSection> {
                   caption: caption,
                   captionColor: late ? p.bad : null,
                   amount: _money(cycleAmt < 0 ? 0 : cycleAmt),
-                  amountColor: settled ? p.textMuted : (isHeld ? p.indigo : p.text),
+                  amountColor: settled ? p.textMuted : (isHeld ? p.accent : p.text),
                   open: isOpen,
                   onTap: () => _toggle(f),
                   body: _body(f, isHeld),

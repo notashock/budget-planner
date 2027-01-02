@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterAll } from 'vitest';
 import React from 'react';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { GoalsScreen } from '../screens/GoalsScreen.jsx';
@@ -42,6 +42,10 @@ const page = (over = {}) => ({
 });
 const show = (props = {}) => render(<GoalsScreen month={null} goals={[]} {...props} />);
 const region = (name) => within(screen.getByRole('region', { name }));
+
+// Dates are written with a year only when it isn't this one
+vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-29T06:00:00Z') });
+afterAll(() => vi.useRealTimers());
 
 describe('Wealth', () => {
   beforeEach(() => {
